@@ -31,6 +31,7 @@ __all__ = [
     "numbered_planes",
     "plane_index",
     "planes_among",
+    "refuse_single_plane",
     "stack_names",
 ]
 
@@ -56,6 +57,23 @@ def plane_index(path: Path) -> tuple[str, dict[str, int]] | None:
             return None
         index[axis] = int(n)
     return (m["stack"], index) if "z" in index else None
+
+
+def refuse_single_plane(vol: np.ndarray, name: str, measure: str) -> None:
+    """A ValueError when the (C, Z, Y, X) volume ``vol`` of ``name`` is one z-slice: what
+    ``measure`` (a phrase: "dye penetration") reads is measured over z-slices, so a plane file
+    of a stack, or a container's 2D overview, is no sample of it. Names the fix."""
+    if vol.shape[1] != 1:
+        return
+    fix = "Give a stack of two or more z-slices, or leave it out."
+    if plane_index(Path(name)) is not None:
+        fix = (
+            "It is one plane of a stack saved one file per plane: give that stack's "
+            "folder as the path, or leave it out."
+        )
+    raise ValueError(
+        f"{name}: a single 2D plane, not a z-stack: {measure} is measured over z-slices. {fix}"
+    )
 
 
 def planes_among(files: Iterable[Path]) -> dict[tuple[Path, str], list[Path]]:

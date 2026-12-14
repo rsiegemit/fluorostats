@@ -243,7 +243,8 @@ To leave files out, such as blanks (no-dye controls) beside the samples, name ea
 `unstained`, `no fluo`, `ohne Farbstoff`: the words of `blank_words.json`) is measured all
 the same, and a `blank_named` note in the run record and the log says so, naming
 `--leave-out`; under `--condition-from filename` it stands as a condition of its own, never
-a replicate of another. The interface asks before a run whose files look like blanks, and
+a replicate of another. A name with a word that may say it (`blanco`, `leer`, `NC`: the
+`maybe` list) is measured too, with a `blank_maybe` note. The interface asks before a run whose files look like blanks, and
 passes the answer this way.
 Some layouts would be measured as something else, so the run says so. The files macOS leaves
 in a zip (`._name.tif` forks, the `__MACOSX` folder) are no images and are left out, named on

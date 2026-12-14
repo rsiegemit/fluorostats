@@ -99,7 +99,7 @@ from pathlib import Path
 import numpy as np
 
 from . import depth, depth_blanks, depth_figures, fit_defaults, notes, parallel, preprocess
-from . import stats, surface
+from . import plane_sequence, stats, surface
 from .io import axis_sources, frame_of, length_unit, load_volume
 from .manifest import ROLE_PRIMARY
 from . import depth_run_figures, pubfig, report
@@ -272,10 +272,7 @@ def analyse_volume(
     (``name`` labels errors and warnings); ``vol`` is not modified (values below zero
     are taken as 0, `_non_negative`). A volume of one z-slice (a 2D image, or planes
     read as channels) is a ValueError, said as quant3d says it."""
-    if vol.shape[1] == 1:
-        raise ValueError(
-            f"{name}: a single 2D plane, not a z-stack: dye penetration is measured over z-slices"
-        )
+    plane_sequence.refuse_single_plane(vol, name, "dye penetration")
     vol = _non_negative(vol, name)
     vz, vz_source, ch = _calibration(vol, meta, cfg, name)
     blank_yx = depth_blanks.blank_size(blank, vol)

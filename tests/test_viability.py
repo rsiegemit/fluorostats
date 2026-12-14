@@ -389,8 +389,16 @@ def test_live_dead_channels_guess_by_role(names, expected):
 
 
 def test_live_dead_channels_one_channel_has_no_dead_channel():
-    with pytest.warns(RuntimeWarning), pytest.raises(ValueError, match="has 1 channels.*needs a "):
-        viability.live_dead_channels(["Calcein"])
+    # Regression (r19 newlab NL9): it warned "using channel 1" and then failed on "1 channels"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(
+            ValueError,
+            match=r"^the file has one channel \['Calcein'\]; Live/Dead needs a live and a dead channel: use a stack that holds both stains$",
+        ):
+            viability.live_dead_channels(["Calcein"])
+        with pytest.raises(ValueError, match="has one channel"):
+            viability.live_dead_channels(["Calcein"], live=0, dead=1)
 
 
 @pytest.mark.parametrize(
