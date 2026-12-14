@@ -18,8 +18,11 @@ export const planNames = (groups: readonly Pick<StripGroup, "name" | "n">[]): st
 /** The samples per condition the curve first reaches `target` at; null when it never does. */
 export const neededN = (points: readonly CurvePoint[], target: number): number | null => points.find((p) => p.power >= target)?.n ?? null;
 
-/** The planned sizes the power command simulates: 3 to 12 per condition. */
-export const PLAN_NS = "3,4,5,6,7,8,9,10,11,12";
+/** The most samples per condition Plan can simulate up to: 12 at first, more for a noisy measure that needs them. */
+export const PLAN_UP_TO = [12, 20, 30, 50] as const;
+
+/** The planned sizes the power command simulates, up to `upTo` per condition: every size from 3 to 12, then in steps. */
+export const planSizes = (upTo: number): number[] => [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 25, 30, 40, 50].filter((n) => n <= upTo);
 
 const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u00a0%");
 

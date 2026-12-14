@@ -8,7 +8,7 @@ import { markInPlace } from "@/features/jobs/inPlaceJobs";
 import { powerSeries } from "../commandModel";
 import { fileNamed, type MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
-import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, type CurvePoint, type PlanCorrection } from "./plan";
+import { PLAN_N_BOOT, PLAN_TARGET, PLAN_UP_TO, planSizes, type CurvePoint, type PlanCorrection } from "./plan";
 import { validityFilters } from "@/lib/metrics";
 import type { Board } from "./useBoard";
 import { isSecondary } from "./words";
@@ -41,7 +41,7 @@ export function canonicalPair(order: readonly string[], pair: Pair): Pair {
  * only (the command checks every group it is given has a pilot), in the run's order
  * with its first condition the reference, and the correction's level and switch.
  */
-export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSamplePath" | "spec">, metric: MetricSpec, pair: Pair, correction: PlanCorrection): JobIn {
+export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSamplePath" | "spec">, metric: MetricSpec, pair: Pair, correction: PlanCorrection, upTo: number = PLAN_UP_TO[0]): JobIn {
   const tested = testedColumns(board);
   const metrics = correction.fdr && tested.includes(metric.column) ? tested : [metric.column];
   const { a, b } = canonicalPair(board.order, pair);
@@ -60,7 +60,7 @@ export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSa
       group: board.spec.groupColumn,
       metrics,
       reference: a,
-      ns: PLAN_NS,
+      ns: planSizes(upTo).join(","),
       fdr: correction.fdr,
       alpha: correction.alpha,
       n_boot: PLAN_N_BOOT,
@@ -80,10 +80,10 @@ function pairCurve(table: Parameters<typeof powerSeries>[0], metric: string, pai
  * Plan sample size by running the power command (bootstrap resamples of this run's
  * samples) once per pair and correction, and reading its curve when it finishes.
  */
-export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null, correction: PlanCorrection): PlanState {
+export function usePowerPlan(board: Board, metric: MetricSpec, pair: Pair | null, correction: PlanCorrection, upTo: number = PLAN_UP_TO[0]): PlanState {
   const queryClient = useQueryClient();
   const [curveName] = useCommandOutputs("power"); // power_curve.csv
-  const job0 = pair ? powerJob(board, metric, pair, correction) : null;
+  const job0 = pair ? powerJob(board, metric, pair, correction, upTo) : null;
   const key = job0 ? JSON.stringify(job0.params) : null;
   const [jobs, setJobs] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
