@@ -14,6 +14,7 @@ from fluorostats.cli_paths import (
     find_samples,
     get_condition,
     leave_out,
+    note_blank_names,
     preview_of,
     raw_stacks,
 )
@@ -143,10 +144,13 @@ def test_a_sample_named_like_a_blank_is_measured_and_a_note_says_so(tmp_path):
     files = [_touch(tmp_path / "A" / n) for n in ("s1.tif", "blank 2.tif")]
     with pytest.warns(DataNote, match="A/blank 2.tif: its name says it holds no dye") as said:
         assert leave_out(files, tmp_path, []) == (files, [])
+        note_blank_names(files)
     assert [w.message.code for w in said] == ["blank_named"]  # type: ignore[attr-defined]
     with warnings.catch_warnings():  # a blank named with --leave-out is no sample to say it of
         warnings.simplefilter("error")
-        assert leave_out(files, tmp_path, files[1:]) == (files[:1], files[1:])
+        samples, left = leave_out(files, tmp_path, files[1:])
+        assert (samples, left) == (files[:1], files[1:])
+        note_blank_names(samples)
 
 
 def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):
