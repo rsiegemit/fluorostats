@@ -30,7 +30,6 @@ import { uniqueWarnings } from "./labels";
 import { previewErrorText } from "./errors";
 import { useAnalysisPreview } from "./useAnalysisPreview";
 import { useBlankChoice } from "./useBlankChoice";
-import { useFolderDepth } from "./useFolderDepth";
 import { usePreviewChange } from "./usePreviewChange";
 import { usePreviewBudget, withRegion } from "./usePreviewBudget";
 import { usePreviewKey } from "./usePreviewKey";
@@ -38,7 +37,7 @@ import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
-import { carriedSettings, exploreGiven, exploreParams, stackDefaults } from "./exploreDefaults";
+import { carriedSettings, exploreGiven, exploreParams, stackDefaults, useFittedDefaults } from "./exploreDefaults";
 import { withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
 import { isBlankName } from "@/lib/names";
 
@@ -154,8 +153,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
 
   const { setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const id = analysis.id;
-  const folderDepth = useFolderDepth(stackPath, catalogWindows(analysis) !== undefined);
-  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, folderDepth.depthUm), [allValues, id, analysis, meta.data, folderDepth.depthUm]);
+  const { folderDepth, fitted, settled: fitSettled } = useFittedDefaults(analysis, meta.data, stackPath, catalogWindows(analysis) !== undefined);
+  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, fitted), [allValues, id, analysis, meta.data, fitted]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
@@ -168,7 +167,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   // a viability of stains that are none is never computed: why is said instead (r14 walk-2 L-c)
   const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
   const ownBlank = analysis.uses_blank && isBlankName(stackPath);
-  const request = withRegion(blankSettled && budget.settled && folderDepth.settled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
+  const request = withRegion(blankSettled && budget.settled && folderDepth.settled && fitSettled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
@@ -177,12 +176,12 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
   // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
   const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null });
-  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
+  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
-  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
+  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;
   // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one (r13 paper N20)
-  const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
-  const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, folderDepth.depthUm));
+  const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), fitted?.[WINDOWS] ?? catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
+  const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, fitted));
 
   return (
     <div className={s.panel}>
@@ -195,7 +194,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, folderDepth.depthUm, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
+      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

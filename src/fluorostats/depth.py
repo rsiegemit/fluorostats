@@ -25,6 +25,7 @@ The volume may be 3D ``(Z, Y, X)`` or 4D ``(C, Z, Y, X)``; pass
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -207,6 +208,33 @@ def subtract_background(
     )
 
 
+def reference_slices(n_slices: int, n_surface: int) -> int:
+    """How many top slices of an ``n_slices`` profile `normalize_to_surface` takes as its
+    reference: ``n_surface``, never every slice (the profile's own depth must remain
+    beyond the reference), and at least one."""
+    return max(1, min(n_surface, n_slices - 1))
+
+
+# A profile measured from its first slice seems to start above the sample when its brightest
+# slice lies at least this many slices below the first (or this share of its slices, for a
+# deep stack) and is this much brighter than the first.
+PEAK_SLICES = 3
+PEAK_SHARE = 0.08
+PEAK_RATIO = 1.25
+
+
+def starts_above_surface(raw_mean: Sequence[float] | np.ndarray) -> bool:
+    """Whether a raw profile measured from its first slice peaks well below that slice and
+    clearly brighter than it: "the first slice is the surface" is then implausible, and its
+    AUC and λ measure the air or medium above the sample too (NaN slices never peak)."""
+    values = np.nan_to_num(np.asarray(raw_mean, dtype=float), nan=-np.inf, posinf=-np.inf)
+    if not values.size or values[0] == -np.inf:
+        return False
+    peak = int(np.argmax(values))
+    deep = max(PEAK_SLICES, math.floor(PEAK_SHARE * values.size + 0.5))
+    return peak >= deep and values[peak] >= PEAK_RATIO * max(values[0], 0.0)
+
+
 def normalize_to_surface(
     profile: DepthProfile,
     *,
@@ -222,8 +250,7 @@ def normalize_to_surface(
     """
     if n_surface < 1:
         raise ValueError(f"n_surface must be >= 1, got {n_surface}")
-    # never every slice: the profile's own depth must remain beyond the reference
-    n = max(1, min(n_surface, profile.mean.shape[0] - 1))
+    n = reference_slices(profile.mean.shape[0], n_surface)
     reference = float(np.mean(profile.mean[:n]))
     if not reference > 0:  # also refuses NaN (a NaN-masked surface slice)
         raise ValueError(
@@ -288,6 +315,8 @@ __all__ = [
     "resample_to_depth",
     "subtract_background",
     "normalize_to_surface",
+    "reference_slices",
+    "starts_above_surface",
     "auc_depth",
     "fit_penetration_depth",
 ]

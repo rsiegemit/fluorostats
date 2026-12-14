@@ -81,11 +81,13 @@ class Analysis(BaseModel):
     trend_min_groups: int = stats_trend.MIN_GROUPS
     # the engine's rank-test limits: the fewest groups a test across all of them (Kruskal–Wallis) is
     # run on, the most values a rank test's p is exact for, and the fewest values in every group
-    # Kruskal–Wallis's χ² approximation takes beyond that:
+    # Kruskal–Wallis's χ² approximation takes beyond that; and below how many values in every
+    # condition a condition mean is drawn ± SD rather than ± SEM (`stats.spread_is_sd`):
     test_limits: dict[str, int] = {
         "omnibus_min_groups": stats_omnibus.MIN_GROUPS,
         "exact_max_n": stats.EXACT_MAX_N,
         "chi2_min_size": stats_omnibus.MIN_CHI2_SIZE,
+        "sd_below_n": stats.SD_BELOW_N,
     }
     # the measures its run tests in a family of their own, apart from the main ones:
     secondary_metrics: list[str] = []

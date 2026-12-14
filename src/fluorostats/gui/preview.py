@@ -393,8 +393,18 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
                 "reason": lambda_reason(fit, cfg["fit_r2_threshold"]),
             }
         ),
+        # starts_above_surface: measured from the first slice, whether it seems to start above
+        # the sample (`depth.starts_above_surface`); None for a detected surface
         surface=clean(
-            {k: r[k] for k in ("surface_mode", "surface_offset_um", "surface_censored_fraction")}
+            {
+                k: r.get(k)
+                for k in (
+                    "surface_mode",
+                    "surface_offset_um",
+                    "surface_censored_fraction",
+                    "starts_above_surface",
+                )
+            }
         ),
         r2_threshold=cfg["fit_r2_threshold"],
         windows=[Window(label=window_label(w), title=window_title(w)) for w in windows],

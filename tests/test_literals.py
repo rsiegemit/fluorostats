@@ -156,15 +156,21 @@ def test_the_interfaces_test_limits_are_the_catalogs():
     mirror = (REPO / "gui/src/lib/omnibusMin.ts").read_text(encoding="utf-8")
     shipped = re.search(
         r"const SHIPPED: Limits = \{ omnibus_min_groups: (\d+), exact_max_n: (\d+), "
-        r"chi2_min_size: (\d+) \};",
+        r"chi2_min_size: (\d+), sd_below_n: (\d+) \};",
         mirror,
     )
-    engine = (stats_omnibus.MIN_GROUPS, stats.EXACT_MAX_N, stats_omnibus.MIN_CHI2_SIZE)
+    engine = (
+        stats_omnibus.MIN_GROUPS,
+        stats.EXACT_MAX_N,
+        stats_omnibus.MIN_CHI2_SIZE,
+        stats.SD_BELOW_N,
+    )
     assert shipped is not None and tuple(map(int, shipped.groups())) == engine
     limits = [a.test_limits for a in catalog()]
-    assert {(t["omnibus_min_groups"], t["exact_max_n"], t["chi2_min_size"]) for t in limits} == {
-        engine
-    }
+    assert {tuple(t.values()) for t in limits} == {engine}
+    # the SD-or-SEM rule of the board and the run's figures is the engine's alone
+    for path in ("lib/copy.ts", "lib/methods.ts", "features/results/chartModel.ts"):
+        assert "SD_BELOW_N = " not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
     for path in ("components/settingsModel.ts", "features/results/board/omnibus.ts"):
         assert "_MIN = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
         assert "_MIN_GROUPS = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")

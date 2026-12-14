@@ -9,8 +9,8 @@ import type { Analysis } from "@/api/types";
 type Limits = NonNullable<Analysis["test_limits"]>;
 
 /** The engine's limits as shipped, used until the catalog is read; held equal to `stats_omnibus.MIN_GROUPS`,
-    `stats.EXACT_MAX_N` and `stats_omnibus.MIN_CHI2_SIZE` by tests/test_literals.py. */
-const SHIPPED: Limits = { omnibus_min_groups: 3, exact_max_n: 50, chi2_min_size: 5 };
+    `stats.EXACT_MAX_N`, `stats_omnibus.MIN_CHI2_SIZE` and `stats.SD_BELOW_N` by tests/test_literals.py. */
+const SHIPPED: Limits = { omnibus_min_groups: 3, exact_max_n: 50, chi2_min_size: 5, sd_below_n: 10 };
 
 let served: Limits = SHIPPED;
 
@@ -25,3 +25,6 @@ export const omnibusMinGroups = (): number => served.omnibus_min_groups;
 export const exactMaxN = (): number => served.exact_max_n;
 /** The fewest values in every group for Kruskal–Wallis's χ² approximation, beyond `exactMaxN` values. */
 export const chi2MinSize = (): number => served.chi2_min_size;
+/** Below this many values in every condition a condition mean is drawn ± SD, not ± SEM (`stats.spread_is_sd`): the
+    board's charts and the run's figures follow the one rule. */
+export const sdBelowN = (): number => served.sd_below_n;
