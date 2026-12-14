@@ -20,7 +20,7 @@ from .cli_paths import CONDITION_FROM  # the --condition-from registry, importab
 from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
-# open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
+# open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1); the
@@ -47,7 +47,8 @@ _condition_option = click.option(
     type=click.Choice(list(CONDITION_FROM)),
     default="parent",
     show_default=True,
-    help="How to assign condition labels",
+    help="How to assign condition labels: the folder a file is in, the folder above it, or "
+    "the file names, replicates of one name together (GelA_1, GelA_2: GelA)",
 )
 _channel_option = cli_options.channel_option
 _leave_out_option = click.option(
@@ -338,6 +339,7 @@ def quant3d(
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
     found, labels_out, auto_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
+    cli_paths.refuse_planes(found, input_path)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     files = cli_measure.each_time_point(files)
@@ -401,7 +403,8 @@ def quant3d(
     type=click.Choice(segment.METHODS),
     default="li",
     show_default=True,
-    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
+    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--threshold-scale",
@@ -415,21 +418,24 @@ def quant3d(
     type=click.IntRange(min=0),
     default=64,
     show_default=True,
-    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS}",
+    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
     default=1.0,
     show_default=True,
-    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS}",
+    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--bg-radius",
     type=click.IntRange(min=0),
-    default=15,
+    default=0,
     show_default=True,
-    help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
+    help="Background subtraction disk radius in pixels; 0 = off. Set it above the radius of "
+    "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
+    f"{report.CHANGES_RESULTS}",
 )
 @click.option(
     "--auto-crop/--no-auto-crop",
@@ -497,6 +503,7 @@ def quant2d(
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
     found, labels_out, auto_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
+    cli_paths.refuse_planes(found, input_path)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     files = cli_measure.each_time_point(files)

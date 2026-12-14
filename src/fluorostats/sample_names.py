@@ -1,0 +1,105 @@
+"""Conditions read from the file names of one folder: which files are replicates of one
+condition ("4h_1", "4h_2"; "12 h (1)"; "WT-01"), the rule ``--condition-from filename``
+groups by. The interface's lib/sampleNames.ts reads names by the same rule, both held to
+tests/sample_names_cases.json.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from .natural_order import natural_key
+
+__all__ = ["group_of_stem", "sample_groups", "split_by_name", "stem_of"]
+
+# A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3").
+_REPLICATE = re.compile(r"[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$", re.IGNORECASE)
+# One replicate number in brackets at the end of a name ("12 h (2)").
+_BRACKETED = re.compile(r"\s*\(\d+\)\s*$")
+# A word after a name's replicate number ("1_3 deep2"): the name before it ("1_3").
+_AFTER_NUMBER = re.compile(r"^(.*\d)[\s_-]+[^\W\d_]+\d*$")
+# A word that says when, or which replicate, never what was done: a date, a replicate
+# token, a bare number.
+_NOT_CONDITION = re.compile(
+    r"^(?:\d{4}-\d{2}-\d{2}|\d{8}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:rep(?:licate)?|r|n)?\d+)$",
+    re.IGNORECASE,
+)
+
+
+def stem_of(path: str | Path) -> str:
+    """A file's name without its format (".ome.tif" whole)."""
+    return re.sub(r"(\.ome)?\.[A-Za-z0-9]+$", "", Path(path).name)
+
+
+def group_of_stem(stem: str) -> str:
+    """The words of a name that name its condition, without its replicate number ("12 h (2)"
+    -> "12 h", "4h_3" -> "4h", "Sample_A_rep1" -> "Sample_A", "WT-01" -> "WT")."""
+    rest = re.sub(r"\s+", " ", _BRACKETED.sub("", stem)).strip()
+    if _BRACKETED.search(stem):
+        return rest
+    return re.sub(r"[\s_-]*\d+$", "", _REPLICATE.sub("", rest)).strip()
+
+
+def _word_bag(name: str) -> str:
+    """Names that hold the same words in any order are one group."""
+    return " ".join(sorted(name.lower().split()))
+
+
+def sample_groups(samples: Sequence[str]) -> dict[str, str]:
+    """Each sample's condition words (`group_of_stem`). A word after the replicate number
+    ("1_3 deep2" beside "1_1", "1_2") notes how that one was imaged: such a sample joins the
+    group of the name before the word when other samples make that group."""
+    own = {p: group_of_stem(stem_of(p)) for p in samples}
+    bags = {_word_bag(g) for g in own.values()}
+    out = {}
+    for p in samples:
+        before = _AFTER_NUMBER.match(stem_of(p))
+        joined = group_of_stem(before.group(1)) if before else ""
+        out[p] = joined if joined and _word_bag(joined) in bags else own[p]
+    return out
+
+
+def _groups_by(
+    samples: Sequence[str], key: Callable[[str], str], name: Callable[[str], str]
+) -> list[tuple[str, list[str]]] | None:
+    """``samples`` grouped by ``key``, each named by its first member's ``name``, when that
+    makes two or more named groups of at least two files each; else None."""
+    groups: dict[str, tuple[str, list[str]]] = {}
+    for p in sorted(samples, key=lambda p: natural_key(stem_of(p))):
+        groups.setdefault(key(p), (name(p), []))[1].append(p)
+    named = [g for g in groups.values() if g[0]]
+    if len(named) < 2 or len(named) != len(groups) or any(len(ps) < 2 for _, ps in named):
+        return None
+    return sorted(named, key=lambda g: natural_key(g[0]))
+
+
+def _words_of(path: str) -> list[str]:
+    return re.split(r"[\s_]+", stem_of(path).strip())
+
+
+def _by_word_place(samples: Sequence[str]) -> list[tuple[str, list[str]]] | None:
+    """The samples grouped by the first word place whose words name conditions, unless
+    every name has a date or number there ("2024-03-01_WT_rep1": WT)."""
+    for i in range(max((len(_words_of(p)) for p in samples), default=0)):
+
+        def word(p: str, i: int = i) -> str:
+            words = _words_of(p)
+            return words[i] if i < len(words) else ""
+
+        if all(_NOT_CONDITION.match(word(p)) for p in samples):
+            continue
+        split = _groups_by(samples, lambda p: word(p).lower(), word)
+        if split:
+            return split
+    return None
+
+
+def split_by_name(samples: Sequence[str]) -> list[tuple[str, list[str]]] | None:
+    """One folder's samples split into conditions by name, the words in any order
+    (`sample_groups`); failing that, by the words at one place of the names. Only when that
+    makes two or more conditions of at least two files each, else None."""
+    groups = sample_groups(samples)
+    by_name = _groups_by(samples, lambda p: _word_bag(groups[p]), groups.__getitem__)
+    return by_name or _by_word_place(samples)

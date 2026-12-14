@@ -45,6 +45,7 @@ CODES = (
     "index_axis",  # another axis (a position, a lambda step) read at its first index only
     "time_points_as_samples",  # a file's time points measured as samples of one condition
     "time_points_as_conditions",  # a file measured at a time point in each of several conditions
+    "series_as_samples",  # a container's images (series, scenes, positions) measured as samples
     "channel_position",  # the measured channel was taken by its position, not its name
     "saturated",  # pixels at the largest value the file's data type holds
     "nan",  # voxels that are not a number
@@ -56,6 +57,7 @@ CODES = (
     "blanks_common_depth",  # replicate blanks of different depths averaged over their common depth
     "planes_unsaid",  # unlabelled planes read as z-slices (a volume) or channels (an image), unasked
     "read_as_2d",  # a file that could not be read as a stack, read as one 2D image
+    "size_limit",  # a size limit in pixels removed most of a channel's signal (low magnification)
 )
 
 

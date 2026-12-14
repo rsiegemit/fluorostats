@@ -51,10 +51,10 @@ SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "control", "stacks")
 
 
-_STACK_FIELDS = ("label", "path", "role", "time_point")
+_STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 
 
-SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
+SEG_FIELDS = ("method", "min_size", "min_diameter_um", "threshold_scale", "opening")
 
 
 # The values each numeric field accepts (``seg`` fields included).
@@ -62,6 +62,7 @@ BOUNDS = {
     "live_channel": CHANNEL_BOUND,
     "dead_channel": CHANNEL_BOUND,
     "min_size": NON_NEGATIVE,
+    "min_diameter_um": NON_NEGATIVE,
     "threshold_scale": POSITIVE,
 }
 
@@ -128,6 +129,11 @@ def _check_seg(seg) -> list[str]:
     ms = seg.get("min_size", 0)
     if not is_int(ms) or not BOUNDS["min_size"].accepts(ms):
         problems.append(f"seg.min_size must be a non-negative integer, got {ms!r}")
+    d = seg.get("min_diameter_um", 0)
+    if not BOUNDS["min_diameter_um"].accepts(d):
+        problems.append(f"seg.min_diameter_um must be a non-negative number, got {d!r}")
+    if "min_size" in seg and "min_diameter_um" in seg:
+        problems.append("give seg.min_size or seg.min_diameter_um, not both")
     if seg.get("opening", "ball") not in segment.OPENINGS:
         problems.append(
             f"seg.opening must be one of {tuple(segment.OPENINGS)}, got {seg['opening']!r}"

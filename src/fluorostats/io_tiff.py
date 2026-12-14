@@ -21,16 +21,24 @@ import numpy as np
 import tifffile
 
 from . import notes
-from .io_canonical import canonical_layout, canonicalize_image, canonicalize_volume, image_axes
+from .io_canonical import (
+    canonical_layout,
+    canonicalize_image,
+    canonicalize_volume,
+    chosen_series,
+    image_axes,
+    series_at,
+)
 from .io_vendors import positional_names, valid_size, warn_first_only, warn_unread
 
 
 def load_tiff_volume(path: Path) -> tuple[np.ndarray, dict]:
-    """TIFF / OME-TIFF / ImageJ TIFF -> ((C, Z, Y, X), meta), series 0."""
+    """TIFF / OME-TIFF / ImageJ TIFF -> ((C, Z, Y, X), meta), of an OME-TIFF's images
+    the one chosen (`io_canonical.series`), else the first."""
     with _complete_tiff(path) as tif:
-        data, axes = tif.series[0].asarray(), tif.series[0].axes
-        meta = _tiff_volume_meta(tif)
-        _warn_first_series(tif, path)
+        i = _series_of(tif, path)
+        data, axes = tif.series[i].asarray(), tif.series[i].axes
+        meta = _tiff_volume_meta(tif, image=i)
     data, meta = canonicalize_volume(data, meta, axes, _TIFF_INDEX_AXES)
     return data, meta
 
@@ -116,7 +124,7 @@ def read_tiff_volume_meta(path: Path) -> dict:
     """The ``meta`` of `load_tiff_volume` before channel names are padded, read
     from the TIFF header and metadata only (no pixel data)."""
     with tifffile.TiffFile(str(path)) as tif:
-        return _tiff_volume_meta(tif)
+        return _tiff_volume_meta(tif, image=series_at(_images(tif)))
 
 
 def read_tiff_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
@@ -124,42 +132,115 @@ def read_tiff_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
     header and metadata only: no pixel is read, and a file that is empty, not a TIFF,
     or cut short is refused with the same words."""
     with _complete_tiff(path) as tif:
-        series = tif.series[0]
+        i = series_at(_images(tif))
+        series = tif.series[i]
         shape, axes, dtype = series.shape, series.axes, series.dtype
-        meta = _tiff_volume_meta(tif)
+        meta = _tiff_volume_meta(tif, image=i)
     canonical, meta = canonical_layout(shape, meta, axes, _TIFF_INDEX_AXES)
     return canonical, {**meta, "dtype": str(dtype)}
 
 
-def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx") -> dict:
-    """Volume ``meta`` from the OME-XML or ImageJ metadata of an open TIFF; only
-    the voxel sizes of ``axes`` are read (a 2D read passes ``"yx"``, so a z size
-    it would discard is neither parsed nor warned about)."""
+def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx", image: int = 0) -> dict:
+    """Volume ``meta`` from the OME-XML (of its ``image``-th image), ImageJ, Zeiss LSM or
+    MetaMorph STK metadata of an open TIFF, else from its resolution tags in a length unit;
+    only the voxel sizes of ``axes`` are read (a 2D read passes ``"yx"``, so a z size it
+    would discard is neither parsed nor warned about)."""
     meta: dict = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": [], "format": "tiff"}
     if tif.ome_metadata:
-        return {**_parse_ome_metadata(tif.ome_metadata, meta, axes), "format": "ome_tiff"}
+        parsed = _parse_ome_metadata(tif.ome_metadata, meta, axes, image)
+        return {**parsed, "format": "ome_tiff"}
     if tif.imagej_metadata:
         xy = _imagej_xy_um(tif, tif.imagej_metadata)
         parsed = _parse_imagej_metadata(tif.imagej_metadata, meta, xy, read_z="z" in axes)
         return {**parsed, "format": "imagej_tiff"}
-    return meta
+    if tif.lsm_metadata:  # Zeiss LSM 510/710: VoxelSizeX/Y/Z in metres
+        lsm = tif.lsm_metadata
+        sizes = {
+            a: (float(lsm[key]) * 1e6, "file")
+            for a in axes
+            if valid_size(lsm.get(key := f"VoxelSize{a.upper()}"))
+        }
+        return {**_with_sizes(meta, sizes), "format": "lsm"}
+    if tif.stk_metadata:  # MetaMorph: x/y calibration in CalibrationUnits ("pixel": none)
+        stk = tif.stk_metadata
+        unit = stk.get("CalibrationUnits")
+        sizes = {
+            a: _length_um(float(stk[key]), unit, a)
+            for a in "yx"
+            if unit not in _NO_LENGTH and valid_size(stk.get(key := f"{a.upper()}Calibration"))
+        }
+        return {**_with_sizes(meta, sizes), "format": "stk"}
+    return _with_sizes(meta, _resolution_xy_um(tif))
 
 
-def _warn_first_series(tif: tifffile.TiffFile, path: Path) -> None:
-    """Announce an OME-TIFF holding several images (series), of which the loaders
-    read the first. Other TIFFs are not counted: their extra series are
-    thumbnails or reduced copies, and pyramid levels are not series."""
-    if tif.is_ome:
-        warn_first_only(path, len(tif.series), "series")
+# Units that say the numbers beside them are not a length (ImageJ's and MetaMorph's "pixel").
+_NO_LENGTH = (None, "", "pixel", "pixels")
+# Plain-TIFF ResolutionUnit values that are lengths, in µm. INCH is left out: 72 dpi is
+# most writers' default and says nothing about the sample.
+_UM_PER_RESUNIT: dict[int, float] = {
+    tifffile.RESUNIT.CENTIMETER: 1e4,
+    tifffile.RESUNIT.MILLIMETER: 1e3,
+    tifffile.RESUNIT.MICROMETER: 1.0,
+}
+
+
+def _resolution_xy_um(tif: tifffile.TiffFile) -> dict:
+    """y/x pixel size in µm from a plain TIFF's resolution tags (pixels per
+    ResolutionUnit, as LAS X and NIS-Elements "Export TIFF" write them),
+    ``{axis: (µm, "file")}``; empty unless the unit is a length."""
+    page = cast(tifffile.TiffPage, tif.pages[0])  # the first page is never a TiffFrame
+    um = _UM_PER_RESUNIT.get(page.resolutionunit)
+    x, y = page.resolution
+    if um is None or not (x > 0 and y > 0):
+        return {}
+    return {"y": (um / y, "file"), "x": (um / x, "file")}
+
+
+def _with_sizes(meta: dict, sizes: dict) -> dict:
+    """``meta`` with the voxel sizes ``{axis: (µm, source)}`` read from the file, as a
+    new dict; ``meta`` itself when there are none."""
+    if not sizes:
+        return meta
+    size = dict(zip("zyx", meta["voxel_size_um"]))
+    size.update({a: v for a, (v, _) in sizes.items()})
+    return {
+        **meta,
+        "voxel_size_um": (size["z"], size["y"], size["x"]),
+        "_read_axes": set(sizes),
+        "_axis_source": {a: s for a, (_, s) in sizes.items() if s != "file"},
+    }
+
+
+def _images(tif: tifffile.TiffFile) -> int:
+    """How many images (series) an open TIFF holds: an OME-TIFF's every series; any other
+    TIFF one, its extra series being thumbnails or reduced copies (pyramid levels are not
+    series)."""
+    return len(tif.series) if tif.is_ome else 1
+
+
+def _series_of(tif: tifffile.TiffFile, path: Path) -> int:
+    """The series of an open TIFF a read takes: the one chosen (`io_canonical.series`),
+    else the first, the others announced."""
+    if chosen_series() is None:
+        warn_first_only(path, _images(tif), "series")
+    return series_at(_images(tif))
+
+
+def tiff_series_names(path: Path) -> list[str]:
+    """The name of each image of a TIFF (`_images`), as an OME-TIFF stores it, else
+    "Series <n>"; one name for a TIFF of one image."""
+    with tifffile.TiffFile(str(path)) as tif:
+        series = tif.series[: _images(tif)]
+        return [s.name or f"Series {i + 1}" for i, s in enumerate(series)]
 
 
 def load_tiff_image(path: Path) -> tuple[np.ndarray, dict]:
     """TIFF -> ((C, Y, X), meta), series 0; the y/x pixel size and channel names
     are read as `load_tiff_volume` reads them (OME-XML first, then ImageJ)."""
     with _complete_tiff(path) as tif:
-        data, axes = tif.series[0].asarray(), tif.series[0].axes
-        volume_meta = _tiff_volume_meta(tif, "yx")
-        _warn_first_series(tif, path)
+        i = _series_of(tif, path)
+        data, axes = tif.series[i].asarray(), tif.series[i].axes
+        volume_meta = _tiff_volume_meta(tif, "yx", i)
     meta = {
         **volume_meta,
         "voxel_size_um": volume_meta["voxel_size_um"][1:],
@@ -215,15 +296,17 @@ def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str]:
     return value, "file-unit-unknown"
 
 
-def _parse_ome_metadata(ome_xml: str, meta: dict, axes: str = "zyx") -> dict:
+def _parse_ome_metadata(ome_xml: str, meta: dict, axes: str = "zyx", image: int = 0) -> dict:
     """``meta`` plus the OME voxel size of ``axes`` (converted to µm) and channel
-    names, as a new dict; ``meta`` itself is returned unchanged for unparseable XML."""
+    names of its ``image``-th image, as a new dict; ``meta`` itself is returned
+    unchanged for unparseable XML."""
     try:
         root = ET.fromstring(ome_xml)
     except ET.ParseError as exc:
         warn_unread("OME-XML (voxel size and channel names)", exc)
         return meta
-    pixels = root.find(".//{*}Pixels")
+    images = root.findall("{*}Image")
+    pixels = (images[image] if image < len(images) else root).find(".//{*}Pixels")
     if pixels is None:
         return meta
     size, noted = {"z": 1.0, "y": 1.0, "x": 1.0}, {}
@@ -252,7 +335,7 @@ def _imagej_xy_um(tif: tifffile.TiffFile, ij_meta: dict) -> dict | None:
     the tags carry no length, so None is returned and the axes stay defaulted.
     """
     unit = ij_meta.get("unit")
-    if unit in (None, "", "pixel", "pixels"):
+    if unit in _NO_LENGTH:
         return None
     tags = cast(tifffile.TiffPage, tif.pages[0]).tags  # the first page is never a TiffFrame
     out = {}

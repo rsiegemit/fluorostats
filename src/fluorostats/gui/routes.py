@@ -103,11 +103,13 @@ PACKAGE_DIR = Path(__file__).parents[1]
 def get_vocabulary() -> dict[str, Any]:
     """The package's vocabularies, read from its files on every request, so an edit to
     any reaches the interface without a rebuild: ``dyes`` (dyes.json, channel names read
-    as dyes), ``blank_words`` (blank_words.json, file names that may mark a blank) and
-    ``condition_colors`` (condition_colors.json, the palette the figures draw from)."""
+    as dyes), ``blank_words`` (blank_words.json, file names that may mark a blank),
+    ``units`` (units.json, the units and words of a condition's name), ``measures``
+    (measures.json, each output column's label, unit and help) and ``condition_colors``
+    (condition_colors.json, the palette the board and the figures draw from)."""
     return {
         key: json.loads((PACKAGE_DIR / f"{key}.json").read_text(encoding="utf-8"))
-        for key in ("dyes", "blank_words", "condition_colors")
+        for key in ("dyes", "blank_words", "units", "measures", "condition_colors")
     }
 
 

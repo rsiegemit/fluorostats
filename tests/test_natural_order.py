@@ -73,3 +73,13 @@ def test_a_time_word_before_a_number_makes_it_a_time():
     assert _quantity("Glass day 1") == ("time", 24.0)
     # glued to its word, or a word that is no time, it is a label's number
     assert _quantity("Day3") is None and _quantity("Gel 3") is None
+
+
+def test_quant_plots_put_conditions_a_given_order_leaves_out_in_run_order():
+    # gen-engine S20: 100 nM after 10 µM, by text, before
+    import pandas as pd
+
+    from fluorostats.cli_quant import _plot_order
+
+    df = pd.DataFrame({"condition": ["1 µM", "10 µM", "100 nM", "Control"]})
+    assert _plot_order(df, ["Control"]) == ["Control", "100 nM", "1 µM", "10 µM"]

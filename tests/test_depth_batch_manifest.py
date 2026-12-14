@@ -123,7 +123,8 @@ def test_load_manifest_rejects_unknown_fields_at_every_level(tmp_path):
         in msg
     )
     assert (
-        "group 'A': stack 's0': unknown field 'rol' (allowed: label, path, role, time_point)" in msg
+        "group 'A': stack 's0': unknown field 'rol' (allowed: label, path, role, time_point, series)"
+        in msg
     )
 
 

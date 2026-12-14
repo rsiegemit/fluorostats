@@ -1,0 +1,66 @@
+"""Conditions read from file names (`sample_names`, ``--condition-from filename``)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import tifffile
+from click.testing import CliRunner
+
+from fluorostats import cli_paths, sample_names
+from fluorostats.cli import cli
+
+CASES = json.loads((Path(__file__).parent / "sample_names_cases.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("case", CASES["cases"], ids=lambda c: ", ".join(c["files"]) or "none")
+def test_the_package_splits_names_as_the_interface_does(case):
+    # the interface's sampleNames.test.ts holds splitByName to the same cases
+    split = sample_names.split_by_name(case["files"])
+    assert (None if split is None else [[n, ps] for n, ps in split]) == case["split"]
+
+
+def test_a_name_keeps_its_condition_words():
+    assert sample_names.group_of_stem("12 h (2)") == "12 h"
+    assert sample_names.group_of_stem("Sample_A_rep1") == "Sample_A"
+    assert sample_names.stem_of("/d/s1.ome.tif") == "s1"
+
+
+def test_each_folder_is_split_by_its_own_names(tmp_path):
+    a = [tmp_path / "x" / n for n in ("GelA_1.tif", "GelA_2.tif", "GelB_1.tif", "GelB_2.tif")]
+    b = [tmp_path / "y" / n for n in ("a1.tif", "b7.tif")]
+    of = cli_paths.name_conditions([*a, *b])
+    assert [cli_paths.get_condition(f, of) for f in a] == ["GelA", "GelA", "GelB", "GelB"]
+    # names that make no two conditions of two files: each file its own, as before
+    assert [cli_paths.get_condition(f, of) for f in b] == ["a1", "b7"]
+
+
+def _blob(seed: int) -> np.ndarray:
+    img = np.zeros((48, 48), np.uint16)
+    rng = np.random.default_rng(seed)
+    for y, x in rng.integers(6, 40, size=(4, 2)):
+        img[y - 3 : y + 3, x - 3 : x + 3] = 1000
+    return img
+
+
+def test_condition_from_filename_groups_replicates(tmp_path):
+    # gen-engine S17: GelA_1 … GelB_2 were four conditions of n = 1, no tests
+    folder = tmp_path / "in"
+    folder.mkdir()
+    for i, name in enumerate(("GelA_1", "GelA_2", "GelB_1", "GelB_2")):
+        tifffile.imwrite(folder / f"{name}.tif", _blob(i))
+    out = tmp_path / "out"
+    args = ["quant2d", "--input", str(folder), "--output", str(out), "--no-plots"]
+    res = CliRunner().invoke(cli, [*args, "--condition-from", "filename"])
+    assert res.exit_code == 0, res.output
+    assert "Conditions from the file names: GelA (2 files), GelB (2 files)" in res.output
+    assert pd.read_csv(out / "per_file.csv")["condition"].tolist() == ["GelA"] * 2 + ["GelB"] * 2
+    record = json.loads((out / "run_config.json").read_text("utf-8"))
+    assert {c: [Path(p).name for p in ps] for c, ps in record["conditions_by_name"].items()} == {
+        "GelA": ["GelA_1.tif", "GelA_2.tif"],
+        "GelB": ["GelB_1.tif", "GelB_2.tif"],
+    }

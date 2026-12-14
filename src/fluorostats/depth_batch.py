@@ -504,7 +504,7 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
     args = [
-        (analyse_stack, frame_of(st["path"], st.get("time_point")), blank, cfg)
+        (analyse_stack, frame_of(st["path"], st.get("time_point"), st.get("series")), blank, cfg)
         for _, st, blank in jobs
     ]
     results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)

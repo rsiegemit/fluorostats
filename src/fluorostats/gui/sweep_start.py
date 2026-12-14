@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from .. import io as fio
 from ..cli import quant_inputs
-from ..cli_paths import get_condition
+from ..cli_paths import get_condition, name_conditions
 from .catalog import analysis
 from .commands import commands
 from .dataguard import guard_new_outputs, manifest_paths
@@ -231,9 +231,10 @@ def whole_folder(kind: str, held: dict) -> bool:
     except (OSError, KeyError):
         return False
     mode = params.get("condition_from") or "parent"
+    of = name_conditions(found) if mode == "filename" else mode
     own: dict[str, set[Path]] = {}
     for f in found:
-        own.setdefault(get_condition(f, mode), set()).add(f.resolve())
+        own.setdefault(get_condition(f, of), set()).add(f.resolve())
     chosen = {
         str(g.get("name")): {Path(st["path"]).resolve() for st in g.get("stacks", [])}
         for g in groups

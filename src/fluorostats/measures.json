@@ -527,6 +527,19 @@
    "help": "Width of the image in pixels.",
    "bookkeeping": true
   },
+  "downsample_xy": {
+   "label": "Lateral pooling",
+   "format": "number",
+   "help": "Each block of this many pixels across was averaged into one before the domains were found.",
+   "bookkeeping": true
+  },
+  "min_size_px": {
+   "label": "Smallest object kept",
+   "unit": "px",
+   "format": "number",
+   "help": "Objects smaller than this were dropped from the live and dead masks: the size setting in µm at this stack's pixel size.",
+   "bookkeeping": true
+  },
   "fov_mm2": {
    "label": "Field area",
    "unit": "mm²",

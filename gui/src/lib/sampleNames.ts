@@ -1,4 +1,5 @@
-// Conditions read from a flat folder's file names: which stacks are replicates of one condition ("4h_1",
+// Conditions read from a flat folder's file names, by the package's rule (sample_names.py, held alike by
+// tests/sample_names_cases.json): which stacks are replicates of one condition ("4h_1",
 // "4h_2"), which name another ("12 h (1)"), and which look like a sample's second field ("dextran 1_2").
 
 import { basename, fileStem } from "./format";
