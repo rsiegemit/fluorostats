@@ -102,6 +102,8 @@ def test_depth_preview(env):
     out = r.json()
     assert len(out["profile"]["depth_um"]) > 5 and "0_100um" in out["auc"]
     assert out["surface"]["surface_mode"] == "detect" and "lambda_um" in out["fit"]
+    # judged only of a stack measured from its first slice (`depth.starts_above_surface`)
+    assert out["surface"]["starts_above_surface"] is None
     assert {"censored", "bound_um"} <= set(out["fit"])  # why λ is missing, as the run says
     # U2: the reason in words, empty exactly when a λ is accepted
     assert isinstance(out["fit"]["reason"], str)
@@ -109,6 +111,7 @@ def test_depth_preview(env):
     assert any("reaches past" in w for w in out["warnings"])  # the 0-200 µm window
     plain = c.post("/api/preview/depth", json={"path": p["b1"]}).json()
     assert plain["surface"]["surface_offset_um"] is None
+    assert plain["surface"]["starts_above_surface"] is False
     assert plain["r2_threshold"] == FIT_R2_THRESHOLD
     assert (
         [w["label"] for w in plain["windows"]]

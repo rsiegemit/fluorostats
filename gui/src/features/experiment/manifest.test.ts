@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { catalogEntry } from "@/test/catalog";
 import { buildManifest, detectKind, loadManifest, resolveKind } from "./manifest";
-import { CONDITION_COLOURS, CONTROL_SERIES, SERIES_COUNT } from "@/lib/color";
+import { CONDITION_COLOURS, CONTROL_SERIES, SERIES_COUNT, figureSeriesHex } from "@/lib/color";
 import { emptyDraft, reducer } from "./model";
 import type { Draft } from "./draft";
 
@@ -212,6 +212,22 @@ describe("the control", () => {
     expect(back.draft.control).toBe(back.draft.conditions[1]!.id);
     expect(back.draft.conditions.map((c) => c.color)).toEqual([0, CONTROL_SERIES]);
     expect(loadManifest({ groups: [{ name: "A", stacks: [] }] }, null, "domains", analysis("domains")).draft.control).toBeNull();
+  });
+
+  it("writes a colour the user chose as chosen, so the figures draw it, and reads it back into its slot (gen-gui 10)", () => {
+    const paper = Array.from({ length: SERIES_COUNT }, (_, i) => `#${String(i).padStart(6, "0")}`);
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "WT" });
+    d = reducer(d, { type: "addCondition", name: "KO" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/wt.tif"] });
+    d = reducer(d, { type: "addStacks", id: d.conditions[1]!.id, paths: ["/d/ko.tif"] });
+    d = reducer(d, { type: "setColor", id: d.conditions[1]!.id, color: 7 });
+    const served = { ...analysis("domains"), group_fields: catalogEntry("domains").group_fields };
+    const groups = buildManifest({ kind: "domains", analysis: served, draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: paper }).groups;
+    expect(groups.map((g) => [g.name, g.color, g.color_chosen])).toEqual([["WT", paper[0], undefined], ["KO", paper[7], true]]);
+    // opened again, the chosen palette colour is the condition's own; an unmarked one is no choice
+    const hex = figureSeriesHex();
+    const back = loadManifest({ groups: [{ name: "WT", color: hex[3], stacks: [] }, { name: "KO", color: hex[7], color_chosen: true, stacks: [] }] }, null, "domains", served);
+    expect(back.draft.conditions.map((c) => [c.color, c.colorChosen])).toEqual([[0, undefined], [7, true]]);
   });
 
   it("past the condition colours, writes every condition but the control in the first colour, as the board draws them", () => {

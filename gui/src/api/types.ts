@@ -258,7 +258,7 @@ export interface Analysis {
   /** The fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`). */
   trend_min_groups?: number;
   /** The engine's rank-test limits (`stats_omnibus.MIN_GROUPS`, `stats.EXACT_MAX_N`, `stats_omnibus.MIN_CHI2_SIZE`): `lib/omnibusMin`. */
-  test_limits?: { omnibus_min_groups: number; exact_max_n: number; chi2_min_size: number };
+  test_limits?: { omnibus_min_groups: number; exact_max_n: number; chi2_min_size: number; sd_below_n: number };
 }
 
 export type Scalar = number | string | boolean | null;
@@ -307,7 +307,7 @@ export interface DepthOut {
   /** `censored`: "above" when λ is longer than the stack is deep (right-censored at `bound_um`), "below" when shorter than a z-step, else "".
       `reason`: why no λ is accepted, in words (`depth.lambda_reason`); "" when one is. */
   fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean; censored?: string; bound_um?: number | null; reason?: string };
-  surface: { surface_mode: string; surface_offset_um: number | null; surface_censored_fraction: number | null };
+  surface: { surface_mode: string; surface_offset_um: number | null; surface_censored_fraction: number | null; starts_above_surface?: boolean | null };
   /** The fit is accepted (`fit_ok`) at this R² or above. */
   r2_threshold: number;
   /** The AUC windows computed, in request order; `label` is the key of `auc`. */
@@ -554,9 +554,9 @@ export interface ManifestStack {
 export interface ManifestGroup {
   name: string;
   color?: string;
+  color_chosen?: boolean; // the user chose `color` (`colors.COLOR_CHOSEN`): the figures draw it, a palette colour too
   background?: string | string[];
-  /** The control: the condition the others are read against (at most one group). */
-  control?: boolean;
+  control?: boolean; // the control: the condition the others are read against (at most one group)
   stacks: ManifestStack[];
 }
 

@@ -200,16 +200,23 @@ def test_commands_and_palette_endpoints(env):
 def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
     env, tmp_path, monkeypatch
 ):
-    # the interface reads the package's vocabulary files (dyes, blank words, units, measures) at start-up
+    # the interface reads the package's vocabulary files (dyes, blank words, units, measures, the
+    # condition palette) at start-up
     import shutil
 
     from fluorostats.gui import routes
 
-    for name in ("dyes.json", "blank_words.json", "units.json", "measures.json"):
+    for name in (
+        "dyes.json",
+        "blank_words.json",
+        "units.json",
+        "measures.json",
+        "condition_colors.json",
+    ):
         shutil.copy(routes.PACKAGE_DIR / name, tmp_path / name)
     c = env["client"]
     served = c.get("/api/vocabulary").json()
-    assert set(served) == {"dyes", "blank_words", "units", "measures"}
+    assert set(served) == {"dyes", "blank_words", "units", "measures", "condition_colors"}
     assert (
         served["dyes"]["live"]["dyes"][0] == "calcein"
         and "blanks?" in served["blank_words"]["blank"]
@@ -224,10 +231,15 @@ def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
         json.dumps({**measures, "measures": {**measures["measures"], "my_score": mine}}),
         encoding="utf-8",
     )
+    palette = json.loads((tmp_path / "condition_colors.json").read_text(encoding="utf-8"))
+    (tmp_path / "condition_colors.json").write_text(
+        json.dumps({**palette, "series": ["#123456", *palette["series"][1:]]}), encoding="utf-8"
+    )
     monkeypatch.setattr(routes, "PACKAGE_DIR", tmp_path)
     now = c.get("/api/vocabulary").json()
     assert "leerprobe" in now["blank_words"]["blank"]
     assert now["measures"]["measures"]["my_score"] == mine
+    assert now["condition_colors"]["series"][0] == "#123456"
 
 
 def test_stats_and_power_jobs_write_their_tables(env):

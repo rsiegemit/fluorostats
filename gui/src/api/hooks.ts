@@ -5,6 +5,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { host } from "@/lib/host";
 import { api } from "./client";
 import type { AnalysisId, CommandId, Job, Run } from "./types";
+import type { StackLayout } from "./client";
 
 export const keys = {
   roots: ["roots"] as const,
@@ -44,6 +45,11 @@ export const useDataFolder = (path: string | null) =>
 
 export const useMeta = (path: string | null) =>
   useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity });
+
+/** `values` with the defaults that suit one scale of stack fitted to `stacks` by the engine (`api.fit`), the settings
+    in `given` kept as set; nothing is asked while `stacks` is null. */
+export const useFit = (values: Record<string, unknown>, stacks: readonly StackLayout[] | null, given: readonly string[]) =>
+  useQuery({ queryKey: ["fit", values, stacks, given], queryFn: () => api.fit(values, stacks!, given), enabled: stacks !== null, staleTime: Infinity, retry: false });
 
 export const useHistogram = (path: string | null, channel: number) =>
   useQuery({

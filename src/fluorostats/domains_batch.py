@@ -61,14 +61,16 @@ from __future__ import annotations
 
 import copy
 import csv
+import inspect
 import json
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from . import domains, notes, objects, parallel, preprocess, report, stats_omnibus, surface
-from .colors import color_problems
+from . import domains, fit_defaults, notes, objects, parallel, preprocess, report
+from . import stats_omnibus, surface
+from .colors import GROUP_COLOR_FIELDS, color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import axis_sources, frame_of, load_volume
 from .manifest import (
@@ -105,7 +107,7 @@ FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
     "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
 )  # fmt: skip
-GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
+GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
@@ -333,7 +335,7 @@ def run(
     ``workers`` stacks are analysed (and their figures drawn) at once
     (`parallel.resolve_workers`: a count or ``"auto"``); the tables and figures are the
     same whatever it is."""
-    m = load_manifest(Path(manifest_path))
+    m = _fitted_sizes(load_manifest(Path(manifest_path)), manifest_path)
     out = Path(output_override or m["output_dir"])
     owned = [out / n for n in _OUTPUTS]
     report.claim_output_dir(out, "domains", owned, overwrite)
@@ -384,6 +386,40 @@ def run(
     if failures:
         raise ValueError(report.failures_error(failures, len(failures) + len(jobs)))
     return out
+
+
+# The structure lengths `fit_defaults` scales that `segment_domains` takes (in ``params``).
+_SEGMENT_LENGTHS = {
+    k: p.default
+    for k, p in inspect.signature(domains.segment_domains).parameters.items()
+    if k in fit_defaults.LENGTHS
+}
+
+
+def _fitted_sizes(m: dict, manifest_path: Path) -> dict:
+    """``m`` with its default structure sizes fitted to its primary stacks' field and
+    pixel (`fit_defaults`), as the interface fits them, said so; a manifest that names any
+    length or the pooling keeps every size as it is."""
+    if fit_defaults.given_fields(manifest_path) & {*fit_defaults.LENGTHS, fit_defaults.POOL}:
+        return m
+    top = ("large_diameter_um", fit_defaults.POOL)
+    values = {k: list(v) if isinstance(v, tuple) else v for k, v in _SEGMENT_LENGTHS.items()}
+    values |= {k: m[k] for k in top}
+    paths = [
+        st["path"]
+        for g in m["groups"]
+        for st in g["stacks"]
+        if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY
+    ]
+    fit = fit_defaults.fitted(values, fit_defaults.read_layouts(paths))
+    if fit is values:
+        return m
+    print(
+        f"Structure sizes fitted to the stacks' field and pixel: smallest structure "
+        f"{fit['min_diameter_um']:g} µm (set params.min_diameter_um to choose)"
+    )
+    params = {**m["params"], **{k: fit[k] for k in _SEGMENT_LENGTHS}}
+    return {**m, "params": params, **{k: fit[k] for k in top}}
 
 
 def _measure(m: dict, out: Path, workers: int | str) -> tuple[list, list[str], list[dict], int]:

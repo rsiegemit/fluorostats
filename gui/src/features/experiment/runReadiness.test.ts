@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { describeRun, type RunState, windowInReference } from "./runReadiness";
-import type { Imaging } from "@/api/types";
 import { unreadableProblems } from "./unreadable";
 import type { Draft } from "./draft";
 
@@ -114,26 +113,20 @@ describe("describeRun", () => {
 });
 
 describe("a depth range inside the slices each profile is normalised to", () => {
-  const im = (slices: number, dz: number): Imaging => ({ shape: [1, slices, 64, 64], voxel_um: [dz, 1, 1], calibrated: true, channels: [], constant: null });
-  const imaging = new Map([
-    ["/d/a.tif", im(20, 1)],
-    ["/d/b.tif", im(20, 1)],
-    ["/d/thin.tif", im(2, 5)],
-    ["/d/flat.tif", im(1, 1)],
-  ]);
+  // each stack's depth of its last reference slice, as the engine serves it (`api.fit`'s `reference_um`)
   it("is refused before the run, with the depth to end past", () => {
-    expect(windowInReference([[0, 2], "full"], imaging, ["/d/a.tif", "/d/b.tif"])).toBe(
+    expect(windowInReference([[0, 2], "full"], [2, 2])).toBe(
       "The depth range 0–2 µm ends inside the first slices each profile is normalised to (down to 2 µm in every stack), so it would read the same for every sample: end it deeper than 2 µm.",
     );
-    expect(windowInReference([[0, 60]], imaging, ["/d/a.tif", "/d/b.tif"])).toBeNull();
-    expect(windowInReference(["full"], imaging, ["/d/a.tif"])).toBeNull();
+    expect(windowInReference([[0, 60]], [2, 2])).toBeNull();
+    expect(windowInReference(["full"], [2])).toBeNull();
   });
 
-  it("counts the stacks it is inside for, and knows nothing of a stack not read or of one slice", () => {
-    const deep = new Map([...imaging, ["/d/c.tif", im(20, 0.5)]]);
-    expect(windowInReference([[0, 1.5]], deep, ["/d/a.tif", "/d/c.tif"])).toMatch(/down to 2 µm in 1 of 2 stacks/);
-    // a two-slice stack keeps its last slice past a one-slice reference
-    expect(windowInReference([[0, 1]], imaging, ["/d/thin.tif", "/d/flat.tif", "/d/gone.tif"])).toBeNull();
-    expect(windowInReference([[0, 1]], imaging, [])).toBeNull();
+  it("counts the stacks it is inside for, and knows nothing without a stack's depth", () => {
+    expect(windowInReference([[0, 1.5]], [2, 1])).toMatch(/down to 2 µm in 1 of 2 stacks/);
+    // the run's own surface slices: ten of 5 µm reach 45 µm
+    expect(windowInReference([[0, 30], [0, 60]], [45])).toMatch(/^The depth range 0–30 µm ends inside .*down to 45 µm in every stack/);
+    expect(windowInReference([[0, 1]], [0])).toBeNull();
+    expect(windowInReference([[0, 1]], [])).toBeNull();
   });
 });

@@ -13,21 +13,21 @@ describe("the board's colours", () => {
   it("draws an ordered series along the ramp, the control in its grey or the colour chosen for it", () => {
     const groups = [g("0 h", 11), g("4 h", 0), g("12 h", 1), g("24 h", 2)];
     const order = groups.map((x) => x.name);
-    expect(boardColours(groups, order, "0 h", null, pick).map((x) => x.color)).toEqual([undefined, "#000000", "#484848", "#909090"]);
-    expect(boardColours(groups, order, "0 h", "#cc79a7", pick)[0]!.color).toBe("#cc79a7");
+    expect(boardColours(groups, order, "0 h", {}, pick).map((x) => x.color)).toEqual([undefined, "#000000", "#484848", "#909090"]);
+    expect(boardColours(groups, order, "0 h", { "0 h": "#cc79a7" }, pick)[0]!.color).toBe("#cc79a7");
   });
 
   it("keeps the condition colours for names that form no series, and when the ramp is unread", () => {
     const groups = [g("Gel A", 0), g("Gel B", 1), g("Gel C", 2)];
-    expect(boardColours(groups, groups.map((x) => x.name), null, null, pick).map((x) => x.color)).toEqual([undefined, undefined, undefined]);
+    expect(boardColours(groups, groups.map((x) => x.name), null, {}, pick).map((x) => x.color)).toEqual([undefined, undefined, undefined]);
     const course = [g("1 day", 0), g("2 days", 1), g("3 days", 2)];
-    expect(boardColours(course, course.map((x) => x.name), null, null, () => []).map((x) => x.color)).toEqual([undefined, undefined, undefined]);
+    expect(boardColours(course, course.map((x) => x.name), null, {}, () => []).map((x) => x.color)).toEqual([undefined, undefined, undefined]);
   });
 
   it("draws more than twelve unordered conditions in the one colour Experiment and the figures give them, labels telling them apart (C2, aes R1)", () => {
     const names = Array.from({ length: 13 }, (_, i) => `Gel ${String.fromCharCode(65 + i)}`);
     const groups = names.map((n, i) => g(n, i));
-    const colours = boardColours(groups, names, null, null, pick).map((x) => x.color);
+    const colours = boardColours(groups, names, null, {}, pick).map((x) => x.color);
     expect(colours).toEqual(pick(names, false, null));
     expect(new Set(colours).size).toBe(1);
   });

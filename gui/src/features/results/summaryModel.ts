@@ -1,8 +1,8 @@
 // What a run's Summary shows, per analysis, and the reshaping of its CSVs into
 // chart data: per-sample strips, group depth profiles and the contrasts.
 
-import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/api/types";
-import { ANALYSES, type SummarySpec } from "@/lib/analyses";
+import { type Analysis, type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/api/types";
+import { ANALYSES, type SummarySpec, usualMeasures } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, isClear, realMinus } from "@/lib/format";
 import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, twinShownInstead, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
@@ -22,9 +22,10 @@ export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format"
 
 const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular, missingWhy: info.missingWhy, digits: info.digits });
 
-/** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
-export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {
-  return ANALYSES[tool].summary.metrics.flatMap((column) => {
+/** The Summary's metrics (the run's tested ones, `usualMeasures`, by the catalog's `analysis`) present in a run's
+    per-sample table; a per-window metric once per window found. */
+export function metricsFor(tool: AnalysisId, columns: readonly string[], analysis?: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "secondary_built_in">): MetricSpec[] {
+  return usualMeasures(tool, analysis).flatMap((column) => {
     // an area whose twin in the other unit is the one shown (`twinShownInstead`) is listed by that twin
     if (twinShownInstead(column, columns)) column = column.endsWith("_um2") ? `${column.slice(0, -"_um2".length)}_px` : `${column.slice(0, -"_px".length)}_um2`;
     const info = metricInfo(column, tool);
@@ -45,9 +46,9 @@ const turnedOn = (v: unknown) => v !== undefined && v !== null && v !== false &&
 export const optInColumns = (columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): string[] =>
   Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
 
-export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): MetricSpec[] {
-  const optIn = optInColumns(columns, config, optional);
-  const own = metricsFor(tool, columns);
+export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "secondary_built_in" | "optional_metrics"> | undefined): MetricSpec[] {
+  const optIn = optInColumns(columns, config, analysis?.optional_metrics);
+  const own = metricsFor(tool, columns, analysis);
   return [...optIn.filter((c) => !own.some((m) => m.column === c)).map((c) => columnSpec(tool, c)), ...own];
 }
 
@@ -112,7 +113,7 @@ export interface StripGroup {
   name: string;
   /** Index into the condition colours (manifest order, so colour follows the condition). */
   series: number;
-  /** A colour the user chose for this condition, used instead of `series` (the control, recoloured). */
+  /** A colour the user chose for this condition (or the board's for it), used instead of `series`. */
   color?: string;
   points: StripPoint[];
   /** Mean of the primary samples (null when none has a value). */

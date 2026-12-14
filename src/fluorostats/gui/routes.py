@@ -12,10 +12,10 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from .. import validate
+from .. import fit_defaults, validate
 from ..cli_methods import load_labels
 from ..colors import OKABE
 from ..gui_defaults import APP_NAME
@@ -64,20 +64,52 @@ def get_analyses() -> list[Analysis]:
     return [a.model_copy(update={"preview_fields": preview_fields(a.id)}) for a in catalog()]
 
 
-# The folder holding the package's vocabulary files (dyes.json, blank_words.json).
+class StackLayout(BaseModel):
+    shape: list[int] = Field(min_length=4, max_length=4)  # (C, Z, Y, X)
+    voxel_size_um: list[float] = Field(min_length=3, max_length=3)  # (z, y, x)
+
+
+class FitIn(BaseModel):
+    values: dict[str, Any]
+    stacks: list[StackLayout]
+    given: list[str] = []  # the settings the user set: kept as set
+
+
+class FitOut(BaseModel):
+    values: dict[str, Any]
+    # with AUC windows: each stack's depth of its last reference slice, by the values' n_surface
+    reference_um: list[float]
+
+
+@router.post("/fit", response_model=FitOut)
+def post_fit(body: FitIn) -> FitOut:
+    """An analysis's settings with the defaults that suit one scale of stack fitted to these
+    stacks (`fit_defaults.fitted`), as the command line fits them."""
+    layouts = [(s.shape, s.voxel_size_um) for s in body.stacks]
+    n = fit_defaults.n_surface(body.values)
+    reference = [fit_defaults.reference_depth_um(lay, n) for lay in layouts]
+    return FitOut(
+        values=fit_defaults.fitted(body.values, layouts, body.given),
+        reference_um=reference if fit_defaults.WINDOWS in body.values else [],
+    )
+
+
+# The folder holding the package's vocabulary files (dyes.json, blank_words.json,
+# condition_colors.json).
 PACKAGE_DIR = Path(__file__).parents[1]
 
 
 @router.get("/vocabulary")
 def get_vocabulary() -> dict[str, Any]:
-    """The package's name vocabularies, read from its files on every request, so an edit
-    to any reaches the interface without a rebuild: ``dyes`` (dyes.json, channel names
-    read as dyes), ``blank_words`` (blank_words.json, file names that may mark a blank),
-    ``units`` (units.json, the units and words of a condition's name) and ``measures``
-    (measures.json, each output column's label, unit and help)."""
+    """The package's vocabularies, read from its files on every request, so an edit to
+    any reaches the interface without a rebuild: ``dyes`` (dyes.json, channel names read
+    as dyes), ``blank_words`` (blank_words.json, file names that may mark a blank),
+    ``units`` (units.json, the units and words of a condition's name), ``measures``
+    (measures.json, each output column's label, unit and help) and ``condition_colors``
+    (condition_colors.json, the palette the board and the figures draw from)."""
     return {
         key: json.loads((PACKAGE_DIR / f"{key}.json").read_text(encoding="utf-8"))
-        for key in ("dyes", "blank_words", "units", "measures")
+        for key in ("dyes", "blank_words", "units", "measures", "condition_colors")
     }
 
 

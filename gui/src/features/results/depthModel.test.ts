@@ -3,26 +3,29 @@ import { depthDrops, firstSliceWarnings, fitRows, fitVerdict, fitVerdictHelp, ha
 import { DASHES } from "./summaryModel";
 
 describe("a depth run measured from the first slice of stacks that start above the sample", () => {
-  // raw profiles: "late" peaks at its 6th slice, twice its first; "flat" falls from its first; an extra field peaks late too
-  const rise = [100, 110, 130, 160, 190, 220, 200, 180, 160, 140];
-  const fall = [220, 200, 180, 160, 140, 120, 100, 90, 80, 70];
-  const rows = (group: string, stack: string, role: string, raw: number[]) => raw.map((v, i) => [group, stack, role, i * 4.8, v]);
+  // the engine's judgement per stack (auc_per_stack.csv `starts_above_surface`, `depth.starts_above_surface`): "late"
+  // seems to start above the sample, "flat" does not, and an extra field is never named
   const profiles: Table = {
-    columns: ["group", "stack", "role", "depth_um", "raw_mean"],
-    rows: [...rows("A", "late", "primary", rise), ...rows("A", "flat", "primary", fall), ...rows("B", "field", "aux", rise)],
+    columns: ["group", "stack", "role", "starts_above_surface"],
+    rows: [
+      ["A", "late", "primary", 1],
+      ["A", "flat", "primary", 0],
+      ["B", "field", "aux", 1],
+    ],
     truncated: false,
   };
 
-  it("names the primaries whose brightest slice lies well below the first", () => {
+  it("names the primaries the engine found to start above the sample", () => {
     const [w, ...more] = firstSliceWarnings("first_slice", profiles);
     expect(more).toEqual([]);
     expect(w!.summary).toBe("1 stack seems to start above the sample, measured from the first slice");
     expect(w!.detail).toMatch(/^late \(A\): the brightest slice lies well below the first/);
   });
 
-  it("says nothing with the surface detected, or before the profiles are read", () => {
+  it("says nothing with the surface detected, before the table is read, or of a run that never judged it", () => {
     expect(firstSliceWarnings("detect", profiles)).toEqual([]);
     expect(firstSliceWarnings("first_slice", null)).toEqual([]);
+    expect(firstSliceWarnings("first_slice", { ...profiles, columns: ["group", "stack", "role", "other"] })).toEqual([]);
   });
 });
 

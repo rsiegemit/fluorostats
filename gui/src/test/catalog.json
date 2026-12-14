@@ -40,8 +40,81 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
+  "tested_metrics": [
+   "volume_fraction",
+   "n_components",
+   "euler_number",
+   "largest_component_fraction",
+   "total_length_um",
+   "n_junctions",
+   "n_junction_nodes",
+   "mean_branch_length_um",
+   "coverage_tile_cv",
+   "coverage_morans_i"
+  ],
+  "secondary_metrics": [
+   "n_objects",
+   "object_density_per_mm2",
+   "median_eq_diameter_um",
+   "object_density_per_mm3",
+   "length_density_um_per_mm3",
+   "junction_density_per_mm3",
+   "branch_density_per_mm3",
+   "median_elongation",
+   "median_solidity",
+   "median_major_axis_um",
+   "median_minor_axis_um",
+   "object_orientation_order",
+   "nn_mean_distance_um",
+   "nn_median_distance_um",
+   "clark_evans_r",
+   "object_centroid_gini",
+   "object_centroid_cv",
+   "morisita_index",
+   "quadrat_vmr",
+   "lacunarity",
+   "ripley_l_minus_r_um",
+   "clark_evans_field",
+   "radial_mean_norm_radius",
+   "radial_r_max_um",
+   "radial_fraction_shell_1",
+   "radial_fraction_shell_2",
+   "radial_fraction_shell_3",
+   "radial_fraction_shell_4",
+   "radial_fraction_shell_5",
+   "radial_fraction_shell_6",
+   "radial_fraction_shell_7",
+   "radial_fraction_shell_8",
+   "angular_gini",
+   "angular_resultant_length",
+   "assoc_median_distance_um",
+   "assoc_mean_distance_um",
+   "assoc_fraction_within_voxel",
+   "texture_coherence",
+   "mesh_size_um",
+   "lateral_intensity_gini",
+   "lateral_intensity_cv",
+   "depth_span_um",
+   "depth_centroid_um",
+   "depth_p25_um",
+   "depth_p50_um",
+   "depth_p75_um",
+   "ring_outer_area_um2",
+   "ring_lumen_area_um2",
+   "ring_wall_area_um2",
+   "ring_wall_coverage_fraction",
+   "ring_outer_diameter_um",
+   "ring_inner_diameter_um",
+   "ring_wall_thickness_mean_um",
+   "ring_wall_thickness_cv",
+   "ring_lumen_circularity",
+   "ring_concentricity",
+   "ring_lumen_present"
+  ],
+  "secondary_built_in": false,
   "saves_labels": true,
   "general": true,
   "preview_fields": [
@@ -270,8 +343,78 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
+  "tested_metrics": [
+   "area_fraction",
+   "n_components",
+   "largest_component_fraction",
+   "mean_cluster_area_px",
+   "median_cluster_area_px",
+   "coverage_tile_cv",
+   "coverage_morans_i"
+  ],
+  "secondary_metrics": [
+   "n_objects",
+   "object_density_per_mm2",
+   "median_eq_diameter_um",
+   "object_density_per_mm3",
+   "length_density_um_per_mm3",
+   "junction_density_per_mm3",
+   "branch_density_per_mm3",
+   "median_elongation",
+   "median_solidity",
+   "median_major_axis_um",
+   "median_minor_axis_um",
+   "object_orientation_order",
+   "nn_mean_distance_um",
+   "nn_median_distance_um",
+   "clark_evans_r",
+   "object_centroid_gini",
+   "object_centroid_cv",
+   "morisita_index",
+   "quadrat_vmr",
+   "lacunarity",
+   "ripley_l_minus_r_um",
+   "clark_evans_field",
+   "radial_mean_norm_radius",
+   "radial_r_max_um",
+   "radial_fraction_shell_1",
+   "radial_fraction_shell_2",
+   "radial_fraction_shell_3",
+   "radial_fraction_shell_4",
+   "radial_fraction_shell_5",
+   "radial_fraction_shell_6",
+   "radial_fraction_shell_7",
+   "radial_fraction_shell_8",
+   "angular_gini",
+   "angular_resultant_length",
+   "assoc_median_distance_um",
+   "assoc_mean_distance_um",
+   "assoc_fraction_within_voxel",
+   "texture_coherence",
+   "mesh_size_um",
+   "lateral_intensity_gini",
+   "lateral_intensity_cv",
+   "depth_span_um",
+   "depth_centroid_um",
+   "depth_p25_um",
+   "depth_p50_um",
+   "depth_p75_um",
+   "ring_outer_area_um2",
+   "ring_lumen_area_um2",
+   "ring_wall_area_um2",
+   "ring_wall_coverage_fraction",
+   "ring_outer_diameter_um",
+   "ring_inner_diameter_um",
+   "ring_wall_thickness_mean_um",
+   "ring_wall_thickness_cv",
+   "ring_lumen_circularity",
+   "ring_concentricity",
+   "ring_lumen_present"
+  ],
+  "secondary_built_in": false,
   "saves_labels": true,
   "general": true,
   "preview_fields": [
@@ -448,6 +591,7 @@
   "group_fields": [
    "name",
    "color",
+   "color_chosen",
    "control",
    "stacks"
   ],
@@ -491,8 +635,18 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
+  "tested_metrics": [
+   "live_cov_frac",
+   "live_density_permm2",
+   "viability_area"
+  ],
+  "secondary_metrics": [
+   "dead_cov_frac"
+  ],
+  "secondary_built_in": true,
   "saves_labels": false,
   "general": false,
   "preview_fields": [
@@ -610,6 +764,7 @@
   "group_fields": [
    "name",
    "color",
+   "color_chosen",
    "background",
    "control",
    "stacks"
@@ -651,8 +806,15 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
+  "tested_metrics": [
+   "auc_normalized",
+   "lambda_um"
+  ],
+  "secondary_metrics": [],
+  "secondary_built_in": false,
   "saves_labels": false,
   "general": false,
   "preview_fields": [
@@ -760,6 +922,7 @@
   "group_fields": [
    "name",
    "color",
+   "color_chosen",
    "background",
    "control",
    "stacks"
@@ -803,8 +966,18 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
+  "tested_metrics": [
+   "volume_fraction",
+   "density_per_mm3",
+   "median_enrichment"
+  ],
+  "secondary_metrics": [
+   "median_eq_diameter_um"
+  ],
+  "secondary_built_in": true,
   "saves_labels": false,
   "general": false,
   "preview_fields": [

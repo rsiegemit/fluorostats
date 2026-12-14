@@ -31,8 +31,8 @@ describe("condition means as the board draws them", () => {
     ({ metric: "m", spread: "SD", points: order.map((group, i) => ({ group, series: i, mean: values[i]!, spread: 0.0105, median: null, n: ns[i]! })) }) as GroupSummary;
 
   it("colours an ordered series' means as the board colours its dots (r13 aes X1)", () => {
-    const board = boardColours(order.map((name, i) => ({ name, series: i }) as StripGroup), order, null, null, pick).map((x) => x.color);
-    const rows = summaryRows(means([3, 3, 3]), metric("percent"), boardColour(order, null, null, pick));
+    const board = boardColours(order.map((name, i) => ({ name, series: i }) as StripGroup), order, null, {}, pick).map((x) => x.color);
+    const rows = summaryRows(means([3, 3, 3]), metric("percent"), boardColour(order, null, {}, pick));
     expect(rows.map((r) => r.color)).toEqual(board);
     expect(new Set(board).size).toBe(3);
   });

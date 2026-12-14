@@ -2,7 +2,6 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { DepthOut } from "@/api/types";
 import { Button, Notice } from "@/components";
-import { startsAboveGel } from "@/lib/depthSurface";
 import { basename, dirname, fileStem } from "@/lib/format";
 
 /**
@@ -52,9 +51,8 @@ export function PreviewSurfaceHint({
   surface: unknown;
   onDetect: () => void;
 }) {
-  const profile = (out as Partial<DepthOut> | undefined)?.profile;
-  if (surface === "detect" || !profile || !startsAboveGel(profile.raw_mean))
-    return null;
+  // the engine's judgement of the profile it measured from the first slice (`depth.starts_above_surface`)
+  if (surface === "detect" || !(out as Partial<DepthOut> | undefined)?.surface?.starts_above_surface) return null;
   return <SurfaceHint stacks={[stack]} onDetect={onDetect} />;
 }
 
@@ -89,7 +87,7 @@ export function useStartsAboveGel(
   const checking = on && checks.some((q) => q.isPending);
   const above = on && !checking ? stacks.filter((_, i) => {
     const d = checks[i]?.data;
-    return !!d && startsAboveGel(d.profile.raw_mean);
+    return !!d?.surface.starts_above_surface;
   }) : [];
   return { above, checking };
 }

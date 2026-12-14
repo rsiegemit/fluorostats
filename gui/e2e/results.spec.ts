@@ -17,7 +17,8 @@ const LABEL = `E2E results ${Date.now()}`;
 // the Plan tool's chance and sizes, as the interface sets them (board/plan.ts)
 const PLAN = readFileSync(path.resolve(here, "..", "src", "features", "results", "board", "plan.ts"), "utf8");
 const PLAN_TARGET = Number(/^export const PLAN_TARGET = ([\d.]+);$/m.exec(PLAN)![1]);
-const PLAN_NS = /^export const PLAN_NS = "([^"]+)";$/m.exec(PLAN)![1]!;
+// the sizes Plan simulates at first: 3 to 12 per condition (`planSizes` up to `PLAN_UP_TO`[0])
+const PLAN_NS = "3,4,5,6,7,8,9,10,11,12";
 
 // One run per describe, opened by each of its tests in turn.
 test.describe.configure({ mode: "default" });

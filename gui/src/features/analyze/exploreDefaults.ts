@@ -1,13 +1,14 @@
 // Explore's settings for the open stack, set as Experiment sets them for its stacks: one default and one count of the
 // settings on the same stack in both tabs (r15 desktop L13).
 
+import { useMemo } from "react";
+import { useFit } from "@/api/hooks";
 import type { Analysis, Param, StackMeta } from "@/api/types";
 import { defaultValues, type GivenValues, type SettingValues } from "@/components";
-import { referenceDepthUm, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
-import { fieldOf, withFieldScale } from "@/lib/domainScale";
 import { offeredSettings } from "@/features/experiment/offeredSettings";
 import { SHORTCUTS_2D, carriedShortcuts } from "@/features/experiment/shortcuts2d";
 import { withSignalLabel } from "@/features/experiment/useDepthWindows";
+import { useFolderDepth } from "./useFolderDepth";
 
 const SIGNAL_LABEL = "signal_label";
 
@@ -23,21 +24,32 @@ const withStackShortcuts = (settings: SettingValues, analysis: Analysis, meta: S
 const withStackLabel = (settings: SettingValues, analysis: Analysis, meta: StackMeta | undefined): SettingValues =>
   analysis.fits_windows ? withSignalLabel(settings, meta?.channels, undefined, analysis.params.find((p) => p.name === SIGNAL_LABEL)?.default) : settings;
 
-/** The analysis's default settings for the open stack: a depth preview's AUC windows fit the shallowest stack of its
-    folder (`depthUm`; the open stack's own depth until that is known, `withDepthWindows`), each past the stack's
-    normalisation reference (`referenceDepthUm`), structure sizes its pixels and field (`withFieldScale`), the dye named
-    from its channel and the 2D shortcuts compared on a z-stack, as Experiment sets them. */
-export const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined, depthUm: number | null): SettingValues =>
-  withStackShortcuts(
-    withStackLabel(withFieldScale(withDepthWindows(defaultValues(analysis.params), depthUm ?? (meta ? stackDepthUm(meta) : null), meta ? referenceDepthUm(meta) : 0), meta ? fieldOf(meta) : null), analysis, meta),
-    analysis,
-    meta,
-  );
+/** The analysis's default settings for the open stack: `fitted`, the analysis's defaults fitted to the stack by the
+    engine (`useFittedDefaults`; the analysis's own while that is unknown, null), the dye named from its channel and
+    the 2D shortcuts compared on a z-stack, as Experiment sets them. */
+export const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined, fitted: SettingValues | null): SettingValues =>
+  withStackShortcuts(withStackLabel(fitted ?? defaultValues(analysis.params), analysis, meta), analysis, meta);
+
+/**
+ * The analysis's defaults fitted by the engine's rule (`api.fit`, as Experiment and the command line fit them) to the open
+ * stack and, for an analysis with depth windows (`windowed`), the shallowest stack of its folder (`folderDepth`,
+ * `useFolderDepth`): AUC windows within it and past each one's normalisation reference, structure sizes to the stack's
+ * pixels and field. `fitted` null while asked (`settled` false) and for an analysis that fits nothing.
+ */
+export function useFittedDefaults(analysis: Analysis, meta: StackMeta | undefined, stackPath: string, windowed: boolean): { folderDepth: ReturnType<typeof useFolderDepth>; fitted: SettingValues | null; settled: boolean } {
+  const folderDepth = useFolderDepth(stackPath, windowed);
+  const raw = useMemo(() => defaultValues(analysis.params), [analysis.params]);
+  const fits = !!(analysis.fits_windows || analysis.fits_field_scale);
+  const { shallowest } = folderDepth;
+  const stacks = fits && meta && folderDepth.settled ? [{ shape: meta.shape, voxel_size_um: meta.voxel_size_um }, ...(shallowest ? [shallowest] : [])] : null;
+  const fit = useFit(raw, stacks, []);
+  return { folderDepth, fitted: (fit.data?.values as SettingValues | undefined) ?? null, settled: stacks === null || !!fit.data || fit.isError };
+}
 
 /** What the stack set, for the form's "Set from …": the stack, the dye's name from the channel's name and the shortcuts
     from the stack's slices as Experiment says them, and the windows from `windowsFrom` when given. */
-export function exploreGiven(analysis: Analysis, meta: StackMeta | undefined, depthUm: number | null, windowsFrom: string | null = null, windows = "auc_windows_um"): GivenValues {
-  const values = stackDefaults(analysis, meta, depthUm);
+export function exploreGiven(analysis: Analysis, meta: StackMeta | undefined, fitted: SettingValues | null, windowsFrom: string | null = null, windows = "auc_windows_um"): GivenValues {
+  const values = stackDefaults(analysis, meta, fitted);
   const fromEach = {
     ...(windowsFrom !== null && { [windows]: windowsFrom }),
     ...(values[SIGNAL_LABEL] !== undefined && values[SIGNAL_LABEL] !== analysis.params.find((p) => p.name === SIGNAL_LABEL)?.default && { [SIGNAL_LABEL]: "the channel's name" }),

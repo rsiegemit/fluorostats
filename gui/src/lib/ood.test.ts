@@ -3,7 +3,7 @@
 import type { Entry, Listing, Table } from "@/api/types";
 import { blankQuestion } from "@/features/experiment/blankQuestion";
 import { conditionsFromFolders } from "@/features/experiment/fill";
-import { deepWindowNotes, fittedWindowsNote, windowReachWarnings, windowsSet, withDepthWindows } from "./aucWindows";
+import { deepWindowNotes, fittedWindowsNote, windowReachWarnings } from "./aucWindows";
 import { isBlankName, looksLikeBlank, mayBeBlankName } from "./names";
 import { orderedSeries } from "./series";
 import { asciiDigits } from "./quantities";
@@ -67,7 +67,6 @@ describe("AUC windows the user set", () => {
   ];
 
   it("are kept, and a sentence names the stacks each reaches past", () => {
-    expect(windowsSet({ auc_windows_um: [[0, 200]] })).toBe(true);
     expect(deepWindowNotes({ auc_windows_um: [[0, 100], [0, 200], "full"] }, stacks)).toEqual([
       "The 0–100 µm window reaches past 1 stack (A s1): its area covers only its own depth, so it is not comparable with deeper stacks.",
       "The 0–200 µm window reaches past 2 stacks (A s1, B s1): their area covers only their own depth, so it is not comparable with deeper stacks.",
@@ -95,14 +94,16 @@ describe("AUC windows the user set", () => {
   });
 
   it("say in Explore when the windows were fitted to the folder's shallowest stack, and that Experiment refits them", () => {
-    const fitted = withDepthWindows({ auc_windows_um: [[0, 100], [0, 200], "full"] }, 144);
-    expect(fittedWindowsNote([[0, 100], [0, 200], "full"], fitted, 144)).toBe(
+    // the engine's fit to a 144 µm stack (`fit_defaults.fit_windows`)
+    const catalog = [[0, 100], [0, 200], "full"];
+    const fit = [[0, 70], [0, 140], "full"];
+    expect(fittedWindowsNote(catalog, fit, { auc_windows_um: fit }, 144)).toBe(
       "The AUC windows (0–70 and 0–140 µm) fit the shallowest stack in this folder, 144 µm deep; Experiment fits them to the shallowest stack it runs on.",
     );
-    // the catalog's windows as they are, or windows the user set: nothing to say
-    expect(fittedWindowsNote([[0, 100]], { auc_windows_um: [[0, 100]] }, 480)).toBeNull();
-    expect(fittedWindowsNote([[0, 100], [0, 200], "full"], { auc_windows_um: [[0, 50]] }, 144)).toBeNull();
-    expect(fittedWindowsNote([[0, 100]], { auc_windows_um: [[0, 100]] }, null)).toBeNull();
+    // the catalog's windows as they are (the fit served as a new array), or windows the user set: nothing to say
+    expect(fittedWindowsNote([[0, 100]], [[0, 100]], { auc_windows_um: [[0, 100]] }, 480)).toBeNull();
+    expect(fittedWindowsNote(catalog, fit, { auc_windows_um: [[0, 50]] }, 144)).toBeNull();
+    expect(fittedWindowsNote([[0, 100]], [[0, 100]], { auc_windows_um: [[0, 100]] }, null)).toBeNull();
   });
 
   it("warn when the full-depth area spans stacks of different depths, before and after the run", () => {

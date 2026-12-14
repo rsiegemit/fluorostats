@@ -22,6 +22,8 @@ export interface Condition {
   name: string;
   /** Index into the condition series colours (0-based, --c-1 is 0; CONTROL_SERIES is the control's grey). */
   color: number;
+  /** The user chose `color`: it stays when conditions move, and the run's figures draw it (`colorChosen`). */
+  colorChosen?: boolean;
   blanks: string[];
   /** Blanks found for it but set aside (imaged unlike most of its stacks when it was filled): offered again when its stacks change. */
   setAside?: string[];

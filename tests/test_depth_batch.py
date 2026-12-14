@@ -51,7 +51,7 @@ def test_depth_batch_run(tmp_path):
     ps = pd.read_csv(out / "auc_per_stack.csv")
     assert len(ps) == 4  # 2 groups x 2 stacks
     # plain TIFFs carry no calibration: the table records that the 1 µm z-step is a default
-    assert list(ps.columns[-9:]) == [
+    assert list(ps.columns[-10:]) == [
         "voxel_size_source",
         "window_complete_0_10um",
         "window_complete_full",
@@ -61,9 +61,12 @@ def test_depth_batch_run(tmp_path):
         "lambda_censored",
         "lambda_bound_um",
         "channel_used",
+        "starts_above_surface",
     ]
     assert (ps["channel_used"] == "0 (Ch1)").all()  # the manifest's channel, recorded
     assert (ps["surface_mode"] == "first_slice").all()
+    # each decays from its first slice: none seems to start above the sample
+    assert (ps["starts_above_surface"] == 0).all()
     assert ps["surface_offset_um"].isna().all()
     assert (ps[["window_complete_0_10um", "window_complete_full"]] == 1).all().all()
     assert (ps["voxel_size_source"] == "z:default,y:default,x:default").all()
@@ -499,8 +502,8 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
         cfg["windows"],
     )
     ps = pd.read_csv(tmp_path / "auc.csv")
-    assert list(ps.columns[-8:-6]) == ["window_complete_0_5um", "window_complete_5_20um"]
-    assert ps.iloc[0, -8:-6].tolist() == [1, 0]
+    assert list(ps.columns[-9:-7]) == ["window_complete_0_5um", "window_complete_5_20um"]
+    assert ps.iloc[0, -9:-7].tolist() == [1, 0]
 
 
 def test_run_refuses_a_folder_holding_files_it_did_not_write(tmp_path):

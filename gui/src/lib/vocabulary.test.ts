@@ -4,6 +4,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import { namesLive } from "@/features/experiment/liveDead";
+import { SERIES } from "./color";
+import { applyConditionTokens } from "./conditionTokens";
 import { dyeColor } from "./dyeColors";
 import { namesLiveDead } from "./liveDeadDyes";
 import { metricInfo } from "./metrics";
@@ -39,6 +41,18 @@ describe("the package's vocabularies, as the server serves them", () => {
     );
     await api.analyses();
     expect(read()).toEqual([true, true, true, "green", "time", "Sample score"]);
+  });
+
+  it("draws the board in an edited package palette, the one the figures draw from", async () => {
+    const root = document.documentElement;
+    const token = SERIES[0]!.token;
+    const colors = SHIPPED.condition_colors;
+    expect(root.style.getPropertyValue(token)).toBe(colors.series[0]);
+    vi.stubGlobal("fetch", served({ ...SHIPPED, condition_colors: { ...colors, series: ["#123456", ...colors.series.slice(1)] } }));
+    await api.analyses();
+    expect(root.style.getPropertyValue(token)).toBe("#123456");
+    takeVocabulary(SHIPPED);
+    applyConditionTokens(root);
   });
 
   it("keeps the built-in copy when the server serves none", async () => {
