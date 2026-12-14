@@ -168,7 +168,8 @@ class Spec:
 
 @dataclass(frozen=True)
 class Item:
-    """One input unit: a file (or the folder of one stack's plane files) and what is true of it."""
+    """One input unit: a file (or a folder of plane files: one stack's, or several stacks', each
+    an image of the folder) and what is true of it."""
 
     path: Path
     condition: str  # the condition it belongs to ("" for a loose file)
@@ -194,7 +195,6 @@ class Dataset:
     items: list[Item] = field(default_factory=list)
     others: list[Path] = field(default_factory=list)  # files no analysis reads (notes)
     flat: bool = False  # conditions come from the file names, not folders
-    refused_by_quant3d: bool = False  # plane files of several stacks in one folder
 
     @property
     def conditions(self) -> list[str]:
@@ -357,7 +357,12 @@ def make(spec: Spec, root: Path, ndim: int) -> Dataset:
             sub = folder / stem if spec.fmt == "planes" else folder
             write_planes(sub, spec, stem if spec.fmt == "planes" else stem.replace(" ", ""),
                          pixels(rng, shape, chan.n, level, blank))  # fmt: skip
-            ds.items.append(item_for(sub, cond, kind))
+            # a folder of several stacks' planes is one input, each stack in it one of its images
+            at = next((i for i, it in enumerate(ds.items) if it.path == sub), None)
+            if at is None:
+                ds.items.append(item_for(sub, cond, kind))
+            else:
+                ds.items[at] = replace(ds.items[at], n_images=ds.items[at].n_images + 1)
             return
         imgs = [pixels(rng, shape, chan.n, level + k, blank) for k in range(n_img)]
         path = folder / f"{stem}{SUFFIX[spec.fmt]}"
@@ -372,8 +377,6 @@ def make(spec: Spec, root: Path, ndim: int) -> Dataset:
             if planes and flat:
                 stem = f"{cond} {label}"
             sample(folder, stem, cond, ci)
-    if spec.fmt == "planes_multi":  # several stacks' planes share a folder: no stack is a folder
-        ds.refused_by_quant3d = True
     blank_name = naming.blank
     if blank_name:
         # the blank sits in the last condition's folder (or among the files of a flat one)

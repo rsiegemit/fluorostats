@@ -40,7 +40,10 @@ def test_what_is_written_is_what_the_truth_says(tmp_path, fmt):
     spec = Spec(fmt=fmt, naming="de", layout="bad_files").repaired()
     ds = make(spec, tmp_path / "in", 3)
     assert ds.items and all(i.path.exists() for i in ds.items)
-    assert {i.kind for i in ds.items} >= {"sample", "blank", "empty", "corrupt"}
+    kinds = {"sample", "blank", "empty", "corrupt"}
+    if fmt == "planes_multi":
+        kinds.remove("blank")  # its blank is one more stack of its folder, one of its images
+    assert {i.kind for i in ds.items} >= kinds
     assert all(i.path.stat().st_size == 0 for i in ds.of_kind("empty") if i.path.is_file())
     assert all(p.is_file() for p in ds.others)
 
@@ -121,14 +124,19 @@ def test_series_sees_a_missing_image(lab):
     assert invariants.series(replace(run, rows=run.rows.iloc[:-1]))
 
 
-def test_blank_is_met_by_leaving_the_file_out(lab):
+def test_blank_sees_a_blank_measured_unsaid_and_is_met_by_leaving_it_out(lab):
     run = lab.run(*_case("quant3d", fmt="lsm", naming="plain_blank"))
-    assert invariants.blank(run)
+    assert not invariants.blank(run)  # the run says so in a note
+    notes = [n for n in run.notes if n["code"] != "blank_named"]
+    unsaid = replace(run, output="", config={**run.config, "notes": notes})
+    assert invariants.blank(unsaid)
     left = str(next(i.path for i in run.ds.of_kind("blank")))
-    assert not invariants.blank(replace(run, config={**run.config, "blanks_left_out": [left]}))
+    assert not invariants.blank(
+        replace(unsaid, config={**unsaid.config, "blanks_left_out": [left]})
+    )
 
 
 def test_units_sees_um_on_a_run_with_no_z_step(lab):
     run = lab.run(*_case("depth", fmt="tiff_nores"))
-    assert invariants.units(run)
-    assert not invariants.units(replace(run, output=run.output.replace(" µm", " px")))
+    assert not invariants.units(run)  # its windows are said in px
+    assert invariants.units(replace(run, output=run.output.replace(" px", " µm")))
