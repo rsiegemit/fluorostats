@@ -90,6 +90,10 @@ blank beside its condition folders::
 and folders each holding the planes of three z-stacks, one of them beside an overview picture::
 
     planefolders/{Ctrl,Drug,Mixed}/Series00{1,2,3}_z0{0..},  planefolders/Mixed/overview.tif
+
+and condition folders whose fields are each saved as one file per channel::
+
+    chfiles/{Ctrl,Drug}/{Ctrl,Drug}{1,2,3}_C{0,1}.tif
 """
 
 from __future__ import annotations
@@ -572,13 +576,26 @@ def make_planes(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_channel_files(root: Path) -> dict[str, str]:
+    """Three fields per condition, each saved as one file per channel (Ctrl1_C0.tif, Ctrl1_C1.tif)."""
+    paths: dict[str, str] = {}
+    for i, condition in enumerate(("Ctrl", "Drug")):
+        folder = root / "chfiles" / condition
+        folder.mkdir(parents=True)
+        for j in range(3):
+            for c in range(2):
+                write_stack(folder / f"{condition}{j + 1}_C{c}.tif", droplets(seed=80 + 6 * i + 2 * j + c, factor=1.5 + i))
+        paths[f"chfiles/{condition}"] = str(folder)
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many)
-    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes)
+    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

@@ -171,3 +171,26 @@ def test_a_copy_group_never_names_a_file_to_keep_however_it_is_linked(tmp_path):
     found = env["client"].post("/api/files/duplicates", json={"paths": paths}).json()
     copy = next(d for d in found if d["how"] == "copy")
     assert copy["real"] is None and set(copy["paths"]) == set(paths)
+
+
+def test_fields_saved_one_file_per_channel_are_found_as_the_run_refuses_them(env):
+    """(r19 N5) The run's own rule (`plane_sequence.channel_files`) answers at fill, over every
+    file of the experiment: one field in each of two folders is found as the CLI finds them, and
+    replicates numbered like channels are not."""
+    c, root = env["client"], env["root"]
+    paths = []
+    for folder, field in (("Ctrl", "Ctrl1"), ("Drug", "Drug1")):
+        (root / folder).mkdir()
+        for channel in ("C0", "C1"):
+            paths.append(str(root / folder / f"{field}_{channel}.tif"))
+            tifffile.imwrite(paths[-1], blob_2d(0))
+    (root / "Rep").mkdir()
+    replicates = [
+        str(root / "Rep" / f"Rep_C{n}.tif") for n in (1, 2, 3)
+    ]  # one name, numbered tails
+    for path in replicates:
+        tifffile.imwrite(path, blob_2d(0))
+    found = c.post("/api/files/channels", json={"paths": [*paths, *replicates]}).json()
+    assert found == [{"paths": paths[:2]}, {"paths": paths[2:]}]
+    assert c.post("/api/files/channels", json={"paths": paths[:2]}).json() == []  # one field alone
+    assert c.post("/api/files/channels", json={"paths": ["/etc/hosts"]}).status_code == 403

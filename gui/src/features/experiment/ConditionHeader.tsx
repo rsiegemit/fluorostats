@@ -124,6 +124,16 @@ function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras,
               </Button>
             </NoticeActions>
           )}
+          {/* fields saved one file per channel: leave out the files of the channels not to measure */}
+          {p.channels && (
+            <NoticeActions>
+              {p.channels.map((ch) => (
+                <Button key={ch.label} size="sm" onClick={() => onLeaveOut(ch.stackIds)}>
+                  {ch.label}
+                </Button>
+              ))}
+            </NoticeActions>
+          )}
           {p.unreadable && (
             <UnreadableActions
               condition={c}
