@@ -114,6 +114,7 @@
    "ring_concentricity",
    "ring_lumen_present"
   ],
+  "secondary_built_in": false,
   "saves_labels": true,
   "general": true,
   "preview_fields": [
@@ -413,6 +414,7 @@
    "ring_concentricity",
    "ring_lumen_present"
   ],
+  "secondary_built_in": false,
   "saves_labels": true,
   "general": true,
   "preview_fields": [
@@ -643,6 +645,7 @@
   "secondary_metrics": [
    "dead_cov_frac"
   ],
+  "secondary_built_in": true,
   "saves_labels": false,
   "general": false,
   "preview_fields": [
@@ -809,6 +812,7 @@
    "lambda_um"
   ],
   "secondary_metrics": [],
+  "secondary_built_in": false,
   "saves_labels": false,
   "general": false,
   "preview_fields": [
@@ -970,6 +974,7 @@
   "secondary_metrics": [
    "median_eq_diameter_um"
   ],
+  "secondary_built_in": true,
   "saves_labels": false,
   "general": false,
   "preview_fields": [
