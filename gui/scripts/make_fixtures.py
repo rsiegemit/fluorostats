@@ -80,6 +80,12 @@ levels down, the same condition names under two batches, and twelve conditions o
 
     corrupt/{Good,Mixed}/…, nested/{Control,Treated}/{day 1,day 7}/…, batches/{batch A,batch B}/…
     twelve/{Group 01,…,Group 12}/{a,b}.tif
+
+and a folder of OME-TIFFs that each hold three images (series), and a folder with a file named like a
+blank beside its condition folders::
+
+    multiseries/{Ctrl,Drug}/{ctrl,drug}.ome.tif
+    loose/{A,B}/{a,b}{1,2}.tif, loose/no TRITC 1.tif
 """
 
 from __future__ import annotations
@@ -524,13 +530,35 @@ def make_layouts(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_multiseries(root: Path) -> dict[str, str]:
+    """One OME-TIFF of three z-stacks (series) per condition, and, beside two condition folders,
+    a file named like a blank."""
+    paths: dict[str, str] = {}
+    for i, condition in enumerate(("Ctrl", "Drug")):
+        folder = root / "multiseries" / condition
+        folder.mkdir(parents=True)
+        path = folder / f"{condition.lower()}.ome.tif"
+        with tifffile.TiffWriter(path, ome=True) as tif:
+            for j in range(3):
+                vol = droplets(seed=40 + 3 * i + j, factor=1.5 + i).astype(np.uint16)
+                tif.write(vol, metadata={"axes": "ZYX", "PhysicalSizeX": XY_UM, "PhysicalSizeY": XY_UM, "PhysicalSizeZ": Z_UM})
+        paths[f"multiseries/{condition}"] = str(path)
+    loose = root / "loose"
+    for condition in ("A", "B"):
+        (loose / condition).mkdir(parents=True)
+        for j in (1, 2):
+            write_stack(loose / condition / f"{condition.lower()}{j}.tif", droplets(seed=50 + j))
+    paths["loose/blank"] = write_stack(loose / "no TRITC 1.tif", np.full(SHAPE, 100.0))
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many)
-    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains)
+    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
