@@ -443,11 +443,15 @@ def run(
         for (g, st), r in zip(jobs, results)
     ]  # fmt: skip
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
+    # the summary, tests and box plots read the stacks as a run that mixes units leaves them
+    primary = report.without_unit_measures(
+        primary, [report.has_pixel_axis(r["voxel_size_source"]) for r in primary]
+    )
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
     if failures:
         report.write_failures(out / OUTPUT_FILES["failures"], failures)
     groups = [g["name"] for g in m["groups"]]
-    tests = _write_tables(out, groups, rows, jobs, results, cfg["depth_profile"])
+    tests = _write_tables(out, groups, rows, primary, jobs, results, cfg["depth_profile"])
     drawn = [Path(f) for f in figures if f] + (
         _box_figures(m, out, primary) if m.get("figures") else []
     )
@@ -477,18 +481,19 @@ def _write_tables(
     out: Path,
     groups: list[str],
     rows: list[dict],
+    primary: list[dict],
     jobs: list[tuple[str, dict]],
     results: list[dict],
     depth_profile: bool,
 ) -> list[dict]:
-    """The per-stack, group-summary, contrast and omnibus tables of the measured stacks
-    (and with ``depth_profile`` the depth tables); returns the contrasts."""
+    """The per-stack table of the measured stacks ``rows``, the group-summary, contrast and
+    omnibus tables of their ``primary`` ones (and with ``depth_profile`` the depth tables);
+    returns the contrasts."""
     # load_manifest guarantees every group has stacks
     with open(out / OUTPUT_FILES["per_sample"], "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
-    primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
         out / OUTPUT_FILES["group_summary"],
         primary,

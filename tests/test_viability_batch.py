@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import tifffile
 import pytest
 
 from fluorostats import viability_batch
@@ -866,3 +867,28 @@ def test_single_planes_write_no_3d_readouts(tmp_path, capsys):
     viability_batch.run(mp)
     printed = capsys.readouterr().out
     assert "overestimate_mip" not in printed and "live_cov_frac" in printed
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_stacks_that_mix_units_are_not_compared_in_um(tmp_path):
+    mp = _manifest(tmp_path)
+    m = json.loads(mp.read_text())
+    m["figures"] = True
+    for g in m["groups"]:
+        for i, st in enumerate(g["stacks"]):  # the first of each group has no pixel size
+            vol = np.swapaxes(np.load(st["path"]), 0, 1)
+            cal = {"unit": "um", "spacing": 2.0} if i else {}
+            st["path"] = str(tmp_path / f"{g['name']}{i}.tif")
+            tifffile.imwrite(
+                st["path"], vol, imagej=True, metadata={"axes": "ZCYX", **cal},
+                **({"resolution": (2.0, 2.0)} if i else {}),
+            )  # fmt: skip
+    mp.write_text(json.dumps(m))
+    with pytest.warns(RuntimeWarning) as seen:
+        out = viability_batch.run(mp)
+    assert "live_density_permm2" in pd.read_csv(out / "viability_per_stack.csv").columns
+    tested = set(pd.read_csv(out / "contrasts.csv")["metric"])
+    assert tested >= {"live_cov_frac", "viability_area"} and "live_density_permm2" not in tested
+    summ = pd.read_csv(out / "viability_group_summary.csv")
+    assert "live_density_permm2" not in set(summ["metric"])
+    assert [w for w in seen if getattr(w.message, "code", "") == "mixed_units"]

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import scipy.stats as sps
 
-from . import measures, stats
+from . import measures, notes, stats
 from .io import OPTIONAL_READERS, READ_ERRORS  # noqa: F401  (OPTIONAL_READERS: read from here)
 from .manifest import ROLE_PRIMARY
 from .run_record import (  # noqa: F401  (re-exported: every command reads them from here)
@@ -242,6 +242,69 @@ def has_pixel_axis(source: object) -> bool:
     """Whether a row's ``voxel_size_source`` ("z:file,y:default,x:default") has an axis the file
     gave no size for, so its lengths along it are pixels (1 µm per pixel assumed)."""
     return "default" in str(source).replace(",", ":").split(":")
+
+
+def unit_mix(in_pixels: Sequence[bool]) -> tuple[int, int] | None:
+    """``(files with a pixel size, files without one)`` when a run has both (``in_pixels``:
+    for each file, whether its lengths are in pixels), else None: the µm of the one and the
+    pixels of the other are not one unit."""
+    n = sum(in_pixels)
+    return (len(in_pixels) - n, n) if 0 < n < len(in_pixels) else None
+
+
+_UNIT_FIX = (
+    "Give the files that have none a pixel size (--pixel-size-um, or each file's reading in "
+    "the interface), or leave out the files of one kind."
+)
+
+
+def _mixed_units(mix: tuple[int, int]) -> str:
+    return (
+        f"the files mix units: {mix[0]} have a pixel size (their lengths, areas and densities "
+        f"are in µm) and {mix[1]} have none (1 µm per pixel is assumed, so theirs are in "
+        "pixels), and the two cannot be compared"
+    )
+
+
+def unit_measures_left_out(columns: Iterable[str], in_pixels: Sequence[bool]) -> list[str]:
+    """What a run whose files mix units (`unit_mix`) leaves out of its comparisons, decided
+    once for every analysis: the ``columns`` in µm (`measures.depends_on_pixel_size`), named
+    in a ``mixed_units`` note with the fix. Measures with no unit (fractions, counts) are
+    compared as ever. [] when the files share one unit."""
+    mix = unit_mix(in_pixels)
+    if mix is None:
+        return []
+    left = [c for c in columns if measures.depends_on_pixel_size(c)]
+    said = (
+        f" The measures in µm ({', '.join(left[:3])}{', …' * (len(left) > 3)}) are left out of "
+        "the summaries, plots and tests; the others are compared."
+        if left
+        else ""
+    )
+    notes.note(
+        f"{_mixed_units(mix)}.{said} {_UNIT_FIX}",
+        "mixed_units",
+        files_in_um=mix[0],
+        files_in_pixels=mix[1],
+        left_out=left,
+    )
+    return left
+
+
+def without_unit_measures(rows: list[dict], in_pixels: Sequence[bool]) -> list[dict]:
+    """``rows`` as a run's summaries and tests read them: with files that mix units, their
+    measures in µm (`unit_measures_left_out`) NaN, which those leave out. The rows are not
+    changed."""
+    left = unit_measures_left_out(rows[0] if rows else (), in_pixels)
+    return [{**r, **dict.fromkeys(left, np.nan)} for r in rows] if left else rows
+
+
+def refuse_unit_mix(in_pixels: Sequence[bool], what: str) -> None:
+    """A ValueError naming the fix when files mix units (`unit_mix`) in a run whose every
+    measure (``what``) is in µm, so none could be compared."""
+    mix = unit_mix(in_pixels)
+    if mix is not None:
+        raise ValueError(f"{_mixed_units(mix)}: {what} are all in µm. {_UNIT_FIX}")
 
 
 def write_per_file_csv(
