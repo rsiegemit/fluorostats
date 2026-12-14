@@ -168,22 +168,28 @@ def _cells_at(px_um, monkeypatch, cell_um=10.0, size=128):
     monkeypatch.setattr(viability_batch, "load_volume", lambda p: (vol, meta))
 
 
-def test_low_magnification_cells_under_the_pixel_default_are_said_not_silently_lost(monkeypatch):
-    """gen-engine M5: at 4x (2.6 µm/px) a 10 µm cell is ~12 px, under the 32 px default, so
-    every cell left the area masks and nothing said why. The run now says so, records the
-    pixels used, and a size in µm keeps the cells at any magnification."""
+def test_live_dead_coverage_keeps_cells_at_low_magnification(monkeypatch):
+    """gen-engine M5: at 4x (2.6 µm/px) a 10 µm cell is ~12 px, under the old 32 px default,
+    so every cell left the area masks and nothing said why. The default is now a size in
+    µm, converted per stack and recorded; a size in pixels that drops the cells is said."""
     from fluorostats import notes
 
     _cells_at(2.6, monkeypatch)
     with notes.collecting() as got:
         row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg=viability_batch.DEFAULT_SEG))
+    assert row["min_size_px"] == 5 and row["viability_area"] == pytest.approx(0.75, abs=0.05)
+    assert not [w for w in got if getattr(w.message, "code", "") == "size_limit"]
+    with notes.collecting() as got:
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_size": 32}))
     said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
     assert row["min_size_px"] == 32 and row["live_cov_frac"] == 0
     assert said and "removed most of the live and dead signal" in str(said[0])
-    with notes.collecting() as got:
-        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_diameter_um": 5.0}))
-    assert row["min_size_px"] == 3 and row["viability_area"] == pytest.approx(0.75, abs=0.05)
-    assert not [w for w in got if getattr(w.message, "code", "") == "size_limit"]
+
+
+def test_the_um_default_is_the_old_pixel_default_at_the_pixel_size_it_was_set_on(monkeypatch):
+    _cells_at(1.06, monkeypatch)
+    row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg=viability_batch.DEFAULT_SEG))
+    assert row["min_size_px"] == viability_batch.viab.AREA_MIN_SIZE
 
 
 def test_a_size_in_um_is_the_same_cells_at_every_pixel_size(monkeypatch):

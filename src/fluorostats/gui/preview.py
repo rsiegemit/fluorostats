@@ -432,7 +432,7 @@ class ViabilityIn(Reading):
     dead_channel: int | None = bounded(None, _VIAB_BOUNDS["dead_channel"])
     method: str = viab.DEFAULT_SEG_METHOD
     count_method: str = viability_batch.DEFAULT_COUNT_METHOD
-    min_size: int = bounded(viab.AREA_MIN_SIZE, _VIAB_BOUNDS["min_size"])
+    min_diameter_um: float = bounded(viab.AREA_MIN_DIAMETER_UM, _VIAB_BOUNDS["min_diameter_um"])
     threshold_scale: float = bounded(
         _BIN["threshold_scale"].default, _VIAB_BOUNDS["threshold_scale"]
     )
@@ -499,7 +499,7 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
     if problems:
         raise HTTPException(422, "; ".join(problems))
     st = read_stack(request, body)
-    seg = body.model_dump(include={"method", "min_size", "threshold_scale", "opening"})
+    seg = body.model_dump(include={"method", "min_diameter_um", "threshold_scale", "opening"})
     top = {"live_channel", "dead_channel", "count_method", "attenuation_correction"}
     cfg = {**body.model_dump(include=top), "seg": seg}
     t0 = time.perf_counter()

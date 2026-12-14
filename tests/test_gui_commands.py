@@ -528,7 +528,7 @@ def test_manifest_settings_accept_what_the_manifest_accepts():
         ("domains", "smooth_sigma_um"): (0, None),
         ("depth", "n_surface"): (1, None),
         ("depth", "fit_r2_threshold"): (0, 1),
-        ("viability", "min_size"): (0, None),
+        ("viability", "min_diameter_um"): (0, None),
         ("viability", "threshold_scale"): (0, None),
     }
     got = {

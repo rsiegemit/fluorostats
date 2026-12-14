@@ -26,10 +26,10 @@ describe("a preview request, from the fields the catalog says it takes", () => {
 
 describe("a manifest's settings, from the fields the catalog says it takes", () => {
   it("writes viability's segmentation settings under seg", () => {
-    expect(manifestPart(viability, { live_channel: 0, dead_channel: null, method: "li", min_size: 20 })).toEqual({ live_channel: 0, seg: { method: "li", min_size: 20 } });
-    expect(manifestPart(viability, { count_method: "all", method: "otsu", min_size: 32, threshold_scale: 1, opening: "ball", workers: 2 })).toEqual({
+    expect(manifestPart(viability, { live_channel: 0, dead_channel: null, method: "li", min_diameter_um: 5 })).toEqual({ live_channel: 0, seg: { method: "li", min_diameter_um: 5 } });
+    expect(manifestPart(viability, { count_method: "all", method: "otsu", min_diameter_um: 6.8, threshold_scale: 1, opening: "ball", workers: 2 })).toEqual({
       count_method: "all",
-      seg: { method: "otsu", min_size: 32, threshold_scale: 1, opening: "ball" },
+      seg: { method: "otsu", min_diameter_um: 6.8, threshold_scale: 1, opening: "ball" },
     });
   });
 
