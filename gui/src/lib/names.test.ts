@@ -16,7 +16,7 @@ describe("a blank by its file name, in the package's words", () => {
 
   // r16 app F1: a depth run measured these no-dye stacks as samples, asking nothing
   it("takes the no-dye words of other languages as blanks", () => {
-    for (const name of ["ohne Farbstoff 1.tif", "sans colorant 2.tif", "senza colorante 1.tif", "sin colorante 3.tif", "sem corante 1.tif"]) {
+    for (const name of ["ohne Farbstoff 1.tif", "sans colorant 2.tif", "senza colorante 1.tif", "sin colorante 3.tif", "sin tinción 1.tif", "sem corante 1.tif"]) {
       expect([name, isBlankName(name)]).toEqual([name, true]);
     }
   });
