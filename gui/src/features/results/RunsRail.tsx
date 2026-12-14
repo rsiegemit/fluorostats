@@ -6,7 +6,7 @@ import type { Job } from "@/api/types";
 import { useAnalyses } from "@/api/hooks";
 import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
 import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jobStatusTone } from "@/features/jobs/jobModel";
-import { groupRuns, runHeading, useRunLabel } from "@/features/jobs/runLabel";
+import { groupRuns, runHeading, useJobNoun, useRunLabel } from "@/features/jobs/runLabel";
 import { useKindLabel } from "@/lib/kindLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
@@ -132,12 +132,13 @@ export function railTitle(title: string, setting?: string): { head: string; tail
 function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: boolean; label: ReturnType<typeof useRunLabel>; onSelect: Props["onSelect"] }) {
   const p = progress(job);
   const { title, detail } = label(job);
+  const noun = useJobNoun()(job);
   const analyses = useAnalyses().data;
   const setting = job.sweep ? analyses?.find((a) => a.id === job.kind)?.params.find((q) => q.name === job.sweep!.setting)?.label : undefined;
   const { head, tail } = railTitle(title, setting);
   const kindLabel = useKindLabel();
   const active = isActive(job.status);
-  const meta = [detail, active ? progressText(job) : null].filter(Boolean).join(" · ");
+  const meta = [detail, active ? progressText(job, noun) : null].filter(Boolean).join(" · ");
   const row = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const open = () => onSelect({ job: job.id });

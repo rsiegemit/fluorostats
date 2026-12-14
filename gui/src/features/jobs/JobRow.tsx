@@ -2,7 +2,7 @@ import { Badge, ProgressLine } from "@/components";
 import { StopRun } from "./StopRun";
 import type { Job } from "@/api/types";
 import { durationText, fmtWhen, isActive, progress, progressText, remainingText, runStart, jobStatusLabel, jobStatusTone } from "./jobModel";
-import { useRunLabel } from "./runLabel";
+import { useJobNoun, useRunLabel } from "./runLabel";
 import { refusalInWords } from "./refusal";
 import s from "./JobsIndicator.module.css";
 import { middleTruncate } from "@/lib/distinctNames";
@@ -47,13 +47,14 @@ export function JobRow({
   side?: boolean;
 }) {
   const label = useRunLabel()(job);
+  const noun = useJobNoun()(job);
   const titleRef = useRef<HTMLButtonElement>(null);
   // fitted by pixels to the row as drawn, so the box's own ellipsis never cuts the tail (r13 walk-3 L9)
   const title = useFittedText(titleRef, label.title, titleTail(label.title), rowTitle(label.title));
   const active = isActive(job.status);
   const p = progress(job);
   const duration = durationText(job, now);
-  const detail = active ? progressText(job) : fmtWhen(runStart(job));
+  const detail = active ? progressText(job, noun) : fmtWhen(runStart(job));
   const eta = remainingText(job, now);
   return (
     <li className={side ? `${s.item} ${s.itemSide}` : s.item}>
@@ -70,7 +71,7 @@ export function JobRow({
         {eta && <span>{eta}</span>}
       </div>
       {job.status === "running" && (
-        <ProgressLine fraction={p.fraction} label={`${job.label}: ${progressText(job)}`} className={s.itemBar} />
+        <ProgressLine fraction={p.fraction} label={`${job.label}: ${progressText(job, noun)}`} className={s.itemBar} />
       )}
       {job.status === "failed" && job.error && (
         <p className={s.itemError} title={job.error}>
