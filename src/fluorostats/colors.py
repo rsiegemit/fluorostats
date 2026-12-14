@@ -154,12 +154,20 @@ def ramp_steps(hexes, n: int) -> list[str]:
     return out
 
 
+# A manifest group's ``color_chosen``: true when the user chose its ``color`` (a palette
+# colour too), so the figures draw it as the board does; a group without it is read by the
+# older rule (`manifest_colors`). Every driver's group keys accept both (`GROUP_COLOR_FIELDS`).
+COLOR_CHOSEN = "color_chosen"
+GROUP_COLOR_FIELDS = ("color", COLOR_CHOSEN)
+
+
 def manifest_colors(groups) -> dict[str, str]:
     """The colours a manifest's ``groups`` were given by hand: each group's ``color``
-    unless it is one Experiment writes by default (`WRITTEN_BY_DEFAULT`), so a condition
-    keeps the board's colour (and a run past ten conditions, or an ordered series,
-    the board's rule) unless someone chose one. The board's own colour for a group (an
-    ordered series' ramp step, which Experiment writes too) is no choice either."""
+    marked `COLOR_CHOSEN`; in a group without the mark (a manifest written before it),
+    its ``color`` unless it is one Experiment writes by default (`WRITTEN_BY_DEFAULT`), so a
+    condition keeps the board's colour (and a run past ten conditions, or an ordered
+    series, the board's rule) unless someone chose one. The board's own colour for a group
+    (an ordered series' ramp step, which Experiment writes too) is no choice either."""
     named = [g for g in groups if isinstance(g, dict) and isinstance(g.get("name"), str)]
     control = next((g["name"] for g in named if g.get("control") is True), None)
     names = [g["name"] for g in named]
@@ -170,9 +178,13 @@ def manifest_colors(groups) -> dict[str, str]:
         g["name"]: g["color"]
         for g in named
         if isinstance(g.get("color"), str)
-        and g["color"].strip().lower() not in WRITTEN_BY_DEFAULT
-        and g["color"].strip().lower()
-        not in (board[g["name"]].lower(), *(b[g["name"]] for b in before))
+        and g.get(COLOR_CHOSEN) is not False
+        and (g.get(COLOR_CHOSEN) is True or g["color"].strip().lower() not in WRITTEN_BY_DEFAULT)
+        and (
+            g.get(COLOR_CHOSEN) is True
+            or g["color"].strip().lower()
+            not in (board[g["name"]].lower(), *(b[g["name"]] for b in before))
+        )
     }
 
 
@@ -181,10 +193,15 @@ def color_problems(groups) -> list[str]:
     manifest's or --conditions' check before any image loads."""
     from matplotlib.colors import is_color_like  # matplotlib only when a check runs
 
+    dicts = [g for g in groups if isinstance(g, dict)]
     return [
         f"group {g.get('name')!r}: color {g['color']!r} is not a matplotlib colour"
-        for g in groups
-        if isinstance(g, dict) and g.get("color") is not None and not is_color_like(g["color"])
+        for g in dicts
+        if g.get("color") is not None and not is_color_like(g["color"])
+    ] + [
+        f"group {g.get('name')!r}: {COLOR_CHOSEN} must be true or false, got {g[COLOR_CHOSEN]!r}"
+        for g in dicts
+        if COLOR_CHOSEN in g and not isinstance(g[COLOR_CHOSEN], bool)
     ]
 
 

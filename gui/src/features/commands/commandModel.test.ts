@@ -417,15 +417,15 @@ describe("figure columns", () => {
 
 describe("a figure's colours from its run", () => {
   const paper = ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777"];
-  const run = { order: ["Lab Gel", "Gel A", "Gel B"], control: "Lab Gel", recolour: null };
+  const run = { order: ["Lab Gel", "Gel A", "Gel B"], control: "Lab Gel", chosen: {} };
 
   it("lists the table's groups in the run's order, each in its condition colour, the control in grey", () => {
     expect(runColorsStart(figure, ["Gel B", "Lab Gel", "Gel A"], run, paper)).toEqual({
       order: "Lab Gel, Gel A, Gel B",
       colors: "Lab Gel=#777777, Gel A=#111111, Gel B=#222222",
     });
-    // a control the user recoloured keeps that colour
-    expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, recolour: "#cc79a7" }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#111111");
+    // a colour the user chose, the control's or another condition's, is kept
+    expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, chosen: { "Lab Gel": "#cc79a7", "Gel A": "#d55e00" } }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#d55e00");
   });
 
   it("colours groups outside a run, or not the run's conditions, as the board would (never the library's own palette); none for other commands", () => {
@@ -438,7 +438,7 @@ describe("a figure's colours from its run", () => {
 
   it("colours an ordered series along the paper ramp, as the board and the run's own figures do (the control in grey)", () => {
     const ramp = ["#000000", "#303030", "#606060", "#909090"];
-    const course = { order: ["0 h", "4 h", "12 h", "24 h"], control: "0 h", recolour: null };
+    const course = { order: ["0 h", "4 h", "12 h", "24 h"], control: "0 h", chosen: {} };
     expect(runColorsStart(figure, ["24 h", "0 h", "4 h", "12 h"], course, paper, ramp).colors).toBe("0 h=#777777, 4 h=#000000, 12 h=#484848, 24 h=#909090");
     // a subset keeps each step's colour from the whole run
     expect(runColorsStart(figure, ["24 h"], course, paper, ramp).colors).toBe("24 h=#909090");

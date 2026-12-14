@@ -3,8 +3,11 @@
 // slots in run order. Keyed by condition id, so a colour follows its condition through a rename, move or removal.
 
 import { conditionColors, CONTROL_SERIES } from "@/lib/color";
-import type { Draft } from "./draft";
+import type { Condition, Draft } from "./draft";
 import { orderedSeries } from "@/lib/series";
+
+/** Whether the user chose `c`'s colour: marked so, or a control given a colour other than its grey. */
+export const colorChosen = (draft: { control: Draft["control"] }, c: Condition): boolean => !!c.colorChosen || (c.id === draft.control && c.color !== CONTROL_SERIES);
 
 type Pick = (names: readonly string[], ordered: boolean, control: string | null) => string[];
 
@@ -21,7 +24,7 @@ export function draftColors(draft: Draft, pick: Pick = conditionColors, own: (se
   const hex = pick(order, !!series, control);
   return new Map(
     shown.map((c, i) => {
-      const chosen = c === controlCondition && c.color !== CONTROL_SERIES ? own(c.color) : "";
+      const chosen = colorChosen(draft, c) ? own(c.color) : "";
       return [c.id, chosen || hex[series ? order.indexOf(c.name.trim()) : i] || ""];
     }),
   );

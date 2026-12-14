@@ -142,7 +142,7 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
   // the run's analysis, so the caption names a secondary family as Methods does
   const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
   // an ordered series in the paper ramp's steps, as the run's own figures draw it
-  const raw = boardColours(board.groupsOf(measured.column), board.order, board.control, null, conditionFigureColors);
+  const raw = boardColours(board.groupsOf(measured.column), board.order, board.control, {}, conditionFigureColors);
   // many conditions start wider, so their names fit under their columns; no gridlines, as a journal prints
   const [chosen, setO] = useState<Omit<FigureOptions, "kind">>({ width: startWidth(raw.length), pt: 7, dots: true, values: true, counts: true, pair: null, grid: false, fold: false, format: "png" });
   const o: FigureOptions = { ...chosen, kind };

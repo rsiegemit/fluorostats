@@ -69,7 +69,7 @@ import numpy as np
 
 from . import domains, fit_defaults, notes, objects, parallel, preprocess, report
 from . import stats_omnibus, surface
-from .colors import color_problems
+from .colors import GROUP_COLOR_FIELDS, color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import frame_of, load_volume
 from .manifest import (
@@ -106,7 +106,7 @@ FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
     "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
 )  # fmt: skip
-GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
+GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",

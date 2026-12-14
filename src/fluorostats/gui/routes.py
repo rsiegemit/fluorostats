@@ -94,18 +94,20 @@ def post_fit(body: FitIn) -> FitOut:
     )
 
 
-# The folder holding the package's vocabulary files (dyes.json, blank_words.json).
+# The folder holding the package's vocabulary files (dyes.json, blank_words.json,
+# condition_colors.json).
 PACKAGE_DIR = Path(__file__).parents[1]
 
 
 @router.get("/vocabulary")
 def get_vocabulary() -> dict[str, Any]:
-    """The package's name vocabularies, read from its files on every request, so an edit
-    to either reaches the interface without a rebuild: ``dyes`` (dyes.json, channel names
-    read as dyes) and ``blank_words`` (blank_words.json, file names that may mark a blank)."""
+    """The package's vocabularies, read from its files on every request, so an edit to
+    any reaches the interface without a rebuild: ``dyes`` (dyes.json, channel names read
+    as dyes), ``blank_words`` (blank_words.json, file names that may mark a blank) and
+    ``condition_colors`` (condition_colors.json, the palette the figures draw from)."""
     return {
         key: json.loads((PACKAGE_DIR / f"{key}.json").read_text(encoding="utf-8"))
-        for key in ("dyes", "blank_words")
+        for key in ("dyes", "blank_words", "condition_colors")
     }
 
 

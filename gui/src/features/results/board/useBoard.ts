@@ -7,7 +7,7 @@ import { summarySpec } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
-import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
+import { type ChosenColors, chosenColors, conditionOrder, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { CONDITION_COLOURS, conditionColors } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
@@ -155,18 +155,19 @@ const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =
   );
 
 /**
- * The board's colour of each condition: a control the user recoloured in that colour; else its colour among every
+ * The board's colour of each condition: one whose colour the user chose (`chosen`) in that colour; else its colour among every
  * condition of the run (`pick`: lib/color `conditionColors` on screen, `conditionFigureColors` on paper, over `order`):
  * a step of an ordered series along the ramp, or past CONDITION_COLOURS the one first colour for every condition, as the run's figures
  * draw them (colors.py `board_colors`). Up to CONDITION_COLOURS categorical conditions keep their series' colour token
  * (the same swatch, and it follows the theme).
  */
-export function boardColours(groups: readonly StripGroup[], order: readonly string[], control: string | null, recolour: string | null, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[]): StripGroup[] {
+export function boardColours(groups: readonly StripGroup[], order: readonly string[], control: string | null, chosen: ChosenColors, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[]): StripGroup[] {
   const ordered = orderedSeries(order, control) !== null;
   const many = order.filter((n) => n !== control).length > CONDITION_COLOURS;
   const colours = ordered || many ? pick(order, ordered, control) : [];
   return groups.map((g) => {
-    if (g.name === control) return recolour ? { ...g, color: recolour } : g;
+    if (chosen[g.name]) return { ...g, color: chosen[g.name] };
+    if (g.name === control) return g;
     const color = colours[order.indexOf(g.name)] ?? "";
     return color ? { ...g, color } : g;
   });
@@ -177,9 +178,9 @@ export function boardColours(groups: readonly StripGroup[], order: readonly stri
  * when the run counted a time-lapse's time points as samples, with the files they are of (r10 correctness L3).
  */
 function boardGroups({ run, spec, table }: BoardTables, order: string[], control: string | null, pseudo: boolean): (column: string) => StripGroup[] {
-  const recolour = controlColor(run.config);
+  const chosen = chosenColors(run.config);
   const files = pseudo ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
-  return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, conditionColors).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
+  return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, chosen, conditionColors).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
 }
 
 /** The trend tool's name in an address (`?tool=trend`), its key among the board's tools. */

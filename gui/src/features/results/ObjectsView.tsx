@@ -9,6 +9,7 @@ import { RoseChart } from "./RoseChart";
 import { ScatterChart } from "./ScatterChart";
 import { SizeHistogram, type HistogramWords } from "./SizeHistogram";
 import { columnSpec, type MetricSpec } from "./summaryModel";
+import type { ChosenColors } from "./board/runFacts";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
@@ -31,7 +32,7 @@ interface ObjectsViewProps {
   /** The control condition, drawn in grey. */
   control: string | null;
   /** The colour the user chose for the control, when not the grey. */
-  controlColor?: string | null;
+  chosen?: ChosenColors;
   /** The large-size line on the diameter histogram, or null. */
   threshold: number | null;
   words: ObjectWords;
@@ -44,7 +45,7 @@ const histStart = (column: string, groups: readonly SizeGroup[]) =>
   column === "elongation" ? 1 : groups.every((g) => g.values.every((v) => v >= 0)) ? 0 : null;
 
 /** Every per-object measure, picked from a menu named by the metric dictionary: one measure's distribution per condition (a rose for angles), or two against each other. */
-export function ObjectsView({ table, tool, group, order, control, controlColor, threshold, words }: ObjectsViewProps) {
+export function ObjectsView({ table, tool, group, order, control, chosen, threshold, words }: ObjectsViewProps) {
   const measures = objectMeasures(table).map((c) => columnSpec(tool, c));
   const columns = measures.map((m) => m.column);
   const [view, setView] = useState<View>("one");
@@ -74,7 +75,7 @@ export function ObjectsView({ table, tool, group, order, control, controlColor, 
         {(view === "one" || measures.length < 2) && menu(find(one).column, setOne, `${words.thing} measure`)}
       </div>
       {view === "one" || measures.length < 2 ? (
-        <OneMeasure table={table} group={group} order={order} control={control} controlColor={controlColor} threshold={threshold} words={words} measure={find(one)} />
+        <OneMeasure table={table} group={group} order={order} control={control} chosen={chosen} threshold={threshold} words={words} measure={find(one)} />
       ) : (
         <ScatterChart
           groups={scatterGroups(countedRows(table), { x: pair[0], y: pair[1], group, label: table.columns.includes("file") ? "file" : "stack" }, order, undefined, control)}
@@ -96,13 +97,13 @@ export function ObjectsView({ table, tool, group, order, control, controlColor, 
 }
 
 /** One measure of every object per condition: a rose for an angle, else small-multiple histograms. */
-function OneMeasure({ table, group, order, control, controlColor, threshold, words, measure: m }: Omit<ObjectsViewProps, "tool"> & { measure: MetricSpec }) {
+function OneMeasure({ table, group, order, control, chosen, threshold, words, measure: m }: Omit<ObjectsViewProps, "tool"> & { measure: MetricSpec }) {
   const groups = objectGroups(table, m.column, order, group, control);
   const title = m.column === "eq_diameter_um" && words.diameterTitle ? words.diameterTitle : `${words.thing} ${m.label.toLowerCase()}`;
   if (m.circular) {
     return (
       <RoseChart
-        groups={groups.map((g) => (controlColor && g.name === control ? { ...g, color: controlColor } : g))}
+        groups={groups.map((g) => (chosen?.[g.name] ? { ...g, color: chosen[g.name] } : g))}
         period={m.circular}
         title={title}
         help={`${m.help} Each wedge counts the ${words.things} in one 15° slice; the longer the wedge, the more ${words.things}.`}

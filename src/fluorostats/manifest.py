@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from . import notes
+from .colors import GROUP_COLOR_FIELDS
 from .io_canonical import PLANES
 from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
@@ -420,7 +421,7 @@ DEPTH_FIELDS = (
     *READING_FIELDS,
 )
 SURFACE_MODES = ("first_slice", "detect")
-DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
+DEPTH_GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
 _DEPTH_STACK_FIELDS = ("label", "path", "role", "time_point")
 # The values each numeric depth field accepts.
 DEPTH_BOUNDS = {
