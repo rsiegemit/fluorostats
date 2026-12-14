@@ -87,11 +87,11 @@ def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
 
 def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | None:
     """The conditions in --plot-order's order (or the groups' list, names as written),
-    any it does not name after them in reading order (`natural_order.natural_sorted`);
+    any it does not name after them in run order (`natural_order.run_order`);
     None (the plots' own reading order) when it is unset."""
     if not given:
         return None
-    present = natural_order.natural_sorted(df["condition"].unique())
+    present = natural_order.run_order(df["condition"].unique())
     names = cli_options.split_items(given) if isinstance(given, str) else given
     named = [c for c in dict.fromkeys(names) if c in present]
     return named + [c for c in present if c not in named]

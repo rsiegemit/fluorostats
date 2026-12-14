@@ -32,7 +32,7 @@ from pydantic import BaseModel
 
 from .. import report
 from ..depth_contrasts import DEPTHS_DIFFER
-from ..natural_order import natural_sorted
+from ..natural_order import natural_sorted, run_order
 from .catalog import analysis
 from .forms import Param
 from .jobs import MANIFEST_KINDS, Job
@@ -173,7 +173,7 @@ def _newest(children: list[Job]) -> list[Job]:
 
 def _places(param: Param, raw: list[Value]) -> tuple[str, list[str], list[str]]:
     """What a sweep varies, each choice or folder in its order (a choice's as the
-    setting lists them, folders in natural order), and their names."""
+    setting lists them, folders in run order), and their names."""
     if param.kind in NUMERIC:
         return "number", [], []
     distinct = list(dict.fromkeys(str(v) for v in raw))
@@ -181,7 +181,10 @@ def _places(param: Param, raw: list[Value]) -> tuple[str, list[str], list[str]]:
         listed = param.choices or []
         order = [c for c in listed if c in distinct] + [v for v in distinct if v not in listed]
         return CHOICE, order, [shown_value(param, v) for v in order]
-    order = natural_sorted(distinct)
+    # folders by their names in run order ("100 nM" before "1 µM"); two of one name by path
+    by_name = {Path(v).name: v for v in distinct}
+    unique = len(by_name) == len(distinct)
+    order = [by_name[n] for n in run_order(by_name)] if unique else natural_sorted(distinct)
     return "folder", order, [Path(v).name for v in order]
 
 
