@@ -267,11 +267,11 @@ export interface PreviewOut {
   id: string;
   seconds: number;
   scale: number; // stack pixels per preview-grid pixel in Y and X
+  shape: [number, number, number]; // the preview grid's (z, y, x) planes: the overlay has no plane past them
   summary: Record<string, Scalar>;
   table: Record<string, Scalar>[];
   warnings: string[];
-  /** How many structures each z slice cuts through, top slice first (3D previews). */
-  per_slice?: number[];
+  per_slice?: number[]; // how many structures each z slice cuts through, top slice first (3D previews)
   /** The central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack. */
   region?: Region | null;
 }
