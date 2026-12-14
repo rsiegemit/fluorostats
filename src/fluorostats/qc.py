@@ -129,7 +129,7 @@ def check_values(arr: np.ndarray, path: Path) -> None:
     ]
     flat = [_check_channel(channel, which) for channel, which in zip(arr, named)]
     site = "voxel" if arr.ndim > 3 else "pixel"
-    for which, value in zip(named, flat):
+    for c, (which, value) in enumerate(zip(named, flat)):
         if value is None:
             continue
         if all(v is not None for v in flat):
@@ -144,6 +144,7 @@ def check_values(arr: np.ndarray, path: Path) -> None:
                 "so this says nothing of a measure of them.",
                 "empty_channel",
                 stacklevel=3,
+                channel=c,  # counted from 0, as a run's record counts channels
             )
 
 

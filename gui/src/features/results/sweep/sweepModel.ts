@@ -4,9 +4,9 @@
 // (`gui/sweeps.py` reads the runs).
 
 import type { Analysis, Job, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
-import { isFiniteNumber, listed } from "@/lib/format";
+import { isFiniteNumber, listed, isClear } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
-import { isClear, qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
+import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
 import { CI_WORDS } from "@/lib/copy";
 
 

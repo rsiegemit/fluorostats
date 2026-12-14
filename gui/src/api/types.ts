@@ -257,6 +257,8 @@ export interface Analysis {
   saves_labels?: boolean;
   /** The fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`). */
   trend_min_groups?: number;
+  /** The engine's rank-test limits (`stats_omnibus.MIN_GROUPS`, `stats.EXACT_MAX_N`, `stats_omnibus.MIN_CHI2_SIZE`): `lib/omnibusMin`. */
+  test_limits?: { omnibus_min_groups: number; exact_max_n: number; chi2_min_size: number };
 }
 
 export type Scalar = number | string | boolean | null;

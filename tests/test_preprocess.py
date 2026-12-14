@@ -169,6 +169,9 @@ def test_auto_crop_says_how_much_it_cropped():
     ) as got:
         preprocess.auto_crop(img, margin=0)
     assert [w.message.code for w in got if isinstance(w.message, notes.DataNote)] == ["cropped"]
+    assert [w.message.fields for w in got if isinstance(w.message, notes.DataNote)] == [
+        {"cropped_pct": 64}
+    ]
 
 
 def test_auto_crop_is_silent_when_nothing_is_cropped():

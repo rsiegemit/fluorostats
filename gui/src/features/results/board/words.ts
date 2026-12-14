@@ -144,9 +144,6 @@ export const rhoText = deltaText;
 /** The one level below which a q (or p) is a clear result, everywhere a result is called clear. */
 export const SIGNIFICANT = ALPHA;
 
-/** Whether `q` is a clear result: q < 0.05 and nothing else (a q of exactly 0.05, however stored, is not). */
-export const isClear = (q: number | null): boolean => isFiniteNumber(q) && belowAlpha(q, SIGNIFICANT);
-
 /** A condition's samples that count (extra fields left out). */
 export const primaryValues = (g: StripGroup): number[] => g.points.filter((p) => !p.aux).map((p) => p.value);
 

@@ -6,13 +6,14 @@ import { useTreeStacks } from "@/features/jobs/useTreeStacks";
 import { costLine, memoryText } from "./budgetText";
 import s from "./AnalyzePanel.module.css";
 import { looksLikeBlank } from "@/lib/names";
+import { sampleNoun } from "@/lib/sampleNoun";
 
 /** What the whole experiment would cost with these settings, on one line beside the button ("616 MB each", or
     "14 stacks · about 3 minutes"), and in full in its tooltip ("14 stacks in this dataset, about 3 minutes here; this
     stack needs about 615.5 MB of memory"; "image" for a single plane, `planes` 1). The time shows once a run of this
     analysis has finished on this computer; the memory for analyses that can pool pixels (`estimate`, of the open stack). */
 export function RunCost({ kind, estimate, planes = null }: { kind: string; estimate?: PreviewEstimate | null; planes?: number | null }) {
-  const noun = planes === 1 ? "image" : "stack";
+  const noun = sampleNoun(null, planes === 1);
   // what a run would measure: the stacks a reader opens, never a blank, an empty file or one no reader opens
   const tree = useTreeStacks();
   const opened = tree.readable.filter((p) => !looksLikeBlank(p));

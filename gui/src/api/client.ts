@@ -34,6 +34,7 @@ import type {
   JobKind,
 } from "./types";
 import { takeTrendMin } from "@/lib/trendMin";
+import { takeTestLimits } from "@/lib/omnibusMin";
 
 export class ApiError extends Error {
   constructor(
@@ -203,10 +204,11 @@ export const api = {
     return { data: await readBytes(res, onProgress), shape, spacing_um: spacing };
   },
 
-  // the trend minimum every view reads (`lib/trendMin`) is the one the catalog serves
+  // the test limits every view reads (`lib/trendMin`, `lib/omnibusMin`) are the ones the catalog serves
   analyses: () =>
     get<Analysis[]>("/analyses").then((all) => {
       takeTrendMin(all);
+      takeTestLimits(all);
       return all;
     }),
   commands: () => get<Command[]>("/commands"),

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { useDataset, useFiles, useJobs, useRun } from "@/api/hooks";
-import { browsedElsewhere, datasetOf } from "@/lib/dataset";
+import { browsedElsewhere } from "@/lib/dataset";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
@@ -42,10 +42,9 @@ export function projectOf(stackPath: string): string {
   return names.join(" / ");
 }
 
-/** The document's name: the open stack's dataset (`datasetOf`: its experiment folder, never a library
-    root), else the folder the library shows; without a date the folder name ends in (the date shows once, beside it). */
-export function documentName(stackPath: string | null, folderPath: string | null, roots: readonly string[] = [], siblings: readonly string[] | null = null, granted: readonly string[] = []): string {
-  if (stackPath) return datasetName(datasetOf(stackPath, roots, siblings, granted));
+/** The document's name when no stack's dataset names it: the folder the library shows, without a date the folder name
+    ends in (the date shows once, beside it). */
+export function documentName(folderPath: string | null): string {
   return folderPath && folderPath !== "/" ? datasetName(folderPath) : "";
 }
 
@@ -78,7 +77,7 @@ function useDocumentName(stack: string | null, folder: string | null): { name: s
   const { data: runDataset } = useDataset(read ? `${read}/_` : null);
   const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null, recordTitle(openedRun?.config), recorded) : null;
   if (run) return { name: run, run: true };
-  return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder), run: false };
+  return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(folder), run: false };
 }
 
 /** Keep the desktop Save dialog told of the folders of data in hand (`setDataFolders`): the open stack's dataset and

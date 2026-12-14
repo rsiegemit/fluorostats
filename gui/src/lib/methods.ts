@@ -20,11 +20,12 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 import { secondaryNoun } from "./secondaryNoun";
+import { exactMaxN } from "./omnibusMin";
+import { isPlaceholderChannel } from "./channelName";
+import { sampleNoun } from "./sampleNoun";
 
-/** `stats.EXACT_MAX_N`: Mann–Whitney p is exact up to this many samples per comparison; held equal by tests/test_literals.py (r14 hc R3). */
-const EXACT_MAX_N = 50;
-/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to `EXACT_MAX_N` values. */
-const EXACT_SENTENCE = ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${EXACT_MAX_N} samples.`;
+/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to the catalog's `exact_max_n` values (r14 hc R3). */
+const exactSentence = () => ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${exactMaxN()} samples.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
 /** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
@@ -163,7 +164,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
-  const exact = EXACT_SENTENCE;
+  const exact = exactSentence();
   const delta = "effect sizes are given as Cliff's δ.";
   if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${aside(on, `Benjamini–Hochberg false-discovery-rate correction ${across}`)}; ${delta}${exact}`;
   const fix = correctionWords(tested.families, analysis, !!measures);
@@ -186,14 +187,10 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
 const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
-/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
-const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
-const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
-
 /** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; " (FITC, chosen automatically)" by the names a run that chose it itself measured (`chosen`); "" else. */
 function channelPhrase(ch: number | null, name: string | null | undefined, chosen: readonly string[] = []): string {
   if (ch === null) return chosen.length ? ` (${listed([...chosen])}, chosen automatically)` : "";
-  return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
+  return name && !isPlaceholderChannel(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
 /** The depth run's dye name for figures when the user gave one: the analysis's own default ("Signal") names nothing. */
@@ -334,7 +331,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
 const channelWord = (r: RecordView, i: number) => {
   const name = (r.channelNames[i] ?? "").trim();
-  return name && !PLACEHOLDER.test(name) ? name : String(i + 1);
+  return name && !isPlaceholderChannel(name) ? name : String(i + 1);
 };
 
 /** How the live and dead channels were chosen, for the Methods' first sentence: as set, by their channel names (a dye, a
@@ -378,7 +375,7 @@ function guessedWord(r: RecordView, roles: readonly ("live" | "dead")[]): string
   return known.length === roles.length ? ` (${known.join("; ")})` : "";
 }
 
-/** The channel each role was taken from by position, when every flag records the same one: " (channel 1, named “C1”)"; "" when not known. */
+/** The channel each role was taken from by position, when every flag records the same one: " (channel 1, named “Hoechst”)"; "" when not known. */
 function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
   const at = (role: "live" | "dead") => {
     const seen = new Set(r.channelFlags.map((f) => f.taken?.[role]));
@@ -387,9 +384,8 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
   };
   const named = (i: number) => {
     const name = (r.channelNames[i] ?? "").trim();
-    // the interface's stand-in for a channel the file did not name ("Channel 1") names nothing more than its place
-    const standIn = new RegExp(`^channel\\s*0*${i + 1}$`, "i").test(name);
-    return `channel ${i + 1}${name && !standIn ? `, named “${name}”` : ""}`;
+    // a name that only numbers the channel (a reader's "C1", the interface's "Channel 1") names nothing more than its place
+    return `channel ${i + 1}${name && !isPlaceholderChannel(name) ? `, named “${name}”` : ""}`;
   };
   const known = roles.flatMap((role) => (at(role) === null ? [] : [`${roles.length === 2 ? `${role}: ` : ""}${named(at(role)!)}`]));
   return known.length === roles.length ? ` (${known.join("; ")})` : "";
@@ -417,7 +413,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   // single planes (`n_slices`): nothing projected over depth, no 3D opening across slices
   const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
   // a run of single-plane images says images, never stacks
-  const noun = planes === "all" ? "image" : "stack";
+  const noun = sampleNoun(analysis, planes === "all");
   // coverage is on the projections, which every opening opens with disk(1) (segment.binarize); the choice reaches only the 3D mask (viability_2d_vs_3d)
   const disk = "a disk of radius 1 pixel";
   // the recorded value (segment.binarize's `opening`), never the menu's label: what the 3D masks of the live volume fraction were opened with
@@ -571,7 +567,7 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   const on = measures ? ` on ${measures}` : "";
   const fix = correctionWords(tested.families, analysis, !!measures);
   const test = testWords(tested.test);
-  const note = /mann.?whitney/i.test(test) ? EXACT_SENTENCE : "";
+  const note = /mann.?whitney/i.test(test) ? exactSentence() : "";
   return `Every pair of conditions was compared with ${fix ? `${test} tests${corrections(tested, fix, on)}` : `a ${test} test${aside(on, SINGLE_TEST)}`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
 }
 

@@ -5,7 +5,7 @@ import type { Analysis } from "@/api/types";
 import { depthSpanText } from "./aucWindows";
 import { fmtNumber, countWord, listed } from "./format";
 import type { RecordView, ShortBlank } from "./record";
-import { SAME_DEPTH } from "./sameDepth";
+import { SAME_DEPTH, SAME_DEPTH_RULE } from "./sameDepth";
 import { pyG, windowLabelOf } from "./windows";
 
 /** "480" or "480–499.2": the span of some depths, one number when they agree. */
@@ -96,7 +96,7 @@ interface DepthRefusals {
 /** The full-depth window's rule: areas compared only between stacks of one depth, and what the run left untested by it. */
 function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals | null): string {
   // the stacks' span, when given, in the rule's one parenthesis, never a second one beside it (r13 corr L10)
-  const ruleWith = (more = "") => `Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or ${SAME_DEPTH * 100} % of the deeper stack${more})`;
+  const ruleWith = (more = "") => `Full-depth areas were compared only between conditions whose stacks reach one depth (${SAME_DEPTH_RULE}${more})`;
   const rule = ruleWith();
   const spans = d && d.deepest - d.shallowest > 0;
   if (refused && refused.pairs > 0) {

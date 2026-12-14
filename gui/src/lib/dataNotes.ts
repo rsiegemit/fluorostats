@@ -5,16 +5,19 @@
 
 import { listed, upperFirst, countWord, numberWord, count } from "./format";
 import { isObj } from "./record";
+import { pyG } from "./windows";
 
+/** A note: its kind, its text and the numbers the text states, as fields (`notes.DataNote.fields`). */
 interface DataNote {
   code: string;
   text: string;
+  [field: string]: unknown;
 }
 
 /** The run's notes on its data (none for a run that records none, or an older run). */
 export function runDataNotes(config: unknown): DataNote[] {
   const raw = isObj(config) && Array.isArray(config.notes) ? config.notes.filter(isObj) : [];
-  return raw.flatMap((n) => (typeof n.code === "string" && typeof n.text === "string" ? [{ code: n.code, text: n.text }] : []));
+  return raw.flatMap((n) => (typeof n.code === "string" && typeof n.text === "string" ? [{ ...n, code: n.code, text: n.text }] : []));
 }
 
 /** Whether every file the run read records no pixel size and none was given for the run: its lengths, areas and
@@ -40,14 +43,15 @@ function blankFiles(config: unknown): Set<string> {
   return new Set(paths.map((p) => p.split(/[\\/]/).slice(-2).join("/")));
 }
 
-/** The notes by kind, each kind with how many files it names (`blanks` of them the run's blanks) and its notes' texts, in the order first noted. */
-function byKind(config: unknown): { code: string; n: number; blanks: number; texts: string[] }[] {
-  const kinds = new Map<string, string[]>();
-  for (const note of runDataNotes(config)) kinds.set(note.code, [...(kinds.get(note.code) ?? []), note.text]);
+/** The notes by kind, each kind with how many files it names (`blanks` of them the run's blanks), its notes and their texts, in the order first noted. */
+function byKind(config: unknown): { code: string; n: number; blanks: number; texts: string[]; notes: DataNote[] }[] {
+  const kinds = new Map<string, DataNote[]>();
+  for (const note of runDataNotes(config)) kinds.set(note.code, [...(kinds.get(note.code) ?? []), note]);
   const blanks = blankFiles(config);
-  return [...kinds].map(([code, texts]) => {
+  return [...kinds].map(([code, notes]) => {
+    const texts = notes.map((note) => note.text);
     const named = new Set(texts.map(noteFile));
-    return { code, n: named.size, blanks: [...named].filter((f) => blanks.has(f)).length, texts };
+    return { code, n: named.size, blanks: [...named].filter((f) => blanks.has(f)).length, texts, notes };
   });
 }
 
@@ -61,15 +65,19 @@ export function filesAndBlanks(n: number, blanks: number, word: (n: number) => s
 /** "3 files", "1 time-lapse file". */
 const files = (n: number, kind = "") => `${n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
 const maxOverTime = (texts: readonly string[]) => texts.some((t) => /maximum over time/.test(t));
-/** The common depth blanks were averaged over, as the run's note says it (", 0–139.2 µm"), or "". */
-const commonDepth = (texts: readonly string[]) => {
-  const depth = /common depth, (0–[\d.]+ µm)/.exec(texts[0] ?? "")?.[1];
+/** The common depth blanks were averaged over, as the run's note gives it (", 0–139.2 µm"), or "". */
+const commonDepth = (notes: readonly DataNote[]) => {
+  const [first] = notes;
+  // exception SIN-2: runs written before common_depth_um existed say it only in the note's text
+  const depth = typeof first?.common_depth_um === "number" ? `0–${pyG(first.common_depth_um)} µm` : /common depth, (0–[\d.]+ µm)/.exec(first?.text ?? "")?.[1];
   return depth ? `, ${depth}` : "";
 };
 
-/** The empty channels the notes name, once each ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast (r14 ood N3). */
-function emptyChannels(texts: readonly string[]): string {
-  const at = [...new Set(texts.flatMap((t) => /: channel (\d+) holds /.exec(t)?.[1] ?? []))].sort((a, b) => Number(a) - Number(b));
+/** The empty channels the notes name, once each, counted from 1 ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast (r14 ood N3). */
+function emptyChannels(notes: readonly DataNote[]): string {
+  // exception SIN-2: runs written before `channel` existed name it only in the note's text
+  const said = (n: DataNote) => (typeof n.channel === "number" ? [String(n.channel + 1)] : (/: channel (\d+) holds /.exec(n.text)?.[1] ?? []));
+  const at = [...new Set(notes.flatMap(said))].sort((a, b) => Number(a) - Number(b));
   return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "a channel";
 }
 
@@ -77,13 +85,18 @@ function emptyChannels(texts: readonly string[]): string {
 const planesAs = (texts: readonly string[]) =>
   [...new Set(texts.map((t) => (/read as channels/.test(t) ? "channels" : "z-slices")))].join(" or ");
 
-/** The largest share of an image the run's crop notes say was cropped ("up to 40 % of an image"), or "". */
-function mostCropped(texts: readonly string[]): string {
-  const shares = texts.flatMap((t) => /cropped (\d+) %/.exec(t)?.[1] ?? []).map(Number);
+/** The largest share of an image the run's crop notes give as cropped ("up to 40 % of an image"), or "". */
+function mostCropped(notes: readonly DataNote[]): string {
+  // exception SIN-2: runs written before cropped_pct existed say it only in the note's text
+  const share = (n: DataNote) => (typeof n.cropped_pct === "number" ? n.cropped_pct : Number(/cropped (\d+) %/.exec(n.text)?.[1] ?? NaN));
+  const shares = notes.map(share).filter((x) => !Number.isNaN(x));
   return shares.length ? ` (up to ${Math.max(...shares)} % of an image)` : "";
 }
 
-const SUMMARY: Record<string, (n: number, texts: readonly string[], blanks: number) => string> = {
+/** One kind's words: from how many files, its notes' texts, how many of the files are blanks, and the notes themselves. */
+type Words = (n: number, texts: readonly string[], blanks: number, notes: readonly DataNote[]) => string;
+
+const SUMMARY: Record<string, Words> = {
   uncalibrated: (n, _, blanks) => `${filesAndBlanks(n, blanks)} with no pixel size: lengths, areas and densities are in pixels`,
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
@@ -94,10 +107,10 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[], blanks: numb
   nan: (n) => `${files(n)} with voxels that are not a number`,
   negative: (n) => `${files(n)} with values below zero`,
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
-  empty_channel: (n, texts) => `${files(n)} with ${emptyChannels(texts)} holding one value everywhere, beside channels that vary`,
+  empty_channel: (n, _, __, notes) => `${files(n)} with ${emptyChannels(notes)} holding one value everywhere, beside channels that vary`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
-  cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
-  blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
+  cropped: (n, _, __, notes) => `${files(n)} cropped of a uniform border${mostCropped(notes)}`,
+  blanks_common_depth: (_, __, ___, notes) => `Blanks averaged over their common depth${commonDepth(notes)}`,
   planes_unsaid: (n, texts, blanks) => `${filesAndBlanks(n, blanks)} not saying whether ${n === 1 ? "its" : "their"} planes are z-slices or channels: read as ${planesAs(texts)}`,
   time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample. The run's tables test them as independent (flagged); this view does not`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
@@ -105,7 +118,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[], blanks: numb
 
 /** The notes as one warning per kind (how many files, and each note behind it); a kind this interface does not know is said as written. */
 export function dataNoteWarnings(config: unknown): { summary: string; detail: string }[] {
-  return byKind(config).map(({ code, n, blanks, texts }) => ({ summary: SUMMARY[code]?.(n, texts, blanks) ?? texts[0]!, detail: texts.join(" ") }));
+  return byKind(config).map(({ code, n, blanks, texts, notes }) => ({ summary: SUMMARY[code]?.(n, texts, blanks, notes) ?? texts[0]!, detail: texts.join(" ") }));
 }
 
 /** The most files a Record note names one by one; more are only counted. */
@@ -114,12 +127,12 @@ const MAX_FILES_NAMED = 8;
 /** The Record's notes on the data: each kind once, with the files it names ("2 files with no pixel size: … (A/s1.tif and
     B/s1.tif)."), never the per-file sentence repeated; a kind this interface does not know, as written. */
 export function recordNoteLines(config: unknown): string[] {
-  return byKind(config).map(({ code, n, blanks, texts }) => {
+  return byKind(config).map(({ code, n, blanks, texts, notes }) => {
     const summary = SUMMARY[code];
     if (!summary) return texts.join(" ");
     const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f));
     const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : "";
-    return `${summary(n, texts, blanks)}${said}.`;
+    return `${summary(n, texts, blanks, notes)}${said}.`;
   });
 }
 
@@ -127,19 +140,24 @@ export function recordNoteLines(config: unknown): string[] {
 const Files = (n: number, kind = "") => `${countWord(n)} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
 const was = (n: number) => (n === 1 ? "was" : "were");
 
-/** The pixel size a run gave its uncalibrated files, as its note words it ("y 0.5 µm, x 0.5 µm"), or "". */
-const givenSize = (texts: readonly string[]) => /given for the run \(([^)]*)\)/.exec(texts[0] ?? "")?.[1] ?? "";
+/** The pixel size a run gave its uncalibrated files, as its note gives it ("y 0.5 µm, x 0.5 µm"), or "". */
+const givenSize = (notes: readonly DataNote[]) => {
+  const [first] = notes;
+  // exception SIN-2: runs written before size_um existed say it only in the note's text
+  if (!isObj(first?.size_um)) return /given for the run \(([^)]*)\)/.exec(first?.text ?? "")?.[1] ?? "";
+  return Object.entries(first.size_um).flatMap(([axis, um]) => (typeof um === "number" ? [`${axis} ${pyG(um)} µm`] : [])).join(", ");
+};
 
 /** "Six files and two blanks", starting a sentence. */
 const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, numberWord));
 
-const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: number) => string> = {
+const SENTENCE: Record<string, Words> = {
   uncalibrated: (n, texts, blanks) =>
     // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
     texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
       ? `${FilesAndBlanks(n, blanks)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
       : `${FilesAndBlanks(n, blanks)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
-  pixel_size_given: (n, texts) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(texts) ? ` (${givenSize(texts)})` : ""}.`,
+  pixel_size_given: (n, _, __, notes) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(notes) ? ` (${givenSize(notes)})` : ""}.`,
   time_points: (n, texts) => `${Files(n)} ${was(n)} ${n === 1 ? "a time-lapse" : "time-lapses"}; ${maxOverTime(texts) ? "the maximum over time at every voxel" : "only the first time point"} was measured.`,
   index_axis: (n) => `${Files(n)} held several positions or steps; only the first was read.`,
   read_as_2d: (n) => `${Files(n)} could not be read as a stack, so ${n === 1 ? "it was" : "each was"} read as one 2D image.`,
@@ -149,8 +167,8 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: num
   negative: (n, texts) => (texts.some((t) => /set to 0/.test(t)) ? `In ${files(n)}, values below zero (signed data) were set to 0 before the depth profiles were measured.` : `${Files(n)} held values below zero (signed data).`),
   no_contrast: (n) => `${Files(n)} held one value everywhere (no contrast).`,
   lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
-  cropped: (n, texts) => `Uniform borders were cropped from ${files(n)} before measuring${mostCropped(texts)}.`,
-  blanks_common_depth: (_, texts) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(texts)}.`,
+  cropped: (n, _, __, notes) => `Uniform borders were cropped from ${files(n)} before measuring${mostCropped(notes)}.`,
+  blanks_common_depth: (_, __, ___, notes) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(notes)}.`,
   planes_unsaid: (n, texts, blanks) => `${FilesAndBlanks(n, blanks)} did not say whether ${n === 1 ? "its" : "their"} planes were z-slices or channels; nothing was chosen, so they were read as ${planesAs(texts)}.`,
   time_points_as_samples: (n) =>
     `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition. They are repeated measures of one sample, but the tests treated them as independent (pseudo-replication), so their p-values are too small.`,
@@ -160,5 +178,5 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: num
 
 /** The Methods paragraph's sentences on the run's data, one per kind of note it knows. */
 export function dataNoteSentences(config: unknown): string[] {
-  return byKind(config).flatMap(({ code, n, blanks, texts }) => (SENTENCE[code] ? [SENTENCE[code](n, texts, blanks)] : []));
+  return byKind(config).flatMap(({ code, n, blanks, texts, notes }) => (SENTENCE[code] ? [SENTENCE[code](n, texts, blanks, notes)] : []));
 }

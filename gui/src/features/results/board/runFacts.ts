@@ -2,7 +2,8 @@
 // is the control, and where each sample's stack lives.
 
 import { type Analysis, ROLE, type Run, type Table } from "@/api/types";
-import { isObj } from "@/lib/record";
+import { isObj, planar } from "@/lib/record";
+import { sampleNoun } from "@/lib/sampleNoun";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, namesApart } from "@/lib/format";
@@ -215,7 +216,7 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
   const counted = flags.filter((f) => f.role !== ROLE.aux);
   const kept = flags.filter((f) => f.role === ROLE.aux);
   // a run of single planes counts images, never stacks (r15 Live/Dead R15-6)
-  const noun = isObj(config?.n_slices) && config.n_slices.max === 1 ? "image" : "stack";
+  const noun = sampleNoun(null, isObj(config) && planar(config));
   const one = (n: number) => (n === 1 ? noun : `${noun}s`);
   const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;
   return [
