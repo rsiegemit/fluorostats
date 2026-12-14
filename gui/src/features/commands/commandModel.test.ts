@@ -170,11 +170,8 @@ describe("command forms", () => {
     expect(offered.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
   });
 
-  it("offers whole numbers of many levels as the groups: a time course of days 0 to 20, three samples each (gen-gui 15)", () => {
-    const course: Table = { columns: ["condition", "day", "area"], rows: Array.from({ length: 63 }, (_, i) => ["A", i % 21, 0.5 + i]), truncated: false };
-    expect(tableContext(course, "condition").groupable).toEqual(["condition", "day"]);
-  });
-
+  it("offers whole numbers of many levels as the groups: a time course of days 0 to 20, three samples each (gen-gui 15)", () =>
+    expect(tableContext({ columns: ["condition", "day", "area"], rows: Array.from({ length: 63 }, (_, i) => ["A", i % 21, 0.5 + i]), truncated: false }, "condition").groupable).toEqual(["condition", "day"]));
   it("never offers a count with no value, or a measured count as the groups", () => {
     // Regression (walk S10): live and dead cells offered when every stack was counted as a whole,
     // and a hand-made table's "Nuclei count" offered as "Groups come from"
