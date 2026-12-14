@@ -45,8 +45,8 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # with a warning. The names used are written to
                                   # live_channel_name / dead_channel_name.
       "seg": {"method": "otsu", "min_size": 32},   # segment.binarize kwargs: method,
-                                  # min_size, threshold_scale, opening (see
-                                  # "Segmentation").
+                                  # min_size (pixels) or min_diameter_um (µm),
+                                  # threshold_scale, opening (see "Segmentation").
       "count_method": "all",      # live_dead_by_count method: all | cc | watershed | maxima | auto
       "depth_profile": false,     # true: also write the per-depth viability tables (below)
       "attenuation_correction": null,  # "max" | "first" | "mean": scale every z slice of
@@ -128,11 +128,17 @@ holds the manifest file, as in `depth_batch` (`manifest.resolve_path`);
 ``--output`` / ``output_override`` stays relative to the working directory.
 
 Segmentation: ``seg.method`` thresholds everything, the cell counts included
-(``count_seg_method`` in run_config.json). ``min_size`` differs by readout:
+(``count_seg_method`` in run_config.json). ``seg.min_diameter_um``, in place of
+``min_size``, is a size in the sample: each stack turns it into ``min_size``, the pixels
+of a disk of that diameter at the stack's pixel size (`resolved_seg`; an uncalibrated
+stack takes `viability.AREA_MIN_SIZE`), so the same cells are kept at any magnification;
+the 3D masks drop objects of fewer voxels than that too. Every stack records the pixels
+used as ``min_size_px``, and a note (``size_limit``) says when they removed most of a
+channel's signal on the projection. ``min_size`` then differs by readout:
 
   - area / coverage and the 2D-vs-3D bias use ``seg.min_size``, or
     `viability.AREA_MIN_SIZE` when the ``seg`` block gives none;
-  - the counts use ``seg.min_size`` when given (so the default ``seg`` block's 32
+  - the counts use ``seg.min_size`` when given (so the default ``seg`` block's size
     applies to them too), else `viability.COUNT_MIN_SIZE`; the ``cc`` count then
     also drops labelled objects below `viability.COUNT_MIN_SIZE`;
   - the regime estimate (``regime_*`` columns, and ``auto``'s choice) always uses
@@ -147,6 +153,7 @@ so for a monolayer at a coarse z-step set ``"disk"``.
 from __future__ import annotations
 
 import csv
+import math
 import tempfile
 from pathlib import Path
 
@@ -157,7 +164,7 @@ from . import stats_omnibus
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .colors import manifest_colors
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
-from . import parallel, report
+from . import notes, parallel, report
 from . import viability as viab
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
@@ -266,7 +273,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     names = meta["channel_names"]
     li, di = viab.live_dead_channels(names, cfg["live_channel"], cfg["dead_channel"])
     live, dead = (_channel(vol[i], cfg.get("attenuation_correction")) for i in (li, di))
-    seg = cfg["seg"]
+    seg = resolved_seg(cfg["seg"], meta)
 
     # surface culture -> analyse the maximum-intensity projection (quasi-monolayer)
     live_mip, dead_mip = live.max(0), dead.max(0)
@@ -277,14 +284,16 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     # live_dead_by_count's `method` is the COUNT mode; the threshold goes as `threshold`
     seg_count = {k: v for k, v in seg.items() if k != "method"}
     area = viab.live_dead_fractions(live_mip, dead_mip, **seg)  # area / coverage
+    _note_size_limit(live_mip, dead_mip, seg, area, py * px)
     counts = viab.live_dead_by_count(
         live_mip,
         dead_mip,
         method=cfg["count_method"],
         threshold=seg.get("method", viab.DEFAULT_SEG_METHOD),
+        sampling=(py, px),
         **seg_count,
     )
-    regime = viab.choose_count_method(live_mip, **seg)  # transparent regime
+    regime = viab.choose_count_method(live_mip, (py, px), **seg)  # transparent regime
     three_d = _three_d_readouts(live, dead, seg, cfg.get("shortcuts_2d", False))
     if cfg.get("figure"):  # the projections, drawn once every stack's are known
         calibrated = axis_sources(meta).get("x") != "default"
@@ -300,6 +309,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         "n_z": nz,
         "n_xy": nx,
         "fov_mm2": fov_mm2,
+        "min_size_px": seg.get("min_size", viab.AREA_MIN_SIZE),
         # area / coverage on the intensity MIP (segment the projection; MIP_COLUMNS)
         "live_cov_frac": area["live_fraction"],
         "dead_cov_frac": area["dead_fraction"],
@@ -320,6 +330,45 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         prof = viab.viability_depth_profile(live, dead, **seg)
         row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
+
+
+# A size limit that leaves less than this share of a channel's segmented area is noted.
+SIZE_LIMIT_KEPT = 0.5
+
+
+def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float) -> None:
+    """Note (``size_limit``) when the size limit removed most of the live or dead signal of
+    the projections: at a low magnification a whole cell is fewer pixels than the limit."""
+    whole = viab.live_dead_fractions(live_mip, dead_mip, **{**seg, "min_size": 0})
+    kept = SIZE_LIMIT_KEPT
+    lost = [c for c in ("live", "dead") if area[f"{c}_fraction"] < kept * whole[f"{c}_fraction"]]
+    if not lost:
+        return
+    n = seg.get("min_size", viab.AREA_MIN_SIZE)
+    across = 2 * math.sqrt(n * px_area_um2 / math.pi)
+    notes.note(
+        f"objects under {n} px ({across:.1f} µm across at this pixel size) were dropped, and "
+        f"that removed most of the {' and '.join(lost)} signal; if the cells are that small "
+        "here (a low magnification), set seg.min_diameter_um to a size in the sample or a "
+        "smaller min_size.",
+        "size_limit",
+        min_size_px=n,
+        channels=lost,
+    )
+
+
+def resolved_seg(seg: dict, meta: dict) -> dict:
+    """``seg`` with ``min_diameter_um`` turned into ``min_size``: the pixels of a disk of
+    that diameter at the stack's y/x pixel size (``meta``), so a cell is kept or dropped
+    by its size in the sample whatever the magnification. An uncalibrated stack takes
+    `viability.AREA_MIN_SIZE` pixels; a ``seg`` without ``min_diameter_um`` is returned as is."""
+    if "min_diameter_um" not in seg:
+        return seg
+    rest = {k: v for k, v in seg.items() if k != "min_diameter_um"}
+    if axis_sources(meta).get("x") == "default":
+        return {**rest, "min_size": viab.AREA_MIN_SIZE}
+    py, px = (float(v) for v in meta["voxel_size_um"][-2:])
+    return {**rest, "min_size": round(math.pi * (seg["min_diameter_um"] / 2) ** 2 / (py * px))}
 
 
 def _three_d_readouts(live: np.ndarray, dead: np.ndarray, seg: dict, shortcuts_2d: bool) -> dict:
@@ -442,7 +491,10 @@ def _write_tables(
         w.writerows(rows)
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
-        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
+        out / OUTPUT_FILES["group_summary"],
+        primary,
+        groups,
+        ("group", "stack", "role", "min_size_px"),  # a setting, not a measure
     )
     tests = contrasts(primary, groups)
     write_contrasts_csv(out / OUTPUT_FILES["comparisons"], tests)

@@ -19,7 +19,7 @@ from fluorostats.cli import cli
 SEG3D = {"threshold": "otsu", "threshold_scale": 0.9, "min_size": 64, "sigma": 1.0}
 SEG3D |= {"bg_radius": 0, "opening": "ball"}
 SEG2D = {"threshold": "li", "threshold_scale": 1.0, "min_size": 64, "sigma": 1.0}
-SEG2D |= {"bg_radius": 15}
+SEG2D |= {"bg_radius": 0}
 
 
 def _quant(tmp_path, cmd, maker, *extra):

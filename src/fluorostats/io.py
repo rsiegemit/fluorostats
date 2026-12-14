@@ -330,7 +330,7 @@ def _read_volume(path: Path) -> tuple[np.ndarray, dict]:
         return dir_fmt.volume(path)
 
     suffix = path.suffix.lower()
-
+    _refuse_unread(path)
     fmt = FORMATS.get(suffix)
     if fmt is None or fmt.volume is None:
         raise ValueError(
@@ -349,7 +349,7 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     """
     path = Path(path)
     suffix = path.suffix.lower()
-
+    _refuse_unread(path)
     fmt = FORMATS.get(suffix)
     loader = _load_standard_image if fmt is None else fmt.image
     if loader is None:  # a format read only as a volume
@@ -374,7 +374,7 @@ def read_voxel_size(path: str | Path) -> tuple[tuple[float, ...], str]:
     """``(voxel_size_um, voxel_size_source)`` of a volume file, as `load_volume`
     records them, read from the file's metadata without loading its pixels.
 
-    Supported for TIFF (plain, OME and ImageJ); other formats raise
+    Supported for TIFF (plain, OME, ImageJ, LSM and STK); other formats raise
     NotImplementedError (use `load_volume` there). Warns about defaulted axes
     exactly as `load_volume` does.
     """
@@ -536,7 +536,23 @@ FORMATS: dict[str, Format] = {
     ".lif": Format(
         "Leica LAS X (LIF)", io_vendors.load_lif_volume, None, "readlif", READER_EXTRAS["readlif"]
     ),
+    ".lsm": replace(_TIFF, description="Zeiss LSM"),
+    ".stk": replace(_TIFF, description="MetaMorph STK"),
 }
+
+# Microscope formats no installed package reads (MIN-4: no new dependency for them), each
+# with the export its own software writes that the app does read.
+EXPORT_ADVICE = {
+    ".oir": "export it from cellSens or FV31S as OME-TIFF",
+    ".ims": "export it from Imaris as TIFF (File > Export)",
+}
+
+
+def _refuse_unread(path: Path) -> None:
+    """ValueError naming the export to make when ``path`` is a format in `EXPORT_ADVICE`."""
+    advice = EXPORT_ADVICE.get(path.suffix.lower())
+    if advice is not None:
+        raise ValueError(f"cannot read {path.suffix.lower()} files ({path.name}): {advice}")
 
 
 @dataclass(frozen=True)
