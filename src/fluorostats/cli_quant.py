@@ -80,6 +80,7 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
         files = cli_measure.each_series(files)
     if conditions is None and condition_from == "filename":
         of = cli_paths.name_conditions(files)
+        cli_paths.say_pooled_dates(files, of)
         counts = Counter(of.values())
         said = ", ".join(f"{c} ({n} file{'s' * (n != 1)})" for c, n in counts.items())
         click.echo(f"Conditions from the file names: {said}")

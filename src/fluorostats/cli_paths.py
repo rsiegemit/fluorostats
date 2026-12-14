@@ -133,6 +133,24 @@ def say_pooled_conditions(files: list[Path], mode: str) -> None:
         )
 
 
+def say_pooled_dates(files: list[Path], of: dict[Key, str]) -> None:
+    """A note (``conditions_pooled``) for each condition of ``of`` (`name_conditions`) whose
+    files have names with different dates ("20240105_Ctrl_1", "20240112_Ctrl_1"): the
+    date is no part of the condition, so the days are compared as one."""
+    days: dict[str, set[str]] = {}
+    for f in files:
+        days.setdefault(of[_at(f)], set()).update(sample_names.dates_of(_stem(f)))
+    for name, found in days.items():
+        if len(found) > 1:
+            notes.note(
+                f"the condition '{name}' pools files whose names carry different dates "
+                f"({', '.join(sorted(found))}), so the days are compared as one condition. If "
+                "each day is a different condition, name each with --conditions.",
+                "conditions_pooled",
+                condition=name,
+            )
+
+
 def _at(f: Path) -> Key:
     """A file, or one image of it (`io.Frame`), as a key: a `Frame` equals its file."""
     return str(f), getattr(f, "frame", None), getattr(f, "series", None)
