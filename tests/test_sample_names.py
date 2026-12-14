@@ -78,3 +78,26 @@ def test_condition_from_filename_groups_replicates(tmp_path):
         "GelA": ["GelA_1.tif", "GelA_2.tif"],
         "GelB": ["GelB_1.tif", "GelB_2.tif"],
     }
+
+
+def test_a_dot_before_the_replicate_number_is_a_separator_as_a_hyphen_is():
+    # Regression (r19 newlab NL8): "Ctrl.3" was the condition "Ctrl.", beside "Ctrl1", "Ctrl2"
+    names = ["Ctrl.3.tif", "Ctrl1.tif", "Ctrl2.tif", "Drug.3.tif", "Drug-1.tif", "Drug-2.tif"]
+    split = sample_names.split_by_name(names)
+    assert split is not None
+    assert {c: sorted(ps) for c, ps in split} == {
+        "Ctrl": sorted(names[:3]),
+        "Drug": sorted(names[3:]),
+    }
+
+
+def test_condition_from_filename_says_when_every_condition_holds_one_file(tmp_path):
+    folder = tmp_path / "in"
+    folder.mkdir()
+    for i, name in enumerate(("a1", "b7", "c3")):
+        tifffile.imwrite(folder / f"{name}.tif", _blob(i))
+    args = ["quant2d", "--input", str(folder), "--output", str(tmp_path / "out"), "--no-plots"]
+    res = CliRunner().invoke(cli, [*args, "--condition-from", "filename"])
+    assert res.exit_code == 0, res.output
+    assert "Every condition holds one file" in res.output
+    assert "--conditions" in res.output
