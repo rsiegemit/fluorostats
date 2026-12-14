@@ -44,9 +44,10 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # names (viability.live_dead_channels), else 0 / 1
                                   # with a warning. The names used are written to
                                   # live_channel_name / dead_channel_name.
-      "seg": {"method": "otsu", "min_size": 32},   # segment.binarize kwargs: method,
-                                  # min_size (pixels) or min_diameter_um (µm),
-                                  # threshold_scale, opening (see "Segmentation").
+      "seg": {"method": "otsu", "min_diameter_um": 6.8},  # segment.binarize kwargs:
+                                  # method, min_diameter_um (µm) or min_size
+                                  # (pixels), threshold_scale, opening (see
+                                  # "Segmentation").
       "count_method": "all",      # live_dead_by_count method: all | cc | watershed | maxima | auto
       "depth_profile": false,     # true: also write the per-depth viability tables (below)
       "attenuation_correction": null,  # "max" | "first" | "mean": scale every z slice of
@@ -128,8 +129,9 @@ holds the manifest file, as in `depth_batch` (`manifest.resolve_path`);
 ``--output`` / ``output_override`` stays relative to the working directory.
 
 Segmentation: ``seg.method`` thresholds everything, the cell counts included
-(``count_seg_method`` in run_config.json). ``seg.min_diameter_um``, in place of
-``min_size``, is a size in the sample: each stack turns it into ``min_size``, the pixels
+(``count_seg_method`` in run_config.json). ``seg.min_diameter_um`` (the default
+``seg`` block's `viability.AREA_MIN_DIAMETER_UM`), in place of ``min_size``, is a size
+in the sample: each stack turns it into ``min_size``, the pixels
 of a disk of that diameter at the stack's pixel size (`resolved_seg`; an uncalibrated
 stack takes `viability.AREA_MIN_SIZE`), so the same cells are kept at any magnification;
 the 3D masks drop objects of fewer voxels than that too. Every stack records the pixels

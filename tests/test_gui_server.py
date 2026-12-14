@@ -452,10 +452,10 @@ def test_catalog_says_where_each_setting_goes_in_a_manifest_and_a_preview():
     assert {n for n, g in by_id["domains"].items() if g == "params"} == set(
         domains_batch.PARAM_FIELDS
     )
-    # every seg field but the manifest-only size in µm that stands in for the pixel one
+    # every seg field but the manifest-only pixel size its µm setting stands for
     assert {n for n, g in by_id["viability"].items() if g == "seg"} == set(
         viability_batch.SEG_FIELDS
-    ) - {"min_diameter_um"}
+    ) - {"min_size"}
     assert not any(by_id["depth"].values()) and not any(by_id["quant3d"].values())
     # the preview's settings are its request model's fields, without the stack and its blank(s)
     served = {a.id: a.preview_fields for a in get_analyses()}
@@ -491,7 +491,8 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     used = inspect.signature(viability._mask).parameters
     for name in ("threshold_scale", "opening"):
         assert via[name].default == used[name].default and via[name].advanced
-    assert set(viability_batch.SEG_FIELDS) - {"min_diameter_um"} <= set(via)
+    assert set(viability_batch.SEG_FIELDS) - {"min_size"} <= set(via)
+    assert via["min_diameter_um"].default == viability.AREA_MIN_DIAMETER_UM
     # the depth settings: off when a manifest leaves them out, "off" standing for null
     assert via["depth_profile"].kind == "boolean" and via["depth_profile"].default is False
     att = via["attenuation_correction"]

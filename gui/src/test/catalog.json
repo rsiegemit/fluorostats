@@ -503,7 +503,7 @@
    "dead_channel",
    "method",
    "count_method",
-   "min_size",
+   "min_diameter_um",
    "threshold_scale",
    "opening",
    "attenuation_correction"
@@ -530,7 +530,7 @@
     "invert": false
    },
    {
-    "name": "min_size",
+    "name": "min_diameter_um",
     "group": "seg",
     "invert": false
    },

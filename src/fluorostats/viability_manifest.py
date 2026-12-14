@@ -26,7 +26,7 @@ from .manifest import (
     unknown_keys,
 )
 
-DEFAULT_SEG = {"method": viab.DEFAULT_SEG_METHOD, "min_size": viab.AREA_MIN_SIZE}
+DEFAULT_SEG = {"method": viab.DEFAULT_SEG_METHOD, "min_diameter_um": viab.AREA_MIN_DIAMETER_UM}
 
 
 # The manifest's ``count_method`` choices (`viability.live_dead_by_count` modes) and default.

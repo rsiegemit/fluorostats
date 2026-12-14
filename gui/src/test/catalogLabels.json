@@ -394,9 +394,9 @@
     "invert": false
    },
    {
-    "name": "min_size",
+    "name": "min_diameter_um",
     "label": "Ignore specks smaller than",
-    "kind": "integer",
+    "kind": "number",
     "invert": false
    },
    {

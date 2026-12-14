@@ -25,8 +25,7 @@ def test_every_channel_setting_defaults_to_choosing_by_name():
 
 # Settings counted in pixels or voxels: the same number is a different size in the sample
 # at another magnification. Each records the pixels used (run_config.json) and is marked
-# not benchmarked; the Live/Dead one also has seg.min_diameter_um and a note when it drops
-# most of the signal, and bg_radius is off by default.
+# not benchmarked, and bg_radius is off by default.
 _PIXEL_SETTINGS = {
     ("quant3d", "min_size"),
     ("quant3d", "sigma"),
@@ -34,7 +33,6 @@ _PIXEL_SETTINGS = {
     ("quant2d", "min_size"),
     ("quant2d", "sigma"),
     ("quant2d", "bg_radius"),
-    ("viability", "min_size"),
 }
 
 

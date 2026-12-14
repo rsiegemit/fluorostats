@@ -93,11 +93,11 @@ describe("buildManifest", () => {
   });
 
   it("writes viability without blanks, colours or empty channels, and with roles (an extra field is kept out of the statistics)", () => {
-    const m = buildManifest({ kind: "viability", analysis: analysis("viability"), draft: draft(), settings: { live_channel: null, dead_channel: 1, method: "otsu", min_size: 32 }, title: "V", colors: COLORS });
+    const m = buildManifest({ kind: "viability", analysis: analysis("viability"), draft: draft(), settings: { live_channel: null, dead_channel: 1, method: "otsu", min_diameter_um: 6.8 }, title: "V", colors: COLORS });
     expect(m).toEqual({
       title: "V",
       dead_channel: 1,
-      seg: { method: "otsu", min_size: 32 },
+      seg: { method: "otsu", min_diameter_um: 6.8 },
       groups: [
         {
           name: "Gelatin",
@@ -190,9 +190,9 @@ describe("loadManifest", () => {
   });
 
   it("keeps custom labels and reads viability settings", () => {
-    const back = loadManifest({ live_channel: 0, seg: { method: "li", min_size: 10 }, groups: [{ name: "Day 1", stacks: [{ label: "first", path: "/a.oib" }] }] }, null, "viability", analysis("viability"));
+    const back = loadManifest({ live_channel: 0, seg: { method: "li", min_diameter_um: 5 }, groups: [{ name: "Day 1", stacks: [{ label: "first", path: "/a.oib" }] }] }, null, "viability", analysis("viability"));
     expect(back.kind).toBe("viability");
-    expect(back.settings).toEqual({ live_channel: 0, method: "li", min_size: 10 });
+    expect(back.settings).toEqual({ live_channel: 0, method: "li", min_diameter_um: 5 });
     expect(back.draft.conditions[0]!.stacks[0]!.label).toBe("first");
     expect(back.title).toBeNull();
   });
