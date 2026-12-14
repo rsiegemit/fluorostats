@@ -34,9 +34,12 @@ from . import validate
 LABEL_WORDS = frozenset(
     {"label", "labels", "mask", "masks", "gt", "truth", "groundtruth", "annotation", "annotations"}
 )
+# ilastik's pixel classification export ("<image>_Simple Segmentation"): its classes are
+# numbered from 1, so it has no 0 background (`is_class_map`).
+CLASS_MAP_PHRASE = ("simple", "segmentation")
 # Pairs of words that make a name a label image's: ground truth, and ilastik's exports
 # ("<image>_Simple Segmentation", "<image>_Object Identities").
-LABEL_PHRASES = (("ground", "truth"), ("simple", "segmentation"), ("object", "identities"))
+LABEL_PHRASES = (("ground", "truth"), CLASS_MAP_PHRASE, ("object", "identities"))
 # Words an image and its ground truth differ by, dropped from both to find what they share
 # (Cellpose's "<image>_cp_masks" among them).
 STEM_WORDS = LABEL_WORDS | {w for phrase in LABEL_PHRASES for w in phrase} | {
@@ -76,6 +79,13 @@ def named_as_labels(path: Path) -> bool:
     words of a `LABEL_PHRASES` pair in turn)."""
     w = words(path)
     return bool(LABEL_WORDS.intersection(w)) or any(pair in LABEL_PHRASES for pair in zip(w, w[1:]))
+
+
+def is_class_map(path: Path) -> bool:
+    """Whether ``path``'s name says it is ilastik's Simple Segmentation: pixel classes
+    numbered from 1 (the background one of them), not objects on a 0 background."""
+    w = words(path)
+    return CLASS_MAP_PHRASE in zip(w, w[1:])
 
 
 def reads_as_labels(plane: np.ndarray) -> bool:
