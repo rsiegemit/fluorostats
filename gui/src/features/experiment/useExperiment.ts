@@ -19,6 +19,7 @@ import { blankQuestion, controlName, runStacks, type UsedBlank } from "./blankQu
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { fillStart, useOpenDataset } from "./openDataset";
+import { channelFileProblems } from "./channelFiles";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
 import { samplesNoun, useShortcutSettings } from "./shortcuts2d";
@@ -101,7 +102,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging, images } = useStackChecks(stackPaths, windowed, analysis, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, channelFiles, asks: imagingAsks, progress: stackProgress, imaging, images } = useStackChecks(stackPaths, windowed, analysis, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -127,7 +128,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, !!analysis?.checks_live_dead);
   // the analysis of the other shape (single 2D images, or z-stacks) is offered where only the files' shape stands in the way
-  const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title, otherPlanesAnalysis(analyses, analysis)?.title)), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis, analyses, liveDead.problems]);
+  const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title, otherPlanesAnalysis(analyses, analysis)?.title)), ...liveDead.problems, ...channelFileProblems(draft, channelFiles.fields)], [check.mapped, draft, unreadable, unfitPaths, analysis, analyses, liveDead.problems, channelFiles.fields]);
   const out = useLeaveOut(draft, setup.dispatch);
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut, unreadable, unfitPaths);
 
@@ -158,7 +159,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
-    checking: plan.checking || surfaceChecking || duplicatesPending || pooledQuestion.pending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
+    checking: plan.checking || surfaceChecking || duplicatesPending || channelFiles.pending || pooledQuestion.pending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
     shallow, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, pooledQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], firstPicture: meta.data?.picture, settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset

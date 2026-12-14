@@ -16,6 +16,7 @@ export const keys = {
   fillTree: (path: string) => ["fillTree", path] as const,
   meta: (path: string) => ["meta", path] as const,
   duplicates: (paths: readonly string[]) => ["duplicates", ...paths] as const,
+  channelFiles: (paths: readonly string[]) => ["channelFiles", ...paths] as const,
   histogram: (path: string, ch: number) => ["histogram", path, ch] as const,
   analyses: ["analyses"] as const,
   commands: ["commands"] as const,
