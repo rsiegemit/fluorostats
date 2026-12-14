@@ -8,7 +8,8 @@ import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
-import { type NestMode, nothingFound } from "./fill";
+import { levelOf, type NestMode, nothingFound } from "./fill";
+import { usePooledQuestion } from "./Pooled";
 
 /** A sentence as the middle of another: its first letter lowered, a format's capitals ("TIFF") kept. */
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -90,7 +91,9 @@ export function useFillFromFolder(
   useEffect(() => {
     if (stale && last) void fill(last.folder, last.mode);
   }, [stale, last, fill]);
-  return { fill, nesting, updating: stale };
+  // a folder level the user named for the conditions that pools same-named folders of different parents is asked about
+  const pooledQuestion = usePooledQuestion(draft, (d) => dispatch({ type: "load", draft: d }), levelOf(last?.mode ?? "auto") !== null);
+  return { fill, nesting, updating: stale, pooledQuestion };
 }
 
 /** Open a saved experiment (`open`); one that would run as several analyses waits for a pick, which `apply` takes. */

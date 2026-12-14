@@ -23,6 +23,7 @@ import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { useFocusRunWhenReady } from "./useFocusRunWhenReady";
 import { DuplicatesQuestion, setAside } from "./Duplicates";
+import { PooledQuestionView } from "./Pooled";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
@@ -280,6 +281,7 @@ function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: rea
   return (
     <>
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
+      {!ex.blocked && <PooledQuestionView question={ex.pooledQuestion} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
       <ChannelNotes ex={ex} lines={acted} />
       {n > 1 && !inFold ? (
@@ -440,6 +442,7 @@ function RunStatus({ ex, of, topics = [], onJump, onLeftOut }: RunStatusProps) {
   // never "Ready to run." above the question that holds the run back
   if (of) return <span>{questionCount(of)}</span>;
   if (ex.duplicateQuestion.open) return <span>Some stacks are in the experiment more than once: choose below to run.</span>;
+  if (ex.pooledQuestion.open) return <span>A condition holds the folders of one name from different folders: choose below to run.</span>;
   // a question is still to come: ready, and what Run asks first, never a bare "Ready to run." above it
   if (topics.length) return <span>{dueText(topics)}</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
@@ -453,13 +456,13 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   const ex = { ...experiment, duplicateQuestion: setAside(experiment.duplicateQuestion, q.aside) };
   // stacks in it twice wait for an answer that can run, as a question does
   // while the data question is open its answers run (one primary action there): Run waits, as for a question
-  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open || switchWaits(ex) || !!ex.dataAsk;
+  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open || ex.pooledQuestion.open || switchWaits(ex) || !!ex.dataAsk;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
-  const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
+  const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.pooledQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
   const notes = <FooterNotes ex={ex} lines={lines} />;
   return (
     <footer className={s.foot}>

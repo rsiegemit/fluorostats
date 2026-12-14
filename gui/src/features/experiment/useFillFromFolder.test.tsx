@@ -1,5 +1,6 @@
 // Choosing an analysis that does the other with blanks fills the unchanged conditions again, and Run waits ("updating").
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
@@ -30,9 +31,11 @@ function harness(initial: boolean, setTitleEdit: (v: string | null) => void = ()
       setStartError: () => {},
       setTitleEdit,
     }) as unknown as ExperimentSetup;
-  const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
   return renderHook(({ uses }) => useFillFromFolder(setup(), uses), { initialProps: { uses: initial }, wrapper });
 }
+
+const client = new QueryClient();
 
 describe("filling again for another analysis", () => {
   it("is updating until the conditions are filled for the analysis now chosen", async () => {
@@ -91,7 +94,7 @@ describe("a folder of single pictures (r15 hardcoded G2)", () => {
       }) as unknown as ExperimentSetup;
     const twoD = { id: "quant2d", title: "2D coverage" } as Analysis;
     fillFromFolder.mockReset().mockResolvedValueOnce({ ...filled("Low", "/d/Pictures"), pictures: true });
-    const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
     const hook = renderHook(() => useFillFromFolder(setup(), true, images, twoD), { wrapper });
     await act(() => hook.result.current.fill("/d/Pictures"));
     expect(setAnalysisId).toHaveBeenCalledWith("quant2d");
