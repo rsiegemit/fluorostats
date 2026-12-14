@@ -22,8 +22,12 @@ type Settings = Record<string, unknown>;
 export interface SummaryLayout {
   groupColumn: string;
   labelColumn: string;
-  /** The columns the Summary charts (per-window metrics expand to every window found). */
+  /** The order the Summary charts its measures in (per-window metrics expand to every window found): a hint only, the
+      measures themselves are those the run tests (the catalog's, `usualMeasures`). */
   metrics: readonly string[];
+  /** Measures the run writes and tests only when a setting asks for them, which the catalog names nowhere (a depth run's
+      signal left at chosen depths). */
+  switchedOn?: readonly string[];
 }
 
 /** The tables a run wrote, by what each holds; the names are the catalog's (`Analysis.outputs`), from the drivers. */
@@ -140,7 +144,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     summary: {
       groupColumn: "group",
       labelColumn: "stack",
-      metrics: ["auc_normalized", "auc_absolute", "lambda_um", "retention"],
+      metrics: ["auc_normalized", "lambda_um", "retention"],
+      switchedOn: ["retention"],
     },
     readout: ["lambda_um", "auc_normalized"],
     extras: true,
@@ -178,7 +183,24 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   },
 };
 
-export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "string" && Object.hasOwn(ANALYSES, t);
+/** An area's column in the other unit: `mean_cluster_area_um2` ↔ `mean_cluster_area_px`. */
+const twinOf = (column: string) => (column.endsWith("_um2") ? `${column.slice(0, -4)}_px` : column.endsWith("_px") ? `${column.slice(0, -3)}_um2` : column);
+
+/**
+ * The board's usual measures of an analysis: those its run tests (the catalog's `tested_metrics` and `secondary_metrics`,
+ * an area by either unit's column) and those it writes only when switched on (`switchedOn`), in the layout's order
+ * (`summary.metrics`) and then the catalog's. The layout's own list until the catalog is read.
+ */
+export function usualMeasures(tool: AnalysisId, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics"> | undefined): readonly string[] {
+  const { metrics: hint, switchedOn = [] } = ANALYSES[tool].summary;
+  if (!analysis) return hint;
+  const tested = [...analysis.tested_metrics, ...(analysis.secondary_metrics ?? [])];
+  const isTested = (m: string) => tested.includes(m) || tested.includes(twinOf(m));
+  const kept = hint.filter((m) => isTested(m) || switchedOn.includes(m));
+  return [...kept, ...tested.filter((m) => !kept.includes(m) && !kept.includes(twinOf(m)))];
+}
+
+export const isAnalysisId =(t: unknown): t is AnalysisId => typeof t === "string" && Object.hasOwn(ANALYSES, t);
 
 /**
  * The analysis whose per-sample table a side run (Compare groups, Agreement…) read, from

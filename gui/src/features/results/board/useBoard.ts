@@ -226,8 +226,8 @@ export function useBoardState(args: BoardTables): Board {
   // a measure in µm² takes the tests the run made of its twin in pixels, when one pixel size makes them the same (`twinTests`)
   const testsHere = (column: string) => (testsOf(tests, column).length ? testsOf(tests, column) : twinTests(tests, table, column));
   const all = chartableMetrics(tool, table);
-  const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
-  const { shown, toggle, reset, withAdded } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
+  const analysis = useAnalyses().data?.find((a) => a.id === tool);
+  const { shown, toggle, reset, withAdded } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, analysis));
   const groupsOf = boardGroups(args, order, control, pseudo);
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
@@ -256,7 +256,7 @@ export function useBoardState(args: BoardTables): Board {
     toggle,
     resetMeasures: reset,
     familyOf: (column) => familyOf(tests, column),
-    optedIn: new Set(optInColumns(table.columns, run.config, optional)),
+    optedIn: new Set(optInColumns(table.columns, run.config, analysis?.optional_metrics)),
     testedNames: [...new Set(tests.filter((t) => t.p !== null && !isSecondary(t)).map((t) => contrastLabel(t, all)))],
     testedUnits: testedUnitsOf(tests, all),
     testsOf: (column) => testsHere(column),

@@ -22,7 +22,7 @@ import {
   tickDecimals,
 } from "./summaryModel";
 import { setPixelUnits } from "@/lib/metrics";
-import { summarySpec } from "@/lib/analyses";
+import { summarySpec, usualMeasures } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const perStack: Table = {
@@ -47,12 +47,11 @@ describe("summary specs", () => {
     expect(metricsFor("domains", perStack.columns).map((m) => m.column)).toEqual(["density_per_mm3"]);
   });
 
-  it("finds the normalised and absolute AUC once per depth window, then λ", () => {
+  it("finds the normalised AUC once per depth window, then λ: the absolute AUC, never tested, is no default", () => {
     const cols = ["auc_normalized_0_100um", "auc_absolute_0_100um", "auc_normalized_full", "lambda_um"];
     expect(metricsFor("depth", cols).map((m) => [m.column, m.label])).toEqual([
       ["auc_normalized_0_100um", "Normalised AUC, 0–100 µm"],
       ["auc_normalized_full", "Normalised AUC, full depth"],
-      ["auc_absolute_0_100um", "Absolute AUC, 0–100 µm"],
       ["lambda_um", "Penetration constant λ"],
     ]);
   });
@@ -112,8 +111,26 @@ describe("chartable metrics", () => {
   });
 });
 
+describe("the board's usual measures", () => {
+  const of = (id: string) => TEST_CATALOG.find((a) => a.id === id)!;
+
+  it("are what the run tests, the catalog's, in the layout's order first (a new lab's effect in the largest piece is charted)", () => {
+    const quant2d = usualMeasures("quant2d", of("quant2d"));
+    expect(quant2d.slice(0, 4)).toEqual(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv"]);
+    expect(quant2d).toEqual(expect.arrayContaining(["largest_component_fraction", "coverage_morans_i", "median_cluster_area_px"]));
+    // a twin in the other unit is listed once
+    expect(quant2d).not.toContain("mean_cluster_area_px");
+    // an untested measure is no default; one written only when switched on is
+    expect(usualMeasures("depth", of("depth"))).toEqual(["auc_normalized", "lambda_um", "retention"]);
+    expect(usualMeasures("domains", of("domains"))).toEqual(["density_per_mm3", "volume_fraction", "median_eq_diameter_um", "median_enrichment"]);
+    // the layout's own list until the catalog is read
+    expect(usualMeasures("depth", undefined)).toEqual(["auc_normalized", "lambda_um", "retention"]);
+  });
+});
+
 describe("opt-in measures", () => {
-  const optional = { object_homogeneity: ["object_centroid_gini", "object_centroid_cv"], point_pattern: ["morisita_index", "quadrat_vmr"], radial_centre: ["angular_gini"] };
+  const optional_metrics = { object_homogeneity: ["object_centroid_gini", "object_centroid_cv"], point_pattern: ["morisita_index", "quadrat_vmr"], radial_centre: ["angular_gini"] };
+  const optional = { tested_metrics: ["area_fraction"], optional_metrics };
   const columns = ["condition", "area_fraction", "object_centroid_gini", "object_centroid_cv", "morisita_index", "quadrat_vmr", "angular_gini"];
 
   it("puts the measures of every setting the run turned on first on the board, in the dictionary's words", () => {
