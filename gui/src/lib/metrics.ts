@@ -21,6 +21,7 @@ const table = fromVocabulary(({ measures }) => {
     words: measures.words as Record<string, string>,
     // a label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9)
     prose: new Map(Object.values(metrics).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : []))),
+    labels: new Set(Object.values(metrics).map((m) => m.label)),
   };
 });
 
@@ -263,9 +264,12 @@ export function inProse(label: string): string {
 /** A measure named mid-sentence by its column: a label of the catalogue in prose ("penetration constant λ"); a column the
     catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats") (r15 paper RG2). */
 export function columnInProse(column: string, label: string): string {
-  const known = table().metrics[column] || Object.keys(table().metrics).some((k) => k.endsWith(`:${column}`)) || windowBase(column) || shellNumber(column) !== null;
-  return known ? inProse(label) : label;
+  return isCatalogued(column, label) ? inProse(label) : label;
 }
+
+/** Whether a measure is the catalogue's: its column (a window or shell of one too) or its label is one it knows; a user's own is neither. */
+const isCatalogued = (column: string, label: string): boolean =>
+  !!table().metrics[column] || table().labels.has(label) || Object.keys(table().metrics).some((k) => k.endsWith(`:${column}`)) || !!windowBase(column) || shellNumber(column) !== null;
 
 
 const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;

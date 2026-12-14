@@ -5,7 +5,8 @@
 // channels it has, the place of the one measured, and that channel's dye (when every stack's channel is named; else
 // its place alone, r14 walk-2 L-a). Two conditions that share no such set are flagged, so an immunostain beside a
 // Live/Dead stain is flagged even when both measured one dye; conditions that share a set (the same dye at two places,
-// both used in each) are not (r15 depth walk R1).
+// both used in each) are not (r15 depth walk R1), nor is one named dye among as many channels wherever it sits (a
+// stain-first and a dye-first stack of one stain set, r16 depth D-3).
 
 import type { Scalar } from "@/api/types";
 import { channelUsed } from "./channelName";
@@ -50,12 +51,16 @@ export function channelSets(columns: readonly string[], rows: readonly (readonly
     const of = shape < 0 ? null : channelCount(r[shape]);
     const named = channelUsed(r[used]);
     const name = named && !/^Channel \d+$/.test(named) ? named : null;
-    return [{ condition: String(r[group] ?? ""), place: `channel ${place + 1}${of === null ? "" : ` of ${of}`}`, name }];
+    return [{ condition: String(r[group] ?? ""), place: `channel ${place + 1}${of === null ? "" : ` of ${of}`}`, name, of }];
   });
   // a named dye is part of a stack's set only when every stack names its own: an unnamed one says nothing more
   const allNamed = stacks.every((s) => s.name !== null);
   const byCondition = new Map<string, Map<string, ChannelUse>>();
+  // what two conditions must share not to be apart: a named dye among as many channels, wherever it sits (a stain-first
+  // and a dye-first stack of one stain set measure the same dye, r16 depth D-3); an unnamed channel its place
+  const alike = new Map<string, Set<string>>();
   for (const s of stacks) {
+    alike.set(s.condition, (alike.get(s.condition) ?? new Set()).add(allNamed ? `${s.of} of ${s.name}` : s.place));
     const held = byCondition.get(s.condition) ?? new Map<string, ChannelUse>();
     const key = allNamed ? `${s.place} (${s.name})` : s.place;
     const use = held.get(key) ?? { place: s.place, names: [], stacks: 0 };
@@ -63,7 +68,7 @@ export function channelSets(columns: readonly string[], rows: readonly (readonly
     held.set(key, { ...use, names, stacks: use.stacks + 1 });
     byCondition.set(s.condition, held);
   }
-  const keys = [...byCondition.values()].map((held) => new Set(held.keys()));
+  const keys = [...alike.values()];
   const apart = keys.some((a, i) => keys.slice(i + 1).some((b) => ![...a].some((k) => b.has(k))));
   if (!apart) return null;
   const sets = new Map<string, { channels: Map<string, ChannelUse>; conditions: string[] }>();

@@ -56,6 +56,14 @@ describe("conditions measured on different channel sets (r13 walk-2 M4, r15 dept
     expect(channelSets(COLUMNS, mixed, "condition")).toBeNull();
   });
 
+  // r16 depth D-3: stain-first and dye-first stacks of one two-channel stain set measure the same dye
+  it("says nothing when the same dye is measured at another place among as many channels", () => {
+    const reordered = [...rows("Matrigel", 3, LIVE_DEAD, "1 (TRITC-dextran 70 kDa)"), ...rows("Collagen", 3, LIVE_DEAD, "0 (TRITC-dextran 70 kDa)")];
+    expect(channelSets(COLUMNS, reordered, "condition")).toBeNull();
+    // another number of channels is another stain set, as before
+    expect(channelSets(COLUMNS, [...reordered, ...rows("Immuno", 3, IMMUNO, "1 (TRITC-dextran 70 kDa)")], "condition")).not.toBeNull();
+  });
+
   it("says nothing when every condition measured the same dye at the same two places", () => {
     const both = ["A", "B"].flatMap((c) => [row(c, IMMUNO, "1 (Alexa Fluor 488)"), row(c, LIVE_DEAD, "0 (Alexa Fluor 488)")]);
     expect(channelSets(COLUMNS, both, "condition")).toBeNull();
