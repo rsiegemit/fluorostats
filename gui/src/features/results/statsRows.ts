@@ -3,7 +3,7 @@
 // the samples a power plan needs. Every value is the table's own.
 
 import type { AnalysisId, Table } from "@/api/types";
-import { belowAlpha, fmtNumber, fmtPercent, MISSING } from "@/lib/format";
+import { fmtNumber, fmtPercent, MISSING, isClear } from "@/lib/format";
 import { columnInProse, metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
@@ -14,9 +14,6 @@ import { CI_WORDS, SEPARATELY } from "@/lib/copy";
 import { inMeasures, overallText } from "./board/findings";
 import { reasonInWords } from "@/lib/sameValues";
 import { col, num, str } from "./tableCells";
-
-export const significant = (q: number | null) => q !== null && belowAlpha(q, SIGNIFICANT);
-
 
 /** The Cliff's δ size zones, shaded darker as the difference grows (small, medium, large), on both sides of 0. */
 export const DELTA_ZONES: Zone[] = DELTA_THRESHOLDS.flatMap((from, k) => {
@@ -40,7 +37,7 @@ export function effectRows(tests: readonly Contrast[], metrics: readonly MetricS
     label: contrastLabel(t, metrics),
     sub: pairs ? `${t.a} vs ${t.b}` : undefined,
     value: t.p === null ? null : t.delta,
-    mark: significant(t.q) ? "filled" : "hollow",
+    mark: isClear(t.q) ? "filled" : "hollow",
     // a measure tested in its own family says so, as its table row does (r14 walk-3 R13-10)
     note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b, t.q, t.afterRun)}, ${qText(t.q)}${isSecondary(t) ? ` · ${SEPARATELY}` : ""}`,
   }));
@@ -81,9 +78,9 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
     : afterRun
       ? ` ${family === 1 ? "This is a single test" : `These ${family} tests were`} chosen after the run, outside its own tests, so ${family === 1 ? "its q is its p" : `q is corrected across these ${family} only${notRead}`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
       : "";
-  const clear = ran.filter((t) => significant(t.q));
+  const clear = ran.filter((t) => isClear(t.q));
   const across = overall.filter((o) => o.q !== null);
-  const differ = across.filter((o) => significant(o.q));
+  const differ = across.filter((o) => isClear(o.q));
   const label = (metric: string) => metrics.find((m) => m.column === metric)?.label ?? metricInfo(metric).label;
   // pairs that share the smallest q are counted, one named for them, never one alone as the closest (r15 quant walk N-L7)
   const tied = ran.filter((t) => t.q === ran[0]!.q).length;
@@ -148,7 +145,7 @@ export function statisticRows(t: Table, kind: "stouffer" | "srh", tool: Analysis
       label: metricInfo(str(t, r, "metric"), tool).label,
       sub,
       value: num(t, r, kind === "srh" ? "H" : "z"),
-      mark: significant(q) ? "filled" : "hollow",
+      mark: isClear(q) ? "filled" : "hollow",
       note: `${qText(num(t, r, "p"), "p")}, ${qText(q)}`,
     };
   });
@@ -265,7 +262,7 @@ export function welchForests(effects: readonly WelchEffect[]): { metric: string;
         value: e.difference,
         low: e.low,
         high: e.high,
-        mark: significant(e.q) ? "filled" : "hollow",
+        mark: isClear(e.q) ? "filled" : "hollow",
         note: e.difference === null ? `not tested${e.reason ? ` (${e.reason})` : ""}` : `${qText(e.q)}; t = ${e.t === null ? MISSING : sigText(e.t)}, df = ${e.df === null ? MISSING : sigText(e.df)}`,
       })),
   }));
@@ -275,7 +272,7 @@ export function welchForests(effects: readonly WelchEffect[]): { metric: string;
 export function welchVerdict(effects: readonly WelchEffect[], tool: AnalysisId | null = null): string {
   const ran = effects.filter((e) => e.q !== null).sort((x, y) => x.q! - y.q!);
   if (ran.length === 0) return "No pair could be tested.";
-  const clear = ran.filter((e) => significant(e.q));
+  const clear = ran.filter((e) => isClear(e.q));
   const words = (e: WelchEffect) => {
     const info = metricInfo(e.metric, tool);
     // a share's difference in percentage points

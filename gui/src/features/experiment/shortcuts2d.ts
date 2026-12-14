@@ -32,7 +32,7 @@ export function shortcutsUnavailable(params: readonly Param[], paths: readonly s
 /** What the experiment's samples are called: "image" for an analysis of 2D images, or when every one of `paths` is known
     (`imaging`) to be a single plane; else "stack" (r15 Live/Dead R15-6). */
 export function samplesNoun(analysis: Pick<Analysis, "planes"> | null | undefined, paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): "image" | "stack" {
-  return sampleNoun(analysis) === "image" || (paths.length > 0 && paths.every((p) => imaging.get(p)?.shape[1] === 1)) ? "image" : "stack";
+  return sampleNoun(analysis, paths.length > 0 && paths.every((p) => imaging.get(p)?.shape[1] === 1));
 }
 
 /** `settings` with the 2D shortcuts off where they cannot be compared (`shortcutsUnavailable`), whatever was chosen; else

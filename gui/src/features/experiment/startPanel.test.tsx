@@ -81,7 +81,8 @@ describe("the start line follows the dataset open now", () => {
     useApp.setState({ folderPath: `${LAB}/Cells` });
     start();
     expect(await screen.findByRole("button", { name: "Fill from Cells" })).toBeInTheDocument();
-    await waitFor(() => expect(api.files).toHaveBeenCalledWith(`${LAB}/Cells`));
+    // the stack's dataset is the engine's (cycle lib #9): asked once, and the buttons follow its answer
+    await waitFor(() => expect(api.dataset).toHaveBeenCalledWith(`${LAB}/Cells/Day 1 (1).tif`));
     expect(fillButtons()).toEqual(["Fill from a folder", "Fill from Cells"]);
     await settle();
     expect(screen.queryByRole("button", { name: "Fill from lab" })).toBeNull();

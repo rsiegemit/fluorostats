@@ -2,7 +2,7 @@
 // "4h_2"), which name another ("12 h (1)"), and which look like a sample's second field ("dextran 1_2").
 
 import { basename, fileStem } from "./format";
-import { looksLikeBlank, naturalCompare } from "./names";
+import { naturalCompare } from "./names";
 
 /**
  * Why each stem looks like an extra field rather than a sample, keyed by stem: a short
@@ -125,6 +125,3 @@ export function splitByName(samples: string[]): [string, string[]][] | null {
   const group = (p: string) => groups.get(p)!;
   return groupsBy(samples, (p) => wordBag(group(p)), group) ?? byWordPlace(samples);
 }
-
-/** Whether a flat folder's stacks name two or more conditions ("Day 1 (1)", "Day 5 (1)", …), files that may be blanks aside. */
-export const splitsByName = (paths: readonly string[]) => splitByName(paths.filter((p) => !looksLikeBlank(p))) !== null;

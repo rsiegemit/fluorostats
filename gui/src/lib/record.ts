@@ -4,7 +4,8 @@
 import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
 import { commonFolder, upperFirst, withoutAside } from "./format";
 import { kindLabel } from "./kindLabel";
-import { OMNIBUS_MIN } from "./omnibusMin";
+import { omnibusMinGroups } from "./omnibusMin";
+import { isPlaceholderChannel } from "./channelName";
 import { metricInfo, shownUnits } from "./metrics";
 import { TOOLS } from "./tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -281,7 +282,7 @@ const channelText = (v: Json, names: readonly string[], leaf = ""): string => {
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
   // as the settings form names it: the dye, else its place counted from 1 (a reader's "Ch2" is no dye)
-  return name && !/^(ch|c)\s*\d+$/i.test(name.trim()) ? name : `Channel ${v + 1}`;
+  return name && !isPlaceholderChannel(name) ? name : `Channel ${v + 1}`;
 };
 
 /** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */
@@ -431,7 +432,7 @@ const unusedIn = (source: Obj, key: string) =>
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
 const TEST_WORDS: Record<string, (groups: number) => string> = {
-  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= OMNIBUS_MIN ? ", and across all groups (Kruskal–Wallis)" : ""}`,
+  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= omnibusMinGroups() ? ", and across all groups (Kruskal–Wallis)" : ""}`,
   omnibus: () => "across all groups at once (Kruskal–Wallis)",
   welch: () => "every pair of groups (Welch t-test)",
   stratified: () => "every pair within each stratum, pooled across strata (Stouffer)",

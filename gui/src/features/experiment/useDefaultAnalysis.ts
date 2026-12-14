@@ -1,4 +1,4 @@
-import { useFiles, useMeta } from "@/api/hooks";
+import { useDataset, useFiles, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useHeaders } from "./headers";
 import { useDatasetOf, useStacksUnder } from "@/features/jobs/useTreeStacks";
@@ -20,10 +20,12 @@ export function useDefaultAnalysis(analyses: readonly Analysis[], stackPath: str
   const meta = useMeta(stackPath);
   const files = useFiles(stackPath ? dirname(stackPath) : null);
   const dataset = useDatasetOf(stackPath);
+  // the dataset is the engine's: its stacks are read once it has answered (or failed)
+  const asked = useDataset(stackPath);
   const under = useStacksUnder(stackPath ? dataset : null);
   const sampled = under.paths.filter((p) => !isBlankName(p)).slice(0, SAMPLED);
   const headers = useHeaders(sampled);
-  const datasetRead = !under.pending && sampled.every((p) => headers.has(p));
+  const datasetRead = !asked.isPending && !under.pending && sampled.every((p) => headers.has(p));
   const settled = !stackPath || ((!!meta.data || meta.isError) && (files.isSuccess || files.isError) && datasetRead);
   const own = meta.data?.channels.map((c) => c.name) ?? [];
   const channels = datasetChannels(own, sampled.map((p) => headers.get(p)?.imaging?.channels ?? []));

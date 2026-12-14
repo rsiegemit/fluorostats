@@ -37,6 +37,11 @@
    "found"
   ],
   "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5
+  },
   "saves_labels": true,
   "general": true,
   "preview_fields": [
@@ -262,6 +267,11 @@
    "found"
   ],
   "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5
+  },
   "saves_labels": true,
   "general": true,
   "preview_fields": [
@@ -478,6 +488,11 @@
    "dead"
   ],
   "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5
+  },
   "saves_labels": false,
   "general": false,
   "preview_fields": [
@@ -633,6 +648,11 @@
    "found"
   ],
   "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5
+  },
   "saves_labels": false,
   "general": false,
   "preview_fields": [
@@ -780,6 +800,11 @@
    "found"
   ],
   "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5
+  },
   "saves_labels": false,
   "general": false,
   "preview_fields": [

@@ -10,7 +10,8 @@ import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
 import { EQUAL_DEPTH_PAIRS, captionLine, findingLead, findingSentence, leadHasQ, longNames, mixedDepthNote, saysNotMain } from "./findings";
-import { OMNIBUS_MIN, omnibusHow, omnibusText } from "./omnibus";
+import { omnibusHow, omnibusText } from "./omnibus";
+import { omnibusMinGroups } from "@/lib/omnibusMin";
 import { boardCaveat, sameCountText } from "../BoardBar";
 import { COUNTS_SAID, JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
@@ -213,7 +214,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   const caption = tested && mixedDepthNote(board.table, metric.column) && !line.startsWith("Not tested") ? `${line} · ${EQUAL_DEPTH_PAIRS}` : line;
   const o = board.omnibusOf(metric.column);
   // the test across all conditions: one line, for three or more conditions read with no control (with one, each is read against it)
-  const across = groups.filter((g) => g.nPrimary > 0).length >= OMNIBUS_MIN && board.control === null;
+  const across = groups.filter((g) => g.nPrimary > 0).length >= omnibusMinGroups() && board.control === null;
   const omnibus = tested && across ? omnibusText(o, listed.groups) : null;
   const plotted = groups.some((g) => g.points.length > 0);
   // the lead gives its pair's q: the statistics behind it on hover, never a second line saying it again

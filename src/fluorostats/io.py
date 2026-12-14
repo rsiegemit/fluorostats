@@ -92,6 +92,7 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             f"given for the run ({said}).",
             "pixel_size_given",
             stacklevel=3,
+            size_um=given,
         )
         missing = [a for a in missing if a not in given]
     meta["voxel_size_source"] = ",".join(

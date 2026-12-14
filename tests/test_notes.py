@@ -85,8 +85,9 @@ def test_a_call_collects_its_own_notes_its_slice_threads_included_and_keeps_some
 
 
 def test_a_note_survives_a_worker_process_and_an_error():
-    back = pickle.loads(pickle.dumps(DataNote("x", "nan")))
+    back = pickle.loads(pickle.dumps(DataNote("x", "nan", {"channel": 2})))
     assert str(back) == "x" and back.code == "nan" and isinstance(back, RuntimeWarning)
+    assert back.fields == {"channel": 2}
     with pytest.warns(DataNote, match="^a/b.tif: lost"):
         with pytest.raises(ValueError):
             with notes.about(Path("a/b.tif")):
@@ -97,12 +98,24 @@ def test_a_note_survives_a_worker_process_and_an_error():
 def test_the_run_record_holds_the_notes(tmp_path):
     with notes.recording():
         notes.note("a.tif: saturated", "saturated")
+        # a number the note states is recorded as a field too, named for the file it is about
+        with notes.about(Path("/d/Gel/b.tif")):
+            notes.note("b.tif: cropped 40 %", "cropped", cropped_pct=40)
         report.write_run_config(tmp_path, {}, tool="quant3d")
     assert json.loads((tmp_path / "run_config.json").read_text())["notes"] == [
-        {"code": "saturated", "text": "a.tif: saturated"}
+        {"code": "saturated", "text": "a.tif: saturated"},
+        {"code": "cropped", "text": "Gel/b.tif: cropped 40 %", "cropped_pct": 40},
     ]
     report.write_run_config(tmp_path, {}, tool="quant3d")  # outside a run: none
     assert "notes" not in json.loads((tmp_path / "run_config.json").read_text())
+
+
+def test_the_interface_reads_each_field_a_note_carries():
+    # cycle lib #15 (SIN-2): Methods takes a note's numbers from its fields (the tests of each
+    # note above hold the engine's side), so a renamed field is renamed in the interface too
+    reader = (Path(__file__).parents[1] / "gui/src/lib/dataNotes.ts").read_text(encoding="utf-8")
+    for field in ("cropped_pct", "common_depth_um", "channel", "size_um"):
+        assert f".{field} " in reader or f".{field})" in reader, field
 
 
 # --- reading ------------------------------------------------------------------------
@@ -156,6 +169,10 @@ def test_an_empty_channel_beside_channels_that_vary_is_no_file_without_contrast(
             "so this says nothing of a measure of them.",
         )
     ]
+    # the channel as a field, counted from 0 as a run's record counts channels
+    assert [
+        w.message.fields for w in caught if getattr(w.message, "code", "") == "empty_channel"
+    ] == [{"channel": 2}]
     # every channel flat: the file has no contrast, said of each channel, in pixels for an image
     Image.fromarray(np.zeros((8, 8, 3), np.uint8)).save(tmp_path / "flat.png")
     with warnings.catch_warnings(record=True) as caught:
@@ -218,8 +235,12 @@ def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monke
     tifffile.imwrite(tmp_path / "bare.tif", _blobs((3, 16, 16)))
     monkeypatch.setenv(io.Z_STEP_ENV, "9")  # restored as it was when the block ends
     with io.reading(pixel_size_um=0.25, z_step_um=2):
-        with pytest.warns(DataNote, match=r"using the size given for the run \(z 2 µm, y 0.25 µm"):
+        with pytest.warns(
+            DataNote, match=r"using the size given for the run \(z 2 µm, y 0.25 µm"
+        ) as given:
             _, meta = io.load_volume(tmp_path / "bare.tif")
+    sizes = [w.message.fields for w in given if w.message.code == "pixel_size_given"]
+    assert sizes == [{"size_um": {"z": 2.0, "y": 0.25, "x": 0.25}}]
     assert meta["voxel_size_um"] == (2.0, 0.25, 0.25)
     assert meta["voxel_size_source"] == "z:user,y:user,x:user"
     assert io.given_voxel_size() == {"z": 9.0, "y": None, "x": None}

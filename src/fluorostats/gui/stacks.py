@@ -13,7 +13,6 @@ import io
 import json
 import logging
 import os
-import re
 import threading
 import warnings
 from collections import OrderedDict
@@ -37,6 +36,7 @@ from ..io_canonical import planes as planes_read
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
 from ..viability import channel_note
+from ..viability_channels import PLACEHOLDER
 from .refusals import RefusalRoute
 from .security import confine
 
@@ -320,9 +320,6 @@ def channel_index(stack: Stack, c: int) -> int:
     return c
 
 
-_PLACEHOLDER = re.compile(r"(?i)^(ch|c)\s*\d+$")
-
-
 def channel_label(names: list[str], c: int) -> str:
     """Channel ``c`` by its dye when the file names one, else "Channel 1", "Channel 2"…
 
@@ -330,7 +327,7 @@ def channel_label(names: list[str], c: int) -> str:
     so the label counts from 1 by place.
     """
     name = names[c].strip() if c < len(names) else ""
-    return f"Channel {c + 1}" if not name or _PLACEHOLDER.match(name) else name
+    return f"Channel {c + 1}" if not name or PLACEHOLDER.match(name) else name
 
 
 def live_dead_note(names: list[str], n_channels: int) -> str:

@@ -146,29 +146,45 @@ def test_the_interfaces_trend_minimum_is_the_engines():
     assert shipped is not None and int(shipped[1]) == stats_trend.MIN_GROUPS
 
 
-def test_the_interfaces_omnibus_minimum_is_the_engines():
-    # hardcoded r15 G5: one constant, read by the board, the table tests and the Record
-    from fluorostats import stats_omnibus
+def test_the_interfaces_test_limits_are_the_catalogs():
+    # hardcoded r15 G5, cycle lib #2 (SIN-2): the board, the table tests, the Record and Methods read
+    # the omnibus minimum, the exact-p limit and the χ² group size the catalog serves; the values
+    # shipped for before the catalog is read are the engine's
+    from fluorostats import stats, stats_omnibus
+    from fluorostats.gui.catalog import catalog
 
     mirror = (REPO / "gui/src/lib/omnibusMin.ts").read_text(encoding="utf-8")
-    held = re.search(r"export const OMNIBUS_MIN = (\d+);", mirror)
-    assert held is not None and int(held[1]) == stats_omnibus.MIN_GROUPS
+    shipped = re.search(
+        r"const SHIPPED: Limits = \{ omnibus_min_groups: (\d+), exact_max_n: (\d+), "
+        r"chi2_min_size: (\d+) \};",
+        mirror,
+    )
+    engine = (stats_omnibus.MIN_GROUPS, stats.EXACT_MAX_N, stats_omnibus.MIN_CHI2_SIZE)
+    assert shipped is not None and tuple(map(int, shipped.groups())) == engine
+    limits = [a.test_limits for a in catalog()]
+    assert {(t["omnibus_min_groups"], t["exact_max_n"], t["chi2_min_size"]) for t in limits} == {
+        engine
+    }
     for path in ("components/settingsModel.ts", "features/results/board/omnibus.ts"):
         assert "_MIN = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
         assert "_MIN_GROUPS = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
-    assert "n >= 3" not in (REPO / "gui/src/lib/record.ts").read_text(encoding="utf-8")
+    for path in ("lib/record.ts", "lib/methodsCommands.ts"):
+        text = (REPO / "gui/src" / path).read_text(encoding="utf-8")
+        assert "n >= 3" not in text and "groups >= 3" not in text
+    commands = (REPO / "gui/src/lib/methodsCommands.ts").read_text(encoding="utf-8")
+    assert "above 50 values" not in commands and "at least 5 in every" not in commands
 
 
 def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
-    # hardcoded r14 R3/R4: Methods says how far Mann-Whitney p is exact and below how many
-    # stacks a depth figure draws no whisker, from one constant each held equal here
-    from fluorostats import plots, stats
+    # hardcoded r14 R3/R4: Methods says how far Mann-Whitney p is exact (the catalog's
+    # `exact_max_n`, above) and below how many stacks a depth figure draws no whisker, from
+    # one constant held equal here
+    from fluorostats import plots
 
     methods = (REPO / "gui/src/lib/methods.ts").read_text(encoding="utf-8")
-    exact = re.search(r"const EXACT_MAX_N = (\d+);", methods)
     sem = re.search(r"const SEM_MIN_N = (\d+);", methods)
-    assert exact is not None and int(exact[1]) == stats.EXACT_MAX_N
     assert sem is not None and int(sem[1]) == plots.SEM_MIN_N
+    assert "EXACT_MAX_N = " not in methods
     assert "for up to 50 samples" not in methods and "fewer than 3 stacks" not in methods
 
 

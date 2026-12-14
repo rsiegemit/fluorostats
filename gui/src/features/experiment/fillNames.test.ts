@@ -5,7 +5,6 @@ import { makeStack as stackAt } from "./model";
 import type { Entry, Listing } from "@/api/types";
 import { conditionsFromFolders } from "./fill";
 import type { Draft as SampleDraft } from "./draft";
-import { splitsByName } from "@/lib/sampleNames";
 
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
 const listing = (path: string, files: string[]): Listing => ({ path, parent: null, entries: files.map((n) => e(path, n)) });
@@ -32,7 +31,6 @@ describe("a flat folder split by name", () => {
     [["deep 1.tif", "deep 2.tif", "shallow 1.tif", "shallow 2.tif"], ["deep", "shallow"]],
   ])("splits %j by name", (files, conditions) => {
     expect(split(files).map(([n]) => n)).toEqual(conditions);
-    expect(splitsByName(files.map((f) => `/d/Flat/${f}`))).toBe(true);
   });
 
   it("finds the condition at any place of the names, never a date or replicate", () => {
