@@ -81,6 +81,16 @@ describe("blanks in a fill", () => {
     expect([names(one.stacks.map((s) => s.path)), one.blanks]).toEqual([["blank.tif", "s1.tif"], []]);
   });
 
+  // r16 depth D-4: a file named like a blank beside the condition folders was only left out, never asked about
+  it("beside the condition folders are left out until put back, and said, not only counted among the stray files", () => {
+    const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder"), e("/d", "B", "folder"), e("/d", "no TRITC 1.tif", "volume"), e("/d", "stray.tif", "volume")] };
+    const out = conditionsFromFolders(r, [listing("/d/A", ["a1.tif"]), listing("/d/B", ["b1.tif"])]);
+    expect(out.draft.leftOut).toEqual(["/d/no TRITC 1.tif"]);
+    expect(out.draft.leftOutStacks?.map((x) => [x.stack.path, x.from])).toEqual([["/d/no TRITC 1.tif", null]]);
+    expect(out.notes).toContain("stray.tif beside the condition folders was left out: it is in none of them.");
+    expect(out.notes.find((n) => n.startsWith("no TRITC 1.tif"))).toMatch(/is named like a blank and belongs to no condition, so it is left out of the run: put it back/);
+  });
+
   it("are never a Control condition's stacks, and a lone control never stops a split", () => {
     const r: Listing = { path: "/d", parent: null, entries: ["Control", "Treated"].map((f) => e("/d", f, "folder")) };
     const out = conditionsFromFolders(r, [listing("/d/Control", ["control_a.tif", "control_b.tif", "control_c.tif"]), listing("/d/Treated", ["treated_a.tif", "treated_b.tif"])]);
