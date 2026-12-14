@@ -196,7 +196,10 @@ def spatial_heterogeneity(grid: np.ndarray, connectivity: str = "rook") -> dict:
 
 
 def coverage_heterogeneity(
-    mask: np.ndarray, grid: tuple[int, int] = DEFAULT_GRID, reducer: str = "mean"
+    mask: np.ndarray,
+    grid: tuple[int, int] = DEFAULT_GRID,
+    reducer: str = "mean",
+    valid: np.ndarray | None = None,
 ) -> dict:
     """Spatial uniformity of a binary mask's coverage across a tile grid.
 
@@ -204,11 +207,24 @@ def coverage_heterogeneity(
     ``grid`` (rows, columns) tiles is reduced to one value by ``reducer`` (a
     `stats.REDUCERS` name: ``"mean"`` coverage fraction, or ``"median"``). Returns
     ``coverage_tile_cv`` (tile-to-tile CV, 0 = evenly seeded) and
-    ``coverage_morans_i`` (spatial autocorrelation; >0 = patchy/clustered).
+    ``coverage_morans_i`` (spatial autocorrelation; >0 = patchy/clustered). With
+    ``valid`` (`segment.finite_region`) only the measured voxels count: a position with
+    none has no coverage, and a tile with none is NaN.
     """
     func = _reducer(reducer)
-    cov = mask.mean(axis=0) if mask.ndim == 3 else mask.astype(float)
-    het = spatial_heterogeneity(tile_reduce(cov, lambda t: float(func(t)), grid=grid))
+    if valid is None:
+        cov = mask.mean(axis=0) if mask.ndim == 3 else mask.astype(float)
+    else:
+        seen = valid.sum(axis=0) if mask.ndim == 3 else valid.astype(int)
+        found = (mask & valid).sum(axis=0) if mask.ndim == 3 else mask & valid
+        cov = np.divide(found, seen, out=np.full(seen.shape, np.nan), where=seen > 0)
+
+    def tile(t: np.ndarray) -> float:
+        if np.isnan(t).any():  # positions outside the measured region
+            t = t[~np.isnan(t)]
+        return float(func(t)) if t.size else float("nan")
+
+    het = spatial_heterogeneity(tile_reduce(cov, tile, grid=grid))
     return {"coverage_tile_cv": het["cv"], "coverage_morans_i": het["morans_i"]}
 
 

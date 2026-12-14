@@ -48,6 +48,7 @@ CODES = (
     "series_as_samples",  # a container's images (series, scenes, positions) measured as samples
     "channel_position",  # the measured channel was taken by its position, not its name
     "channel_by_elimination",  # the measured channel was the one no nuclear stain or light
+    "channel_first_of_several",  # several channel names show a green dye: the first was measured
     "saturated",  # pixels at the largest value the file's data type holds
     "nan",  # voxels that are not a number
     "negative",  # values below zero (signed data)
