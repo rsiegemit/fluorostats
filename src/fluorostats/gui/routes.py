@@ -64,6 +64,23 @@ def get_analyses() -> list[Analysis]:
     return [a.model_copy(update={"preview_fields": preview_fields(a.id)}) for a in catalog()]
 
 
+# The folder holding the package's vocabulary files (dyes.json, blank_words.json).
+PACKAGE_DIR = Path(__file__).parents[1]
+
+
+@router.get("/vocabulary")
+def get_vocabulary() -> dict[str, Any]:
+    """The package's name vocabularies, read from its files on every request, so an edit
+    to any reaches the interface without a rebuild: ``dyes`` (dyes.json, channel names
+    read as dyes), ``blank_words`` (blank_words.json, file names that may mark a blank),
+    ``units`` (units.json, the units and words of a condition's name) and ``measures``
+    (measures.json, each output column's label, unit and help)."""
+    return {
+        key: json.loads((PACKAGE_DIR / f"{key}.json").read_text(encoding="utf-8"))
+        for key in ("dyes", "blank_words", "units", "measures")
+    }
+
+
 @router.get("/commands", response_model=list[Command])
 def get_commands() -> list[Command]:
     return commands()

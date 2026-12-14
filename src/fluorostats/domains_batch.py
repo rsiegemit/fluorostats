@@ -6,7 +6,8 @@ the depth-resolved inside-vs-matrix partition and a per-group summary. Each
 stack is blank-subtracted (the group's ``background`` stack, its mean as a
 scalar), its surface is detected per column (`surface.surface_map`) unless
 ``"surface": "first_slice"``, and Y/X are pooled by ``downsample_xy`` before
-segmentation (2 brings ~2.5 µm pixels close to a ~5 µm z-step).
+segmentation (2 brings ~2.5 µm pixels close to a ~5 µm z-step; ``"auto"`` takes each
+stack's own z-step / pixel ratio, `auto_downsample`, recorded per stack).
 
 Usage::
 
@@ -19,9 +20,9 @@ Manifest schema (all fields except groups/stacks optional)::
 
     {
       "title": "...",
-      "channel": 0,                 # channel index of the tracer
+      "channel": null,              # the tracer's channel; null: by its name (dyes.json)
       "surface": "detect",          # "detect" | "first_slice" (slice 0 = surface)
-      "downsample_xy": 2,           # lateral pooling before segmentation
+      "downsample_xy": 2,           # lateral pooling before segmentation, or "auto"
       "params": {                   # `domains.segment_domains` keyword arguments
         "enrich": 1.5, "n_sigma": 3.0, "min_signal_fraction": 0.25,
         "min_diameter_um": 20.0, "background_sigma_um": 150.0,
@@ -66,10 +67,10 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, notes, objects, parallel, report, stats_omnibus, surface
+from . import domains, notes, objects, parallel, preprocess, report, stats_omnibus, surface
 from .colors import color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
-from .io import frame_of, load_volume
+from .io import axis_sources, frame_of, load_volume
 from .manifest import (
     AT_LEAST_ONE,
     READING_FIELDS,
@@ -92,7 +93,7 @@ from .manifest import (
 
 # The value of every optional manifest field a manifest leaves out (``title`` apart).
 DEFAULTS: dict[str, Any] = {
-    "channel": 0,
+    "channel": None,
     "surface": "detect",
     "downsample_xy": 2,
     "params": {},
@@ -158,8 +159,9 @@ def _validate(m: dict) -> None:
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
     problems += sweep_problems(m) + reading_problems(m)
-    if not is_int(m["downsample_xy"]) or not BOUNDS["downsample_xy"].accepts(m["downsample_xy"]):
-        problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
+    f = m["downsample_xy"]
+    if f != AUTO and (not is_int(f) or not BOUNDS["downsample_xy"].accepts(f)):
+        problems.append(f'downsample_xy must be a positive integer or "auto", got {f!r}')
     if not BOUNDS["large_diameter_um"].accepts(m["large_diameter_um"]):
         problems.append(
             f"large_diameter_um must be a positive number, got {m['large_diameter_um']!r}"
@@ -201,9 +203,8 @@ def analyse_stack(path: Path, blank: float, cfg: dict) -> dict:
 def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: str) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors); ``vol`` is not modified."""
-    ch = cfg["channel"]
-    if ch >= vol.shape[0]:
-        raise ValueError(f"{name}: channel {ch} is out of range ({vol.shape[0]})")
+    names = list(meta.get("channel_names") or [])
+    ch = _channel(cfg["channel"], vol.shape[0], names, name)
     plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place
     if vol.dtype.kind == "f" and not (finite := np.isfinite(plane)).all():
         raise ValueError(
@@ -213,7 +214,7 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
         )
     plane -= np.float32(blank)
     vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
-    f = cfg["downsample_xy"]
+    f = auto_downsample(meta) if cfg["downsample_xy"] == AUTO else cfg["downsample_xy"]
     sub = domains.downsample_xy(plane, f)
     vs = (vz, vy * f, vx * f)
     if cfg["surface"] == "detect":
@@ -228,16 +229,31 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
     seg = domains.segment_domains(sub, vs, in_sample, **params)
     table = domains.domain_table(seg, sub, surface_z_index=surf)
     part = domains.depth_resolved_partition(seg, sub, surface_z_index=surf)
-    row = summarise(seg, table, sub, cfg["large_diameter_um"])
-    names = list(meta.get("channel_names") or [])
+    row = {**summarise(seg, table, sub, cfg["large_diameter_um"]), "downsample_xy": f}
     return {
-        "row": row,
+        "row": {**row, "channel_used": preprocess.measured_channel(ch, names)},
         "table": table,
         "partition": part,
         "seg": seg,
         "volume": sub,
         "channel_names": names,
     }
+
+
+# ``downsample_xy: "auto"``: each stack pooled by its own z-step / pixel ratio, at most
+# AUTO_MAX_DOWNSAMPLE (beyond it the pooled pixels lose more than the z-step gains).
+AUTO = "auto"
+AUTO_MAX_DOWNSAMPLE = 8
+
+
+def auto_downsample(meta: dict) -> int:
+    """The lateral pooling that brings a stack's pixels closest to its z-step:
+    ``round(z-step / pixel)`` in [1, `AUTO_MAX_DOWNSAMPLE`]; 1 (none) when the file
+    gives no z-step or pixel size, as their ratio then says nothing."""
+    if {"z", "x"} & {a for a, s in axis_sources(meta).items() if s == "default"}:
+        return 1
+    vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
+    return int(min(max(round(vz / max(vy, vx)), 1), AUTO_MAX_DOWNSAMPLE))
 
 
 def summarise(
@@ -406,7 +422,10 @@ def _write_tables(out: Path, groups: list[str], jobs: list, results: list[dict])
     _write_tagged(out / OUTPUT_FILES["partition"], parts)
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
-        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
+        out / OUTPUT_FILES["group_summary"],
+        primary,
+        groups,
+        ("group", "stack", "role", "downsample_xy"),
     )
     write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
     # with three or more groups, whether any differs at all (the board's omnibus line)
@@ -431,17 +450,29 @@ def _analyse_for_run(
     return {**kept, "figures": write_stack_figures(fig_dir, stem, label, res["volume"], res["seg"])}
 
 
-def blank_level(background, channel: int) -> float:
+def _channel(channel: int | None, n: int, names: list[str], name: str) -> int:
+    """The channel to measure among ``n``: ``channel``, checked to exist, or, left to the
+    run (None), the one the names show (`preprocess.green_channel_index`, which says a
+    choice by position)."""
+    if channel is None:
+        return preprocess.green_channel_index(names, n)
+    if channel >= n:
+        raise ValueError(f"{name}: channel {channel} is out of range ({n})")
+    return channel
+
+
+def blank_level(background, channel: int | None) -> float:
     """The group blank's mean intensity (one path or replicate paths); 0 without one."""
     if not background:
         return 0.0
     paths = [background] if isinstance(background, str) else list(background)
     levels = []
     for p in paths:
-        vol, _ = load_volume(Path(p))
-        if channel >= vol.shape[0]:
-            raise ValueError(f"blank {Path(p).name}: channel {channel} is out of range")
-        levels.append(float(vol[channel].mean()))
+        vol, meta = load_volume(Path(p))
+        ch = _channel(
+            channel, vol.shape[0], list(meta.get("channel_names") or []), f"blank {Path(p).name}"
+        )
+        levels.append(float(vol[ch].mean()))
     return float(np.mean(levels))
 
 

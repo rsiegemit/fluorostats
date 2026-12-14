@@ -2,6 +2,7 @@
 // of names, and the words that mark a blank, a control or a label image.
 
 import { basename, fileStem } from "./format";
+import { fromVocabulary } from "./vocabulary";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
 // a decimal comma is a decimal point ("0,5 µM"), an underscore a space, as a run orders names (r15 quant walk S15)
@@ -35,32 +36,52 @@ export function naturalCompare(a: string, b: string): number {
   return ta.length - tb.length || collator.compare(a, b);
 }
 
-/** Whole words that say a file holds no dye ("blank 2", "Glass no fluoro (3)", "unstained", "no_dye"), in any script:
-    a letter or digit never touches the word's start, nor a letter its end. */
-const BLANK_WORDS = /(?<![\p{L}\p{N}])(?:blanks?|background|bkgd?|autofluo\p{L}*|unstained|unlabell?ed|dye[\s_-]?free|no[\s_-]?(?:fluo\p{L}*|dyes?|stain\p{L}*|label\p{L}*))(?!\p{L})/iu;
+// The words that mark a blank are the package's blank_words.json, as the server serves it (`vocabulary.ts`; a lab adds
+// its own there), each a whole word: a letter or digit never touches its start, nor a letter its end.
+const either = (words: readonly string[]) => `(?:${words.join("|")})`;
+const wholeWords = (words: readonly string[], end = "") => new RegExp(`(?<![\\p{L}\\p{N}])${either(words)}(?!\\p{L})${end}`, "iu");
 
-/** The same in scripts that write words without spaces: blank (空白, ブランク), no fluorescence (无荧光, 無蛍光), unstained (未染色). */
-const BLANK_WORDS_CJK = /空白|ブランク|无荧光|無螢光|無蛍光|未染色/u;
+const blankRules = fromVocabulary(({ dyes, blank_words: words }) => {
+  // "no", "minus", "without" before what is left out
+  const without = `${either(words.without)}[\\s_-]?`;
+  const saysBlank = [...words.blank, `${without}${either(words.without_dye)}`];
+  // a dye's own name (dyes.json's live and dead dyes, and its signal names): "no-FITC" may be a blank or a stain left out
+  const dyeNames = [...dyes.live.dyes, ...dyes.dead.dyes, ...dyes.signal];
+  return {
+    // whole words that say no dye, never joined by a hyphen to the next word ("Blank-slate gel 3" is only asked about)
+    blank: wholeWords(saysBlank, "(?![-'’]\\p{L})"),
+    // the same in scripts that write words without spaces (空白, 无荧光, 未染色)
+    unspaced: new RegExp(words.blank_unspaced.join("|"), "u"),
+    // words that may mean a blank but name other things too ("blanco", "NC"), a blank word joined to another, a dye left out
+    maybe: wholeWords([...words.maybe, ...saysBlank, `${without}${either(dyeNames)}`]),
+    control: wholeWords(words.control),
+    loneControl: new RegExp(`^\\s*${either(words.control)}\\s*$`, "i"),
+    notMaterial: new RegExp(`^${either([...words.blank, ...words.without, ...words.without_dye, ...words.control])}$`, "iu"),
+  };
+});
 
-/** A blank (no-dye) stack, by its file name: only words that say so. "Control" never does (a control group is a condition). */
+/** A blank (no-dye) stack, by its file name: only words that say so ("blank 2", "Glass no fluoro (3)", "unstained",
+    "no_dye"). "Control" never does (a control group is a condition). */
 export const isBlankName = (path: string) => {
   const stem = fileStem(basename(path));
-  return BLANK_WORDS.test(stem) || BLANK_WORDS_CJK.test(stem);
+  const { blank, unspaced } = blankRules();
+  return blank.test(stem) || unspaced.test(stem);
 };
 
-/** Words that often mean a blank in other languages but name other things too ("blanco" is also white, "leer" also
-    to read): such a file is never taken for a blank by its name, only asked about (`looksLikeBlank`, Run's question). */
-const MAYBE_BLANK_WORDS = /(?<![\p{L}\p{N}])(?:leer|leeg|vide|vac[ií]o|blanco|bianco|branco|pusty)(?!\p{L})/iu;
-
-/** A file whose name may say blank in another language (`MAYBE_BLANK_WORDS`). */
-export const mayBeBlankName = (path: string) => MAYBE_BLANK_WORDS.test(fileStem(basename(path)));
+/** A file whose name may say blank: such a file is never taken for a blank by its name, only asked about
+    (`looksLikeBlank`, Run's question). */
+export const mayBeBlankName = (path: string) => blankRules().maybe.test(fileStem(basename(path)));
 
 /** "control" or "ctrl" as a whole word of a file's name ("Control 2", "neg ctrl", never "uncontrolled"). */
-export const namesControl = (path: string) => /(?<![\p{L}\p{N}])(?:control|ctrl)(?!\p{L})/iu.test(fileStem(basename(path)));
+export const namesControl = (path: string) => blankRules().control.test(fileStem(basename(path)));
 
 /** A file named just "control" (or "ctrl"): beside a folder's samples, most often its no-dye control, so it is
     offered first as a blank where one is chosen; it is never taken for one without the user's say. */
-export const isLoneControl = (path: string) => /^\s*(?:control|ctrl)\s*$/i.test(fileStem(basename(path)));
+export const isLoneControl = (path: string) => blankRules().loneControl.test(fileStem(basename(path)));
+
+/** Whether a word says a name is a blank, a control or what it is without, never what it is made of
+    (`blankMatch.materialWords`): one lower-case word of letters, whole. */
+export const notMaterial = (word: string) => blankRules().notMaterial.test(word);
 
 /** A file that may be a blank: named so, named just "control", or with a word that may say blank in another language. */
 export const looksLikeBlank = (path: string) => isBlankName(path) || isLoneControl(path) || mayBeBlankName(path);

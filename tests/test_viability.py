@@ -568,3 +568,34 @@ def test_shortcut_viability_refuses_without_a_dead_channel_or_mask():
         viability.shortcut_viability(live)
     with pytest.raises(ValueError, match="pass the channel or its mask"):
         viability._mask(None)
+
+
+def _stacked_cells(centres_z, nz=12, size=40):
+    """Gaussian cells at the centre of the field, at the slices ``centres_z``."""
+    zz, yy, xx = np.mgrid[:nz, :size, :size]
+    vol = np.zeros((nz, size, size))
+    for cz in centres_z:
+        r2 = ((yy - 20) ** 2 + (xx - 20) ** 2) / 50
+        vol += 1000 * np.exp(-((zz - cz) ** 2) / (2 * 0.6**2) - r2)
+    return vol + 10
+
+
+def test_counting_uses_the_voxel_size_of_each_axis():
+    """gen-engine S9: at 0.6 µm xy / 5 µm z, two cells 10 µm apart in z are 2 slices apart:
+    a 3-voxel spacing on every axis (15 µm in z) merged them into one. (Each cell is one
+    slice thick, so the masks are opened per slice.)"""
+    live, dead = _stacked_cells([4, 6]), _stacked_cells([5])
+    kw = {"method": "maxima", "min_distance": 3, "opening": "disk"}
+    assert live_dead_by_count(live, dead, **kw)["n_live"] == 1
+    got = live_dead_by_count(live, dead, sampling=(5.0, 0.6, 0.6), **kw)
+    assert got["n_live"] == 2 and got["viability"] == pytest.approx(2 / 3)
+
+
+def test_isotropic_sampling_counts_as_before():
+    live, dead = _stacked_cells([3, 8]), _stacked_cells([5])
+    for method in ("all", "auto"):
+        plain = live_dead_by_count(live, dead, method=method)
+        same = live_dead_by_count(live, dead, method=method, sampling=(0.4, 0.4, 0.4))
+        assert {k: v for k, v in plain.items() if v == v} == {
+            k: v for k, v in same.items() if v == v
+        }

@@ -48,21 +48,24 @@ _SEGMENTATION = (
         type=click.FloatRange(min=0, min_open=True),
         default=0.9,
         show_default=True,
-        help=f"Scale threshold by this factor; lower = more sensitive {report.CHANGES_RESULTS}",
+        help="Scale threshold by this factor; lower = more sensitive "
+        f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
     ),
     click.option(
         "--min-size",
         type=click.IntRange(min=0),
         default=64,
         show_default=True,
-        help=f"Remove objects smaller than this, in voxels {report.CHANGES_RESULTS}",
+        help=f"Remove objects smaller than this, in voxels {report.CHANGES_RESULTS} "
+        f"{report.NOT_BENCHMARKED}",
     ),
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
         default=1.0,
         show_default=True,
-        help=f"Gaussian blur sigma in pixels, in-plane per z-slice {report.CHANGES_RESULTS}",
+        help="Gaussian blur sigma in pixels, in-plane per z-slice "
+        f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
     ),
     click.option(
         "--bg-radius",

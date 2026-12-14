@@ -141,9 +141,10 @@ def read_tiff_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
 
 
 def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx", image: int = 0) -> dict:
-    """Volume ``meta`` from the OME-XML (of its ``image``-th image) or ImageJ metadata of
-    an open TIFF; only the voxel sizes of ``axes`` are read (a 2D read passes ``"yx"``,
-    so a z size it would discard is neither parsed nor warned about)."""
+    """Volume ``meta`` from the OME-XML (of its ``image``-th image), ImageJ, Zeiss LSM or
+    MetaMorph STK metadata of an open TIFF, else from its resolution tags in a length unit;
+    only the voxel sizes of ``axes`` are read (a 2D read passes ``"yx"``, so a z size it
+    would discard is neither parsed nor warned about)."""
     meta: dict = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": [], "format": "tiff"}
     if tif.ome_metadata:
         parsed = _parse_ome_metadata(tif.ome_metadata, meta, axes, image)
@@ -152,7 +153,62 @@ def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx", image: int = 0)
         xy = _imagej_xy_um(tif, tif.imagej_metadata)
         parsed = _parse_imagej_metadata(tif.imagej_metadata, meta, xy, read_z="z" in axes)
         return {**parsed, "format": "imagej_tiff"}
-    return meta
+    if tif.lsm_metadata:  # Zeiss LSM 510/710: VoxelSizeX/Y/Z in metres
+        lsm = tif.lsm_metadata
+        sizes = {
+            a: (float(lsm[key]) * 1e6, "file")
+            for a in axes
+            if valid_size(lsm.get(key := f"VoxelSize{a.upper()}"))
+        }
+        return {**_with_sizes(meta, sizes), "format": "lsm"}
+    if tif.stk_metadata:  # MetaMorph: x/y calibration in CalibrationUnits ("pixel": none)
+        stk = tif.stk_metadata
+        unit = stk.get("CalibrationUnits")
+        sizes = {
+            a: _length_um(float(stk[key]), unit, a)
+            for a in "yx"
+            if unit not in _NO_LENGTH and valid_size(stk.get(key := f"{a.upper()}Calibration"))
+        }
+        return {**_with_sizes(meta, sizes), "format": "stk"}
+    return _with_sizes(meta, _resolution_xy_um(tif))
+
+
+# Units that say the numbers beside them are not a length (ImageJ's and MetaMorph's "pixel").
+_NO_LENGTH = (None, "", "pixel", "pixels")
+# Plain-TIFF ResolutionUnit values that are lengths, in µm. INCH is left out: 72 dpi is
+# most writers' default and says nothing about the sample.
+_UM_PER_RESUNIT: dict[int, float] = {
+    tifffile.RESUNIT.CENTIMETER: 1e4,
+    tifffile.RESUNIT.MILLIMETER: 1e3,
+    tifffile.RESUNIT.MICROMETER: 1.0,
+}
+
+
+def _resolution_xy_um(tif: tifffile.TiffFile) -> dict:
+    """y/x pixel size in µm from a plain TIFF's resolution tags (pixels per
+    ResolutionUnit, as LAS X and NIS-Elements "Export TIFF" write them),
+    ``{axis: (µm, "file")}``; empty unless the unit is a length."""
+    page = cast(tifffile.TiffPage, tif.pages[0])  # the first page is never a TiffFrame
+    um = _UM_PER_RESUNIT.get(page.resolutionunit)
+    x, y = page.resolution
+    if um is None or not (x > 0 and y > 0):
+        return {}
+    return {"y": (um / y, "file"), "x": (um / x, "file")}
+
+
+def _with_sizes(meta: dict, sizes: dict) -> dict:
+    """``meta`` with the voxel sizes ``{axis: (µm, source)}`` read from the file, as a
+    new dict; ``meta`` itself when there are none."""
+    if not sizes:
+        return meta
+    size = dict(zip("zyx", meta["voxel_size_um"]))
+    size.update({a: v for a, (v, _) in sizes.items()})
+    return {
+        **meta,
+        "voxel_size_um": (size["z"], size["y"], size["x"]),
+        "_read_axes": set(sizes),
+        "_axis_source": {a: s for a, (_, s) in sizes.items() if s != "file"},
+    }
 
 
 def _images(tif: tifffile.TiffFile) -> int:
@@ -279,7 +335,7 @@ def _imagej_xy_um(tif: tifffile.TiffFile, ij_meta: dict) -> dict | None:
     the tags carry no length, so None is returned and the axes stay defaulted.
     """
     unit = ij_meta.get("unit")
-    if unit in (None, "", "pixel", "pixels"):
+    if unit in _NO_LENGTH:
         return None
     tags = cast(tifffile.TiffPage, tif.pages[0]).tags  # the first page is never a TiffFrame
     out = {}

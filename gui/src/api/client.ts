@@ -35,6 +35,7 @@ import type {
 } from "./types";
 import { takeTrendMin } from "@/lib/trendMin";
 import { takeTestLimits } from "@/lib/omnibusMin";
+import { takeVocabulary, type Vocabulary } from "@/lib/vocabulary";
 
 export class ApiError extends Error {
   constructor(
@@ -204,11 +205,13 @@ export const api = {
     return { data: await readBytes(res, onProgress), shape, spacing_um: spacing };
   },
 
-  // the test limits every view reads (`lib/trendMin`, `lib/omnibusMin`) are the ones the catalog serves
+  // the test limits every view reads (`lib/trendMin`, `lib/omnibusMin`) are the ones the catalog serves, and the name
+  // vocabularies (`lib/vocabulary`) the package's files hold now; a vocabulary not served keeps the built-in copy
   analyses: () =>
-    get<Analysis[]>("/analyses").then((all) => {
+    Promise.all([get<Analysis[]>("/analyses"), get<Vocabulary>("/vocabulary").catch(() => null)]).then(([all, vocabulary]) => {
       takeTrendMin(all);
       takeTestLimits(all);
+      if (vocabulary?.dyes && vocabulary.blank_words && vocabulary.units && vocabulary.measures) takeVocabulary(vocabulary);
       return all;
     }),
   commands: () => get<Command[]>("/commands"),

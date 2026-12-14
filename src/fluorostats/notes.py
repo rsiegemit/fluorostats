@@ -57,6 +57,7 @@ CODES = (
     "blanks_common_depth",  # replicate blanks of different depths averaged over their common depth
     "planes_unsaid",  # unlabelled planes read as z-slices (a volume) or channels (an image), unasked
     "read_as_2d",  # a file that could not be read as a stack, read as one 2D image
+    "size_limit",  # a size limit in pixels removed most of a channel's signal (low magnification)
 )
 
 

@@ -4,12 +4,12 @@
 // engine's rule (dyes.json's `placeholder`, read by gui/stacks.channel_label too).
 
 import type { Scalar } from "@/api/types";
-import dyeTable from "../../../src/fluorostats/dyes.json";
+import { fromVocabulary } from "./vocabulary";
 
-const PLACEHOLDER = new RegExp(dyeTable.placeholder, "i");
+const placeholder = fromVocabulary(({ dyes }) => new RegExp(dyes.placeholder, "i"));
 
 /** Whether a channel's name only numbers it ("Ch1", "C2", "CH0", "Ch_01", "Channel 3"): no dye, so it is named by its place. */
-export const isPlaceholderChannel = (name: string): boolean => PLACEHOLDER.test(name.trim());
+export const isPlaceholderChannel = (name: string): boolean => placeholder().test(name.trim());
 
 /** The channel a run measured, from its record's `channel_used` ("<0-based index> (<name>)", or the bare
     index), in the one naming rule; null when there is none. The record itself is left as it is. */

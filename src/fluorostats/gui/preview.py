@@ -230,7 +230,7 @@ _DOM_BOUNDS = domains_batch.BOUNDS
 
 class DomainsIn(Reading):
     blank: str | None = None
-    channel: int = bounded(_DOM["channel"], _DOM_BOUNDS["channel"])
+    channel: int | None = bounded(_DOM["channel"], _DOM_BOUNDS["channel"])
     surface: Literal["detect", "first_slice"] = _DOM["surface"]
     downsample_xy: int = bounded(_DOM["downsample_xy"], _DOM_BOUNDS["downsample_xy"])
     large_diameter_um: float = bounded(_DOM["large_diameter_um"], _DOM_BOUNDS["large_diameter_um"])
@@ -313,7 +313,7 @@ class DepthIn(Reading):
     # a run's replicate blanks (one condition's), averaged slice by slice as the run does;
     # given, they replace ``blank``, so a stack opened from a run previews as it was measured
     blanks: list[str] = []
-    channel: int = bounded(_DEPTH["channel"], DEPTH_BOUNDS["channel"])
+    channel: int | None = bounded(_DEPTH["channel"], DEPTH_BOUNDS["channel"])
     surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
     n_surface: int = bounded(_DEPTH["n_surface"], DEPTH_BOUNDS["n_surface"])
     reducer: Literal["mean", "median"] = _DEPTH["reducer"]
@@ -372,10 +372,10 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     r = run_analysis(
         depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes
     )
-    if tilted := surface.tilt_note(st.data[body.channel], st.meta):  # r15 walk-6 L3
+    if tilted := surface.tilt_note(st.data[r["channel"]], st.meta):  # r15 walk-6 L3
         notes.append(tilted)
     fit = r["fit"]
-    lo, hi = value_range(st.data[body.channel])
+    lo, hi = value_range(st.data[r["channel"]])
     return DepthOut(
         seconds=time.perf_counter() - t0,
         profile=clean({k: r[k] for k in ("depth_um", "raw_mean", "bg_subtracted", "normalized")}),
@@ -459,7 +459,8 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         ch = data[c].astype(np.float32)
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
-    live, dead = (segment.binarize(projected(c), **cfg["seg"]) for c in (li, di))
+    seg = viability_batch.resolved_seg(cfg["seg"], meta)
+    live, dead = (segment.binarize(projected(c), **seg) for c in (li, di))
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
     return labels, li, di
 

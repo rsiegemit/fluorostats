@@ -651,7 +651,7 @@ def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
     """(r13 ood L18): a folder of Imaris files was not data."""
     raw = home / "Raw"
     for condition in ("Ctrl", "Drug"):
-        _stacks(raw / condition, "a.ims", "b.lsm")
+        _stacks(raw / condition, "a.ims", "b.oir")
     # (r15 ood N10) folders of them are the dataset's conditions, not datasets of their own
     said = _asked(home, raw / "run", raw)
     assert "holds the conditions “Ctrl” and “Drug”, and FluoroStats never" in said

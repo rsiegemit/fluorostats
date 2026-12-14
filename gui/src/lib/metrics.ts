@@ -8,15 +8,21 @@
 import type { AnalysisId, Scalar } from "@/api/types";
 import { asFinite, fmtFold, fmtPercent, fmtValue, upperFirst } from "./format";
 import { windowTitle } from "./windows";
-import measureTable from "../../../src/fluorostats/measures.json";
+import { fromVocabulary } from "./vocabulary";
 
-/** Every known column (`measures.json`): "<analysis>:<column>" only where an analysis writes a column
-    under a name another analysis uses for something else (domains' volume_fraction). */
-const METRICS = measureTable.measures as unknown as Record<string, MetricInfo>;
-/** Units a column name ends a word with, as written. */
-const UNITS: Record<string, string> = measureTable.units;
-/** Words a column name abbreviates or should not lower-case: dyes, acronyms, short forms. */
-const WORDS: Record<string, string> = measureTable.words;
+// The package's measures.json as served (`vocabulary.ts`): every known column ("<analysis>:<column>" only where an
+// analysis writes a column under a name another analysis uses for something else: domains' volume_fraction), the units
+// a column name ends a word with, and the words a column name abbreviates or should not lower-case.
+const table = fromVocabulary(({ measures }) => {
+  const metrics = measures.measures as unknown as Record<string, MetricInfo>;
+  return {
+    metrics,
+    units: measures.units as Record<string, string>,
+    words: measures.words as Record<string, string>,
+    // a label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9)
+    prose: new Map(Object.values(metrics).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : []))),
+  };
+});
 
 export type ValueFormat = "number" | "percent" | "fold";
 
@@ -87,18 +93,18 @@ export const DEPTH_ONLY: ReadonlySet<string> = new Set([
  */
 export function humanise(key: string): string {
   const parts = key.split("_").filter(Boolean);
-  const at = parts.findIndex((w, i) => UNITS[w.toLowerCase()] !== undefined && parts[i - 1]?.toLowerCase() !== "per");
-  const unit = at < 0 ? undefined : UNITS[parts[at]!.toLowerCase()];
+  const at = parts.findIndex((w, i) => table().units[w.toLowerCase()] !== undefined && parts[i - 1]?.toLowerCase() !== "per");
+  const unit = at < 0 ? undefined : table().units[parts[at]!.toLowerCase()];
   const words = parts
     .filter((_, i) => i !== at)
-    .map((w) => WORDS[w.toLowerCase()] ?? UNITS[w.toLowerCase()] ?? w)
+    .map((w) => table().words[w.toLowerCase()] ?? table().units[w.toLowerCase()] ?? w)
     .join(" ");
   const text = upperFirst(words);
   return unit ? (text ? `${text} (${unit})` : unit) : text;
 }
 
 /** The per-window metric a column such as "auc_absolute_0_100um" belongs to, if any. */
-const windowBase = (column: string) => Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
+const windowBase = (column: string) => Object.keys(table().metrics).find((k) => table().metrics[k]!.perWindow && column.startsWith(`${k}_`));
 
 /** A per-window or per-depth measure's label with its window: "Normalised AUC, 0–100 µm", "Signal left at 240 µm". */
 export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => shownUnits(`${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`);
@@ -109,10 +115,10 @@ export function metricInfo(column: string, analysis?: AnalysisId | null): Metric
 }
 
 function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): MetricInfo {
-  const known = (analysis && METRICS[`${analysis}:${column}`]) || METRICS[column];
+  const known = (analysis && table().metrics[`${analysis}:${column}`]) || table().metrics[column];
   if (known) return known;
   const base = windowBase(column);
-  if (base) return { ...METRICS[base]!, label: windowedLabel(METRICS[base]!, column.slice(base.length + 1)) };
+  if (base) return { ...table().metrics[base]!, label: windowedLabel(table().metrics[base]!, column.slice(base.length + 1)) };
   const shell = shellNumber(column);
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
@@ -173,20 +179,20 @@ function pixelUnits(info: MetricInfo): MetricInfo {
 /** Whether the dictionary names `column` a measure under any analysis ("domains:density_per_mm3" too): a table
     read without its run still never offers it as a grouping. */
 export const isMeasureAnywhere = (column: string): boolean =>
-  isKnownMeasure(column) || Object.entries(METRICS).some(([key, info]) => key.endsWith(`:${column}`) && !info.bookkeeping && !info.recordedOnly);
+  isKnownMeasure(column) || Object.entries(table().metrics).some(([key, info]) => key.endsWith(`:${column}`) && !info.bookkeeping && !info.recordedOnly);
 
 /** Whether the dictionary names `column` as a measure (or a measure's window) a run always records, not a record of how it was made nor a part of a fit it may not have made (`recordedOnly`). */
 export const isKnownMeasure = (column: string): boolean => {
-  const info = METRICS[column] ?? (windowBase(column) ? METRICS[windowBase(column)!] : undefined);
+  const info = table().metrics[column] ?? (windowBase(column) ? table().metrics[windowBase(column)!] : undefined);
   return !!info && !info.bookkeeping && !info.recordedOnly;
 };
 
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
-  if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
+  if ((analysis && table().metrics[`${analysis}:${column}`]) || table().metrics[column]) return { info: metricInfo(column, analysis), window: null };
   const base = windowBase(column);
   // in pixels as `metricInfo` reads a column (r15 desktop M1)
-  return base ? { info: inPixels ? pixelUnits(METRICS[base]!) : METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
+  return base ? { info: inPixels ? pixelUnits(table().metrics[base]!) : table().metrics[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 
 /**
@@ -246,7 +252,7 @@ export const ANGLE_NOT_RANKED = "An angle: not ranked or tested (179° and 1° l
 
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
 export function inProse(label: string): string {
-  const prose = PROSE.get(label);
+  const prose = table().prose.get(label);
   if (prose) return prose;
   const second = label.charAt(1);
   // a measure named after a person keeps the name's capital mid-sentence ("Euler number", "Clark–Evans R")
@@ -257,12 +263,10 @@ export function inProse(label: string): string {
 /** A measure named mid-sentence by its column: a label of the catalogue in prose ("penetration constant λ"); a column the
     catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats") (r15 paper RG2). */
 export function columnInProse(column: string, label: string): string {
-  const known = METRICS[column] || Object.keys(METRICS).some((k) => k.endsWith(`:${column}`)) || windowBase(column) || shellNumber(column) !== null;
+  const known = table().metrics[column] || Object.keys(table().metrics).some((k) => k.endsWith(`:${column}`)) || windowBase(column) || shellNumber(column) !== null;
   return known ? inProse(label) : label;
 }
 
-/** A label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9). */
-const PROSE = new Map(Object.values(METRICS).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : [])));
 
 const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;
 

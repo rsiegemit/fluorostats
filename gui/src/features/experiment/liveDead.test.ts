@@ -1,8 +1,23 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
+import { liveDeadProblems, namesDead, namesLive, sameChannelProblem, stainProblem } from "./liveDead";
 import type { Draft } from "./draft";
 
 const names = ["Alexa Fluor 488", "PI"];
+
+// gen-gui Must 1: the run's dye rules come from the package's dyes.json, never a hand copy kept in step
+describe("Live/Dead channel names, as the package's dyes.json says", () => {
+  it("reads a kit the dye table names, and refuses a death marker's FITC as live", () => {
+    expect(["SYTO 9", "CFSE", "CellTracker Green CMFDA"].map(namesLive)).toEqual([true, true, true]);
+    expect(["Zombie NIR", "LIVE/DEAD Fixable Red", "YOYO-1"].map(namesDead)).toEqual([true, true, true]);
+    expect(["Annexin V-FITC", "Caspase-3 488", "Phalloidin-488", "DAPI"].map(namesLive)).toEqual([false, false, false, false]);
+  });
+  it("holds no dye pattern of its own", () => {
+    const source = readFileSync(resolve(__dirname, "liveDead.ts"), "utf8");
+    expect(source).not.toMatch(/=\s*\/.+\/[dgimsuy]*;/);
+  });
+});
 
 describe("Live/Dead channels, checked before the run", () => {
   it("refuses one channel for both live and dead, naming it and the other to choose", () => {

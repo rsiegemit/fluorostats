@@ -457,10 +457,11 @@ def sweep_problems(m: dict) -> list[str]:
 
 
 def channel_problems(channel) -> list[str]:
-    """Problems with a depth or domains manifest's tracer ``channel`` (an index)."""
-    if is_int(channel) and CHANNEL_BOUND.accepts(channel):
+    """Problems with a depth or domains manifest's tracer ``channel`` (an index, or null
+    for the run to find it by its name)."""
+    if channel is None or (is_int(channel) and CHANNEL_BOUND.accepts(channel)):
         return []
-    return [f"channel must be a non-negative integer, got {channel!r}"]
+    return [f"channel must be a non-negative integer or null, got {channel!r}"]
 
 
 def surface_problems(surface) -> list[str]:
