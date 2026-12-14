@@ -24,7 +24,7 @@ interface Undo {
 
 /** Leave stacks out of the run, or remove a whole condition, in one step, with the draft as it
     was kept for an Undo (the bar's button, or ⌘Z while it shows). */
-export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
+export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = "stack", unusable: ReadonlyMap<string, string> = new Map()) {
   const [undo, setUndo] = useState<Undo | null>(null);
   useEffect(() => {
     if (!undo) return;
@@ -37,8 +37,8 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     if (!gone.length) return;
     const reasons = typeof why === "string" ? Object.fromEntries(ids.map((id) => [id, why])) : why;
     // files that could not be read or measured are files, never stacks (r14 walk-1 N-3)
-    const noun = leftOutNoun(gone.map(({ stack }) => stack.path), Object.fromEntries(gone.flatMap(({ stack }) => (reasons?.[stack.id] ? [[stack.path, reasons[stack.id]!]] : []))));
-    const text = gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} ${noun}s left out`;
+    const said = leftOutNoun(gone.map(({ stack }) => stack.path), Object.fromEntries(gone.flatMap(({ stack }) => (reasons?.[stack.id] ? [[stack.path, reasons[stack.id]!]] : []))), noun);
+    const text = gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} ${said}s left out`;
     setUndo({ draft, text, focus: `[data-stack="${CSS.escape(gone[0]!.stack.id)}"] [role="button"]` });
     dispatch({ type: "removeStacks", stackIds: ids, ...(reasons ? { why: reasons } : {}) });
   };
@@ -49,8 +49,11 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     const c = gone[0]!;
     const name = c.name.trim() || "The condition";
     const stacks = gone.reduce((n, x) => n + x.stacks.length, 0);
-    const text = gone.length > 1 ? `${gone.length} conditions removed${stacks ? `, with their ${count(stacks, "stack")}` : ""}` : stacks ? `${name} removed, with its ${count(stacks, "stack")}` : `${name} removed`;
+    const text = gone.length > 1 ? `${gone.length} conditions removed${stacks ? `, with their ${count(stacks, noun)}` : ""}` : stacks ? `${name} removed, with its ${count(stacks, noun)}` : `${name} removed`;
     setUndo({ draft, text, focus: `#${CSS.escape(`cond-${c.id}`)} input` });
+    // files that could not be read go on the run's record as left out, with why, before their condition goes (r21 N12)
+    const dead = gone.flatMap((x) => x.stacks).filter((st) => unusable.has(st.path));
+    if (dead.length) dispatch({ type: "removeStacks", stackIds: dead.map((st) => st.id), why: Object.fromEntries(dead.map((st) => [st.id, unusable.get(st.path)!])) });
     for (const x of gone) dispatch({ type: "removeCondition", id: x.id });
   };
   const removeCondition = (id: string) => removeConditions([id]);

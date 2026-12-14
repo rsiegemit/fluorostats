@@ -170,7 +170,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   // a measure is named alike in a pick list and a switch list ("Manual GT" in Agreement's two methods and in Also rank)
   const measureLabels = table ? Object.fromEntries(tableContext(table, null).numeric.map((c) => [c, metricInfo(c, tool).label])) : {};
   const columnLabels = shownLabels(columns, { ...measureLabels, ...pickerLabels(columns, tool) });
-  const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette: usePalette().data ?? [] };
+  const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns), parent?.leftOut), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette: usePalette().data ?? [] };
   const groups = context.table?.groups.length ?? 0;
   const { sent, leftOut, censored } = leftOutGroups(cmd, table, values, groups);
   const problems = [...missingColumns(params, values, variant, columns), ...settingProblems(params, values, { groups }), ...(leftOut.problem ? [leftOut.problem] : [])];

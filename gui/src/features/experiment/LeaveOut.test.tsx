@@ -23,6 +23,24 @@ describe("leaving stacks out", () => {
     expect(result.current.undo).toBeNull();
   });
 
+  it("says what it left out in the run's own noun, never 'stacks' for images (r21 N12)", () => {
+    const { result } = renderHook(() => useLeaveOut(draft, vi.fn(), "image"));
+    act(() => result.current.leaveOut(["s1", "s2"]));
+    expect(result.current.undo).toBe("2 images left out");
+  });
+
+  it("keeps the files of a removed condition that could not be read on the record as left out, with why (r21 N12)", () => {
+    const dispatch = vi.fn();
+    const unusable = new Map([["/d/A/a2.tif", "could not be read: not a TIFF file"]]);
+    const { result } = renderHook(() => useLeaveOut(draft, dispatch, "image", unusable));
+    act(() => result.current.removeCondition("c"));
+    expect(dispatch.mock.calls.map((c) => c[0])).toEqual([
+      { type: "removeStacks", stackIds: ["s2"], why: { s2: "could not be read: not a TIFF file" } },
+      { type: "removeCondition", id: "c" },
+    ]);
+    expect(result.current.undo).toBe("A removed, with its 2 images");
+  });
+
   it("says the Undo aloud, and lands focus on the stack that came back (r13 a11y L3)", async () => {
     render(
       <>

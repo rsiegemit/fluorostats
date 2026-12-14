@@ -20,7 +20,7 @@ import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { fillStart, useOpenDataset } from "./openDataset";
 import { channelFileProblems } from "./channelFiles";
-import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
+import { unusableReasons, useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
 import { samplesNoun, useShortcutSettings } from "./shortcuts2d";
 import { hasTimeLapse, withTimeAnswer } from "./timeAnswer";
@@ -129,7 +129,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, !!analysis?.checks_live_dead);
   // the analysis of the other shape (single 2D images, or z-stacks) is offered where only the files' shape stands in the way
   const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title, otherPlanesAnalysis(analyses, analysis)?.title)), ...liveDead.problems, ...channelFileProblems(draft, channelFiles.fields)], [check.mapped, draft, unreadable, unfitPaths, analysis, analyses, liveDead.problems, channelFiles.fields]);
-  const out = useLeaveOut(draft, setup.dispatch);
+  const out = useLeaveOut(draft, setup.dispatch, samplesNoun(analysis, samples, imaging), unusableReasons(unreadable, unfitPaths));
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut, unreadable, unfitPaths);
 
   const plan = describeRun({

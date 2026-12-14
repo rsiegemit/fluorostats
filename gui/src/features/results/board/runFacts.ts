@@ -6,6 +6,7 @@ import { isObj, planar } from "@/lib/record";
 import { sampleNoun } from "@/lib/sampleNoun";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
+import { measuresLeftOut } from "@/lib/dataNotes";
 import { basename, namesApart } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
 import { legacyGreys } from "@/lib/conditionTokens";
@@ -88,6 +89,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   order: conditionOrder(run.config),
   chosen: chosenColors(run.config),
   tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
+  leftOut: [...measuresLeftOut(run.config)],
 });
 
 /**

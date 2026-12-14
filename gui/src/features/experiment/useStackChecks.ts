@@ -116,6 +116,9 @@ export function useSkipped(paths: readonly string[], analysis: CheckedAnalysis |
     for one read that the analysis cannot measure (`unfit`). */
 export const unusableWhy = (reason: string, unfit: boolean) => `${unfit ? "could not be measured" : "could not be read"}: ${reason.replace(/^[A-Za-z]*Error: /, "").replace(/[.\s]+$/, "")}`;
 
+/** Each stack that cannot be used (`unreadable`), with the reason a run records for it (`unusableWhy`). */
+export const unusableReasons = (unreadable: ReadonlyMap<string, string>, unfit: ReadonlySet<string>) => new Map([...unreadable].map(([path, why]) => [path, unusableWhy(why, unfit.has(path))] as const));
+
 /** Why a stack in the run twice was left out, read after its count in Methods ("45 duplicating a stack kept in the run"; r13 walk-2 L25). */
 const DUPLICATE_WHY = "duplicating a stack kept in the run";
 
