@@ -441,8 +441,12 @@ reported as a failed file (measure stacks with `quant3d`).
 A file holding several images (an OME-TIFF's series, a LIF's images, a CZI's scenes, an
 ND2's positions) is measured image by image, each a sample named by the name the file
 gives it; `--condition-from filename` groups them by those names, and a `--conditions` or
-manifest stack takes one with `"series": n` (counted from 0). Plane files that are not in a
-folder of their own are refused, never measured as separate samples.
+manifest stack takes one with `"series": n` (counted from 0); a depth, domains or Live/Dead
+manifest stack that names such a file without one is each of its images (one stack per image,
+labelled `"<label> [<image>]"`, and said in the run's notes). A folder holding the planes of
+several stacks (`Series001_z00_ch00.tif`, `Series002_z00_ch00.tif`, ...) is read the same way,
+each stack an image of the folder. Plane files beside other images are refused, never measured
+as separate samples.
 
 Keyence BZ-X exports a z-stack as one OME-TIFF per slice (all channels inside each file) plus an `Image .gci` metadata archive. Load the whole stack — pixel size, z-step, and channel names read from the `.gci` — in one call:
 
@@ -879,7 +883,7 @@ options and their defaults.
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `otsu` | `otsu`, `li`, `isodata`, `triangle`, `yen`, `mean`, `auto` (picked from the histogram) or `consensus` (majority vote) |
 | `--threshold-scale` | `0.9` | Scale threshold, > 0 (lower = more sensitive) |
-| `--min-size` | `64` | Min object size in voxels (smaller objects are removed) |
+| `--min-size` | `64` | Min object size in voxels (smaller objects are removed); counts voxels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `0` | Background subtraction radius (0 = off) |
 | `--opening` | `ball` | Noise opening: `ball` (3D; erases structures thinner than 3 slices), `disk` (per slice) or `none` |
@@ -934,7 +938,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `li` | Same choices as quant3d |
 | `--threshold-scale` | `1.0` | Scale threshold, > 0 (lower = more sensitive) |
-| `--min-size` | `64` | Min object size in pixels (smaller objects are removed) |
+| `--min-size` | `64` | Min object size in pixels (smaller objects are removed); counts pixels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `0` | Background subtraction radius in pixels (0 = off); set it above the largest object's radius at this magnification |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
