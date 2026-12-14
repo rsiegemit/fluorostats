@@ -158,8 +158,12 @@ describe("every command started from a run's table", () => {
       order: ["Gel B 1%", "Gel A"],
       chosen: { "Gel A": "#e3743c" },
       tool: "domains",
+      leftOut: [],
     });
-    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], chosen: {}, tool: null });
+    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], chosen: {}, tool: null, leftOut: [] });
+    // the measures a mixed-unit run left out follow its table into every command's measure picker (r21 N2)
+    const mixed = { notes: [{ code: "mixed_units", text: "mixed", left_out: ["total_length_um"] }] };
+    expect(parentRunOf({ path: "/runs/r3", config: mixed }).leftOut).toEqual(["total_length_um"]);
   });
 
   it("takes the run from parentRunOf at every launch, so every figure keeps the run's colours", () => {

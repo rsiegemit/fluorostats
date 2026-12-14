@@ -17,24 +17,26 @@ export function useChannelFiles(paths: readonly string[]): { fields: string[][];
   return { fields: q.data?.map((f) => f.paths) ?? [], pending: enabled && q.isPending };
 }
 
-/** One problem per condition holding files of such fields: what is wrong, and for each channel (by its place in the
-    fields: every field of a run has the same channels) the stacks to leave out so the other channels are measured. */
+/** One problem for every field of a run saved so: what is wrong, beside the first condition holding one, and for each
+    channel (by its place in the fields: every field of a run has the same channels) the stacks of every condition to
+    leave out so the other channels are measured, one button per channel (r21 N14). */
 export function channelFileProblems(draft: Draft, fields: readonly (readonly string[])[]): MappedProblem[] {
-  return draft.conditions.flatMap((c) => {
-    const here = fields.filter((f) => f.some((p) => c.stacks.some((st) => st.path === p)));
-    const first = here[0];
-    if (!first) return [];
-    const [a, b] = first.map(basename);
-    const why = "each channel would be measured as a sample of its own";
-    const text =
-      here.length === 1
-        ? `${a} and ${b} are one field saved as one file per channel, so ${why}. Leave out the files of the channels not to measure, or export the field as one file holding its channels.`
-        : `${here.length} fields are saved as one file per channel (like ${a} and ${b}), so ${why}. Leave out the files of the channels not to measure, or export each field as one file holding its channels.`;
-    const channels = first.map((file, i) => ({
-      label: `Leave out files like ${basename(file)}`,
-      stackIds: c.stacks.filter((st) => here.some((f) => f[i] === st.path)).map((st) => st.id),
-    }));
-    const paths = new Set(here.flat());
-    return [{ text, conditionId: c.id, conditionIds: [c.id], stackIds: c.stacks.filter((st) => paths.has(st.path)).map((st) => st.id), blank: false, channels }];
-  });
+  const held = new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)));
+  const here = fields.filter((f) => f.some((p) => held.has(p)));
+  const first = here[0];
+  const home = draft.conditions.find((c) => here.some((f) => f.some((p) => c.stacks.some((st) => st.path === p))));
+  if (!first || !home) return [];
+  const [a, b] = first.map(basename);
+  const why = "each channel would be measured as a sample of its own";
+  const text =
+    here.length === 1
+      ? `${a} and ${b} are one field saved as one file per channel, so ${why}. Leave out the files of the channels not to measure, or export the field as one file holding its channels.`
+      : `${here.length} fields are saved as one file per channel (like ${a} and ${b}), so ${why}. Leave out the files of the channels not to measure, or export each field as one file holding its channels.`;
+  const stacks = draft.conditions.flatMap((c) => c.stacks);
+  const channels = first.map((file, i) => ({
+    label: `Leave out files like ${basename(file)}`,
+    stackIds: stacks.filter((st) => here.some((f) => f[i] === st.path)).map((st) => st.id),
+  }));
+  const paths = new Set(here.flat());
+  return [{ text, conditionId: home.id, conditionIds: [home.id], stackIds: stacks.filter((st) => paths.has(st.path)).map((st) => st.id), blank: false, channels }];
 }

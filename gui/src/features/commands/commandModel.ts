@@ -28,6 +28,8 @@ export interface ParentRun {
   chosen?: Readonly<Record<string, string>>;
   /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
   tool?: AnalysisId | null;
+  /** The measures its mixed units left out (`measuresLeftOut`): the board never draws or tests them, and no picker lists them. */
+  leftOut?: readonly string[];
 }
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
@@ -402,7 +404,7 @@ export function distinct(table: Table, i: number): string[] {
  * the command compares values as pandas writes them, which a number or yes/no read back
  * from the table may not match (1.0 is "1.0" there, true is "True").
  */
-export function tableContext(table: Table, groupColumn: string | null): TableContext & { groupable: string[] } {
+export function tableContext(table: Table, groupColumn: string | null, leftOut: readonly string[] = []): TableContext & { groupable: string[] } {
   const typed = typeColumns(table);
   const groups = distinct(table, groupColumn === null ? -1 : table.columns.indexOf(groupColumn));
   const text = typed.filter((c) => c.type === "text").map((c) => c.name);
@@ -424,7 +426,7 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   const ids = typed.filter((c) => ID_COLUMN.test(c.name) || (c.integer && counting(c)) || named(c)).map((c) => c.name);
   // a check of the image or the fit (signal-to-noise, crowding, a fit's R²) is no measure of the sample: never offered to test
   const sampleMeasure = (c: { name: string }) => !columnMetric(c.name).info.check && !twinShownInstead(c.name, table.columns);
-  return { columns: table.columns, numeric: numbers.filter(measured).filter(sampleMeasure).map((c) => c.name), groups, values, continuous, ids, groupable: groupingColumns(table, groupColumn) };
+  return { columns: table.columns, numeric: numbers.filter(measured).filter(sampleMeasure).map((c) => c.name).filter((c) => !leftOut.includes(c)), groups, values, continuous, ids, groupable: groupingColumns(table, groupColumn) };
 }
 
 /** The fewest values a measure has to be offered for a test. */
