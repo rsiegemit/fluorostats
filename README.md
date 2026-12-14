@@ -416,7 +416,8 @@ fluorostats formats   # check availability on the current system
 
 | Format | Microscope | Install |
 |--------|-----------|---------|
-| `.tif` `.tiff` | Universal / OME-TIFF / ImageJ | included |
+| `.tif` `.tiff` | Universal / OME-TIFF / ImageJ (a plain TIFF's resolution counts as its pixel size only in cm, mm or µm, never in inches) | included |
+| `.lsm` `.stk` | Zeiss LSM / MetaMorph | included |
 | `.png` `.jpg` `.bmp` | Exported snapshots | included |
 | `.npy` | NumPy arrays | included |
 | `.oib` `.oif` | Olympus FluoView | `pip install oiffile` (extra `olympus`) |
@@ -424,6 +425,9 @@ fluorostats formats   # check availability on the current system
 | `.nd2` | Nikon NIS-Elements | `pip install nd2` (extra `nikon`) |
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
+
+Olympus `.oir` and Imaris `.ims` files are refused with the export to make
+(OME-TIFF from cellSens or FV31S, TIFF from Imaris): no installed reader opens them.
 
 `quant2d` reads every format above except Keyence folders: a vendor file
 (`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
