@@ -30,6 +30,18 @@ describe("a count's tied conditions (r13 paper N13)", () => {
     expect(findingLead(area, four, [])).toMatch(/^Highest in 2 conditions \(4\.00\), lowest in 2 conditions \(0\.50\)/);
     expect(findingSentence(area, [at("A", 0, 4), at("B", 1, 2), at("C", 2, 0.5)], [])).toMatch(/^Highest in A \(4\.00\), lowest in C \(0\.50\)\./);
   });
+
+  it("says that a condition named highest or lowest rests on one sample (r17 synthetic S5)", () => {
+    const area: MetricSpec = { column: "area", label: "Area", format: "number", help: "" };
+    const groups = [group("Drug F", 0, [9]), group("Drug A", 1, [5, 6]), group("Ctrl", 2, [1, 2])];
+    expect(findingLead(area, groups, [])).toMatch(/^Highest in Drug F \(1 sample\), lowest in Ctrl\b/);
+    expect(findingSentence(area, groups, [])).toMatch(/^Highest in Drug F \([\d.]+, 1 sample\), lowest in Ctrl \([\d.]+\)\./);
+    // the bracketed name takes its value after a colon
+    const bracketed = [group("Drug (F)", 0, [9]), group("Ctrl", 1, [1, 2]), group("Drug A", 2, [5, 6])];
+    expect(findingSentence(area, bracketed, [])).toMatch(/^Highest in Drug \(F\): [\d.]+, 1 sample, lowest in Ctrl/);
+    // two or more samples say nothing more
+    expect(findingLead(area, [group("A", 0, [9, 9]), group("B", 1, [5, 6]), group("C", 2, [1, 2])], [])).toMatch(/^Highest in A, lowest in C\b/);
+  });
 });
 
 describe("a run that counted time points as samples (r8 correctness M1)", () => {
