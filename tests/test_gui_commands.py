@@ -200,15 +200,16 @@ def test_commands_and_palette_endpoints(env):
 def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
     env, tmp_path, monkeypatch
 ):
-    # the interface reads the package's dyes.json and blank_words.json at start-up, as served now
+    # the interface reads the package's vocabulary files (dyes, blank words, units, measures) at start-up
     import shutil
 
     from fluorostats.gui import routes
 
-    for name in ("dyes.json", "blank_words.json"):
+    for name in ("dyes.json", "blank_words.json", "units.json", "measures.json"):
         shutil.copy(routes.PACKAGE_DIR / name, tmp_path / name)
     c = env["client"]
     served = c.get("/api/vocabulary").json()
+    assert set(served) == {"dyes", "blank_words", "units", "measures"}
     assert (
         served["dyes"]["live"]["dyes"][0] == "calcein"
         and "blanks?" in served["blank_words"]["blank"]
@@ -217,8 +218,16 @@ def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
     (tmp_path / "blank_words.json").write_text(
         json.dumps({**words, "blank": [*words["blank"], "leerprobe"]}), encoding="utf-8"
     )
+    measures = json.loads((tmp_path / "measures.json").read_text(encoding="utf-8"))
+    mine = {"label": "Sample score", "format": "number", "help": "A lab's own measure."}
+    (tmp_path / "measures.json").write_text(
+        json.dumps({**measures, "measures": {**measures["measures"], "my_score": mine}}),
+        encoding="utf-8",
+    )
     monkeypatch.setattr(routes, "PACKAGE_DIR", tmp_path)
-    assert "leerprobe" in c.get("/api/vocabulary").json()["blank_words"]["blank"]
+    now = c.get("/api/vocabulary").json()
+    assert "leerprobe" in now["blank_words"]["blank"]
+    assert now["measures"]["measures"]["my_score"] == mine
 
 
 def test_stats_and_power_jobs_write_their_tables(env):
