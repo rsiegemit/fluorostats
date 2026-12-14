@@ -52,7 +52,8 @@ export interface RecordView {
   title: string | null;
   settings: Setting[];
   conditions: Condition[];
-  inputs: { label: string; paths: string[] }[];
+  /** `measured`: the entries the record lists, a container or plane folder once per image it holds (`paths` names each once). */
+  inputs: { label: string; paths: string[]; measured?: number }[];
   outputDir: string | null;
   /** A repeat of another run at another value of one setting: that setting and value in words ("Sensitivity 1.3"),
       and the results folder of the run it repeats; null for any other run (r13 walk-3 R13-7). */
@@ -512,11 +513,11 @@ export function readRecord(
     }
   }
 
-  const inputs = Object.entries(filesRead)
+  const inputs: RecordView["inputs"] = Object.entries(filesRead)
     .filter(([k, v]) => k !== "output_dir" && Array.isArray(v))
     .map(([k, v]) => ({
       label: (planar(config) ? asImages : String)(INPUT_LABELS[k] ?? settingLabel(k, params)),
-      paths: [...new Set((v as Json[]).filter((p): p is string => typeof p === "string"))],
+      paths: [...new Set(strings(v))], measured: strings(v).length,
     }))
     .filter((i) => i.paths.length > 0);
   if (!resolved && str(config.input_dir)) inputs.unshift({ label: "Input folder", paths: [str(config.input_dir)!] });

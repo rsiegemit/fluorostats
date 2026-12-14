@@ -53,7 +53,7 @@ beforeEach(() => {
   api.meta.mockImplementation(async (p: string) => META(p, p === FIRST ? ["Alexa Fluor 488", "PI"] : ["DAPI", "Alexa Fluor 647"]));
   api.files.mockImplementation(async (folder: string) => LISTING(folder));
   api.health.mockResolvedValue({ status: "ok", version: "0.9.1" });
-  api.preview.mockResolvedValue({ id: "p", seconds: 1, scale: 1, summary: {}, table: [], warnings: [] } satisfies PreviewOut);
+  api.preview.mockResolvedValue({ id: "p", seconds: 1, scale: 1, shape: [1, 1, 1], summary: {}, table: [], warnings: [] } satisfies PreviewOut);
   api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
   api.dataset.mockImplementation(async (p: string) => ({ path: p.replace(/\/[^/]*$/, "") }));
   api.stackHeaders.mockImplementation(async (paths: string[]) => paths.map((path) => ({ path, state: "unknown", reason: "", imaging: null })));

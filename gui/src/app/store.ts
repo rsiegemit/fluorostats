@@ -22,6 +22,8 @@ export interface Overlay {
   analysis: AnalysisId;
   /** Stack pixels per overlay pixel in Y and X (domains run on a pooled grid). */
   scale: number;
+  /** The overlay's own grid, (z, y, x) planes: the preview it came from may be of an earlier reading of the stack. */
+  shape: [number, number, number];
   visible: boolean;
   /** What the overlay shows, for the canvas legend, e.g. "Bright regions (1.5×, ≥ 20 µm)". */
   label?: string;

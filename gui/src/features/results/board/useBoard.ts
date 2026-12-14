@@ -231,7 +231,7 @@ export function useBoardState(args: BoardTables): Board {
   const left = measuresLeftOut(run.config);
   const all = chartableMetrics(tool, table).filter((m) => !left.has(m.column));
   const analysis = useAnalyses().data?.find((a) => a.id === tool);
-  const { shown, toggle, reset, withAdded } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, analysis));
+  const { shown, toggle, reset, withAdded } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, analysis).filter((m) => !left.has(m.column)));
   const groupsOf = boardGroups(args, order, control, pseudo);
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)

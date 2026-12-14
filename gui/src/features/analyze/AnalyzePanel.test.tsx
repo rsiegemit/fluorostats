@@ -35,13 +35,15 @@ const LISTING: Listing = {
 const OUT: PreviewOut = {
   id: "p1",
   seconds: 2.4,
+  shape: [4, 8, 8],
   scale: 2,
   summary: { n_domains: 2, n_domains_untruncated: 2, n_domains_large: 1, median_enrichment: 2.46 },
   table: [
     { label: 1, eq_diameter_um: 58, depth_um: 50, z_um: 50.2, enrichment: 2.4, sphericity: 0.92, truncated: false },
     { label: 2, eq_diameter_um: 31, depth_um: 20, z_um: 96, enrichment: 2.5, sphericity: 0.8, truncated: true },
   ],
-  warnings: [],
+  // a preview's notes start from the stack's own (`preview.py`), so the panel shows the preview's alone
+  warnings: META.warnings,
 };
 
 function renderPanel() {
@@ -87,7 +89,7 @@ describe("AnalyzePanel", () => {
     expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, blank: "/data/Agar/control.oib", channel: 0, params: { enrich: 1.3 } });
     expect(await screen.findByRole("group", { name: "Structures summary" })).toBeInTheDocument();
     expect(screen.getByText("No z calibration in the file.")).toBeInTheDocument();
-    expect(useApp.getState().overlay).toEqual({ previewId: "p1", analysis: "domains", scale: 2, visible: true, label: "Bright regions (1.3×)" });
+    expect(useApp.getState().overlay).toEqual({ previewId: "p1", analysis: "domains", scale: 2, shape: [4, 8, 8], visible: true, label: "Bright regions (1.3×)" });
     expect(screen.getByText(/its condition's blank stack subtracted/, { selector: "p" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("row", { name: /Structure 1/ }));

@@ -44,6 +44,12 @@ class Result:
     volume: np.ndarray | None = None
 
     @property
+    def shape(self) -> tuple[int, int, int]:
+        """The planes the overlay has along z, y and x (the whole stack's grid for a region)."""
+        z, y, x = self.found.shape if self.grid is None else self.grid
+        return z, y, x
+
+    @property
     def nbytes(self) -> int:
         """The bytes the store holds for this preview."""
         return self.found.nbytes + (0 if self.volume is None else self.volume.nbytes)

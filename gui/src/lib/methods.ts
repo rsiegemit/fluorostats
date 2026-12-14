@@ -523,7 +523,9 @@ function tilesPhrase(m: Obj): string {
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
   return (r, m, analysis, tested) => {
-    const found = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
+    // what the run measured, as its record lists it: an image per entry, a container or plane folder once per image it holds
+    const read = r.inputs.find((i) => i.label === "Files");
+    const found = read ? (read.measured ?? read.paths.length) : null;
     const skipped = r.skipped ?? [];
     const files = found === null ? null : found - skipped.length;
     const unit = `${is3d ? "z-stack" : "image"}${files === 1 ? "" : "s"}`; // "on 1 image" (r15 quant walk RG1)

@@ -40,7 +40,7 @@ describe("the Analyze panel's methods", () => {
       "manifest",
       ["volume_fraction"],
     );
-    const out = { id: "p", seconds: 1, scale: 2, summary: { large_diameter_um: 50 }, table: [], warnings: [] } satisfies PreviewOut;
+    const out = { id: "p", seconds: 1, scale: 2, shape: [1, 1, 1], summary: { large_diameter_um: 50 }, table: [], warnings: [] } satisfies PreviewOut;
     const text = methods(a, { channel: 0, surface: "detect", enrich: 1.3, min_diameter_um: 10, min_signal_fraction: 0.25 }, { ...ctx, result: { kind: "domains", out } });
     expect(text).toMatch(/^Regions brighter than the material around them were segmented with fluorostats 0\.9\.1 using its bright-region analysis\./);
     expect(text).toContain("Each z-stack (FITC) had the mean intensity of its condition's blank stack subtracted, its surface detected per column");
@@ -125,7 +125,7 @@ describe("the Analyze panel's methods", () => {
 
   it("names the channel a preview chose itself, as a run's Methods does, and only that analysis's", () => {
     const domains = analysis("domains", []);
-    const out = { id: "p", seconds: 1, scale: 1, summary: { channel_used: "1 (FITC)" }, table: [], warnings: [] } satisfies PreviewOut;
+    const out = { id: "p", seconds: 1, scale: 1, shape: [1, 1, 1], summary: { channel_used: "1 (FITC)" }, table: [], warnings: [] } satisfies PreviewOut;
     const result: MethodsContext["result"] = { kind: "domains", out };
     const text = methodsParagraph(analyzeRecord(domains, { channel: null }, { ...ctx, result }), [domains], undefined, [], { channelsUsed: previewChannels(domains, result) });
     expect(text).toContain("Each z-stack (FITC, chosen automatically)");

@@ -152,11 +152,13 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     metrics = {**metrics, **run_analysis(_counted, mask, meta, body)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
-    key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid))
+    result = Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid)
+    key = request.app.state.previews.put(result)
     return PreviewOut(
         id=key,
         seconds=time.perf_counter() - t0,
         scale=f,
+        shape=result.shape,
         summary=clean(metrics),
         warnings=notes,
         per_slice=found_per_slice(mask),
@@ -221,9 +223,15 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
     )
     mask = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
-    key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), 1))
+    result = Result(mask, (vs[0], vs[1], vs[2]), 1)
+    key = request.app.state.previews.put(result)
     return PreviewOut(
-        id=key, seconds=time.perf_counter() - t0, scale=1, summary=clean(metrics), warnings=notes
+        id=key,
+        seconds=time.perf_counter() - t0,
+        scale=1,
+        shape=result.shape,
+        summary=clean(metrics),
+        warnings=notes,
     )
 
 
@@ -271,13 +279,15 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     )
     seg = res["seg"]
     grid = None if region is None else _grid(st.data, f)
-    key = request.app.state.previews.put(Result(seg.labels, seg.voxel_size_um, f, origin, grid))
+    result = Result(seg.labels, seg.voxel_size_um, f, origin, grid)
+    key = request.app.state.previews.put(result)
     table = res["table"]
     rows = [{k: v[i] for k, v in table.items()} for i in range(len(table["label"]))]
     return PreviewOut(
         id=key,
         seconds=time.perf_counter() - t0,
         scale=body.downsample_xy,
+        shape=result.shape,
         # the large-structure diameter it counted n_domains_large with, for the interface to name
         summary=clean(
             {**res["row"], "blank_level": blank, "large_diameter_um": body.large_diameter_um}
@@ -530,7 +540,12 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
     result = Result(found, (vs[0], vs[1], vs[2]), 1, live_dead=True, volume=depths)
     key = request.app.state.previews.put(result)
     return PreviewOut(
-        id=key, seconds=time.perf_counter() - t0, scale=1, summary=clean(row), warnings=notes
+        id=key,
+        seconds=time.perf_counter() - t0,
+        scale=1,
+        shape=result.shape,
+        summary=clean(row),
+        warnings=notes,
     )
 
 
