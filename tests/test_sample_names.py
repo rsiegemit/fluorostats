@@ -39,6 +39,20 @@ def test_each_folder_is_split_by_its_own_names(tmp_path):
     assert [cli_paths.get_condition(f, of) for f in b] == ["a1", "b7"]
 
 
+def test_a_file_named_like_a_blank_is_no_replicate_and_stands_alone(tmp_path):
+    # one name that is no replicate of another made every file a condition of its own
+    names = ("Ctrl_1", "Ctrl_2", "Drug_1", "Drug_2", "no fluo 1")
+    files = [tmp_path / f"{n}.tif" for n in names]
+    of = cli_paths.name_conditions(files)
+    assert [cli_paths.get_condition(f, of) for f in files] == [
+        *["Ctrl"] * 2,
+        *["Drug"] * 2,
+        "no fluo 1",
+    ]
+    # the shared rule is as it was: it gives up on the five names, the blank is kept out of it
+    assert sample_names.split_by_name([f.name for f in files]) is None
+
+
 def _blob(seed: int) -> np.ndarray:
     img = np.zeros((48, 48), np.uint16)
     rng = np.random.default_rng(seed)

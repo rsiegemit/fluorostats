@@ -418,7 +418,7 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
     monkeypatch.setitem(sys.modules, "czifile", _make_fake_czifile(xml, stack))
     res = CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "stack")])
     assert res.exit_code == 1
-    assert "s.czi: ValueError: s.czi is a z-stack of 3 planes, not a 2D image" in res.output
+    assert "s.czi: s.czi is a z-stack of 3 planes, not a 2D image" in res.output
 
 
 def test_quant2d_defaults_measure_large_cells_as_they_are(tmp_path):

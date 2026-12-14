@@ -104,7 +104,7 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
 
     def measure(path):
         if path.suffix == ".lif":
-            raise ValueError("cannot read this LIF")
+            raise ValueError("bad.lif: cannot read this LIF")
         return {"m": len(path.name)}
 
     rows, failures = cli_measure.quantify_files(files, "parent", "x", measure)
@@ -113,9 +113,17 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
         ("s2.tif", "A", 2),  # a failed file takes no replicate number
         ("s1.tif", "B", 1),
     ]
-    assert failures == [
-        {"file": "bad.lif", "condition": "A", "error": "ValueError: cannot read this LIF"}
-    ]
+    # a read error is said in its own words, without its class or the file it repeats
+    assert failures == [{"file": "bad.lif", "condition": "A", "error": "cannot read this LIF"}]
+
+
+def test_a_failure_that_is_no_read_error_is_named_by_its_type():
+    # a bug has nothing but its class to say what went wrong
+    def measure(path):
+        raise KeyError("channel")
+
+    _, failures = cli_measure.quantify_files([Path("A/s1.tif")], "parent", "x", measure)
+    assert [f["error"] for f in failures] == ["KeyError: 'channel'"]
 
 
 def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(tmp_path):
@@ -135,7 +143,12 @@ def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(
     failures = pd.read_csv(out / "failures.csv")
     assert list(failures["file"]) == ["flat.tif"]
     assert "a single 2D plane, not a z-stack" in failures["error"][0]
-    assert "blanks_left_out" not in json.loads((out / "run_config.json").read_text())
+    record = json.loads((out / "run_config.json").read_text())
+    assert "blanks_left_out" not in record
+    # measured, and said so: the name says it holds no dye, and --leave-out is the way out
+    said = [n for n in record["notes"] if n["code"] == "blank_named"]
+    assert len(said) == 1 and said[0]["text"].startswith("Glass/blank.tif: ")
+    assert "--leave-out" in said[0]["text"]
 
 
 @pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
@@ -149,6 +162,7 @@ def test_leave_out_leaves_the_named_files_out_and_records_them(tmp_path, cmd, ma
     record = json.loads((out / "run_config.json").read_text())
     assert record["blanks_left_out"] == [str(blank.resolve())]
     assert str(blank.resolve()) not in record["files_read"]["files"]
+    assert "blank_named" not in {n["code"] for n in record.get("notes", [])}  # none left to say
 
 
 def test_a_one_slice_volume_is_refused_by_the_3d_measures():

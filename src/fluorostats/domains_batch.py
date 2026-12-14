@@ -72,7 +72,7 @@ from . import domains, fit_defaults, notes, objects, parallel, preprocess, repor
 from . import stats_omnibus, surface
 from .colors import GROUP_COLOR_FIELDS, color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
-from .io import axis_sources, frame_of, load_volume
+from .io import axis_sources, frame_of, length_unit, load_volume
 from .manifest import (
     AT_LEAST_ONE,
     READING_FIELDS,
@@ -347,8 +347,8 @@ def run(
         if "error" in r
     ]  # fmt: skip
     if len(failures) == len(jobs):
-        # nothing to write: the run fails on the first stack's own error
-        raise results[0]["exception"]
+        # nothing to write: the run fails on the first stack's own error, with the way out
+        raise report.all_failed(results[0]["exception"])
     # the stacks measured, and only theirs: a skipped stack has no row or figure
     kept = [i for i, r in enumerate(results) if "error" not in r]
     jobs, stems, results = (
@@ -412,12 +412,14 @@ def _fitted_sizes(m: dict, manifest_path: Path) -> dict:
         for st in g["stacks"]
         if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY
     ]
-    fit = fit_defaults.fitted(values, fit_defaults.read_layouts(paths))
+    stacks = fit_defaults.read_stacks(paths)
+    fit = fit_defaults.fitted(values, fit_defaults.layouts_of(stacks))
     if fit is values:
         return m
+    unit = length_unit((meta for _, meta in stacks), "y")
     print(
         f"Structure sizes fitted to the stacks' field and pixel: smallest structure "
-        f"{fit['min_diameter_um']:g} µm (set params.min_diameter_um to choose)"
+        f"{fit['min_diameter_um']:g} {unit} (set params.min_diameter_um to choose)"
     )
     params = {**m["params"], **{k: fit[k] for k in _SEGMENT_LENGTHS}}
     return {**m, "params": params, **{k: fit[k] for k in top}}

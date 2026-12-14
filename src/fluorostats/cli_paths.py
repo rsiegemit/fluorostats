@@ -16,7 +16,7 @@ from pathlib import Path
 
 import click
 
-from . import ground_truth, plane_sequence, report, sample_names
+from . import blank_names, ground_truth, notes, plane_sequence, report, sample_names
 from .colors import GROUP_COLOR_FIELDS, color_problems
 from .io import (
     DIRECTORY_FORMATS,
@@ -91,7 +91,8 @@ def name_conditions(files: list[Path]) -> dict[Key, str]:
         by_place.setdefault(place, {})[name] = _at(f)
         out[_at(f)] = own
     for names in by_place.values():
-        for condition, members in sample_names.split_by_name(list(names)) or []:
+        samples = [n for n in names if not blank_names.names_a_blank(n)]  # a blank is no replicate
+        for condition, members in sample_names.split_by_name(samples) or []:
             out.update({names[m]: condition for m in members})
     return out
 
@@ -221,7 +222,8 @@ def leave_out(
     """``files`` as ``(samples, left_out)``, each in input order: the files ``named``
     (``--leave-out``, e.g. blanks: no-dye controls) are not samples, and are named on the
     console. A named file that is not one of ``files`` is a usage error, so a misspelt
-    name is never measured as a sample."""
+    name is never measured as a sample. A sample whose name says it holds no dye
+    (`blank_names`) is measured all the same, and said so in a note."""
     wanted = {Path(p).resolve() for p in named}
     left = [f for f in files if f.resolve() in wanted]
     missing = sorted(wanted - {f.resolve() for f in left})
@@ -232,7 +234,15 @@ def leave_out(
         click.echo(f"Left out {len(left)} file{s} (--leave-out), not measured as samples:")
         for f in left:
             click.echo(f"  {f.relative_to(root).as_posix()}")
-    return [f for f in files if f not in left], left
+    samples = [f for f in files if f not in left]
+    for f in filter(blank_names.names_a_blank, samples):
+        with notes.about(f):
+            notes.note(
+                "its name says it holds no dye (a blank), and it is measured as a sample: "
+                "--leave-out leaves it out.",
+                "blank_named",
+            )
+    return samples, left
 
 
 # Why `find_samples` left a file out by itself (`left_out_auto` in run_config.json, each
@@ -329,6 +339,24 @@ def find_samples(
     ]
     auto += [{"file": str(f.resolve()), "why": PICTURE} for f in pictures]
     return found, labels, auto
+
+
+def nothing_found(root: Path, volumes: bool, auto: list[dict[str, str]]) -> click.UsageError:
+    """The usage error of a quant run with nothing to measure under ``root``: the formats
+    its command reads, where to put the files, and what to do with the files it left out
+    by itself (``auto``, `find_samples`): pictures need the 2D command, empty files an export."""
+    noun, suffixes = ("volume", VOLUME_SUFFIXES) if volumes else ("image", IMAGE_SUFFIXES)
+    why = {a["why"] for a in auto}
+    text = (
+        f"No {noun} files found in {root}: quant{3 if volumes else 2}d reads "
+        f"{', '.join(sorted(suffixes))}. Put the files in the folder (one subfolder for each "
+        "condition), or give --input the folder that holds them."
+    )
+    if PICTURE in why:
+        text += " Its pictures are single planes, not z-stacks: measure them with quant2d."
+    if EMPTY in why:
+        text += " Its empty files (0 bytes) have nothing to read: export them again."
+    return click.UsageError(text)
 
 
 def refuse_planes(found: list[Path], root: Path) -> None:

@@ -237,8 +237,12 @@ Every file found is measured as a sample, whatever its name: a file is never lef
 because it is called `control` or `blank`, since a Control condition's samples may well be.
 To leave files out, such as blanks (no-dye controls) beside the samples, name each with
 `--leave-out FILE` (repeatable); they are named on the console and recorded under
-`blanks_left_out` in `run_config.json`. The interface asks before a run whose files look
-like blanks, and passes the answer this way.
+`blanks_left_out` in `run_config.json`. A file whose name says it holds no dye (`blank`,
+`unstained`, `no fluo`, `ohne Farbstoff`: the words of `blank_words.json`) is measured all
+the same, and a `blank_named` note in the run record and the log says so, naming
+`--leave-out`; under `--condition-from filename` it stands as a condition of its own, never
+a replicate of another. The interface asks before a run whose files look like blanks, and
+passes the answer this way.
 To name the conditions yourself, for example in a flat folder, give `--conditions FILE`,
 a JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`,
 and optionally `control` and `color`) in place of `--condition-from`: only the files it

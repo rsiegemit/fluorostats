@@ -176,9 +176,14 @@ def live_dead_channels(
             "live_channel and dead_channel explicitly"
         )
     if max(li, di) >= len(channel_names):
+        fix = (
+            "set live_channel and dead_channel to channels it has"
+            if len(channel_names) > 1
+            else "Live/Dead needs a live and a dead channel: use a stack that holds both stains"
+        )
         raise ValueError(
             f"channel {max(li, di)} requested but the file has "
-            f"{len(channel_names)} channels {channel_names}"
+            f"{len(channel_names)} channels {channel_names}; {fix}"
         )
     return li, di
 
