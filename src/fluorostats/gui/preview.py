@@ -338,6 +338,8 @@ class DepthOut(BaseModel):
     warnings: list[str] = []
     # the one value every voxel of the channel holds (no signal to measure), else None
     constant: float | None = None
+    # the channel it measured, as a run records it (``channel_used``), for Methods to name
+    channel_used: str
 
 
 @router.post("/depth", response_model=DepthOut)
@@ -410,6 +412,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         windows=[Window(label=window_label(w), title=window_title(w)) for w in windows],
         warnings=notes,
         constant=lo if lo == hi else None,
+        channel_used=r["channel_used"],
     )
 
 

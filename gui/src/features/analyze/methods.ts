@@ -5,6 +5,7 @@
 import { type Analysis, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { manifestPart, previewTakes } from "@/lib/settingsRequest";
+import { channelUsed } from "@/lib/channelName";
 import { asFinite, basename } from "@/lib/format";
 import { byPositionOf } from "./labels";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -31,6 +32,14 @@ function previewFacts(a: Analysis, result: PreviewResult | null): Record<string,
   if (isProfile(out)) return { auc_windows_um: out.windows.map((w) => w.label), fit_r2_threshold: out.r2_threshold };
   const large = asFinite(out.summary.large_diameter_um);
   return { ...(out.scale !== 1 && { downsample_xy: out.scale }), ...(large !== null && { large_diameter_um: large }) };
+}
+
+/** The channel the newest preview measured, by name, for Methods to say when the settings leave the choice to the analysis
+    (a run's per-sample `channel_used`, which its Record reads the same way); none before the first preview. */
+export function previewChannels(a: Analysis, result: PreviewResult | null): string[] {
+  if (!result || result.kind !== a.id) return [];
+  const used = channelUsed(isProfile(result.out) ? result.out.channel_used : result.out.summary.channel_used);
+  return used ? [used] : [];
 }
 
 /** The Live/Dead channels the newest preview took by position (its warnings say which), as a run records them (`channel_flags`),

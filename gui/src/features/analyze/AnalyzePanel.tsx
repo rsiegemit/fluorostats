@@ -18,7 +18,7 @@ import { uncalibratedAxes } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
-import { analyzeRecord } from "./methods";
+import { analyzeRecord, previewChannels } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
 import { buildPreviewRequest, dyeMismatch, stackMismatch } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
@@ -175,7 +175,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
   const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
   // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
-  const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null });
+  const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;

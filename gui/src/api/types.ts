@@ -313,8 +313,8 @@ export interface DepthOut {
   /** The AUC windows computed, in request order; `label` is the key of `auc`. */
   windows: { label: string; title: string }[];
   warnings: string[];
-  /** The one value every voxel of the channel holds (no signal to measure), else null; absent from an older server. */
-  constant?: number | null;
+  /** The one value every voxel of the channel holds (no signal to measure), else null; and the channel it measured, as a run records it (`channel_used`), for Methods to name. Both absent from an older server. */
+  constant?: number | null; channel_used?: string;
 }
 
 export interface Mesh {
