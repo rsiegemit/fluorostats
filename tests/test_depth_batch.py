@@ -843,7 +843,11 @@ def _two_channel(names):
     z = np.arange(20, dtype=np.float32)[:, None, None]
     dye = np.broadcast_to(200.0 * np.exp(-z / 8.0) + 10.0, (20, 8, 8))
     vol = np.stack([np.full((20, 8, 8), 50.0, np.float32), dye.astype(np.float32)])
-    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file", "channel_names": names}
+    meta = {
+        "voxel_size_um": (1.0, 1.0, 1.0),
+        "voxel_size_source": "z:file,y:file,x:file",
+        "channel_names": names,
+    }
     return vol, meta
 
 
