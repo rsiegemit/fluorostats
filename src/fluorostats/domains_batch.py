@@ -6,7 +6,8 @@ the depth-resolved inside-vs-matrix partition and a per-group summary. Each
 stack is blank-subtracted (the group's ``background`` stack, its mean as a
 scalar), its surface is detected per column (`surface.surface_map`) unless
 ``"surface": "first_slice"``, and Y/X are pooled by ``downsample_xy`` before
-segmentation (2 brings ~2.5 µm pixels close to a ~5 µm z-step).
+segmentation (2 brings ~2.5 µm pixels close to a ~5 µm z-step; ``"auto"`` takes each
+stack's own z-step / pixel ratio, `auto_downsample`, recorded per stack).
 
 Usage::
 
@@ -21,7 +22,7 @@ Manifest schema (all fields except groups/stacks optional)::
       "title": "...",
       "channel": null,              # the tracer's channel; null: by its name (dyes.json)
       "surface": "detect",          # "detect" | "first_slice" (slice 0 = surface)
-      "downsample_xy": 2,           # lateral pooling before segmentation
+      "downsample_xy": 2,           # lateral pooling before segmentation, or "auto"
       "params": {                   # `domains.segment_domains` keyword arguments
         "enrich": 1.5, "n_sigma": 3.0, "min_signal_fraction": 0.25,
         "min_diameter_um": 20.0, "background_sigma_um": 150.0,
@@ -71,7 +72,7 @@ from . import domains, fit_defaults, notes, objects, parallel, preprocess, repor
 from . import stats_omnibus, surface
 from .colors import GROUP_COLOR_FIELDS, color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
-from .io import frame_of, load_volume
+from .io import axis_sources, frame_of, load_volume
 from .manifest import (
     AT_LEAST_ONE,
     READING_FIELDS,
@@ -107,7 +108,7 @@ FIELDS = (
     "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
 )  # fmt: skip
 GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
-_STACK_FIELDS = ("label", "path", "role", "time_point")
+_STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
     "background_sigma_um", "split_min_distance_um",
@@ -160,8 +161,9 @@ def _validate(m: dict) -> None:
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
     problems += sweep_problems(m) + reading_problems(m)
-    if not is_int(m["downsample_xy"]) or not BOUNDS["downsample_xy"].accepts(m["downsample_xy"]):
-        problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
+    f = m["downsample_xy"]
+    if f != AUTO and (not is_int(f) or not BOUNDS["downsample_xy"].accepts(f)):
+        problems.append(f'downsample_xy must be a positive integer or "auto", got {f!r}')
     if not BOUNDS["large_diameter_um"].accepts(m["large_diameter_um"]):
         problems.append(
             f"large_diameter_um must be a positive number, got {m['large_diameter_um']!r}"
@@ -214,7 +216,7 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
         )
     plane -= np.float32(blank)
     vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
-    f = cfg["downsample_xy"]
+    f = auto_downsample(meta) if cfg["downsample_xy"] == AUTO else cfg["downsample_xy"]
     sub = domains.downsample_xy(plane, f)
     vs = (vz, vy * f, vx * f)
     if cfg["surface"] == "detect":
@@ -229,7 +231,7 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
     seg = domains.segment_domains(sub, vs, in_sample, **params)
     table = domains.domain_table(seg, sub, surface_z_index=surf)
     part = domains.depth_resolved_partition(seg, sub, surface_z_index=surf)
-    row = summarise(seg, table, sub, cfg["large_diameter_um"])
+    row = {**summarise(seg, table, sub, cfg["large_diameter_um"]), "downsample_xy": f}
     return {
         "row": {**row, "channel_used": preprocess.measured_channel(ch, names)},
         "table": table,
@@ -238,6 +240,22 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
         "volume": sub,
         "channel_names": names,
     }
+
+
+# ``downsample_xy: "auto"``: each stack pooled by its own z-step / pixel ratio, at most
+# AUTO_MAX_DOWNSAMPLE (beyond it the pooled pixels lose more than the z-step gains).
+AUTO = "auto"
+AUTO_MAX_DOWNSAMPLE = 8
+
+
+def auto_downsample(meta: dict) -> int:
+    """The lateral pooling that brings a stack's pixels closest to its z-step:
+    ``round(z-step / pixel)`` in [1, `AUTO_MAX_DOWNSAMPLE`]; 1 (none) when the file
+    gives no z-step or pixel size, as their ratio then says nothing."""
+    if {"z", "x"} & {a for a, s in axis_sources(meta).items() if s == "default"}:
+        return 1
+    vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
+    return int(min(max(round(vz / max(vy, vx)), 1), AUTO_MAX_DOWNSAMPLE))
 
 
 def summarise(
@@ -419,7 +437,7 @@ def _measure(m: dict, out: Path, workers: int | str) -> tuple[list, list[str], l
     fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
     stems = report.figure_stems([(grp["name"], st["label"]) for grp, st, _ in jobs])
     args = [
-        (_analyse_for_run, frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, stem, st["label"])
+        (_analyse_for_run, frame_of(st["path"], st.get("time_point"), st.get("series")), blank, cfg, fig_dir, stem, st["label"])
         for (_, st, blank), stem in zip(jobs, stems)
     ]  # fmt: skip
     results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)
@@ -440,7 +458,10 @@ def _write_tables(out: Path, groups: list[str], jobs: list, results: list[dict])
     _write_tagged(out / OUTPUT_FILES["partition"], parts)
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
-        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
+        out / OUTPUT_FILES["group_summary"],
+        primary,
+        groups,
+        ("group", "stack", "role", "downsample_xy"),
     )
     write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
     # with three or more groups, whether any differs at all (the board's omnibus line)

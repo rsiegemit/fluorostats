@@ -33,11 +33,11 @@ MAX_FOLDERS = 64
 ALIKE_SHARE = 0.75
 # A table beside stacks is a sample sheet: its folder is a dataset by itself.
 TABLE_SUFFIXES = frozenset({".csv", ".tsv", ".xlsx", ".xls"})
-# Files a microscope writes that the app cannot read (Imaris, LSM, slide scanners): a folder of
+# Files a microscope writes that the app cannot read (Imaris, Olympus OIR, slide scanners): a folder of
 # them is someone's data all the same, and
 # a folder of conditions held in them is a dataset (r15 ood N10).
 MICROSCOPE_SUFFIXES = frozenset(
-    {".ims", ".lsm", ".vsi", ".oir", ".zvi", ".lei", ".stk", ".dv", ".sld", ".ndpi", ".svs", ".scn"}
+    {".ims", ".vsi", ".oir", ".zvi", ".lei", ".dv", ".sld", ".ndpi", ".svs", ".scn"}
 )
 # The places the system (or a sync app) makes in a home folder, in the languages it names them
 # in: each holds datasets, never is one (lower case, normalised: `is_home_or_system_place`).

@@ -353,12 +353,15 @@ def _stack_problems(group: str | None, st, roles, stack_keys) -> list[str]:
         problems += unknown_keys(f"group {group!r}: stack {st['label']!r}", st, stack_keys)
     if not Path(st["path"]).exists():
         problems.append(f"group {group!r}: stack {st['path']} does not exist")
-    tp = st.get("time_point")  # one time point of a time-lapse, counted from 0 (`io.Frame`)
-    if tp is not None and (isinstance(tp, bool) or not isinstance(tp, int) or tp < 0):
-        problems.append(
-            f"group {group!r}: stack {st['label']!r} time_point must be a whole number "
-            f"from 0, got {tp!r}"
-        )
+    # one time point of a time-lapse, one image (series) of a container, counted from 0
+    # (`io.Frame`)
+    for key in ("time_point", "series"):
+        i = st.get(key)
+        if i is not None and (isinstance(i, bool) or not isinstance(i, int) or i < 0):
+            problems.append(
+                f"group {group!r}: stack {st['label']!r} {key} must be a whole number "
+                f"from 0, got {i!r}"
+            )
     if roles is not None and st.get("role", ROLE_PRIMARY) not in roles:
         problems.append(
             f"group {group!r}: stack {st['label']!r} role must be one of "
@@ -422,7 +425,7 @@ DEPTH_FIELDS = (
 )
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
-_DEPTH_STACK_FIELDS = ("label", "path", "role", "time_point")
+_DEPTH_STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 # The values each numeric depth field accepts.
 DEPTH_BOUNDS = {
     "channel": CHANNEL_BOUND,

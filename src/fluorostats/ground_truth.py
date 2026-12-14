@@ -34,11 +34,21 @@ from . import validate
 LABEL_WORDS = frozenset(
     {"label", "labels", "mask", "masks", "gt", "truth", "groundtruth", "annotation", "annotations"}
 )
-# Words an image and its ground truth differ by, dropped from both to find what they share.
-STEM_WORDS = LABEL_WORDS | {
-    "image", "images", "img", "final", "raw", "ground", "pred", "prediction", "seg",
-    "segmentation", "objects", "intensity",
+# Pairs of words that make a name a label image's: ground truth, and ilastik's exports
+# ("<image>_Simple Segmentation", "<image>_Object Identities").
+LABEL_PHRASES = (("ground", "truth"), ("simple", "segmentation"), ("object", "identities"))
+# Words an image and its ground truth differ by, dropped from both to find what they share
+# (Cellpose's "<image>_cp_masks" among them).
+STEM_WORDS = LABEL_WORDS | {w for phrase in LABEL_PHRASES for w in phrase} | {
+    "image", "images", "img", "final", "raw", "pred", "prediction", "seg",
+    "objects", "intensity", "cp",
 }  # fmt: skip
+# The trailing tags a label image's name may carry after its image's name, longest first
+# (`validate_batch.name_key`: "a1_cp_masks" and "a1_Simple Segmentation" are "a1"'s).
+NAME_TAGS = (
+    "_cp_masks", "_simple segmentation", "_object identities",
+    "_labels", "_label", "_masks", "_mask", "_gt", "_truth",
+)  # fmt: skip
 CONTENT_SUFFIXES = (".tif", ".tiff", ".png")
 # A label image covers each value with at least this many pixels on average.
 MIN_OBJECT_PIXELS = 4
@@ -62,12 +72,10 @@ def words(path: Path) -> list[str]:
 
 
 def named_as_labels(path: Path) -> bool:
-    """Whether ``path``'s name says it is ground truth (a `LABEL_WORDS` word, or
-    "ground" followed by "truth")."""
+    """Whether ``path``'s name says it is ground truth (a `LABEL_WORDS` word, or the
+    words of a `LABEL_PHRASES` pair in turn)."""
     w = words(path)
-    return bool(LABEL_WORDS.intersection(w)) or any(
-        a == "ground" and b == "truth" for a, b in zip(w, w[1:])
-    )
+    return bool(LABEL_WORDS.intersection(w)) or any(pair in LABEL_PHRASES for pair in zip(w, w[1:]))
 
 
 def reads_as_labels(plane: np.ndarray) -> bool:

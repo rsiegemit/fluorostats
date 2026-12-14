@@ -24,14 +24,18 @@ from .notes import DataNote
 __all__ = [
     "NOT_2D",
     "PLANES_ENV",
+    "SERIES_AXES",
     "TIME_POINTS_ENV",
     "TIME_POINT",
     "canonical_layout",
+    "chosen_series",
     "canonicalize_volume",
     "canonicalize_image",
     "image_axes",
     "planes",
     "planes_mode",
+    "series",
+    "series_at",
     "squeeze_singleton_dims",
     "time_points",
     "time_points_mode",
@@ -50,6 +54,38 @@ TIME_POINTS_ENV = "FLUOROSTATS_TIME_POINTS"
 _time_points: contextvars.ContextVar[str | int | None] = contextvars.ContextVar(
     "time_points", default=None
 )
+
+
+# Which image of a container a read takes (an OME-TIFF's series, a LIF's image, a CZI's
+# scene, an ND2's position), 0-based, set for one read by a `io.Frame`'s ``series``;
+# None: nobody chose, the first is read and the others announced.
+_series: contextvars.ContextVar[int | None] = contextvars.ContextVar("series", default=None)
+# The index axes (`_by_axis_names`) that are a container's images, chosen by `series`.
+SERIES_AXES = ("position", "scene")
+
+
+def chosen_series() -> int | None:
+    """The image of a container this thread's read takes (`series`); None when unchosen."""
+    return _series.get()
+
+
+@contextlib.contextmanager
+def series(index: int | None) -> Iterator[None]:
+    """Read the ``index``-th image (0-based) of a container in this thread while the block runs."""
+    token = _series.set(index)
+    try:
+        yield
+    finally:
+        _series.reset(token)
+
+
+def series_at(n: int) -> int:
+    """The chosen image (`chosen_series`, else the first) of a container of ``n``; a
+    ValueError when the container has no such image."""
+    i = chosen_series() or 0
+    if i >= n:
+        raise ValueError(f"image (series) {i + 1} was asked for; the file has {n}")
+    return i
 
 
 def time_points_mode() -> str | int:
@@ -150,10 +186,14 @@ def _by_axis_names(arr: np.ndarray, axes: str, index_axes: dict[str, str]) -> np
     mode = time_points_mode()
     over_time = mode == "max"
     frame = mode if isinstance(mode, int) else None
+    # a container's images (positions, scenes): the one chosen (`series`), else the first, said
+    picked = {a: series_at(n) for a, n in sizes.items() if index_axes.get(a) in SERIES_AXES}
     for a, n in sizes.items():
         if a in index_axes and index_axes[a] == TIME_POINT and frame is not None:
             if frame >= n:
                 raise ValueError(f"time point {frame + 1} was asked for; the file has {n}")
+        elif a in picked and chosen_series() is not None:
+            continue
         elif a in index_axes and n > 1:
             if over_time and index_axes[a] == TIME_POINT:
                 text = f"a time-lapse of {n} time points: taking the maximum over time."
@@ -168,7 +208,7 @@ def _by_axis_names(arr: np.ndarray, axes: str, index_axes: dict[str, str]) -> np
             arr = arr.max(axis=i, keepdims=True)
         elif index_axes.get(axes[i]) == TIME_POINT and frame is not None:
             arr = np.take(arr, [frame], axis=i)
-    arr = arr[tuple(slice(None) if a in _CANONICAL_AXES else 0 for a in axes)]
+    arr = arr[tuple(slice(None) if a in _CANONICAL_AXES else picked.get(a, 0) for a in axes)]
     order = [a for a in "CSZ" if a not in sizes] + [a for a in axes if a in _CANONICAL_AXES]
     arr = arr[(np.newaxis,) * (len(order) - arr.ndim)]
     arr = arr.transpose([order.index(a) for a in _CANONICAL_AXES])

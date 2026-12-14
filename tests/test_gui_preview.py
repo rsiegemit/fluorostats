@@ -256,7 +256,7 @@ def test_preview_defaults_are_the_batch_defaults():
     d = DomainsIn(path="x")
     assert (d.surface, d.downsample_xy, d.large_diameter_um) == ("detect", 2, 50.0)
     q2 = Quant2DIn(path="x")
-    assert (q2.threshold, q2.bg_radius, q2.auto_crop) == ("li", 15, True)
+    assert (q2.threshold, q2.bg_radius, q2.auto_crop) == ("li", 0, True)
 
 
 def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):

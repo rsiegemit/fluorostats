@@ -39,7 +39,9 @@ _UNITS: dict[str, dict[str, float]] = {
 _KEEPS_CASE = {kind for kind, entry in _KINDS.items() if entry["case"]}
 # One quantity: a number and its unit, the whole name around them free text.
 _QUANTITY = re.compile(
-    r"^(?P<pre>.*?)(?P<num>" + _NUMBER.pattern + r")\s*(?P<unit>°C|%|[A-Za-zµμ]+)(?!\w)"
+    r"^(?P<pre>.*?)(?P<num>"
+    + _NUMBER.pattern
+    + r")\s*(?P<unit>°C|%|×|[A-Za-zµμ]+/[A-Za-zµμ]+|[A-Za-zµμ]+)(?!\w)"
 )
 # A time word before a number, apart from it ("Day 3", "week_2"; not the label "Day3").
 _LEADING_TIME = re.compile(
@@ -47,6 +49,9 @@ _LEADING_TIME = re.compile(
     r"(?P<num>\d+(?:\.\d+)?)(?![\w.])",
     re.IGNORECASE,
 )
+# Words that rank a condition ("Low" < "Medium" < "High"), each to its rank.
+_ORDINAL = {w: rank for rank, words in enumerate(_TABLE["ordinal"]["ranks"]) for w in words}
+_ORDINAL_WORD = re.compile(r"(?<![^\W\d_])(" + "|".join(_ORDINAL) + r")(?![^\W\d_])", re.IGNORECASE)
 
 
 def _number(text: str) -> float:
@@ -102,6 +107,8 @@ def _quantity(name: str) -> tuple[str, float] | None:
     if m is None and leading is not None:
         word = leading.group("word").casefold()
         return "time", _number(leading.group("num")) * _UNITS["time"][word]
+    if m is None and not _NUMBER.search(name) and len(ranks := _ORDINAL_WORD.findall(name)) == 1:
+        return "ordinal", float(_ORDINAL[ranks[0].casefold()])
     if m is None:
         # a bare zero ("t=0", "0") starts any family's series
         numbers = _NUMBER.findall(name)
@@ -134,7 +141,8 @@ _SERIES_MIN = MIN_GROUPS
 # Every quantity in a name, as the interface's quantities.ts reads them (`quantities_in`):
 # a sign only where it cannot be a separator, an exponent, then a unit that ends the word.
 _ANY_QUANTITY = re.compile(
-    r"([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|[µμ]M|[A-Za-z]+))?(?![^\W_])"
+    r"([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)"
+    r"(\s*(?:°C|%|×|[A-Za-zµμ]+/[A-Za-zµμ]+|[µμ]M|[A-Za-z]+))?(?![^\W_])"
 )
 _WORD_BEFORE = re.compile(r"([^\W\d_]+)([\s_=:-]*)$")
 _WORDS = _TABLE["words"]
@@ -171,9 +179,13 @@ def quantities_in(raw: str) -> list[tuple[str, float]]:
     as the interface's quantities.ts reads them: a number glued to a word of two or more
     letters ("KO1") or after a label word ("batch 3") is a label; a zero-padded number
     ("P001") an identifier; a bare whole number after a word an index ("Cond 3") unless the
-    word names a quantity ("pH 7", "t=24"); one with decimals an amount ("Agar 0.5")."""
+    word names a quantity ("pH 7", "t=24"); one with decimals an amount ("Agar 0.5"). A
+    ranking word ("Low", "High": units.json ordinal) is a quantity of its own kind."""
     name = _ascii_digits(raw)
-    out: list[tuple[str, float]] = []
+    out: list[tuple[int, tuple[str, float]]] = [
+        (m.start(), ("ordinal", float(_ORDINAL[m.group(1).casefold()])))
+        for m in _ORDINAL_WORD.finditer(name)
+    ]
     for m in _ANY_QUANTITY.finditer(name):
         at, sign, digits, raw_unit = m.start(), m.group(1), m.group(2), m.group(3) or ""
         before = _WORD_BEFORE.search(name[: at + len(sign)])
@@ -190,8 +202,8 @@ def quantities_in(raw: str) -> list[tuple[str, float]]:
         if kind == "plain" and word and gap and word.lower() not in _WORDS["quantity"]:
             if not re.search(r"[.,]", digits):
                 continue
-        out.append((kind, number * factor))
-    return out
+        out.append((at, (kind, number * factor)))
+    return [q for _, q in sorted(out)]
 
 
 def _series_quantities(names: list[str]) -> list[tuple[str, float] | None]:

@@ -469,7 +469,8 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         ch = data[c].astype(np.float32)
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
-    live, dead = (segment.binarize(projected(c), **cfg["seg"]) for c in (li, di))
+    seg = viability_batch.resolved_seg(cfg["seg"], meta)
+    live, dead = (segment.binarize(projected(c), **seg) for c in (li, di))
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
     return labels, li, di
 

@@ -225,7 +225,7 @@ export const api = {
     Promise.all([get<Analysis[]>("/analyses"), get<Vocabulary>("/vocabulary").catch(() => null)]).then(([all, vocabulary]) => {
       takeTrendMin(all);
       takeTestLimits(all);
-      if (vocabulary?.dyes && vocabulary.blank_words) {
+      if (vocabulary?.dyes && vocabulary.blank_words && vocabulary.units && vocabulary.measures) {
         takeVocabulary(vocabulary);
         // the palette the engine's figures draw from now, on the board too
         if (vocabulary.condition_colors) applyConditionTokens(document.documentElement);
