@@ -50,6 +50,30 @@ describe("time points counted as samples, or time as the condition", () => {
   });
 });
 
+describe("the notes of a channel found by elimination, a container's images and a size limit", () => {
+  it("says each in the header, on the Record and in Methods", () => {
+    const run = {
+      notes: [
+        { code: "channel_by_elimination", text: "A/s1.tif: channel 2 (Sample) measured: the other channel is a nuclear stain or transmitted light (DAPI). Choose the channel to measure if that is not the signal." },
+        { code: "series_as_samples", text: "A/Session.ome.tif: its 3 images (series) are measured as 3 samples, each named by its series." },
+        { code: "series_as_samples", text: "B/Session.ome.tif: its 3 images (series) are measured as 3 samples, each named by its series." },
+        { code: "size_limit", text: "A/s1.tif: objects under 64 px were dropped, and that removed 91% of the signal; if the cells are that small here (a low magnification: --min-size counts pixels, not µm), set a smaller --min-size.", min_size_px: 64 },
+      ],
+    };
+    expect(dataNoteWarnings(run).map((w) => w.summary)).toEqual([
+      "1 file measured on the one channel that is no nuclear stain or transmitted light, not named for a dye",
+      "2 multi-image files measured image by image, each image a sample",
+      "1 file where the size limit (in pixels) dropped most of the signal",
+    ]);
+    expect(recordNoteLines(run)[1]).toBe("2 multi-image files measured image by image, each image a sample (A/Session.ome.tif and B/Session.ome.tif).");
+    expect(dataNoteSentences(run)).toEqual([
+      "In one file, no channel name showed which channel to measure, so the one channel that is no nuclear stain or transmitted light was measured.",
+      "Two multi-image files held several images (series, scenes or positions); each image was measured as a sample.",
+      "In one file, the minimum object size (counted in pixels, not micrometres) removed most of the segmented signal; at a low magnification a whole cell can be fewer pixels than the limit.",
+    ]);
+  });
+});
+
 describe("blanks averaged over their common depth", () => {
   it("is said in Methods and on the Record when the run noted it, and not otherwise", () => {
     const text = "blanks b1.oib (0–139.2 µm) and b2.oib (0–475.2 µm) are averaged over their common depth, 0–139.2 µm; to cover 0–475.2 µm, use b2.oib alone.";

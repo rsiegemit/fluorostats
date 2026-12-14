@@ -3,7 +3,7 @@
 // stack without the channels asked for. Each is said where it applies, in words.
 
 import { basename } from "@/lib/format";
-import { imagedAs, notLiveDead, roleName } from "@/lib/liveDeadDyes";
+import { imagedAs, notLiveDead, notLiveDeadKind, roleName } from "@/lib/liveDeadDyes";
 import type { MappedProblem } from "./problems";
 import type { Draft } from "./draft";
 
@@ -92,5 +92,5 @@ export function stainProblem(settings: LiveDeadSettings, stacks: readonly (reado
   });
   const first = wrong[0];
   if (!first || wrong.some((w) => !w)) return null;
-  return `No channel name shows a ${first.role} dye, and by position the run would count ${first.name} as ${first.role}, which is a nuclear stain or transmitted light, not a live or dead dye. Choose the live and dead channels in the settings.`;
+  return `No channel name shows a ${first.role} dye, and by position the run would count ${first.name} as ${first.role}, which is ${notLiveDeadKind(first.name)}, not a live or dead dye. Choose the live and dead channels in the settings.`;
 }

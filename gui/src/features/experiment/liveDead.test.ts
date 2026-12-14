@@ -75,5 +75,7 @@ describe("Live/Dead channels, checked before the run", () => {
     expect(stainProblem(none, [["DIC", "PI"]])).toContain("count DIC as live");
     // fixed-cell stains are no live or dead dye for their laser line (dyes.json not_live_dead)
     expect(stainProblem(none, [["Phalloidin-488", "Ki-67 561"]])).toContain("count Ki-67 561 as dead");
+    // said as the engine says it: an apoptosis marker or a fixed-cell stain is no nuclear stain
+    expect(stainProblem(none, [["Annexin V-FITC", "Ki-67 561"]])).toContain("which is an apoptosis marker or a fixed-cell stain, not a live or dead dye");
   });
 });
