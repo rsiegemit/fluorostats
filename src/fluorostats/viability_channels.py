@@ -74,9 +74,12 @@ def imaged_as_only(
     return guessed
 
 
-# What `live_dead_channels` says when only a nuclear stain or transmitted light is left
-# for a role (it refuses the stack).
+# What `live_dead_channels` says when only a channel that is no live or dead stain is left
+# for a role (it refuses the stack): a nuclear stain or transmitted light, else an apoptosis
+# marker or a fixed-cell stain (`NOT_LIVE_DEAD`).
 NUCLEAR_LEFT = "is a nuclear stain or transmitted light, not a"
+DEATH_LEFT = "is an apoptosis marker or a fixed-cell stain, not a"
+_NUCLEAR = _any_of(_DYES["nuclear_or_transmitted"])
 
 
 def channel_note(channel_names: list[str], live: int | None = None, dead: int | None = None) -> str:
@@ -103,11 +106,12 @@ def channel_note(channel_names: list[str], live: int | None = None, dead: int | 
         with notes.quiet():  # only whether it is refused: the run warns of a guess itself
             live_dead_channels(channel_names, live, dead)
     except ValueError as e:
-        if NUCLEAR_LEFT in str(e):
+        left = next((w for w in (NUCLEAR_LEFT, DEATH_LEFT) if w in str(e)), None)
+        if left:
             role = "live" if "the live channel" in str(e) else "dead"
             return (
-                f"{said}, and the channel left for {role} is a nuclear stain or transmitted "
-                f"light, so it cannot be measured until its {role} channel is chosen"
+                f"{said}, and the channel left for {role} {left.removesuffix(', not a')}, "
+                f"so it cannot be measured until its {role} channel is chosen"
             )
     return f"{said}; taken by position, so it may be the wrong stain"
 
@@ -141,9 +145,10 @@ def live_dead_channels(
             # only a nuclear stain or transmitted light is left: it marks every cell (or
             # none), so counting it as live or dead is no viability; ask instead
             left = ", ".join(channel_names[i] for i in free)
+            why = NUCLEAR_LEFT if _NUCLEAR.search(left) else DEATH_LEFT
             raise ValueError(
                 f"no channel name identifies the {role} channel among {channel_names}, "
-                f"and the channel left by position ({left}) {NUCLEAR_LEFT} {role} dye; "
+                f"and the channel left by position ({left}) {why} {role} dye; "
                 f"set {role}_channel to choose it"
             )
         # a one-channel stack has none free: the preferred index, refused below
@@ -183,6 +188,7 @@ __all__ = [
     "DEAD_DYES",
     "NOT_LIVE_DEAD",
     "PLACEHOLDER",
+    "DEATH_LEFT",
     "NUCLEAR_LEFT",
     "imaged_as_only",
     "channel_note",
