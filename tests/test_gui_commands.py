@@ -197,6 +197,30 @@ def test_commands_and_palette_endpoints(env):
     assert all(s["name"] != "lgrey" for s in palette)
 
 
+def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
+    env, tmp_path, monkeypatch
+):
+    # the interface reads the package's dyes.json and blank_words.json at start-up, as served now
+    import shutil
+
+    from fluorostats.gui import routes
+
+    for name in ("dyes.json", "blank_words.json"):
+        shutil.copy(routes.PACKAGE_DIR / name, tmp_path / name)
+    c = env["client"]
+    served = c.get("/api/vocabulary").json()
+    assert (
+        served["dyes"]["live"]["dyes"][0] == "calcein"
+        and "blanks?" in served["blank_words"]["blank"]
+    )
+    words = json.loads((tmp_path / "blank_words.json").read_text(encoding="utf-8"))
+    (tmp_path / "blank_words.json").write_text(
+        json.dumps({**words, "blank": [*words["blank"], "leerprobe"]}), encoding="utf-8"
+    )
+    monkeypatch.setattr(routes, "PACKAGE_DIR", tmp_path)
+    assert "leerprobe" in c.get("/api/vocabulary").json()["blank_words"]["blank"]
+
+
 def test_stats_and_power_jobs_write_their_tables(env):
     c, root, table = env["client"], env["root"], env["table"]
     params = {"metrics": ["area"], "analyses": ["pairs", "welch"]}
