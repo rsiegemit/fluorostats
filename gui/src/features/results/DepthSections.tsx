@@ -113,7 +113,7 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
 
 /** A condition's colour as the board draws it (`boardColours`: its ramp step in an ordered series, its own colour past twelve), else none (its series token). */
 function stepColour(order: readonly string[], control: string | null): (name: string) => string | undefined {
-  const coloured = boardColours(order.map((name) => ({ name }) as StripGroup), order, control, null, conditionColors);
+  const coloured = boardColours(order.map((name) => ({ name }) as StripGroup), order, control, {}, conditionColors);
   return (name) => coloured.find((g) => g.name === name)?.color || undefined;
 }
 

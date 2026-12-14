@@ -6,7 +6,7 @@ import { Notice, Skeleton, Switch } from "@/components";
 import { conditionSeries } from "@/lib/color";
 import { largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
-import { blankUse, controlColor } from "./board/runFacts";
+import { blankUse, chosenColors } from "./board/runFacts";
 import { ChartActions } from "./ChartFrame";
 import { ProfileChart, profileDomains } from "./ProfileChart";
 import { fileNamed, groupOrder, type SummarySpec } from "./summaryModel";
@@ -49,7 +49,7 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
           group="group"
           order={order}
           control={control}
-          controlColor={controlColor(run.config)}
+          chosen={chosenColors(run.config)}
           threshold={largeThreshold(run.config)}
           words={{ things: "structures", thing: "Structure", diameterTitle: "Structure diameters" }}
         />

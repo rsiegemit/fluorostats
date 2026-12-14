@@ -205,7 +205,7 @@ def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
 
     from fluorostats.gui import routes
 
-    for name in ("dyes.json", "blank_words.json"):
+    for name in ("dyes.json", "blank_words.json", "condition_colors.json"):
         shutil.copy(routes.PACKAGE_DIR / name, tmp_path / name)
     c = env["client"]
     served = c.get("/api/vocabulary").json()
@@ -217,8 +217,14 @@ def test_an_edited_vocabulary_file_reaches_the_interface_without_a_rebuild(
     (tmp_path / "blank_words.json").write_text(
         json.dumps({**words, "blank": [*words["blank"], "leerprobe"]}), encoding="utf-8"
     )
+    palette = json.loads((tmp_path / "condition_colors.json").read_text(encoding="utf-8"))
+    (tmp_path / "condition_colors.json").write_text(
+        json.dumps({**palette, "series": ["#123456", *palette["series"][1:]]}), encoding="utf-8"
+    )
     monkeypatch.setattr(routes, "PACKAGE_DIR", tmp_path)
-    assert "leerprobe" in c.get("/api/vocabulary").json()["blank_words"]["blank"]
+    served = c.get("/api/vocabulary").json()
+    assert "leerprobe" in served["blank_words"]["blank"]
+    assert served["condition_colors"]["series"][0] == "#123456"
 
 
 def test_stats_and_power_jobs_write_their_tables(env):

@@ -119,7 +119,7 @@ def test_load_manifest_rejects_unknown_fields_at_every_level(tmp_path):
     msg = str(e.value)
     assert "manifest: unknown field 'chanel' (allowed: title, signal_label, channel," in msg
     assert (
-        "group 'A': unknown field 'colour' (allowed: name, color, background, control, stacks)"
+        "group 'A': unknown field 'colour' (allowed: name, color, color_chosen, background, control, stacks)"
         in msg
     )
     assert (

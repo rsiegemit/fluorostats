@@ -591,6 +591,7 @@
   "group_fields": [
    "name",
    "color",
+   "color_chosen",
    "control",
    "stacks"
   ],
@@ -763,6 +764,7 @@
   "group_fields": [
    "name",
    "color",
+   "color_chosen",
    "background",
    "control",
    "stacks"
@@ -920,6 +922,7 @@
   "group_fields": [
    "name",
    "color",
+   "color_chosen",
    "background",
    "control",
    "stacks"

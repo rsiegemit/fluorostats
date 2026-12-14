@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import { namesLive } from "@/features/experiment/liveDead";
 import shippedBlankWords from "../../../src/fluorostats/blank_words.json";
+import shippedColors from "../../../src/fluorostats/condition_colors.json";
 import shippedDyes from "../../../src/fluorostats/dyes.json";
+import { SERIES } from "./color";
+import { applyConditionTokens } from "./conditionTokens";
 import { dyeColor } from "./dyeColors";
 import { namesLiveDead } from "./liveDeadDyes";
 import { isBlankName } from "./names";
@@ -28,6 +31,17 @@ describe("the package's vocabularies, as the server serves them", () => {
     vi.stubGlobal("fetch", served({ dyes: { ...dyes, display }, blank_words: blankWords }));
     await api.analyses();
     expect([isBlankName("leerprobe 1.tif"), namesLive("MyLive 1"), namesLiveDead(["MyLive 1", "PI"]), dyeColor("MyLive 1")]).toEqual([true, true, true, "green"]);
+  });
+
+  it("draws the board in an edited package palette, the one the figures draw from", async () => {
+    const root = document.documentElement;
+    const token = SERIES[0]!.token;
+    expect(root.style.getPropertyValue(token)).toBe(shippedColors.series[0]);
+    vi.stubGlobal("fetch", served({ dyes: shippedDyes, blank_words: shippedBlankWords, condition_colors: { ...shippedColors, series: ["#123456", ...shippedColors.series.slice(1)] } }));
+    await api.analyses();
+    expect(root.style.getPropertyValue(token)).toBe("#123456");
+    takeVocabulary({ condition_colors: shippedColors });
+    applyConditionTokens(root);
   });
 
   it("keeps the built-in copy when the server serves none", async () => {

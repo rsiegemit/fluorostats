@@ -17,7 +17,7 @@ from pathlib import Path
 import click
 
 from . import ground_truth, report
-from .colors import color_problems
+from .colors import GROUP_COLOR_FIELDS, color_problems
 from .io import (
     DIRECTORY_FORMATS,
     IMAGE_ONLY_SUFFIXES,
@@ -140,7 +140,7 @@ def condition_groups(
             tags = {"role": ROLE_AUX} if role == ROLE_AUX else {}
             tags.update({} if t is None else {"time_point": t})
             recorded_stacks.append({"path": str(f.resolve()), **tags})
-        kept = {k: g[k] for k in ("control", "color") if k in g}
+        kept = {k: g[k] for k in ("control", *GROUP_COLOR_FIELDS) if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
     _say_unmeasured(files, [f for f, _ in of], [f for f, _ in extras])
     return [f for f, _ in of], {_at(f): c for f, c in of}, recorded

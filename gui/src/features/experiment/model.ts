@@ -265,7 +265,7 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
     case "renameCondition":
       return mapCondition(d, a.id, (c) => ({ ...c, name: a.name }));
     case "setColor":
-      return mapCondition(d, a.id, (c) => ({ ...c, color: a.color }));
+      return mapCondition(d, a.id, (c) => ({ ...c, color: a.color, colorChosen: true }));
     case "removeCondition":
       return { ...d, control: d.control === a.id ? null : d.control, conditions: d.conditions.filter((c) => c.id !== a.id) };
     case "moveCondition":
@@ -311,12 +311,12 @@ function stackEdit(d: Draft, a: Extract<DraftAction, { stackId: string }>): Draf
 }
 
 /** The draft with each condition in its colour slot by run order, as Results and the run's figures
-    draw it: the control keeps its own (the grey, or the colour chosen for it), every other condition
+    draw it: the control and a condition whose colour the user chose keep theirs, every other condition
     takes the next colour in turn. Unchanged conditions keep their identity. */
 export function inRunOrder(d: Draft): Draft {
   let rank = 0;
   const conditions = d.conditions.map((c) => {
-    if (c.id === d.control) return c;
+    if (c.id === d.control || c.colorChosen) return c;
     const color = colorAt(rank++);
     return c.color === color ? c : { ...c, color };
   });

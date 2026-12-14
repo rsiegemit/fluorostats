@@ -445,7 +445,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert {"auc_windows_um", "reducer"} <= set(by_id["depth"].manifest_fields)
     assert by_id["quant3d"].manifest_fields == []
     # a viability group takes a colour for its box plots, never a blank
-    assert by_id["viability"].group_fields == ["name", "color", "control", "stacks"]
+    assert by_id["viability"].group_fields == ["name", "color", "color_chosen", "control", "stacks"]
     assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics
     # each opt-in setting's measures, for the board to show when a run turned it on

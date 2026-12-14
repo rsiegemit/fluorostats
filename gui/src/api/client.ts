@@ -36,6 +36,7 @@ import type {
 import { takeTrendMin } from "@/lib/trendMin";
 import { takeTestLimits } from "@/lib/omnibusMin";
 import { takeVocabulary, type Vocabulary } from "@/lib/vocabulary";
+import { applyConditionTokens } from "@/lib/conditionTokens";
 
 /** A stack's (C, Z, Y, X) shape and (z, y, x) voxel size in µm: what the engine fits defaults to (`fit_defaults.Layout`). */
 export type StackLayout = Pick<StackMeta, "shape" | "voxel_size_um">;
@@ -224,7 +225,11 @@ export const api = {
     Promise.all([get<Analysis[]>("/analyses"), get<Vocabulary>("/vocabulary").catch(() => null)]).then(([all, vocabulary]) => {
       takeTrendMin(all);
       takeTestLimits(all);
-      if (vocabulary?.dyes && vocabulary.blank_words) takeVocabulary(vocabulary);
+      if (vocabulary?.dyes && vocabulary.blank_words) {
+        takeVocabulary(vocabulary);
+        // the palette the engine's figures draw from now, on the board too
+        if (vocabulary.condition_colors) applyConditionTokens(document.documentElement);
+      }
       return all;
     }),
   commands: () => get<Command[]>("/commands"),

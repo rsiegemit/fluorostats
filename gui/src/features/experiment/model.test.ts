@@ -166,15 +166,18 @@ describe("reducer", () => {
     expect(d.conditions[0]!).toMatchObject({ blanks: ["/x/short.oib"], setAside: ["/x/deep.oib"] });
   });
 
-  it("gives the control the colour chosen for it, leaving the others in run order", () => {
+  it("gives any condition the colour chosen for it, leaving the others in run order", () => {
     const d = withTwo();
     const [a, b] = d.conditions;
     const ctl = reducer(d, { type: "setControl", id: a!.id });
     const next = reducer(ctl, { type: "setColor", id: a!.id, color: 5 });
     expect(next.conditions.map((c) => c.color)).toEqual([5, 0]);
     expect(next.conditions[1]!.id).toBe(b!.id);
-    // another condition's colour is its slot in run order
-    expect(reducer(next, { type: "setColor", id: b!.id, color: 4 }).conditions[1]!.color).toBe(0);
+    // another condition's chosen colour is kept (a lab that draws KO in red), marked as chosen for the figures
+    const chosen = reducer(next, { type: "setColor", id: b!.id, color: 4 });
+    expect(chosen.conditions[1]).toMatchObject({ color: 4, colorChosen: true });
+    // and stays when a condition is added before the run
+    expect(reducer(chosen, { type: "addCondition", name: "C" }).conditions[1]!.color).toBe(4);
   });
 
   it("labels default to condition + stem and follow a rename until edited", () => {

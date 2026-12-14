@@ -24,8 +24,8 @@ export interface ParentRun {
   path: string;
   control: string | null;
   order?: readonly string[];
-  /** The colour the user chose for the control, when not the default grey (`controlColor`). */
-  recolour?: string | null;
+  /** The colours the user chose, by condition (`chosenColors`). */
+  chosen?: Readonly<Record<string, string>>;
   /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
   tool?: AnalysisId | null;
 }
@@ -117,7 +117,7 @@ export const orderStart = (cmd: Command, groups: readonly string[], control: str
  * of the run's conditions, the colours alone: each group in the board's colour for its name,
  * so the library's own palette never draws a figure the GUI starts. None for another command.
  */
-export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[], paperRamp: readonly string[] = figureRampStops()): SettingValues {
+export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "chosen"> | undefined, paper?: readonly string[], paperRamp: readonly string[] = figureRampStops()): SettingValues {
   const order = run?.order ?? [];
   if (cmd.id !== "figure" || groups.length === 0) return {};
   // a step of an ordered series takes its ramp colour, as on the board (`seriesSteps`)
@@ -133,7 +133,7 @@ export function runColorsStart(cmd: Command, groups: readonly string[], run: Pic
   const names = groupOrder(groups, order);
   const series = conditionSeries(names, run.control, order);
   const steps = seriesSteps(order, run.control);
-  const colorOf = (name: string) => (run.recolour && name === run.control ? run.recolour : stepColor(steps, name));
+  const colorOf = (name: string) => run.chosen?.[name] ?? stepColor(steps, name);
   return figureCommandColors(
     names.map((name, i) => ({ name, series: series[i]!, color: colorOf(name) })),
     paper,

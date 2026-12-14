@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import segment
 from . import viability as viab
-from .colors import color_problems
+from .colors import GROUP_COLOR_FIELDS, color_problems
 from .manifest import (
     CHANNEL_BOUND,
     NON_NEGATIVE,
@@ -48,7 +48,7 @@ FIELDS = (
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 
 
-GROUP_FIELDS = ("name", "color", "control", "stacks")
+GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "control", "stacks")
 
 
 _STACK_FIELDS = ("label", "path", "role", "time_point")

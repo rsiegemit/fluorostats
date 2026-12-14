@@ -554,9 +554,9 @@ export interface ManifestStack {
 export interface ManifestGroup {
   name: string;
   color?: string;
+  color_chosen?: boolean; // the user chose `color` (`colors.COLOR_CHOSEN`): the figures draw it, a palette colour too
   background?: string | string[];
-  /** The control: the condition the others are read against (at most one group). */
-  control?: boolean;
+  control?: boolean; // the control: the condition the others are read against (at most one group)
   stacks: ManifestStack[];
 }
 

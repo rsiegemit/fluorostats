@@ -154,6 +154,35 @@ def test_a_manifest_colour_counts_only_when_chosen_by_hand():
     assert colors.manifest_colors(series[:3]) == {"Day 2": ramp[1].upper()}
 
 
+def test_a_palette_colour_marked_chosen_reaches_the_figures():
+    # gen-gui 10: a lab that draws KO in a palette colour (and a recoloured control) chose it,
+    # as the board draws it; unmarked, the same hex is read as a default slot, as before
+    ko, ctrl = colors.FIGURE_SERIES[7], colors.FIGURE_SERIES[2]
+    groups = [
+        {"name": "Ctrl", "control": True, "color": ctrl, colors.COLOR_CHOSEN: True},
+        {"name": "WT", "color": colors.FIGURE_SERIES[0]},
+        {"name": "KO", "color": ko, colors.COLOR_CHOSEN: True},
+        {"name": "Old", "color": colors.FIGURE_SERIES[4], colors.COLOR_CHOSEN: False},
+    ]
+    assert colors.manifest_colors(groups) == {"Ctrl": ctrl, "KO": ko}
+    drawn = depth_figures.group_colours(groups)
+    assert (drawn["Ctrl"], drawn["KO"]) == (ctrl, ko)
+    assert drawn["WT"] == colors.board_colors(["Ctrl", "WT", "KO", "Old"], "Ctrl")["WT"]
+    # every driver's groups accept the mark beside the colour
+    from fluorostats import domains_batch, manifest, viability_manifest
+
+    for keys in (
+        domains_batch.GROUP_FIELDS,
+        manifest.DEPTH_GROUP_FIELDS,
+        viability_manifest.GROUP_FIELDS,
+    ):
+        assert set(colors.GROUP_COLOR_FIELDS) <= set(keys)
+    # the mark is true or false, said before any image is read
+    assert colors.color_problems([{"name": "A", colors.COLOR_CHOSEN: "yes"}]) == [
+        "group 'A': color_chosen must be true or false, got 'yes'"
+    ]
+
+
 def test_run_order_puts_a_base_before_its_doses_as_the_board_does():
     assert run_order(["Glass", "Agar 1.5%", "Agar 0.5%", "Agar 1%"]) == [
         "Glass",

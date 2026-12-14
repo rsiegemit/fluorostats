@@ -65,8 +65,8 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
             noBlankSaid={noBlank}
             usesExtras={extras}
             noun={ex.noun}
-            // the others take their colour by run order, as Results and the run's figures draw them; the control's grey can change
-            colorable={!!analysis?.group_fields.includes("color") && c.id === draft.control}
+            // every condition's colour can be chosen, which Results and the run's figures then draw (`color_chosen`)
+            colorable={!!analysis?.group_fields.includes("color")}
             hex={colors.get(c.id)}
             selection={selection}
             drag={drag}

@@ -11,7 +11,7 @@ import { trendCorrectionText } from "./trendCorrection";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { boardColour } from "./GroupSummarySection";
-import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
+import { type ChosenColors, chosenColors, conditionOrder, controlOf } from "./board/runFacts";
 import { comparesAcross, mixedDepthNote } from "./board/findings";
 import { chartNumbers, meanText, type ChartNumbers } from "./board/dotScales";
 import type { DotRow } from "./DotChart";
@@ -31,7 +31,7 @@ export interface Conditions {
   /** The table is a run's own (a side run on it): its tests were chosen after that run, outside its own tests. */
   afterRun?: boolean;
   /** The source run's colour for its control, when the user chose one. */
-  controlColor?: string | null;
+  chosen?: ChosenColors;
   /** Measures whose values do not compare between the table's samples (`notComparable`): never in an answer. */
   notComparable?: readonly string[];
   /** Whether a pair of conditions' stacks reach one depth for a `notComparable` column: their test compares like with like. */
@@ -76,7 +76,7 @@ export function useSourceConditions(config: Run["config"], path: string | null =
   const source = useRun(origin).data?.config ?? null;
   const read = useTable(table).data ?? null;
   const order = conditionOrder(source);
-  return { order: order.length ? order : ownOrder(config), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics, config?.group) };
+  return { order: order.length ? order : ownOrder(config), control: controlOf(source), afterRun: isRun, chosen: chosenColors(source), ...notComparable(read, config?.metrics, config?.group) };
 }
 
 /**
@@ -142,7 +142,7 @@ export const trendNumbers = (rows: readonly DotRow[], format: ValueFormat): Char
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
 function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null; conditions: Conditions }) {
-  const rows = trendMeans(means, conditions.order, conditions.control, boardColour(conditions.order, conditions.control, conditions.controlColor ?? null)).find((m) => m.metric === metric)?.rows ?? [];
+  const rows = trendMeans(means, conditions.order, conditions.control, boardColour(conditions.order, conditions.control, conditions.chosen ?? {})).find((m) => m.metric === metric)?.rows ?? [];
   const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
   // the board's notation for the means, ticks and words alike ("368 k" on a "100 k" axis: r14 walk-6 N4)
