@@ -406,6 +406,29 @@ def _id_branches(tree: ast.AST, ids: set[str]) -> list[int]:
     return out
 
 
+def test_the_interfaces_copies_of_engine_words_and_limits_are_the_engines():
+    # gen-gui 18 (SIN-2): words and limits the interface holds as copies of the engine's
+    from fluorostats import ground_truth, natural_order, viability
+    from fluorostats.gui import sweep_start
+
+    gui = REPO / "gui" / "src"
+    names = (gui / "lib/names.ts").read_text(encoding="utf-8")
+    greek = re.search(r'const GREEK = "([a-z ]+)"\.split\(" "\);', names)
+    assert greek is not None and greek[1].split() == natural_order._GREEK
+    # the label words as one alternation, "labels?" for label and labels
+    label = re.search(r"const LABEL_NAME = /\(\?:\^\|\[\^0-9a-z\]\)\(\?:([a-z?|]+)\)", names)
+    assert label is not None
+    alternatives = label[1].split("|")
+    said = {w.rstrip("?") for w in alternatives} | {w[:-2] for w in alternatives if w.endswith("?")}
+    assert said == ground_truth.LABEL_WORDS
+    labels = (gui / "features/analyze/labels.ts").read_text(encoding="utf-8")
+    snr = re.search(r"const PEAKS_LOW_SNR = (\d+(?:\.\d+)?);", labels)
+    assert snr is not None and float(snr[1]) == viability.LOW_SNR
+    sweep = (gui / "features/results/sweep/sweepModel.ts").read_text(encoding="utf-8")
+    most = re.search(r"export const MAX_VALUES = (\d+);", sweep)
+    assert most is not None and int(most[1]) == sweep_start.MAX_VALUES
+
+
 def test_the_server_decides_by_catalog_flags_never_by_an_analysis_id():
     # hardcoded r13 N4: a branch on an id (`kind != "depth"`) decides what a catalog flag says
     from fluorostats.gui.catalog import catalog
