@@ -491,7 +491,10 @@ def _write_tables(
         w.writerows(rows)
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.write_group_mean_sem_csv(
-        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
+        out / OUTPUT_FILES["group_summary"],
+        primary,
+        groups,
+        ("group", "stack", "role", "min_size_px"),  # a setting, not a measure
     )
     tests = contrasts(primary, groups)
     write_contrasts_csv(out / OUTPUT_FILES["comparisons"], tests)
