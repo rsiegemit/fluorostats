@@ -24,6 +24,7 @@ import { withSavedObjects } from "./savedObjects";
 import { samplesNoun, useShortcutSettings } from "./shortcuts2d";
 import { hasTimeLapse, withTimeAnswer } from "./timeAnswer";
 import { commonChannels, useHeaders } from "./headers";
+import { draftByImage } from "./model";
 import { useStacksUnder } from "@/features/jobs/useTreeStacks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { otherPlanesAnalysis } from "./imagingChecks";
@@ -100,7 +101,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging } = useStackChecks(stackPaths, windowed, analysis, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging, images } = useStackChecks(stackPaths, windowed, analysis, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -131,7 +132,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut, unreadable, unfitPaths);
 
   const plan = describeRun({
-    analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
+    analysis, sheetKind, draft: draftByImage(readableDraft(draft, unreadable), images), validation: check.validation, mapped, firstStack,
     // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
     settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, reference) : null].filter((x): x is string => !!x),
     firstPlanes: analysis?.planes === "2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
@@ -158,7 +159,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
-    shallow, stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
+    shallow, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], firstPicture: meta.data?.picture, settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),

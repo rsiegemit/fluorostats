@@ -23,7 +23,7 @@ const manifestKinds = (analyses: readonly Analysis[]): ManifestKind[] => analyse
 export const isManifestAnalysis = (a: Analysis | undefined) => a?.input === "manifest";
 
 /** Whether a folder analysis, which also runs on an experiment's conditions (quant --conditions; jobs.GROUPED_KINDS is the catalog's `input` too). */
-export const isGroupedAnalysis = (a: Analysis | undefined) => a?.input === "folder";
+export const isGroupedAnalysis = (a: Partial<Pick<Analysis, "input">> | undefined) => a?.input === "folder";
 
 /** A folder analysis's conditions from the experiment (`--conditions`): each condition with its
     measured stacks (not the files `leaveOut` names), then its extra fields as `role: "aux"` (the run

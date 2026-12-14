@@ -366,6 +366,15 @@ export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
   return stacks.length === extras ? `only ${extra}` : `${main} and ${extra}`;
 }
 
+/** `stacks` with each file that holds several images (`images`: how many, by path) once per image: a folder analysis
+    measures each image of a container as a sample, so the count says so before the run (r16 app F3). */
+export const eachImage = (stacks: DraftStack[], images: ReadonlyMap<string, number>): DraftStack[] =>
+  images.size ? stacks.flatMap((st) => Array.from({ length: images.get(st.path) ?? 1 }, (_, i) => (i ? { ...st, suggestion: null } : st))) : stacks;
+
+/** `d` counted by image (`eachImage`); the draft itself when no file holds several. */
+export const draftByImage = (d: Draft, images: ReadonlyMap<string, number>): Draft =>
+  [...images.values()].some((n) => n > 1) ? { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: eachImage(c.stacks, images) })) } : d;
+
 /** One condition's line under its name: "The control, 3 stacks" or "3 stacks and an extra field". */
 export function conditionSummary(c: Condition, isControl: boolean, uses: Uses): string {
   if (!c.stacks.length) return isControl ? `The control, no ${uses.noun ?? "stack"}s yet` : `No ${uses.noun ?? "stack"}s yet`;

@@ -6,6 +6,7 @@ import { type CheckedAnalysis, imagingNotes, unmeasurable } from "./imagingCheck
 import { imagingAsks, planesAsk, uncalibratedBlanks } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
+import { isGroupedAnalysis } from "./manifest";
 import { useImaging, useStackReads, useUnreadable } from "./thumbs";
 import { useDuplicates } from "./Duplicates";
 import type { Draft } from "./draft";
@@ -63,6 +64,8 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const reads = useMemo(() => withHeaders(pictured, headers), [pictured, headers]);
   const drawn = useImaging(stackPaths);
   const imaging = useMemo(() => headerImaging(drawn, headers), [drawn, headers]);
+  // a folder analysis measures each image of a multi-image file as a sample: counted so before the run (r16 app F3)
+  const images = useMemo(() => new Map(isGroupedAnalysis(analysis) ? [...headers].flatMap(([path, h]) => ((h.series ?? 1) > 1 ? [[path, h.series!] as const] : [])) : []), [analysis, headers]);
   const predicted = useDepthPrecheck(analysis?.surface_check ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `predicted` is rebuilt every render; its content is the key
@@ -93,7 +96,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
   // the stacks known to be readable, by header or picture: the checks Run waits for start on these at once
   const known = useMemo(() => new Set([...reads.answered].filter((p) => !unreadable.has(p))), [reads.answered, unreadable]);
-  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress, imaging };
+  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress, imaging, images };
 }
 
 /** Of the stacks left out (`paths`), those known to be unreadable (by header or picture) or that `analysis` cannot

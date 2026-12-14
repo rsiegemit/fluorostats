@@ -513,6 +513,20 @@ def test_headers_say_which_stacks_can_be_read_and_how_without_reading_them(env, 
     assert denied["state"] == "unreadable" and "did not let FluoroStats read it" in denied["reason"]
 
 
+def test_a_header_counts_the_images_a_container_file_holds(env):
+    """A container of several images (an OME-TIFF's series) is measured as one sample per image
+    by a folder analysis, so Experiment counts them before the run (r16 app F3)."""
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    many = root / "three.ome.tif"
+    with tifffile.TiffWriter(many, ome=True) as tif:
+        for value in (1, 2, 3):
+            tif.write(np.full((3, 8, 8), value, np.uint16), metadata={"axes": "ZYX"})
+    said = c.post("/api/stack/headers", json={"paths": [str(many), env["paths"]["b2"]]}).json()
+    assert [h["series"] for h in said] == [3, 1]
+
+
 def test_headers_of_an_experiment_of_160_stacks_take_seconds(tmp_path):
     """The check Run waits for reads no pixel: 160 stacks of 40 slices in a few seconds."""
     from gui_data import served

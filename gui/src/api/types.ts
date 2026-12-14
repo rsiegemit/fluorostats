@@ -102,10 +102,10 @@ export interface StackHeader {
   state: "read" | "unreadable" | "unknown";
   reason: string;
   imaging: Imaging | null;
-  /** Its channels as the app names them ("Channel 1" for an unnamed one), and why a Live/Dead run could not tell
-      their live and dead channels (`viability.channel_note`; "" when it can): read from the header alone. */
+  /** Its channels as the app names them ("Channel 1" for an unnamed one), and why a Live/Dead run could not tell their live and dead channels (`viability.channel_note`; "" when it can): from the header alone. */
   channel_labels?: string[];
   live_dead_note?: string;
+  series?: number; // the images the file holds (an OME-TIFF's series): a folder analysis measures each as a sample
 }
 
 export interface Histogram {
