@@ -268,6 +268,17 @@ def series_names(path: str | Path) -> list[str]:
         return [Path(path).name]
 
 
+def note_series_as_samples(path: Path, n: int) -> None:
+    """Say (`notes.DataNote`) that the ``n`` images of container ``path`` are measured as
+    ``n`` samples, each named by its series."""
+    notes.note(
+        f"{path.parent.name}/{path.name}: its {n} images (series) are measured as {n} "
+        "samples, each named by its series.",
+        "series_as_samples",
+        stacklevel=2,
+    )
+
+
 def time_point_count(path: str | Path) -> int:
     """How many time points a file holds (1 for any file that is not a time-lapse): it
     is read once, its notes kept quiet (each of its time points says its own); the

@@ -20,6 +20,7 @@ from typing import TypedDict
 
 from . import notes
 from .colors import GROUP_COLOR_FIELDS
+from .io import note_series_as_samples, series_names
 from .io_canonical import PLANES
 from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
@@ -198,6 +199,25 @@ def note_repeated_samples(m: dict) -> None:
                 "the same sample is in each, and the comparisons between them do not pair it.",
                 "time_points_as_conditions",
             )
+
+
+def expand_series(m: dict) -> dict:
+    """``m`` (its groups already checked) with each stack that names a container of several
+    images (`io.series_names`) but no ``series`` as one stack per image, labelled
+    ``"<label> [<image>]"``, as quant measures a container's images; said in a note
+    (``series_as_samples``), so the run's notes and Methods carry it."""
+    groups = []
+    for grp in m["groups"]:
+        stacks: list[dict] = []
+        for st in grp["stacks"]:
+            names = [] if "series" in st else series_names(st["path"])
+            if len(names) < 2:
+                stacks.append(st)
+                continue
+            note_series_as_samples(Path(st["path"]), len(names))
+            stacks += [{**st, "series": i, "label": f"{st['label']} [{n}]"} for i, n in enumerate(names)]  # fmt: skip
+        groups.append({**grp, "stacks": stacks})
+    return {**m, "groups": groups}
 
 
 def resolve_paths(m: dict, manifest_path: str | Path) -> dict:

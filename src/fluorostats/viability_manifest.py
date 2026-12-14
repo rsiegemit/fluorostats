@@ -16,6 +16,7 @@ from .manifest import (
     READING_FIELDS,
     STACK_ROLES,
     check_groups,
+    expand_series,
     is_int,
     not_strings,
     note_repeated_samples,
@@ -80,7 +81,7 @@ def load_manifest(path: Path) -> dict:
     m = resolve_paths(m, path)
     note_repeated_samples(m)
     _validate(m)
-    return m
+    return expand_series(m)
 
 
 def _validate(m: dict) -> None:
