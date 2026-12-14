@@ -3,20 +3,19 @@
 
 import type { ChannelInfo, Param } from "@/api/types";
 import type { SettingValues } from "@/components";
-import dyeTable from "../../../../src/fluorostats/dyes.json";
+import { fromVocabulary } from "@/lib/vocabulary";
 import { namesDead, namesLive } from "./liveDead";
 
 // The run's rule for its signal channel (`preprocess.green_channel_index`), from the package's dyes.json: a signal dye's
 // name, else the one channel that is no nuclear stain or transmitted light, else a position that passes over those.
-const SIGNAL_NAME = new RegExp(dyeTable.signal.join("|"), "i");
-const NOT_SIGNAL = new RegExp(dyeTable.nuclear_or_transmitted.join("|"), "i");
+const signal = fromVocabulary(({ dyes }) => ({ name: new RegExp(dyes.signal.join("|"), "i"), not: new RegExp(dyes.nuclear_or_transmitted.join("|"), "i") }));
 
 /** The channels that are no nuclear stain or transmitted light, by index. */
-const stained = (names: readonly string[]) => names.flatMap((n, i) => (NOT_SIGNAL.test(n) ? [] : [i]));
+const stained = (names: readonly string[]) => names.flatMap((n, i) => (signal().not.test(n) ? [] : [i]));
 
 /** The settings Automatic chooses by name, each with whether a stack's channel names answer it. */
 const RULES: Record<string, (names: readonly string[]) => boolean> = {
-  channel: (names) => names.some((n) => SIGNAL_NAME.test(n)) || stained(names).length === 1,
+  channel: (names) => names.some((n) => signal().name.test(n)) || stained(names).length === 1,
   live_channel: (names) => names.some(namesLive),
   dead_channel: (names) => names.some(namesDead),
 };
