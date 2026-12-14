@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import inspect
 
-from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment, viability_batch
+from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, report, segment
+from .. import viability_batch
 from .. import viability as viab
 from ..manifest import (
     CHANNEL_BOUND,
@@ -94,7 +95,7 @@ def _domain_params() -> list[Param]:
         Param(
             name=n,
             label=lab,
-            help=h,
+            help=f"{h} {report.NOT_BENCHMARKED}",
             kind="number",
             default=sig[n].default,
             unit=u,
@@ -156,7 +157,7 @@ def _domains_run_params() -> list[Param]:
             name="smooth_sigma_um",
             label="Smoothing (depth, height, width)",
             help="How much the signal is blurred before structures are found, in µm along "
-            "depth, then across.",
+            f"depth, then across {report.NOT_BENCHMARKED}.",
             kind="numbers",
             count=3,
             default=list(smooth),
@@ -255,7 +256,7 @@ def _depth_run_params() -> list[Param]:
             name="fit_r2_threshold",
             label="Accept a fit from R²",
             help="λ is reported as reliable only when the fit explains at least this share "
-            "of the profile.",
+            f"of the profile {report.NOT_BENCHMARKED}.",
             kind="number",
             default=_DEPTH["fit_r2_threshold"],
             min=0.0,
@@ -329,7 +330,7 @@ def _depth_params() -> list[Param]:
             label="Depth ranges for the area under the curve",
             help="Ranges below the surface in µm, separated by commas, each ending within the "
             f"shallowest stack (Experiment fits them to it); {depth.FULL_WINDOW} is each "
-            "stack's whole depth.",
+            f"stack's whole depth {report.NOT_BENCHMARKED}.",
             kind="windows",
             default=GUI_AUC_WINDOWS,
             unit="µm",
@@ -462,7 +463,8 @@ def _cell_finding_params() -> list[Param]:
         Param(
             name="count_method",
             label="How cells are counted",
-            help="All, with consensus reports each method's count and their consensus; "
+            help=f"Automatic picks by hand-set thresholds {report.NOT_BENCHMARKED}. "
+            "All, with consensus reports each method's count and their consensus; "
             "their spread shows when crowding makes counting uncertain.",
             kind="choice",
             default=viability_batch.DEFAULT_COUNT_METHOD,
@@ -472,7 +474,7 @@ def _cell_finding_params() -> list[Param]:
         Param(
             name="min_size",
             label="Ignore specks smaller than",
-            help="In pixels.",
+            help=f"In pixels {report.NOT_BENCHMARKED}.",
             kind="integer",
             default=viab.AREA_MIN_SIZE,
             min=0,

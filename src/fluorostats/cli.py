@@ -401,7 +401,8 @@ def quant3d(
     type=click.Choice(segment.METHODS),
     default="li",
     show_default=True,
-    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
+    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--threshold-scale",
@@ -415,14 +416,15 @@ def quant3d(
     type=click.IntRange(min=0),
     default=64,
     show_default=True,
-    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS}",
+    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
     default=1.0,
     show_default=True,
-    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS}",
+    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--bg-radius",
