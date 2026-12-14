@@ -40,12 +40,10 @@ DISK_BACKED_BYTES = 2**30
 # (always placeholders for Leica), so a "ch2" pattern would match invented metadata as
 # if it were a real dye. The "channel 2 is green" convention is instead handled by the
 # positional fallback below (n_ch == 2 → index 1).
-_GREEN_PATTERNS = re.compile(
-    "|".join(
-        json.loads(Path(__file__).with_name("dyes.json").read_text(encoding="utf-8"))["signal"]
-    ),
-    re.IGNORECASE,
-)
+_DYES = json.loads(Path(__file__).with_name("dyes.json").read_text(encoding="utf-8"))
+_GREEN_PATTERNS = re.compile("|".join(_DYES["signal"]), re.IGNORECASE)
+# Nuclear stains and transmitted light (dyes.json): never the signal while another is left.
+_NOT_SIGNAL = re.compile("|".join(_DYES["nuclear_or_transmitted"]), re.IGNORECASE)
 
 
 def green_channel_index(
@@ -53,13 +51,15 @@ def green_channel_index(
     n_channels: int,
     override: int | str | None = None,
 ) -> int:
-    """Index of the green / F-actin channel among ``n_channels``.
+    """Index of the signal (green / F-actin / dye) channel among ``n_channels``.
 
     Resolution order: an explicit ``override`` (index or name substring); else the
-    first channel whose name matches a green dye; else a positional convention
-    (1 channel -> 0; 2, 3 or 4 channels -> 1, i.e. the green of RGB/RGBA or the
-    usual confocal second channel; otherwise 0). The positional fallback is a
-    guess and is announced with a RuntimeWarning.
+    first channel whose name matches a signal dye (dyes.json ``signal``); else the one
+    channel that is no nuclear stain or transmitted light (DAPI beside a TRITC
+    tracer); else a positional convention (1 channel -> 0; 2, 3 or 4 channels -> 1,
+    i.e. the green of RGB/RGBA or the usual confocal second channel; otherwise 0),
+    passing over a nuclear stain or transmitted light to the first channel that is
+    neither. The positional fallback is a guess and is announced with a RuntimeWarning.
     """
     if override is not None:
         return _resolve_override(override, channel_names, n_channels)
@@ -68,7 +68,13 @@ def green_channel_index(
             return i
     if n_channels == 1:
         return 0
+    named = [*channel_names, *[""] * n_channels][:n_channels]
+    stained = [i for i in range(n_channels) if not _NOT_SIGNAL.search(named[i])]
+    if len(stained) == 1:
+        return stained[0]
     idx = 1 if n_channels in (2, 3, 4) else 0
+    if stained and idx not in stained:
+        idx = stained[0]
     name = f" ({channel_names[idx]})" if idx < len(channel_names) else ""
     names = ", ".join(channel_names) or "no names"
     notes.note(
@@ -79,6 +85,12 @@ def green_channel_index(
         stacklevel=2,
     )
     return idx
+
+
+def measured_channel(index: int, names: list[str]) -> str:
+    """The measured channel as ``"<index> (<name>)"`` for a run's per-stack record
+    (``channel_used``)."""
+    return f"{index} ({names[index]})" if index < len(names) else str(index)
 
 
 def select_green_channel(

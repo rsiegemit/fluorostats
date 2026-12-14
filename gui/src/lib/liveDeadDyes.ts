@@ -18,16 +18,26 @@ function choosing(role: Role): RegExp {
 const LIVE_DYES = choosing("live");
 const DEAD_DYES = choosing("dead");
 
-/** Every section's patterns of a role (dyes, filter sets, words, laser lines, colours): what the engine takes a channel by. */
+/** Every section's patterns of a role (dyes, filter sets, words, laser lines, colours): what the engine takes a channel by
+    (`viability.LIVE_DYES` / `DEAD_DYES`). */
 const anyFor = (role: Role) => new RegExp(Object.values(dyeTable[role] as Record<string, unknown>).flatMap((p) => (Array.isArray(p) ? (p as string[]) : [])).join("|"), "i");
-const ANY_FOR = { live: anyFor("live"), dead: anyFor("dead") };
+export const ROLE_NAME = { live: anyFor("live"), dead: anyFor("dead") };
+
+/** Channels never taken as live or dead, by name or by position (`viability.NOT_LIVE_DEAD`): nuclear stains, transmitted
+    light, fixed-cell stains and apoptosis markers. */
+export const NOT_LIVE_DEAD = new RegExp([...dyeTable.nuclear_or_transmitted, ...dyeTable.not_live_dead].join("|"), "i");
+
+/** How a microscope names a channel by its laser line or colour, not its dye (`viability._IMAGED_AS`); global, to blank them out. */
+export const IMAGED_AS = new RegExp([...dyeTable.live.imaged_as, ...dyeTable.dead.imaged_as].join("|"), "gi");
 
 /** Whether a channel name says `role` by any section the engine reads, so the engine would not take that role by position. */
-export const namesRole = (role: Role, name: string): boolean => ANY_FOR[role].test(name);
+export const namesRole = (role: Role, name: string): boolean => ROLE_NAME[role].test(name);
 
-/** True when one channel is named for a live dye and another for a dead dye (Alexa Fluor 488 and PI). */
+/** True when one channel is named for a live dye and another for a dead dye (Alexa Fluor 488 and PI); a channel the run
+    never takes as live or dead ("Annexin V-FITC") names neither. */
 export function namesLiveDead(names: readonly string[]): boolean {
-  const live = names.findIndex((n) => LIVE_DYES.test(n));
-  const dead = names.findIndex((n) => DEAD_DYES.test(n));
+  const named = (dyes: RegExp) => names.findIndex((n) => dyes.test(n) && !NOT_LIVE_DEAD.test(n));
+  const live = named(LIVE_DYES);
+  const dead = named(DEAD_DYES);
   return live >= 0 && dead >= 0 && live !== dead;
 }
