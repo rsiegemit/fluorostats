@@ -77,7 +77,9 @@ test("a sweep of many conditions reads each value's test across all of them", as
   expect(run.status).toBe("succeeded");
   const api = await apiClient();
   try {
-    const res = await api.post(`/api/jobs/${run.id}/sweep`, { data: { setting: "threshold_scale", values: [0.7] } });
+    // a value that moves the fixture's masks: 0.7 leaves them as they were once background subtraction is off by default, and
+    // a measure the setting cannot change is said once, with no verdict to read
+    const res = await api.post(`/api/jobs/${run.id}/sweep`, { data: { setting: "threshold_scale", values: [2] } });
     expect(res.status(), await res.text()).toBe(201);
     const [repeat] = (await res.json()) as { id: string }[];
     await expect.poll(async () => ((await (await api.get(`/api/jobs/${repeat!.id}`)).json()) as { status: string }).status, { timeout: 150_000 }).toBe("succeeded");
