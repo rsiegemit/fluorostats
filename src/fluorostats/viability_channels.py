@@ -162,6 +162,11 @@ def live_dead_channels(
         )
         return default
 
+    if len(channel_names) == 1:  # no stain to guess for the other role: refuse before guessing
+        raise ValueError(
+            f"the file has one channel {channel_names}; Live/Dead needs a live and a dead "
+            "channel: use a stack that holds both stains"
+        )
     li = by_name(live, LIVE_DYES, DEAD_DYES)
     di = by_name(dead, DEAD_DYES, LIVE_DYES)
     if li is None:

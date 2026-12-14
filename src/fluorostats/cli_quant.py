@@ -80,8 +80,15 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
         files = cli_measure.each_series(files)
     if conditions is None and condition_from == "filename":
         of = cli_paths.name_conditions(files)
-        said = ", ".join(f"{c} ({n} file{'s' * (n != 1)})" for c, n in Counter(of.values()).items())
+        counts = Counter(of.values())
+        said = ", ".join(f"{c} ({n} file{'s' * (n != 1)})" for c, n in counts.items())
         click.echo(f"Conditions from the file names: {said}")
+        if len(counts) > 1 and set(counts.values()) == {1}:
+            click.echo(
+                "Every condition holds one file, so none can be tested. If the numbers in the "
+                "names are replicates, name the conditions with --conditions, or use "
+                "--condition-from parent."
+            )
         return files, of, []
     if conditions is None:
         cli_paths.say_pooled_conditions(files, condition_from)

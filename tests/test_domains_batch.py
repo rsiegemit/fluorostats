@@ -402,3 +402,49 @@ def test_stacks_that_mix_units_are_not_compared_in_um(data, tmp_path):
     assert "volume_fraction" in set(summ["metric"]) and "density_per_mm3" not in set(summ["metric"])
     (mix,) = [w.message for w in seen if getattr(w.message, "code", "") == "mixed_units"]
     assert "density_per_mm3" in mix.fields["left_out"] and "--pixel-size-um" in str(mix)
+
+
+CFG_2D = {
+    "channel": None,
+    "surface": "first_slice",
+    "downsample_xy": 2,
+    "params": {},
+    "large_diameter_um": 50.0,
+}
+
+
+def _plane_file(path):
+    tifffile.imwrite(
+        path, np.full((1, 1, 16, 16), 50.0, np.float32), imagej=True, metadata={"axes": "ZCYX"}
+    )
+    return path
+
+
+def test_a_single_plane_is_refused_as_depth_refuses_it_naming_the_fix(tmp_path):
+    # Regression (r19 newlab NL7): a plane file, or a container's 2D overview, was measured as a
+    # stack of one slice and entered the group's n and density
+    plane = _plane_file(tmp_path / "Stack_Z001_C1.tif")
+    with pytest.raises(
+        ValueError,
+        match=r"^Stack_Z001_C1.tif: a single 2D plane, not a z-stack.*one plane of a stack.*folder",
+    ):
+        domains_batch.analyse_stack(plane, 0.0, CFG_2D)
+    with pytest.raises(
+        ValueError, match=r"^run1 \[overview\]: a single 2D plane, not a z-stack.*two or more"
+    ) as e:
+        domains_batch.analyse_volume(np.zeros((1, 1, 16, 16)), {}, 0.0, CFG_2D, "run1 [overview]")
+    assert "one plane of a stack" not in str(e.value)
+
+
+def test_a_run_leaves_a_single_plane_out_of_the_group(data, tmp_path):
+    plane = _plane_file(tmp_path / "plane.tif")
+    path = _manifest(data, tmp_path)
+    m = json.loads(path.read_text())
+    m["groups"][0]["stacks"].append({"label": "C plane", "path": str(plane)})
+    path.write_text(json.dumps(m))
+    with pytest.raises(ValueError, match=r"^1 of 6 file\(s\) could not be measured"):
+        domains_batch.run(path)
+    out = tmp_path / "out"
+    assert "C plane" not in set(pd.read_csv(out / "domains_per_stack.csv")["stack"])
+    failed = pd.read_csv(out / "failures.csv")
+    assert "a single 2D plane, not a z-stack" in failed["error"].iloc[0]
