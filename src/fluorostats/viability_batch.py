@@ -428,8 +428,8 @@ def run(
     results = _measure(jobs, cfg, figures, n_workers)
     missed = _failures(jobs, results)
     if len(missed) == len(jobs):
-        # nothing to write: the run fails as it always has, on the first stack's own error
-        raise results[0]["exception"]
+        # nothing to write: the run fails on the first stack's own error, with the way out
+        raise report.all_failed(results[0]["exception"])
     # an extra field it cannot measure is only noted: it was never among the statistics
     failures = [f for f, (_, st) in missed if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY]
     aux_skipped = [f for f, (_, st) in missed if st.get("role", ROLE_PRIMARY) != ROLE_PRIMARY]

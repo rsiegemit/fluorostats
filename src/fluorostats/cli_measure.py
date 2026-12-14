@@ -236,7 +236,9 @@ def quantify_files(
 
 
 def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
-    """``(measure(fpath), None)``, or ``(None, "<type>: <message>")`` when it raises."""
+    """``(measure(fpath), None)``, or ``(None, why)`` when it raises: a read error (`io.READ_ERRORS`)
+    in its own words, as a manifest run says it (`report.measure_or_failure`), any other
+    exception, a bug, after its type."""
     try:
         with notes.about(Path(fpath)):  # its notes on the data name the file
             return measure(fpath), None
@@ -244,7 +246,8 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
     # failure is named on the console and in failures.csv, and the command
     # exits 1 (cli_quant.finish).
     except Exception as e:
-        return None, f"{type(e).__name__}: {e}"
+        why = str(e).removeprefix(f"{Path(fpath).name}: ")
+        return None, why if isinstance(e, iq_io.READ_ERRORS) else f"{type(e).__name__}: {why}"
 
 
 def segment_with_options(

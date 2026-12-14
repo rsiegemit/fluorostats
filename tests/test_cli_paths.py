@@ -1,6 +1,8 @@
 """Tests for fluorostats.cli_paths: condition labels from paths (the quant commands
 using cli_paths end to end are tested in test_cli.py and test_cli_outputs.py)."""
 
+import warnings
+
 import click
 import pytest
 
@@ -16,6 +18,7 @@ from fluorostats.cli_paths import (
     raw_stacks,
 )
 from fluorostats.io import IMAGE_SUFFIXES
+from fluorostats.notes import DataNote
 
 
 def test_get_condition_grandparent(tmp_path):
@@ -134,6 +137,16 @@ def test_files_named_like_blanks_stay_samples_unless_named(tmp_path):
     files = [_touch(tmp_path / "Control" / f"Control {i}.tif") for i in (1, 2)]
     files += [_touch(tmp_path / "A" / "blank.tif")]
     assert leave_out(files, tmp_path, []) == (files, [])
+
+
+def test_a_sample_named_like_a_blank_is_measured_and_a_note_says_so(tmp_path):
+    files = [_touch(tmp_path / "A" / n) for n in ("s1.tif", "blank 2.tif")]
+    with pytest.warns(DataNote, match="A/blank 2.tif: its name says it holds no dye") as said:
+        assert leave_out(files, tmp_path, []) == (files, [])
+    assert [w.message.code for w in said] == ["blank_named"]  # type: ignore[attr-defined]
+    with warnings.catch_warnings():  # a blank named with --leave-out is no sample to say it of
+        warnings.simplefilter("error")
+        assert leave_out(files, tmp_path, files[1:]) == (files[:1], files[1:])
 
 
 def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):

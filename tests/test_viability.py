@@ -359,7 +359,7 @@ def test_live_dead_channels_explicit_and_fallback():
         assert viability.live_dead_channels(["Ch1", "Ch2"], live=0) == (0, 1)
     with pytest.raises(ValueError, match="both channel 1"):
         viability.live_dead_channels(["Ch1", "Calcein"], live=1, dead=1)
-    with pytest.raises(ValueError, match="has 2 channels"):
+    with pytest.raises(ValueError, match="has 2 channels.*set live_channel and dead_channel"):
         viability.live_dead_channels(["a", "b"], live=0, dead=2)
 
 
@@ -389,7 +389,7 @@ def test_live_dead_channels_guess_by_role(names, expected):
 
 
 def test_live_dead_channels_one_channel_has_no_dead_channel():
-    with pytest.warns(RuntimeWarning), pytest.raises(ValueError, match="has 1 channels"):
+    with pytest.warns(RuntimeWarning), pytest.raises(ValueError, match="has 1 channels.*needs a "):
         viability.live_dead_channels(["Calcein"])
 
 

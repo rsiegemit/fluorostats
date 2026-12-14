@@ -21,7 +21,7 @@ from . import figure_fit, measures, stats
 from .colors import CONDITION_COLOURS, PAPER, board_colors, manifest_colors
 from .depth import window_label, window_title
 from .depth_tables import retention_column
-from .io import axis_sources
+from .io import length_unit
 from .manifest import ROLE_PRIMARY
 from .plots import DOT_S, MEAN_HALF, SEM_MIN_N, dot_spacing, swarm
 from .pubfig import EXPORT_DPI, PALETTE, ROW_IN, lighten, save_figure, tight_layout
@@ -63,9 +63,7 @@ def group_colours(groups: list[dict]) -> dict[str, str]:
 def depth_unit(rows: list[dict]) -> str:
     """The unit of the run's depths: "px" when no stack's file gave a z-step (each slice
     was taken as 1 µm, so a depth is a slice count), else "µm"."""
-    if rows and all(axis_sources(r["result"]).get("z") == "default" for r in rows):
-        return "px"
-    return "µm"
+    return length_unit((r["result"] for r in rows), "z")
 
 
 def in_unit(text: str, unit: str) -> str:

@@ -4,6 +4,7 @@ in `cli_paths`)."""
 
 import json
 
+import imageio.v3 as imageio
 import pandas as pd
 import pytest
 from click.testing import CliRunner
@@ -28,6 +29,20 @@ def test_empty_input_dir_is_a_usage_error_and_leaves_earlier_outputs(tmp_path, c
     assert message in res.output
     assert (out / "per_file.csv").read_text() == "earlier run"
     assert not (out / "run_config.json").exists()
+
+
+def test_a_folder_with_nothing_to_measure_says_what_to_do_about_what_it_holds(tmp_path):
+    # every refusal names the fix: pictures go to the 2D command, empty files are exported again
+    folder = tmp_path / "in" / "A"
+    folder.mkdir(parents=True)
+    imageio.imwrite(folder / "p1.png", blob_2d(1))
+    (folder / "empty.tif").write_bytes(b"")
+    args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, args)
+    assert res.exit_code == 2
+    assert "quant3d reads .czi" in res.output and "Put the files in the folder" in res.output
+    assert "single planes, not z-stacks: measure them with quant2d" in res.output
+    assert "empty files (0 bytes) have nothing to read: export them again" in res.output
 
 
 @pytest.mark.parametrize("cmd", ["quant2d", "quant3d"])

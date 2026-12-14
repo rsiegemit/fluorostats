@@ -190,11 +190,11 @@ def given_fields(manifest_path: str | Path) -> set[str]:
     return set(m) | (set(params) if isinstance(params, dict) else set())
 
 
-def read_layouts(paths: Iterable[str]) -> list[Layout]:
-    """Each readable stack's `Layout`, from its header where its format allows (else its
-    pixels); a stack that cannot be read is left out (its run reports it). Quiet: the run
-    says each stack's notes when it reads it."""
-    layouts: list[Layout] = []
+def read_stacks(paths: Iterable[str]) -> list[tuple[tuple[int, ...], dict]]:
+    """Each readable stack's (C, Z, Y, X) shape and loaded meta, from its header where its
+    format allows (else its pixels); a stack that cannot be read is left out (its run reports
+    it). Quiet: the run says each stack's notes when it reads it."""
+    stacks: list[tuple[tuple[int, ...], dict]] = []
     with notes.quiet():
         for p in paths:
             try:
@@ -205,8 +205,18 @@ def read_layouts(paths: Iterable[str]) -> list[Layout]:
                     shape = (1,) * (4 - vol.ndim) + vol.shape
             except io.READ_ERRORS:
                 continue
-            layouts.append((tuple(shape), tuple(meta["voxel_size_um"])))
-    return layouts
+            stacks.append((tuple(shape), meta))
+    return stacks
+
+
+def layouts_of(stacks: Iterable[tuple[tuple[int, ...], dict]]) -> list[Layout]:
+    """The `Layout` of each of ``stacks`` (`read_stacks`)."""
+    return [(shape, tuple(meta["voxel_size_um"])) for shape, meta in stacks]
+
+
+def read_layouts(paths: Iterable[str]) -> list[Layout]:
+    """Each readable stack's `Layout` (`read_stacks`)."""
+    return layouts_of(read_stacks(paths))
 
 
 __all__ = [
@@ -218,8 +228,10 @@ __all__ = [
     "fit_windows",
     "fitted",
     "given_fields",
+    "layouts_of",
     "n_surface",
     "read_layouts",
+    "read_stacks",
     "reference_depth_um",
     "stack_depth_um",
 ]

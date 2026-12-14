@@ -161,6 +161,14 @@ def axis_sources(meta) -> dict[str, str]:
     return dict(part.split(":", 1) for part in parts if part)
 
 
+def length_unit(metas, axis: str) -> str:
+    """The unit a run says the lengths along ``axis`` ("z", "y" or "x") in: "px" when no file
+    of ``metas`` (their loaded metas) gave that axis a size (each pixel was taken as 1 µm,
+    so a length is a pixel count), else "µm"."""
+    metas = list(metas)
+    return "px" if metas and all(axis_sources(m).get(axis) == "default" for m in metas) else "µm"
+
+
 def given_size(
     meta: dict, pixel_size_um: float | None, z_step_um: float | None
 ) -> tuple[dict, str | None]:

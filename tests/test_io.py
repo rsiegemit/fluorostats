@@ -636,3 +636,14 @@ def test_load_image_reads_one_plane_of_volume_formats_and_refuses_stacks(
         ValueError, match=r"z-stack of 5 planes, not a 2D image; measure it with the 3D network"
     ):
         load_image(p)
+
+
+def test_a_length_is_in_pixels_only_when_no_file_gave_its_axis_a_size():
+    # a pixel taken as 1 µm is a count of pixels: the run says its lengths so
+    given = {"voxel_size_source": "z:file,y:default,x:default"}
+    plain = {"voxel_size_source": "z:default,y:default,x:default"}
+    assert io.length_unit([plain, plain], "z") == "px"
+    assert io.length_unit([plain, given], "z") == "µm"  # one file's z-step is a real length
+    assert io.length_unit([given, plain], "y") == "px"  # while its pixel size is none
+    assert io.length_unit([], "z") == "µm"  # no file, nothing to call pixels
+    assert io.length_unit([{}], "x") == "µm"  # a file that says nothing of its sources

@@ -100,7 +100,7 @@ import numpy as np
 
 from . import depth, depth_blanks, depth_figures, fit_defaults, notes, parallel, preprocess
 from . import stats, surface
-from .io import axis_sources, frame_of, load_volume
+from .io import axis_sources, frame_of, length_unit, load_volume
 from .manifest import ROLE_PRIMARY
 from . import depth_run_figures, pubfig, report
 from .depth_manifest import DEFAULTS, load_manifest  # re-exported: the GUI reads them here
@@ -450,11 +450,13 @@ def _fitted_windows(m: dict, manifest_path: Path) -> dict:
         if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY
     ]
     values = {windows: m[windows], "n_surface": m["n_surface"]}
-    fit = fit_defaults.fitted(values, fit_defaults.read_layouts(paths))[windows]
+    stacks = fit_defaults.read_stacks(paths)
+    fit = fit_defaults.fitted(values, fit_defaults.layouts_of(stacks))[windows]
     if fit is m[windows]:
         return m
     parsed = [depth.parse_window(w) for w in fit]
-    said = ", ".join(depth.window_title(w) for w in parsed)
+    unit = length_unit((meta for _, meta in stacks), "z")
+    said = ", ".join(depth_figures.in_unit(depth.window_title(w), unit) for w in parsed)
     print(f"AUC windows fitted to the shallowest stack: {said} (set auc_windows_um to choose)")
     return {**m, windows: fit, "windows": parsed}
 
@@ -510,8 +512,8 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
     results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)
     failed = [(grp, st, res) for (grp, st, _), res in zip(jobs, results) if "error" in res]
     if failed and len(failed) == len(jobs):
-        # nothing to write: the run fails as it always has, on the first stack's own error
-        raise failed[0][2]["exception"]
+        # nothing to write: the run fails on the first stack's own error, with the way out
+        raise report.all_failed(failed[0][2]["exception"])
     rows: list[dict] = []
     per_group_primary: dict[str, list[dict]] = {g["name"]: [] for g in groups}
     for (grp, st, _), res in zip(jobs, results):

@@ -835,7 +835,11 @@ def test_a_stack_that_fails_is_skipped_named_and_the_rest_written(tmp_path, work
     mpath.write_text(json.dumps(bad))
     with (
         pytest.warns(RuntimeWarning),
-        pytest.raises(ValueError, match="sample 2.tif: near-surface reference is 0"),
+        pytest.raises(
+            ValueError,
+            match="sample 2.tif: near-surface reference is 0.*No stack could be measured: fix the "
+            "files that fail .re-export a damaged one., or remove them from the manifest",
+        ),
     ):
         depth_batch.run(mpath, workers=workers)
     assert not (tmp_path / "bad" / "failures.csv").exists()

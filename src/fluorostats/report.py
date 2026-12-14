@@ -424,3 +424,12 @@ def failures_error(failures: list[dict], total: int) -> str:
     one's condition, file and why."""
     listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
     return f"{len(failures)} of {total} file(s) could not be measured ({FAILURES_FILE}):{listed}"
+
+
+def all_failed(first: Exception) -> ValueError:
+    """The error of a run in which no stack could be measured, so nothing is written: the
+    first stack's own words (``first``), and what to do about the files that fail."""
+    return ValueError(
+        f"{str(first).rstrip('.')}. No stack could be measured: fix the files that fail "
+        "(re-export a damaged one), or remove them from the manifest."
+    )
