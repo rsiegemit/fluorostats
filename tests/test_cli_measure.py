@@ -152,6 +152,29 @@ def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(
 
 
 @pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
+def test_a_blank_named_file_the_conditions_leave_out_is_not_said_to_be_measured(
+    tmp_path, cmd, maker
+):
+    # Regression (r17 synthetic S3): the interface's conditions file leaves a blank-named file out of
+    # every condition, so the run does not measure it and its note must not say it did. A blank-named
+    # file the conditions do name is measured, and still said.
+    make_dataset(tmp_path / "in", maker)
+    for condition in ("Glass", "Hollow"):
+        tifffile.imwrite(tmp_path / "in" / condition / "blank 1.tif", maker(9))
+    files = ("s0.tif", "s1.tif", "s2.tif")
+    groups = [
+        {"name": "Glass", "stacks": [{"path": f"in/Glass/{f}"} for f in files]},
+        {"name": "Hollow", "stacks": [{"path": f"in/Hollow/{f}"} for f in (*files, "blank 1.tif")]},
+    ]
+    conditions = tmp_path / "conditions.json"
+    conditions.write_text(json.dumps({"groups": groups}), encoding="utf-8")
+    out = _quant(tmp_path, cmd, maker, "--conditions", str(conditions))
+    record = json.loads((out / "run_config.json").read_text())
+    said = [n["text"].split(":")[0] for n in record["notes"] if n["code"] == "blank_named"]
+    assert said == ["Hollow/blank 1.tif"]
+
+
+@pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
 def test_leave_out_leaves_the_named_files_out_and_records_them(tmp_path, cmd, maker):
     make_dataset(tmp_path / "in", maker)
     blank = tmp_path / "in" / "Glass" / "blank.tif"

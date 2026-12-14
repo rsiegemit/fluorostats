@@ -3,7 +3,7 @@ import { vi } from "vitest";
 import type { Job } from "@/api/types";
 import { JobsList } from "./JobsList";
 
-vi.mock("./runLabel", async (orig) => ({ ...(await orig<typeof import("./runLabel")>()), useRunLabel: () => (j: Job) => ({ title: j.label, detail: "" }) }));
+vi.mock("./runLabel", async (orig) => ({ ...(await orig<typeof import("./runLabel")>()), useRunLabel: () => (j: Job) => ({ title: j.label, detail: "" }), useJobNoun: () => () => "stack" }));
 
 const job = (id: string, kind: string, label: string, parent: string | null = null) =>
   ({ id, kind, label, parent, status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: `/o/${id}`, total: 3, done: 3, error: null }) as unknown as Job;
