@@ -53,6 +53,8 @@ workers_option = click.option(
 # How a time-lapse is read (`io_canonical.time_points_mode`); "each": every time point
 # a sample of its own, for the folder analyses (`each_time_point`).
 TIME_POINTS = ("first", "max", "each")
+# What the 3D analysis says of a file of one z plane (`cli_quant` reads it back to name a plane sequence).
+SINGLE_PLANE = "a single 2D plane, not a z-stack"
 
 
 def each_time_point(files: list[Path]) -> list[Path]:
@@ -388,7 +390,7 @@ def measure_loaded_volume(
     volume of one z-slice (a 2D image) is a ValueError."""
     if arr.shape[1] == 1:
         raise ValueError(
-            "a single 2D plane, not a z-stack: the 3D analysis measures z-stacks "
+            f"{SINGLE_PLANE}: the 3D analysis measures z-stacks "
             "(measure 2D images with the 2D analysis, quant2d)"
         )
     voxel_size = meta["voxel_size_um"]

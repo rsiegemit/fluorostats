@@ -80,6 +80,7 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
     """
     read = meta.pop("_read_axes", set())
     noted = meta.pop("_axis_source", {})
+    inches = meta.pop("_resolution_in_inches", False)  # a resolution tag that is no length
     missing = [a for a in axes if a not in read and a not in noted]
     given = {a: v for a, v in given_voxel_size().items() if a in missing and v is not None}
     if given:  # the size the user gave for the axes the file does not calibrate
@@ -109,8 +110,14 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             if "z" in axes
             else "lengths, areas and densities"
         )
+        print_setting = (
+            " (its resolution is in inches, a print setting that is not read as a pixel size)"
+            if inches and {"y", "x"} & set(missing)
+            else ""
+        )
         notes.note(
-            f"{path.name}: no {'/'.join(missing)} calibration found in the file; assuming "
+            f"{path.name}: no {'/'.join(missing)} calibration found in the file{print_setting}; "
+            "assuming "
             f"1.0 µm per pixel on that axis, so {sizes} along it are in pixel units. Check "
             "the pixel size the microscope saved with the file.",
             "uncalibrated",

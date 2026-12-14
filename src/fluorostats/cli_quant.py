@@ -16,6 +16,8 @@ from . import (
     cli_paths,
     colors,
     natural_order,
+    notes,
+    plane_sequence,
     plots,
     pubfig,
     report,
@@ -32,7 +34,12 @@ def report_and_plot(rows, output_path, mode, metrics, no_plots, look) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
     df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
     summary = report.write_per_condition_csv(
-        df, output_path / QUANT_OUTPUTS["group_summary"], mode=mode
+        df,
+        output_path / QUANT_OUTPUTS["group_summary"],
+        mode=mode,
+        # as the plots draw them by default: the groups' order, else the conditions' reading order
+        order=_plot_order(df, look.get("table_order"))
+        or natural_order.run_order(df["condition"].unique()),
     )
 
     if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
@@ -75,6 +82,7 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
         click.echo(f"Conditions from the file names: {said}")
         return files, of, []
     if conditions is None:
+        cli_paths.say_pooled_conditions(files, condition_from)
         return files, condition_from, []
     source = click.get_current_context().get_parameter_source("condition_from")
     if source == click.core.ParameterSource.COMMANDLINE:
@@ -90,7 +98,8 @@ def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
     (drawn in the board's grey when it has no colour)."""
     look = {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
     if groups:
-        look["plot_order"] = look["plot_order"] or [g["name"] for g in groups]
+        look["table_order"] = [g["name"] for g in groups]
+        look["plot_order"] = look["plot_order"] or look["table_order"]
         look["group_colors"] = colors.manifest_colors(groups)
         look["control"] = next((g["name"] for g in groups if g.get("control") is True), None)
     return look
@@ -121,9 +130,44 @@ def measure_and_report(kind: str, config: dict, measure, previous: list[Path], m
     )
     report.mark_output_dir(out, kind)  # before the first table
     if rows:
+        say_unit_mix(rows)
         look = plot_look(config, config["groups"])
         report_and_plot(rows, out, kind[-2:], metrics, config["no_plots"], look)
     finish(out, config, previous, kind, failures, len(config["files"]))
+
+
+def say_unit_mix(rows: list[dict]) -> None:
+    """A note when some of ``rows``' files have a pixel size and some have none (assumed 1 µm
+    per pixel, so theirs are pixels): the run's lengths, areas and densities of the two kinds
+    are in different units and are compared all the same."""
+    in_pixels = sum(report.has_pixel_axis(r.get("voxel_size_source")) for r in rows)
+    if 0 < in_pixels < len(rows):
+        in_um = len(rows) - in_pixels
+        notes.note(
+            f"the files mix units: {in_um} have a pixel size (their lengths, areas and densities "
+            f"are in µm) and {in_pixels} have none (1 µm per pixel is assumed, so theirs are in "
+            "pixels), and the two cannot be compared. Give --pixel-size-um for the files that "
+            "have none, or --leave-out the files of one kind.",
+            "mixed_units",
+            files_in_um=in_um,
+            files_in_pixels=in_pixels,
+        )
+
+
+def _plane_hint(files: list[Path], failures: list[dict]) -> str:
+    """What to add to a run's failure message when the files that failed as single planes
+    are numbered one after another: they may be one stack saved plane by plane."""
+    planes = {f["file"] for f in failures if cli_measure.SINGLE_PLANE in f["error"]}
+    stacks = plane_sequence.numbered_planes(f for f in files if cli_paths.sample_name(f) in planes)
+    if not stacks:
+        return ""
+    first = next(iter(stacks.values()))
+    return (
+        f"\n{len(stacks)} folder(s) hold files numbered one after another ({first[0].name} … "
+        f"{first[-1].name}): if they are the z planes of one stack, put z in their names "
+        "(stack_z001.tif) and each stack's planes in a folder of its own, and the 3D "
+        "analysis reads that folder as one stack."
+    )
 
 
 def finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
@@ -160,7 +204,9 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
     for line in report.stale_notices(previous):
         click.echo(line)
     if failures:
-        raise click.ClickException(report.failures_error(failures, n))
+        raise click.ClickException(
+            report.failures_error(failures, n) + _plane_hint(config["files"], failures)
+        )
 
 
 # The plots as before the --plot-* options: sorted, the theme's colours, fractions as 0-1.

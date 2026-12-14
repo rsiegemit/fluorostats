@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import csv
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -233,6 +233,17 @@ def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
     return _MODES[mode]
 
 
+# The µm² columns that repeat a px² column with a pixel size (`metrics_2d`): a run in which no
+# file has a pixel size leaves them out, so no column says µm for a number of pixels.
+_MICRON_TWINS = ("mean_cluster_area_um2", "median_cluster_area_um2")
+
+
+def has_pixel_axis(source: object) -> bool:
+    """Whether a row's ``voxel_size_source`` ("z:file,y:default,x:default") has an axis the file
+    gave no size for, so its lengths along it are pixels (1 µm per pixel assumed)."""
+    return "default" in str(source).replace(",", ":").split(":")
+
+
 def write_per_file_csv(
     rows: list[dict],
     out_path: Path,
@@ -245,6 +256,8 @@ def write_per_file_csv(
     counted = [c for c in optional if any(c in r for r in rows)]
     # last: the file's path, when the run tells files of one name apart by it
     source = [SOURCE_PATH] if any(SOURCE_PATH in r for r in rows) else []
+    if all(has_pixel_axis(r.get("voxel_size_source")) for r in rows):  # no file has a µm size
+        records = [c for c in records if c not in _MICRON_TWINS]
     df = pd.DataFrame(rows, columns=ids + metrics + records + counted + source)
 
     out_path = Path(out_path)
@@ -257,9 +270,10 @@ def write_per_condition_csv(
     df: pd.DataFrame,
     out_path: Path,
     mode: str = "3d",
+    order: Sequence[str] | None = None,
 ) -> pd.DataFrame:
     """Write per-condition summary statistics to CSV: each measure's count, mean, SD
-    and median per condition. An angle (`measures.circular_period`) is never averaged
+    and median per condition, the conditions in ``order`` (sorted by name when None). An angle (`measures.circular_period`) is never averaged
     as a number (179° and 1° are close, their mean 90° is not): its mean is the
     circular mean, its SD the circular SD, in degrees, and it has no median."""
     _, metrics, _ = _mode(mode)
@@ -276,7 +290,7 @@ def write_per_condition_csv(
 
     # Flatten multi-level column names
     summary.columns = ["_".join(col).strip() for col in summary.columns]
-    summary = summary.reset_index()
+    summary = (summary if order is None else summary.reindex(list(order))).reset_index()
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

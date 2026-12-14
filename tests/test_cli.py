@@ -356,7 +356,8 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     raw = pd.read_csv(tmp_path / "raw" / "per_file.csv")
     assert (raw["voxel_size_um"] == "(1.0, 1.0)").all()
     assert (raw["voxel_size_source"] == "y:default,x:default").all()
-    assert (raw["mean_cluster_area_um2"] == raw["mean_cluster_area_px"]).all()
+    # no file has a pixel size: no column says µm² for a number of pixels (r17 S4)
+    assert not [c for c in raw.columns if c.endswith("_um2")]
     assert raw["auto_crop_box"].str.fullmatch(r"\[\d+:\d+, \d+:\d+\]").all()
 
     monkeypatch.setattr(iq_io, "load_image", calibrated)
