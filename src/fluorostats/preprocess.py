@@ -71,7 +71,16 @@ def green_channel_index(
     named = [*channel_names, *[""] * n_channels][:n_channels]
     stained = [i for i in range(n_channels) if not _NOT_SIGNAL.search(named[i])]
     if len(stained) == 1:
-        return stained[0]
+        i = stained[0]
+        others = ", ".join(n for j, n in enumerate(named) if j != i)
+        notes.note(
+            f"channel {i + 1} ({named[i] or 'unnamed'}) measured: the other "
+            f"channel{'s are' if n_channels > 2 else ' is'} a nuclear stain or transmitted "
+            f"light ({others}). Choose the channel to measure if that is not the signal.",
+            "channel_by_elimination",
+            stacklevel=2,
+        )
+        return i
     idx = 1 if n_channels in (2, 3, 4) else 0
     if stained and idx not in stained:
         idx = stained[0]
