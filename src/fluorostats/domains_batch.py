@@ -68,7 +68,8 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, fit_defaults, notes, objects, parallel, preprocess, report
+from . import domains, fit_defaults, notes, objects, parallel, plane_sequence, preprocess
+from . import report
 from . import stats_omnibus, surface
 from .colors import GROUP_COLOR_FIELDS, color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
@@ -206,6 +207,7 @@ def analyse_stack(path: Path, blank: float, cfg: dict) -> dict:
 def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: str) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors); ``vol`` is not modified."""
+    plane_sequence.refuse_single_plane(vol, name, "domain finding")
     names = list(meta.get("channel_names") or [])
     ch = _channel(cfg["channel"], vol.shape[0], names, name)
     plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place

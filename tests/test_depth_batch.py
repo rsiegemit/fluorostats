@@ -914,3 +914,14 @@ def test_stacks_that_mix_units_are_refused_naming_the_fix(tmp_path):
     with pytest.raises(ValueError, match="cannot be compared.*--pixel-size-um"):
         depth_batch.run(mpath)
     assert not (tmp_path / "out").exists()
+
+
+def test_a_single_plane_names_the_fix_as_domains_does(tmp_path):
+    s0 = tmp_path / "Stack_Z001.tif"
+    tifffile.imwrite(
+        s0, np.full((1, 1, 8, 8), 50.0, np.float32), imagej=True, metadata={"axes": "ZCYX"}
+    )
+    with pytest.raises(
+        ValueError, match=r"dye penetration is measured over z-slices.*one plane of a stack.*folder"
+    ):
+        depth_batch.analyse_stack(s0, None, _cfg())

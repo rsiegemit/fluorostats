@@ -61,11 +61,19 @@ def is_companion_folder(d: Path) -> bool:
 Key = tuple[str, int | None, int | None]
 
 
+def _stands_as_file(f: Path) -> Path:
+    """The path whose parents name ``f``'s condition: a folder of the plane files of several
+    stacks (`plane_sequence`) holds samples as a folder of files does, so its own name is the
+    condition's; a folder of one stack is that stack, read from its parent like a file."""
+    one_of_many = plane_sequence.is_plane_folder(f) and len(plane_sequence.stack_names(f)) > 1
+    return f / "_" if one_of_many else f
+
+
 def get_condition(fpath: Path, mode: str | Mapping[Key, str]) -> str:
     """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`),
     or look it up in the groups of ``--conditions`` (`condition_groups`)."""
     if not isinstance(mode, Mapping):
-        return CONDITION_FROM[mode](fpath)
+        return CONDITION_FROM[mode](_stands_as_file(fpath))
     # a time point named in --conditions has a condition of its own; every other time
     # point of a file or series (--time-points each) takes the file's or series'
     path, _, series = _at(fpath)
@@ -104,7 +112,8 @@ def pooled_folders(files: Iterable[Path], mode: str = "parent") -> dict[str, set
     folders are replicates. The one rule of the CLI's note and the interface's question."""
     named: dict[str, set[Path]] = {}
     for f in files:
-        folder = f.parent.parent if mode == "grandparent" else f.parent
+        at = _stands_as_file(f)
+        folder = at.parent.parent if mode == "grandparent" else at.parent
         named.setdefault(folder.name, set()).add(folder)
     return {name: folders for name, folders in named.items() if len(folders) > 1}
 
@@ -264,8 +273,8 @@ def leave_out(
 
 
 def note_blank_names(measured: Iterable[Path]) -> None:
-    """A sample whose name says it holds no dye (`blank_names`) is measured all the same,
-    and said so in a note, once for each file. ``measured`` are the files the run measures
+    """A sample whose name says it holds no dye (`blank_names`), or has a word that may, is
+    measured all the same, and said so in a note, once for each file. ``measured`` are the files the run measures
     (`leave_out`'s samples, less those ``--conditions`` does not name): a file it leaves out
     is no sample to say it of."""
     for f in dict.fromkeys(Path(f) for f in measured if blank_names.names_a_blank(f)):
@@ -274,6 +283,13 @@ def note_blank_names(measured: Iterable[Path]) -> None:
                 "its name says it holds no dye (a blank), and it is measured as a sample: "
                 "--leave-out leaves it out.",
                 "blank_named",
+            )
+    for f in dict.fromkeys(Path(f) for f in measured if blank_names.names_maybe_blank(f)):
+        with notes.about(f):
+            notes.note(
+                "its name has a word that may say it holds no dye (a blank), and it is measured "
+                "as a sample: --leave-out leaves it out.",
+                "blank_maybe",
             )
 
 

@@ -39,7 +39,7 @@ def group_of_stem(stem: str) -> str:
     rest = re.sub(r"\s+", " ", _BRACKETED.sub("", stem)).strip()
     if _BRACKETED.search(stem):
         return rest
-    return re.sub(r"[\s_-]*\d+$", "", _REPLICATE.sub("", rest)).strip()
+    return re.sub(r"[\s_.-]*\d+$", "", _REPLICATE.sub("", rest)).strip()
 
 
 def _word_bag(name: str) -> str:

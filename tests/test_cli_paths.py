@@ -15,6 +15,7 @@ from fluorostats.cli_paths import (
     get_condition,
     leave_out,
     note_blank_names,
+    pooled_folders,
     preview_of,
     raw_stacks,
 )
@@ -153,6 +154,16 @@ def test_a_sample_named_like_a_blank_is_measured_and_a_note_says_so(tmp_path):
         note_blank_names(samples)
 
 
+def test_a_sample_with_a_word_that_may_say_blank_is_measured_and_a_note_says_so(tmp_path):
+    # Regression (r19 newlab NL3): "blanco" was measured unsaid; the interface asks about it
+    files = [_touch(tmp_path / "A" / n) for n in ("s1.tif", "blanco 2.tif")]
+    with pytest.warns(
+        DataNote, match="A/blanco 2.tif: its name has a word that may say it holds no dye"
+    ) as said:
+        note_blank_names(files)
+    assert [w.message.code for w in said] == ["blank_maybe"]  # type: ignore[attr-defined]
+
+
 def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):
     files = [_touch(tmp_path / "in" / "A" / "s1.tif")]
     stray = _touch(tmp_path / "elsewhere" / "blank.tif")
@@ -251,3 +262,22 @@ def test_a_folder_run_says_which_files_it_passes_over(tmp_path, capsys):
     said = capsys.readouterr().out
     assert "Not measured: 7 file(s) that are no image or stack: A/samples.csv, note0.txt" in said
     assert "note3.txt and 2 more" in said
+
+
+def _plane_folder(folder, stacks=("s1", "s2")):
+    for s in stacks:
+        for z in range(3):
+            _touch(folder / f"{s}_z{z:02d}.tif")
+    return folder
+
+
+def test_a_folder_of_several_stacks_planes_is_its_own_condition(tmp_path):
+    # Regression (r19 synthetic N6): Ctrl/ and Drug/ of plane files both read as the dataset folder
+    ctrl, drug = (_plane_folder(tmp_path / "ds" / c) for c in ("Ctrl", "Drug"))
+    assert [get_condition(f, "parent") for f in (ctrl, drug)] == ["Ctrl", "Drug"]
+    assert get_condition(ctrl, "grandparent") == "ds"
+    # a folder of one stack is the stack: its parent is the condition, as before
+    one = _plane_folder(tmp_path / "ds" / "Ctrl2" / "stack", ("s1",))
+    assert get_condition(one, "parent") == "Ctrl2"
+    other = _plane_folder(tmp_path / "ds2" / "Ctrl")
+    assert pooled_folders([ctrl, other]) == {"Ctrl": {ctrl, other}}
