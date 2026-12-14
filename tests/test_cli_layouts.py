@@ -15,7 +15,7 @@ import tifffile
 from click.testing import CliRunner
 
 from cli_data import blob_2d, blob_3d
-from fluorostats import io, plane_sequence
+from fluorostats import io, measures, plane_sequence
 from fluorostats.cli import cli
 from fluorostats.cli_paths import (
     find_files,
@@ -304,3 +304,33 @@ def test_a_folder_of_notes_says_what_it_holds_in_its_refusal(tmp_path):
     err = nothing_found(tmp_path, False, [])
     assert "holds 2 files that are no image or stack: notes.txt, table.csv" in err.message
     assert "no image or stack" not in nothing_found(tmp_path / "none", False, []).message
+
+
+def test_files_that_mix_units_are_not_compared_in_um(tmp_path):
+    """Measures in µm stay in per_file.csv; per_condition.csv, the plots and the tests read
+    the ones with no unit (fractions, counts) only."""
+    _mixed(tmp_path / "in")
+    res, out = _quant(tmp_path, "quant3d")
+    assert res.exit_code == 0, res.output
+    assert "total_length_um" in pd.read_csv(out / "per_file.csv").columns
+    summary = pd.read_csv(out / "per_condition.csv")
+    assert "volume_fraction_mean" in summary.columns
+    assert not [c for c in summary.columns if measures.depends_on_pixel_size(c)]
+    tested = set(pd.read_csv(out / "plots" / "pvalues.csv")["metric"])
+    assert "volume_fraction" in tested and not {m for m in tested if "_um" in m}
+    assert not list((out / "plots").glob("*_um_*.png"))
+    (mix,) = [n for n in _notes(out) if n["code"] == "mixed_units"]
+    assert "total_length_um" in mix["left_out"] and "left out" in mix["text"]
+
+
+def test_two_d_files_that_mix_units_leave_out_the_um_objects_measures(tmp_path):
+    root = tmp_path / "in"
+    both = {"A": ["c1.tif", "c2.tif"], "B": ["c1.tif", "c2.tif"]}
+    _images(root, both, **CALIBRATED)
+    _images(root, {"A": ["raw1.tif"], "B": ["raw1.tif"]})
+    res, out = _quant(tmp_path, "quant2d", "--count-objects")
+    assert res.exit_code == 0, res.output
+    assert "median_eq_diameter_um" in pd.read_csv(out / "per_file.csv").columns
+    summary = pd.read_csv(out / "per_condition.csv")
+    assert "n_objects_mean" in summary.columns and "area_fraction_mean" in summary.columns
+    assert not [c for c in summary.columns if measures.depends_on_pixel_size(c)]
