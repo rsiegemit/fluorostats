@@ -161,13 +161,14 @@ from pathlib import Path
 
 import numpy as np
 
-from .io import axis_sources, frame_of, load_volume
+from .io import axis_sources, frame_of, load_volume_or_image
 from . import stats_omnibus
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .colors import manifest_colors
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
 from . import notes, parallel, report
 from . import viability as viab
+from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
     COUNT_MODES,  # noqa: F401
@@ -269,7 +270,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     also its per-depth profile under `DEPTH_PROFILE` (``depth_um`` and the
     `DEPTH_COLUMNS` arrays), and with ``cfg["attenuation_correction"]`` (a
     `viability.ATTENUATION_REFERENCES` name) both channels attenuation-corrected first."""
-    vol, meta = load_volume(path)  # (C, Z, Y, X); a Frame keeps its time point
+    vol, meta = load_volume_or_image(path)  # (C, Z, Y, X); a Frame keeps its time point
     if vol.ndim != 4:  # pragma: no cover — load_volume always canonicalises to (C,Z,Y,X)
         raise ValueError(f"{path.name}: expected 4D (C,Z,Y,X), got shape {vol.shape}")
     names = meta["channel_names"]
@@ -332,10 +333,6 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         prof = viab.viability_depth_profile(live, dead, **seg)
         row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
-
-
-# A size limit that leaves less than this share of a channel's segmented area is noted.
-SIZE_LIMIT_KEPT = 0.5
 
 
 def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float) -> None:

@@ -314,6 +314,25 @@ def test_green_channel_index_warns_only_when_guessing_by_position():
         assert green_channel_index([], 5) == 0
 
 
+def test_a_channel_taken_because_the_others_are_nuclear_stains_is_a_note():
+    """N7: [DAPI, an unlisted tracer] measured the tracer by elimination, said nowhere."""
+    from fluorostats import notes
+
+    with notes.collecting() as got:
+        assert preprocess.green_channel_index(["DAPI", "AlexaFluor647-dextran"], 2) == 1
+        assert preprocess.green_channel_index(["Hoechst", "Brightfield", "TRITC-x"], 3) == 2
+    with notes.collecting():  # the one channel that is no nuclear stain or light
+        assert preprocess.green_channel_index(["DAPI", "TRITC-dextran"], 2) == 1
+        assert preprocess.green_channel_index(["Brightfield", "Ch2", "DAPI"], 3) == 1
+    said = [w.message for w in got]
+    assert [m.code for m in said] == ["channel_by_elimination"] * 2
+    assert "channel 2 (AlexaFluor647-dextran) measured: the other channel is" in str(said[0])
+    assert "the other channels are" in str(said[1])
+    with notes.collecting() as got:  # named by its dye: nothing was left over
+        assert preprocess.green_channel_index(["DAPI", "Alexa 488"], 2) == 1
+    assert not got
+
+
 @pytest.mark.parametrize("shape", [(2, 3, 8, 8), (8,)])
 def test_denoise_refuses_other_than_2d_or_3d(shape):
     with pytest.raises(ValueError, match=r"2D \(Y, X\) image or a 3D \(Z, Y, X\)"):
@@ -341,17 +360,13 @@ def test_the_signal_channel_names_are_read_from_dyes_json():
             0,
         ),  # F-actin by its stain, never the nuclear stain by position
         (["AF568-phalloidin", "Hoechst"], 0),
-        (["DAPI", "TRITC-dextran"], 1),  # the one channel that is no nuclear stain or light
-        (["Brightfield", "Ch2", "DAPI"], 1),
     ],
 )
-def test_the_signal_is_never_a_nuclear_stain_while_a_name_or_a_stain_says_otherwise(
-    names, expected
-):
+def test_the_signal_is_never_a_nuclear_stain_while_a_name_says_otherwise(names, expected):
     import warnings
 
     with warnings.catch_warnings():
-        warnings.simplefilter("error")  # by name or by elimination: nothing to announce
+        warnings.simplefilter("error")  # by name: nothing to announce
         assert preprocess.green_channel_index(names, len(names)) == expected
 
 

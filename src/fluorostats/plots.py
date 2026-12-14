@@ -255,15 +255,27 @@ def _value_axis(ax, rows: bool, label: str) -> None:
     figure_fit.thousands(axis)
 
 
-def _fit(fig, axes) -> None:
-    """Lay the figure out, then wrap or angle names under the plots that run into each
-    other (`figure_fit.fit_names`), thin numbers that touch along an x value axis
-    (`figure_fit.fit_value_ticks`), and lay it out again."""
-    tight_layout(fig)
+def _fit(fig, axes, caption: str | None = None) -> None:
+    """Lay the figure out, fit its names and numbers to their room (`figure_fit`), and lay
+    it out again; ``caption`` is written under the plot, which keeps its room."""
+    note = None if caption is None else figure_fit.caption(fig, caption)
+
+    def layout() -> None:
+        tight_layout(fig, **({} if note is None else figure_fit.caption_room(fig, note)))
+
+    layout()
     names = [figure_fit.fit_names(fig, ax) for ax in axes]
     numbers = [figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes if ax.get_visible()]
     if any(names + numbers):
-        tight_layout(fig)
+        layout()
+
+
+def _whisker_caption(panels: list) -> str:
+    """What a bar figure's marks are, said under it: whiskers as `_whiskers` draws them in
+    each of ``panels`` (a list of each condition's values)."""
+    kinds = {"SD" if stats.spread_is_sd(len(d) for d in data) else "SEM" for data in panels}
+    spread = kinds.pop() if len(kinds) == 1 else f"SD under {stats.SD_BELOW_N} values, else SEM"
+    return f"Bars: mean ± {spread} (no whisker under {SEM_MIN_N} values); dots: each sample"
 
 
 def as_percent(df: pd.DataFrame, metrics: list[str]) -> tuple[pd.DataFrame, dict[str, str]]:
@@ -389,7 +401,7 @@ def bar_mean_sem(
     _value_axis(ax, rows, ylabel or label_for(metric))
     _title(ax, None)
 
-    _fit(fig, [] if rows else [ax])
+    _fit(fig, [] if rows else [ax], _whisker_caption([data]))
     save_figure(fig, {out_path: PNG_DPI})
 
 
@@ -455,10 +467,12 @@ def summary_panel(
     fig, axes = _panel_grid(n, ncols, conditions)
     colors = _colors_for(conditions, palette, control)
     x = np.arange(len(conditions))
+    panels = []
 
     for idx, metric in enumerate(available):
         ax = axes[idx]
         data, means, sems = _group_stats(df, metric, conditions)
+        panels.append(data)
 
         _bars_with_points(ax, x, data, means, sems, colors, rows)
 
@@ -477,7 +491,7 @@ def summary_panel(
     for idx in range(n, len(axes)):
         axes[idx].set_visible(False)
 
-    _fit(fig, [] if rows else axes[:n])
+    _fit(fig, [] if rows else axes[:n], _whisker_caption(panels))
     if title:
         # the title just above the panels, however tall the figure (the saved page takes it in)
         top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()

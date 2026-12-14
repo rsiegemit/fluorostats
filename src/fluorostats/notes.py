@@ -47,6 +47,7 @@ CODES = (
     "time_points_as_conditions",  # a file measured at a time point in each of several conditions
     "series_as_samples",  # a container's images (series, scenes, positions) measured as samples
     "channel_position",  # the measured channel was taken by its position, not its name
+    "channel_by_elimination",  # the measured channel was the one no nuclear stain or light
     "saturated",  # pixels at the largest value the file's data type holds
     "nan",  # voxels that are not a number
     "negative",  # values below zero (signed data)

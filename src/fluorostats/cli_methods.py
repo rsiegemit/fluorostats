@@ -226,6 +226,15 @@ def load_labels(path: Path) -> np.ndarray:
     if not np.array_equal(labels, np.round(labels)) or labels.min() < 0:
         raise ValueError(f"{path.name} is not a label image: its values are not whole numbers ≥ 0")
     labels = labels.astype(np.int64)
+    classes, counts = np.unique(labels, return_counts=True)
+    if ground_truth.is_class_map(path) and classes[0] > 0 and classes.size > 1:
+        background = int(classes[np.argmax(counts)])  # ilastik's classes start at 1
+        click.echo(
+            f"{path.name} is a class map (classes {', '.join(map(str, classes))}): the most "
+            f"frequent class, {background}, is taken as the background, and the connected "
+            "objects of the others as the objects"
+        )
+        return connected_objects(labels != background)
     if np.unique(labels[labels > 0]).size == 1:
         click.echo(f"{path.name} is a mask: each connected object is labelled as one object")
         return connected_objects(labels > 0)

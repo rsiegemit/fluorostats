@@ -854,15 +854,22 @@ def _two_channel(names):
     return vol, meta
 
 
-@pytest.mark.parametrize("names", [["DAPI", "FITC-dextran"], ["Hoechst", "Texas Red dextran"]])
-def test_the_dye_channel_is_found_by_name_never_channel_0_silently(names):
-    # gen-engine M1: a DAPI + dextran stack measured DAPI's profile, with no note
+@pytest.mark.parametrize(
+    ("names", "by_elimination"),
+    [(["DAPI", "FITC-dextran"], False), (["Hoechst", "Texas Red dextran"], True)],
+)
+def test_the_dye_channel_is_found_by_name_never_channel_0_silently(names, by_elimination):
+    # gen-engine M1: a DAPI + dextran stack measured DAPI's profile, with no note; r16 N7: a
+    # channel left over once the nuclear stain is set aside is said too
     import warnings
 
     vol, meta = _two_channel(names)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with warnings.catch_warnings(record=True) as got:
+        warnings.simplefilter("always")
         r = depth_batch.analyse_volume(vol, meta, None, _cfg(channel=None), "s.oib")
+    assert [w.message.code for w in got if hasattr(w.message, "code")] == (
+        ["channel_by_elimination"] if by_elimination else []
+    )
     assert r["channel_used"] == f"1 ({names[1]})"
     assert r["raw_mean"][0] > r["raw_mean"][-1]  # the dye's decay, not the flat channel
 
