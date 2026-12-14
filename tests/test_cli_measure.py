@@ -11,7 +11,7 @@ import tifffile
 from click.testing import CliRunner
 
 from cli_data import blob_2d, blob_3d, make_dataset
-from fluorostats import cli_measure, cli_options, metrics_3d, preprocess, report, spatial
+from fluorostats import cli_measure, cli_options, metrics_3d, notes, preprocess, report, spatial
 from fluorostats import io as iq_io
 from fluorostats.cli import cli
 
@@ -223,3 +223,27 @@ def test_a_run_records_the_crop_of_a_constant_padding_in_each_file_and_in_its_no
     assert (boxes[0] >= 12).all() and (boxes[1] <= 84).all()  # rows of the sample only
     assert (boxes[2] >= 16).all() and (boxes[3] <= 80).all()  # columns of the sample only
     assert "cropped" in codes
+
+
+def _spots(side: int) -> np.ndarray:
+    """A 96 x 96 field of nine bright squares ``side`` pixels across."""
+    img = np.full((96, 96), 50.0, np.float32)
+    for cy in (16, 48, 80):
+        for cx in (16, 48, 80):
+            img[cy : cy + side, cx : cx + side] = 2000.0
+    return img
+
+
+def test_a_pixel_size_limit_that_removes_most_of_the_signal_is_noted():
+    """N6: at a low magnification a whole cell is a few pixels, under --min-size's 64, and
+    the area went with no word; the note names the limit and what it removed."""
+    seg = {**SEG2D, "sigma": 0.0}
+    with notes.collecting() as got:
+        _, mask = cli_measure.segment_with_options(_spots(4), **seg)
+    said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
+    assert not mask.any() and len(said) == 1
+    assert said[0].fields["min_size_px"] == 64 and "removed 100% of the signal" in str(said[0])
+    for img, size in ((_spots(4), 0), (_spots(10), 64)):  # nothing removed, or little
+        with notes.collecting() as got:
+            cli_measure.segment_with_options(img, **{**seg, "min_size": size})
+        assert not [w for w in got if getattr(w.message, "code", "") == "size_limit"]

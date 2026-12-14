@@ -268,14 +268,32 @@ def segment_with_options(
         raise ValueError(
             f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
         )
-    return segment.segment_channel(
+    img, whole = segment.segment_channel(
         img,
         method=threshold,
-        min_size=min_size,
+        min_size=0,
         threshold_scale=threshold_scale,
         sigma=sigma,
         bg_radius=bg_radius,
         opening=opening,
+    )
+    mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
+    _note_size_limit(whole, mask, min_size, img.ndim)
+    return img, mask
+
+
+def _note_size_limit(whole: np.ndarray, mask: np.ndarray, min_size: int, ndim: int) -> None:
+    """Note (``size_limit``) when ``min_size`` removed most of the segmented signal:
+    --min-size counts pixels (voxels), so at a low magnification it drops whole cells."""
+    n_whole, n_kept = int(np.count_nonzero(whole)), int(np.count_nonzero(mask))
+    if n_whole == 0 or n_kept >= segment.SIZE_LIMIT_KEPT * n_whole:
+        return
+    notes.note(
+        f"objects under {min_size} {'px' if ndim == 2 else 'voxels'} were dropped, and that "
+        f"removed {1 - n_kept / n_whole:.0%} of the signal; if the cells are that small here "
+        "(a low magnification: --min-size counts pixels, not µm), set a smaller --min-size.",
+        "size_limit",
+        min_size_px=min_size,
     )
 
 

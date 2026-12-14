@@ -168,6 +168,7 @@ from .colors import manifest_colors
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
 from . import notes, parallel, report
 from . import viability as viab
+from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
     COUNT_MODES,  # noqa: F401
@@ -332,10 +333,6 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         prof = viab.viability_depth_profile(live, dead, **seg)
         row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
-
-
-# A size limit that leaves less than this share of a channel's segmented area is noted.
-SIZE_LIMIT_KEPT = 0.5
 
 
 def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float) -> None:
