@@ -1,17 +1,24 @@
 import { api } from "@/api/client";
-import type { Listing } from "@/api/types";
+import type { Entry, Listing } from "@/api/types";
 import { type Imaging, imagedLike } from "@/lib/blankMatch";
 import { conditionsFromFolders, controlQuestion, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
 import { conditionsFromSheet, readSheet, type SheetReading, sheetsIn } from "./sampleSheet";
-import { basename } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
 
 /** The most folders one fill lists: a dataset is small, but a fill can be counted on any folder being browsed. */
 const MAX_LISTINGS = 200;
 
+/** A folder export of the planes of several stacks (`Entry.stacks`) is a folder of stacks, as a condition folder is: its entry
+    is listed as a folder, which holds the folder itself as its one input, the run reading each of its stacks. */
+const holdsStacks = (e: Entry) => e.kind === "volume" && (e.stacks ?? 1) > 1;
+const asFolders = (l: Listing): Listing => ({ ...l, entries: l.entries.map((e) => (holdsStacks(e) ? { ...e, kind: "folder" } : e)) });
+const open = (f: Entry): Promise<Listing> =>
+  (f.stacks ?? 1) > 1 ? Promise.resolve({ path: f.path, parent: dirname(f.path), entries: [{ ...f, kind: "volume", stacks: 1 }] }) : api.files(f.path).then(asFolders);
+
 /** A folder and the folders under it, `NEST_LEVELS` deep, never a network volume (it is read only when opened);
     `truncated` when a level deeper, or a folder past `MAX_LISTINGS`, was not read. */
 export async function listTree(path: string): Promise<{ root: Listing; subs: Listing[]; truncated: boolean }> {
-  const root = await api.files(path);
+  const root = asFolders(await api.files(path));
   const subs: Listing[] = [];
   let truncated = false;
   let level = [root];
@@ -21,7 +28,7 @@ export async function listTree(path: string): Promise<{ root: Listing; subs: Lis
       truncated = folders.length > 0;
       break;
     }
-    level = await Promise.all(folders.map((f) => api.files(f.path)));
+    level = await Promise.all(folders.map(open));
     subs.push(...level);
   }
   return { root, subs, truncated };
@@ -42,7 +49,7 @@ async function imagingOf(paths: readonly string[]): Promise<Map<string, Imaging>
 
 /** The first sample sheet in the folder that names the conditions of its stacks (`readSheet`), with those stacks; null when none does or none can be read. */
 async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name: string; stacks: string[]; reading: SheetReading } | null> {
-  const stacks = [root, ...subs].flatMap((l) => l.entries.filter((e) => e.kind === "volume" && !e.labels && !e.derived).map((e) => e.path));
+  const stacks = [root, ...subs].flatMap((l) => l.entries.filter((e) => e.kind === "volume" && !e.labels && !e.derived && !e.plane_of).map((e) => e.path));
   for (const path of sheetsIn(root)) {
     const table = await api.table(path, 0).catch(() => null);
     const reading = table ? readSheet(table, stacks) : null;

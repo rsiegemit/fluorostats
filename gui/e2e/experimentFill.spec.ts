@@ -27,6 +27,22 @@ test("each image of a multi-image file is a sample before the run, as the run me
   await expect(page.getByText(/nothing can be tested/)).toHaveCount(0);
 });
 
+test("a depth analysis counts each image of a multi-image file too, as the run measures each as a stack", async ({ page }) => {
+  await login(page, folder("multiseries"));
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
+  await expect(page.getByText("6 stacks from multiseries, in two conditions.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/nothing can be tested/)).toHaveCount(0);
+});
+
+test("a folder of the planes of several stacks is a condition, counted by its stacks, and planes beside another image are said", async ({ page }) => {
+  await login(page, folder("planefolders"));
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
+  await expect(page.getByText("7 stacks from planefolders, in three conditions.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Mixed holds 72 plane files of 3 stacks \(Series001, Series002 and Series003\) beside other images/)).toBeVisible();
+});
+
 test("a file named like a blank beside the condition folders is left out until put back, and said", async ({ page }) => {
   await login(page, folder("loose"));
   await page.getByRole("button", { name: /^Analysis: / }).click();

@@ -23,6 +23,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import io as fio
+from .. import plane_sequence
 from ..cli_paths import (
     LOSSY_SUFFIXES,
     is_companion_folder,
@@ -82,6 +83,12 @@ class Entry(BaseModel):
     # the image beside it that it labels (`ground_truth.label_partners`): a quant run leaves
     # it out of its samples by default (``--label-images beside``)
     label_of: str | None = None
+    # the stack, by name, whose plane this file is, saved plane by plane beside other images
+    # (`plane_sequence.planes_among`): a run refuses such a plane, never measures it as a sample
+    plane_of: str | None = None
+    # the stacks a folder export holds (`io.series_names`): a folder of the planes of several is a
+    # folder of stacks, as a condition folder is, not a stack
+    stacks: int = 1
     # a network volume mounted here, listed by name only: opened only when the user opens it
     network: bool = False
 
@@ -274,6 +281,19 @@ SYSTEM_FOLDERS = frozenset({"__pycache__", "__MACOSX", "$RECYCLE.BIN", "System V
 PACKAGE_SUFFIXES = frozenset({".app", ".bundle"})
 
 
+def _planes_beside_images(folder: Path, files: list[Path]) -> dict[Path, str]:
+    """The plane files among ``files`` of the stacks saved plane by plane beside other images in
+    ``folder``, each with its stack's name. A folder of nothing but planes is itself the input
+    (`classify`: a stack, or several), so its planes are not flagged."""
+    if plane_sequence.is_plane_folder(folder):
+        return {}
+    return {
+        f: plane_sequence.plane_index(f)[0]  # type: ignore[index]
+        for fs in plane_sequence.planes_among(files).values()
+        for f in fs
+    }
+
+
 def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     """The visible entries of ``folder`` (no dotfiles, no system folders or applications, no
     OIF companion folders),
@@ -311,6 +331,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 size=None if p.is_dir() else st.st_size,
                 modified=st.st_mtime,
                 format=fmt,
+                stacks=len(fio.series_names(p)) if kind == "volume" and p.is_dir() else 1,
                 reader_missing=missing,
                 derived=source is not None,
                 derived_from=None if source is None else source.name,
@@ -324,6 +345,11 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
         e.model_copy(update={"label_of": str(partners[Path(e.path)])})
         if Path(e.path) in partners
         else e
+        for e in entries
+    ]
+    planes = _planes_beside_images(folder, files)
+    entries = [
+        e.model_copy(update={"plane_of": planes[Path(e.path)]}) if Path(e.path) in planes else e
         for e in entries
     ]
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))

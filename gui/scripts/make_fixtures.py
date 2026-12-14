@@ -86,6 +86,10 @@ blank beside its condition folders::
 
     multiseries/{Ctrl,Drug}/{ctrl,drug}.ome.tif
     loose/{A,B}/{a,b}{1,2}.tif, loose/no TRITC 1.tif
+
+and folders each holding the planes of three z-stacks, one of them beside an overview picture::
+
+    planefolders/{Ctrl,Drug,Mixed}/Series00{1,2,3}_z0{0..},  planefolders/Mixed/overview.tif
 """
 
 from __future__ import annotations
@@ -552,13 +556,29 @@ def make_multiseries(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_planes(root: Path) -> dict[str, str]:
+    """A folder of the planes of three z-stacks for each condition (Series001_z00.tif, ...), and
+    a condition whose plane files sit beside an overview picture, which no run reads as stacks."""
+    paths: dict[str, str] = {}
+    for i, condition in enumerate(("Ctrl", "Drug", "Mixed")):
+        folder = root / "planefolders" / condition
+        folder.mkdir(parents=True)
+        for j in range(3):
+            vol = droplets(seed=60 + 3 * i + j, factor=1.5 + i).astype(np.uint16)
+            for z, plane in enumerate(vol):
+                tifffile.imwrite(folder / f"Series{j + 1:03d}_z{z:02d}.tif", plane, resolution=(1 / XY_UM, 1 / XY_UM))
+        paths[f"planefolders/{condition}"] = str(folder)
+    write_stack(root / "planefolders" / "Mixed" / "overview.tif", droplets(seed=70))
+    return paths
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many)
-    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries)
+    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

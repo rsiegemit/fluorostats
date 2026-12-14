@@ -392,6 +392,21 @@ describe("a copy of a stack beside it", () => {
   });
 });
 
+describe("the planes of stacks saved plane by plane beside other images", () => {
+  it("are no stacks to fill, and the folder says whose planes they are and what to do", () => {
+    const dir = `${ROOT}/Gel A`;
+    const plane = (name: string, stack: string): Entry => ({ ...e(dir, name), plane_of: stack });
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
+    const gelA: Listing = { path: dir, parent: ROOT, entries: [e(dir, "overview.tif"), plane("s1_z00.tif", "s1"), plane("s1_z01.tif", "s1"), plane("s2_z00.tif", "s2"), plane("s2_z01.tif", "s2")] };
+    const gelB = listing(`${ROOT}/Gel B`, ["sample 1.tif", "sample 2.tif"]);
+    const { draft, notes } = conditionsFromFolders(top, [gelA, gelB]);
+    expect(draft.conditions.flatMap((c) => names(c.stacks))).toEqual(["overview.tif", "sample 1.tif", "sample 2.tif"]);
+    expect(notes).toContain("Gel A holds 4 plane files of 2 stacks (s1 and s2) beside other images, so no run reads them: put each stack's planes in a folder of its own.");
+    // a folder of planes only is one input, and says nothing
+    expect(conditionsFromFolders(top, [listing(dir, ["Series"]), gelB]).notes.filter((n) => /plane/.test(n))).toEqual([]);
+  });
+});
+
 describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", () => {
   it("is listed as left out of its condition, with why, and said in the fill's notes: never dropped without a word", () => {
     const dir = `${ROOT}/Gel β`;

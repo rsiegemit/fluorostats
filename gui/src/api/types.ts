@@ -13,10 +13,10 @@ export interface Entry {
   reader_missing: string | null;
   /** An image named after a raw stack beside it, or a picture saved again lossier: never read; `derived_from` names that file. */
   derived?: boolean; derived_from?: string | null;
-  /** Named like a label image or mask: ground truth to score a segmentation against, so Run asks before measuring it. */
-  labels?: boolean;
-  /** The image beside it that it labels: a folder run leaves it out of its samples unless told otherwise. */
-  label_of?: string | null;
+  /** Named like a label image or mask: ground truth to score a segmentation against, so Run asks before measuring it; `label_of`: the image beside it that it labels, which a folder run leaves out of its samples unless told otherwise. */
+  labels?: boolean; label_of?: string | null;
+  /** The stack whose plane this file is, saved plane by plane beside other images (`plane_of`): a run refuses it, never measures it as a sample. The stacks a folder export holds (`stacks`): a folder of the planes of several is a folder of stacks, as a condition folder is, not a stack. */
+  plane_of?: string | null; stacks?: number;
   /** A network volume mounted here, listed by name only: read only when the user opens it. */
   network?: boolean;
 }

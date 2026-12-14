@@ -61,8 +61,8 @@ def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Head
     try:
         with collecting(), planes_read(said.get(str(p))):  # its notes are said when read
             shape, meta = fio.read_volume_layout(p)
-    except NotImplementedError:
-        return Header(path=path, state="unknown")
+    except NotImplementedError:  # read with its pixels only, yet it may hold several images
+        return Header(path=path, state="unknown", series=len(fio.series_names(p)))
     except fio.READ_ERRORS as e:
         return Header(path=path, state="unreadable", reason=unreadable_reason(refusal_of(p, e)))
     names = list(meta.get("channel_names") or [])

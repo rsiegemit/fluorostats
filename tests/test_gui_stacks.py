@@ -527,6 +527,21 @@ def test_a_header_counts_the_images_a_container_file_holds(env):
     assert [h["series"] for h in said] == [3, 1]
 
 
+def test_a_header_counts_the_stacks_of_a_folder_of_planes(env):
+    """A folder holding the planes of several stacks is read as one input whose images are its
+    stacks (its header is not read: `unknown`), counted all the same."""
+    import tifffile
+
+    root = env["root"]
+    folder = root / "planes"
+    folder.mkdir()
+    for stack in ("Series001", "Series002"):
+        for z in range(2):
+            tifffile.imwrite(folder / f"{stack}_z{z:02d}_ch00.tif", np.zeros((8, 8), np.uint16))
+    said = env["client"].post("/api/stack/headers", json={"paths": [str(folder)]}).json()
+    assert [(h["state"], h["series"]) for h in said] == [("unknown", 2)]
+
+
 def test_headers_of_an_experiment_of_160_stacks_take_seconds(tmp_path):
     """The check Run waits for reads no pixel: 160 stacks of 40 slices in a few seconds."""
     from gui_data import served
