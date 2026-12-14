@@ -381,3 +381,24 @@ def test_the_signal_channel_is_found_by_name_never_channel_0_silently(data):
     assert r["row"]["channel_used"] == "1 (FITC)"
     assert r["row"]["n_domains"] > 0
     assert domains_batch.DEFAULTS["channel"] is None
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_stacks_that_mix_units_are_not_compared_in_um(data, tmp_path):
+    plain = []
+    for name, vol in (("c", _stack(0)), ("d", _stack(10, SPHERES))):
+        path = tmp_path / f"{name}_plain.tif"  # saved with no pixel size
+        tifffile.imwrite(
+            path, np.ascontiguousarray(vol[:, None]).astype(np.float32), imagej=True,
+            metadata={"axes": "ZCYX"},
+        )  # fmt: skip
+        plain.append(str(path))
+    mixed = {**data, "ctrl": [plain[0], data["ctrl"][1]], "dom": [plain[1], data["dom"][1]]}
+    with pytest.warns(RuntimeWarning) as seen:
+        out = domains_batch.run(_manifest(mixed, tmp_path))
+    assert "density_per_mm3" in pd.read_csv(out / "domains_per_stack.csv").columns  # kept per stack
+    assert set(pd.read_csv(out / "contrasts.csv")["metric"]) == {"volume_fraction"}
+    summ = pd.read_csv(out / "domains_group_summary.csv")
+    assert "volume_fraction" in set(summ["metric"]) and "density_per_mm3" not in set(summ["metric"])
+    (mix,) = [w.message for w in seen if getattr(w.message, "code", "") == "mixed_units"]
+    assert "density_per_mm3" in mix.fields["left_out"] and "--pixel-size-um" in str(mix)

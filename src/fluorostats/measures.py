@@ -12,12 +12,23 @@ import json
 import re
 from pathlib import Path
 
-__all__ = ["axis_title", "circular_period", "humanise", "is_share", "label", "with_unit"]
+__all__ = [
+    "axis_title",
+    "circular_period",
+    "depends_on_pixel_size",
+    "humanise",
+    "is_share",
+    "label",
+    "with_unit",
+]
 
 _TABLE = json.loads(Path(__file__).with_name("measures.json").read_text(encoding="utf-8"))
 _MEASURES: dict[str, dict] = _TABLE["measures"]
 _UNITS: dict[str, str] = _TABLE["units"]
 _WORDS: dict[str, str] = _TABLE["words"]
+# The units of a length, area or volume: the parts of a column name that make it one (or a
+# density per one), whose value for a file with no pixel size is in pixels (`units` less px, pct).
+_PIXEL_SIZED = _UNITS.keys() - {"px", "pct"}
 
 # A depth window's label as a run writes it into a column name: "0_100um", "full", "240um".
 _WINDOW = re.compile(r"^(-?[\d.]+(?:e[+-]?\d+)?)_(-?[\d.]+(?:e[+-]?\d+)?)um$")
@@ -34,6 +45,12 @@ def circular_period(column: str) -> float | None:
     direction: ``circular`` in `measures.json`), None for any other column."""
     period = _MEASURES.get(column, {}).get("circular")
     return float(period) if period else None
+
+
+def depends_on_pixel_size(column: str) -> bool:
+    """Whether the column is in µm, µm², µm³, mm² or mm³ (or per one): a size a file with no
+    pixel size gives in pixels. A fraction, a ratio or a count does not depend on it."""
+    return not _PIXEL_SIZED.isdisjoint(p.removeprefix("per") for p in column.lower().split("_"))
 
 
 def _window_title(window: str) -> str:
