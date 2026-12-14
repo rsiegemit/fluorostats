@@ -161,7 +161,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .io import axis_sources, frame_of, load_volume
+from .io import axis_sources, frame_of, load_volume_or_image
 from . import stats_omnibus
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .colors import manifest_colors
@@ -270,7 +270,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     also its per-depth profile under `DEPTH_PROFILE` (``depth_um`` and the
     `DEPTH_COLUMNS` arrays), and with ``cfg["attenuation_correction"]`` (a
     `viability.ATTENUATION_REFERENCES` name) both channels attenuation-corrected first."""
-    vol, meta = load_volume(path)  # (C, Z, Y, X); a Frame keeps its time point
+    vol, meta = load_volume_or_image(path)  # (C, Z, Y, X); a Frame keeps its time point
     if vol.ndim != 4:  # pragma: no cover — load_volume always canonicalises to (C,Z,Y,X)
         raise ValueError(f"{path.name}: expected 4D (C,Z,Y,X), got shape {vol.shape}")
     names = meta["channel_names"]

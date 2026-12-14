@@ -418,6 +418,17 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     return arr, meta
 
 
+def load_volume_or_image(path: str | Path) -> tuple[np.ndarray, dict]:
+    """Load ``path`` as (array[C,Z,Y,X], metadata): a volume (`load_volume`), or any other
+    image (a PNG, JPEG or BMP picture: `load_image`) as a volume of one z-slice, its z
+    size 1 µm."""
+    if Path(path).is_dir() or Path(path).suffix.lower() in VOLUME_SUFFIXES:
+        return load_volume(path)  # a `Frame` stays one: its time point and series are read
+    img, meta = load_image(path)  # (C, Y, X)
+    vs = meta.get("voxel_size_um", (1.0, 1.0))
+    return img[:, None], {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
+
+
 def _single_plane(arr: np.ndarray, meta: dict) -> tuple[np.ndarray, dict]:
     """A one-plane (C, 1, Y, X) volume as a (C, Y, X) image, its z size dropped."""
     return arr[:, 0, :, :], {**meta, "voxel_size_um": meta["voxel_size_um"][1:]}

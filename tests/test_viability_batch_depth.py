@@ -96,7 +96,7 @@ def test_depth_tables_are_the_library_profiles(tmp_path):
 def test_attenuation_correction_measures_the_corrected_channels(tmp_path, monkeypatch):
     vol = _stack(0, 6)
     meta = {"voxel_size_um": (2.0, 1.0, 1.0), "channel_names": ["Ch1", "Ch2"]}
-    monkeypatch.setattr(viability_batch, "load_volume", lambda p: (vol, meta))
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
     row = viability_batch.analyse_stack(
         tmp_path / "x.npy", _cfg(attenuation_correction="first", depth_profile=True)
     )
@@ -124,7 +124,7 @@ def test_attenuation_correction_measures_the_corrected_channels(tmp_path, monkey
 )
 def test_bad_options_are_refused_before_any_image_loads(tmp_path, monkeypatch, extra, msg):
     mp = _manifest(tmp_path, **extra)
-    monkeypatch.setattr(viability_batch, "load_volume", lambda p: pytest.fail("loaded"))
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: pytest.fail("loaded"))
     with pytest.raises(ValueError, match=msg):
         viability_batch.run(mp)
 
