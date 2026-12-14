@@ -51,7 +51,7 @@ def test_depth_batch_run(tmp_path):
     ps = pd.read_csv(out / "auc_per_stack.csv")
     assert len(ps) == 4  # 2 groups x 2 stacks
     # plain TIFFs carry no calibration: the table records that the 1 µm z-step is a default
-    assert list(ps.columns[-8:]) == [
+    assert list(ps.columns[-9:]) == [
         "voxel_size_source",
         "window_complete_0_10um",
         "window_complete_full",
@@ -60,7 +60,9 @@ def test_depth_batch_run(tmp_path):
         "surface_censored_fraction",
         "lambda_censored",
         "lambda_bound_um",
+        "channel_used",
     ]
+    assert (ps["channel_used"] == "0 (Ch1)").all()  # the manifest's channel, recorded
     assert (ps["surface_mode"] == "first_slice").all()
     assert ps["surface_offset_um"].isna().all()
     assert (ps[["window_complete_0_10um", "window_complete_full"]] == 1).all().all()
@@ -497,8 +499,8 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
         cfg["windows"],
     )
     ps = pd.read_csv(tmp_path / "auc.csv")
-    assert list(ps.columns[-7:-5]) == ["window_complete_0_5um", "window_complete_5_20um"]
-    assert ps.iloc[0, -7:-5].tolist() == [1, 0]
+    assert list(ps.columns[-8:-6]) == ["window_complete_0_5um", "window_complete_5_20um"]
+    assert ps.iloc[0, -8:-6].tolist() == [1, 0]
 
 
 def test_run_refuses_a_folder_holding_files_it_did_not_write(tmp_path):
@@ -834,3 +836,36 @@ def test_a_stack_that_fails_is_skipped_named_and_the_rest_written(tmp_path, work
     ):
         depth_batch.run(mpath, workers=workers)
     assert not (tmp_path / "bad" / "failures.csv").exists()
+
+
+def _two_channel(names):
+    """A (C, Z, Y, X) stack: a flat nuclear-like channel 0 beside a decaying dye in 1."""
+    z = np.arange(20, dtype=np.float32)[:, None, None]
+    dye = np.broadcast_to(200.0 * np.exp(-z / 8.0) + 10.0, (20, 8, 8))
+    vol = np.stack([np.full((20, 8, 8), 50.0, np.float32), dye.astype(np.float32)])
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file", "channel_names": names}
+    return vol, meta
+
+
+@pytest.mark.parametrize("names", [["DAPI", "FITC-dextran"], ["Hoechst", "Texas Red dextran"]])
+def test_the_dye_channel_is_found_by_name_never_channel_0_silently(names):
+    # gen-engine M1: a DAPI + dextran stack measured DAPI's profile, with no note
+    import warnings
+
+    vol, meta = _two_channel(names)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        r = depth_batch.analyse_volume(vol, meta, None, _cfg(channel=None), "s.oib")
+    assert r["channel_used"] == f"1 ({names[1]})"
+    assert r["raw_mean"][0] > r["raw_mean"][-1]  # the dye's decay, not the flat channel
+
+
+def test_a_dye_channel_no_name_shows_is_taken_by_position_and_said():
+    vol, meta = _two_channel(["Ch1", "Ch2"])
+    with pytest.warns(RuntimeWarning, match="taken by position"):
+        r = depth_batch.analyse_volume(vol, meta, None, _cfg(channel=None), "s.oib")
+    assert r["channel_used"] == "1 (Ch2)"
+
+
+def test_the_manifest_leaves_the_dye_channel_to_the_names():
+    assert depth_batch.DEFAULTS["channel"] is None
