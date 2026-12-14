@@ -357,3 +357,27 @@ def test_figures_of_groups_that_share_a_stack_label_never_overwrite(data, tmp_pa
     assert figs == ["A_1_3d.png", "A_1_qc.png", "B_1_3d.png", "B_1_qc.png"]
     labels = json.loads((out / "run_config.json").read_text())["figure_labels"]
     assert labels == {"A_1": "1", "B_1": "1"}
+
+
+def test_the_signal_channel_is_found_by_name_never_channel_0_silently(data):
+    # gen-engine M1: a DAPI + tracer stack segmented DAPI, with no note
+    import warnings
+
+    from fluorostats.io import load_volume
+
+    vol, meta = load_volume(data["dom"][0])
+    two = np.concatenate([np.full_like(vol, 100.0), vol])
+    cfg = {
+        "channel": None, "surface": "detect", "downsample_xy": 2,
+        "params": PARAMS, "large_diameter_um": 50.0,
+    }  # fmt: skip
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)  # a note, as the run says a guess
+        r = domains_batch.analyse_volume(
+            two, {**meta, "channel_names": ["DAPI", "FITC"]}, 100.0, cfg, "two.tif"
+        )
+    # a one-channel blank: its only channel
+    assert domains_batch.blank_level(data["blank"], None) == pytest.approx(100.0)
+    assert r["row"]["channel_used"] == "1 (FITC)"
+    assert r["row"]["n_domains"] > 0
+    assert domains_batch.DEFAULTS["channel"] is None

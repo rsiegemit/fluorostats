@@ -331,3 +331,31 @@ def test_the_signal_channel_names_are_read_from_dyes_json():
     assert preprocess._GREEN_PATTERNS.pattern == "|".join(table["signal"])
     names = ["Alexa Fluor 488 Phalloidin", "DAPI"]  # by name, not position (1)
     assert preprocess.green_channel_index(names, 2) == 0
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        (
+            ["Phalloidin-647", "DAPI"],
+            0,
+        ),  # F-actin by its stain, never the nuclear stain by position
+        (["AF568-phalloidin", "Hoechst"], 0),
+        (["DAPI", "TRITC-dextran"], 1),  # the one channel that is no nuclear stain or light
+        (["Brightfield", "Ch2", "DAPI"], 1),
+    ],
+)
+def test_the_signal_is_never_a_nuclear_stain_while_a_name_or_a_stain_says_otherwise(
+    names, expected
+):
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # by name or by elimination: nothing to announce
+        assert preprocess.green_channel_index(names, len(names)) == expected
+
+
+def test_a_signal_taken_by_position_passes_over_nuclear_stains_and_light():
+    # three unnamed stains and DAPI where the position would fall: the first stain, said
+    with pytest.warns(RuntimeWarning, match=r"measured channel 1 \(Ch1\), taken by position"):
+        assert preprocess.green_channel_index(["Ch1", "DAPI", "Ch3"], 3) == 0

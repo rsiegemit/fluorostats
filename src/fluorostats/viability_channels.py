@@ -38,9 +38,10 @@ _NAMED = {
 _IMAGED_AS = _any_of(_DYES["live"]["imaged_as"] + _DYES["dead"]["imaged_as"])
 # Channels never taken as live or dead, by name or by position: nuclear stains (DAPI,
 # Hoechst, DRAQ5, NucBlue) mark every cell, fixed-cell stains (phalloidin, Ki-67, an
-# antibody) need cells already fixed, and transmitted light (brightfield, DIC, phase) is
-# no stain ("Phalloidin-488" is no live dye for its 488).
-NOT_LIVE_DEAD = _any_of(_DYES["not_live_dead"])
+# antibody) need cells already fixed, apoptosis markers (Annexin V, caspase, TUNEL) mark
+# dying cells, and transmitted light (brightfield, DIC, phase) is no stain
+# ("Phalloidin-488" is no live dye for its 488, nor "Annexin V-FITC" for its FITC).
+NOT_LIVE_DEAD = _any_of(_DYES["nuclear_or_transmitted"] + _DYES["not_live_dead"])
 # A name that only numbers its channel ("Ch1", "C2", "Channel 3"): no dye, so the channel is
 # named by its place (dyes.json's "placeholder", which the interface reads too).
 PLACEHOLDER = _any_of([_DYES["placeholder"]])

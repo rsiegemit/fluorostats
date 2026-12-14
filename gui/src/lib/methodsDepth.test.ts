@@ -80,3 +80,12 @@ describe("λ biased high without a blank", () => {
     expect(methodsParagraph(run, undefined, null, [], { rejected: { n: 4, of: 4 }, censored: 0 })).not.toContain(BIASED);
   });
 });
+
+// gen-engine M1: a dye channel left to the run is named as the run chose it, never left unsaid
+describe("the dye channel a depth or bright-region run chose by name", () => {
+  const run = (tool: string) => ({ tool, status: "complete", _environment: env, resolved: { channel: null, groups: ["A", "B"].map((n) => twoStacks(n)) }, files_read: { stacks: [], backgrounds: [] } });
+  it("names it as chosen automatically", () => {
+    expect(methodsParagraph(run("depth"), undefined, null, [], { channelsUsed: ["FITC-dextran"] })).toContain("For each z-stack (FITC-dextran, chosen automatically),");
+    expect(methodsParagraph(run("domains"), undefined, null, [], { channelsUsed: ["FITC"] })).toContain("Each z-stack (FITC, chosen automatically)");
+  });
+});
