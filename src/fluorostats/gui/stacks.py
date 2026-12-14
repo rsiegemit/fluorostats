@@ -122,13 +122,7 @@ def load_stack(path: Path, time_points: str = "first", planes: str | None = None
     reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`),
     unlabelled planes as ``planes`` (`io_canonical.planes`)."""
     with collecting() as caught, time_points_read(time_points), planes_read(planes):
-        if path.is_dir() or path.suffix.lower() in fio.VOLUME_SUFFIXES:
-            data, meta = fio.load_volume(path)
-        else:
-            img, meta = fio.load_image(path)  # (C, Y, X)
-            data = img[:, None]
-            vs = meta.get("voxel_size_um", (1.0, 1.0))
-            meta = {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
+        data, meta = fio.load_volume_or_image(path)
     notes = user_notes(caught)
     meta = {**meta, PLANES_SAID: planes} if planes else meta
     return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
