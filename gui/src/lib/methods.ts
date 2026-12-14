@@ -407,6 +407,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const dead = asFinite(m.dead_channel);
   const method = str(seg.method);
   const minSize = asFinite(seg.min_size);
+  const minDiameter = asFinite(seg.min_diameter_um);
   const count = str(m.count_method);
   const scale = asFinite(seg.threshold_scale);
   const opening = str(seg.opening);
@@ -428,6 +429,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
     scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
     opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
     minSize !== null ? `, removing objects below ${minSize} pixels` : "",
+    minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
   ].join("");
   const counting = count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : "";
   const measured =
