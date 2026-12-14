@@ -15,10 +15,12 @@ import type { ExperimentSetup } from "./useExperimentSetup";
  * single 2D images opens on the general analysis of 2D images, one named for a live and a dead dye on Live/Dead); until
  * then the general default is shown but not kept.
  */
-function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn, draft }: ExperimentSetup) {
+function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn, draft, elsewhere }: ExperimentSetup) {
   const openStack = useApp((st) => st.stackPath);
   const pending = useApp((st) => !!st.pendingRun);
-  const atHand = tunedOn ?? openStack;
+  // the stack open in Explore, of another dataset than the experiment's, decides nothing of it: not before the question
+  // "Start from …" is answered, and not after "Keep this one" (the experiment's own first stack decides, below)
+  const atHand = tunedOn ?? (elsewhere ? null : openStack);
   // Explore's rule and reads, the same hook: planes, channels, and no-dye stacks beside it
   const found = useDefaultAnalysis(analyses, analysisId ? null : atHand).analysis;
   const filled = !atHand && !analysisId ? (draft.conditions.flatMap((c) => c.stacks)[0]?.path ?? null) : null;

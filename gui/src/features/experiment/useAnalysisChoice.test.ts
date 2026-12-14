@@ -67,6 +67,17 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(keep(null)).toBe("live-dead-like");
   });
 
+  // release regression (r9 H1): on its first render the experiment took the analysis of another dataset's stack open in Explore, before "Start from …" was answered
+  it("never takes the analysis of a stack open in Explore from another dataset than the experiment's, the question answered or not", () => {
+    useApp.setState({ stackPath: "/e/open.tif" });
+    const setAnalysisId = vi.fn();
+    const { result } = renderHook(() => useAnalysisChoice(CATALOG, { ...setupOf(draftOf(["/d/c1.tif"]), setAnalysisId), elsewhere: true }));
+    expect(rule).toHaveBeenLastCalledWith(CATALOG, null);
+    expect(result.current.kind).toBe("for-3d");
+    const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
+    expect(keep(null)).toBe("for-3d");
+  });
+
   it("reads the stack open in Explore by the full rule, the experiment's own stacks not at all", () => {
     useApp.setState({ stackPath: "/e/open.tif" });
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/img_1.tif"]))));

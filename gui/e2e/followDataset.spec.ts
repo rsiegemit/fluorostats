@@ -69,7 +69,12 @@ test("File › Open Folder… in the desktop app opens that dataset: the title, 
   await expect(condition(page, "Control")).toBeVisible();
   await workspace(page, "Explore").click();
   await choose(page, path.join(dataRoot(), "Series A"));
-  const remembered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/prefs") && !!r.request().postData()?.includes("Series A"));
+  // the write that names the dataset as the window's folder: the recent-datasets list is written first, often alone in an earlier flush
+  const remembered = page.waitForResponse((r) => {
+    if (r.request().method() !== "POST" || !r.url().endsWith("/api/prefs")) return false;
+    const session = (r.request().postDataJSON() as Record<string, string | null>)["fluorostats.session.v1"];
+    return !!session && (JSON.parse(session) as { folderPath?: string | null }).folderPath?.endsWith("Series A") === true;
+  });
   await page.keyboard.press("ControlOrMeta+O");
   await expect(documentName(page)).toHaveText("Series A");
   await expect.poll(() => windowTitle(page)).toBe("Series A — FluoroStats");
