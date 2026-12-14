@@ -6,7 +6,7 @@ import { Button, Tooltip } from "@/components";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
-import { stacksSentence, type Uses } from "./model";
+import { draftByImage, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
 import { leftOutNoun } from "@/lib/leftOutNoun";
 import { DatasetSwitch } from "./DatasetSwitch";
@@ -86,7 +86,7 @@ const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + 
 
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: ex.noun }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
+    ? sheetSentence(draftByImage(readableDraft(ex.draft, ex.unreadable), ex.images), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: ex.noun }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
 
 /** Why "Save experiment…" is dimmed, or null when it is not. */

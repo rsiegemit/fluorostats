@@ -5,7 +5,7 @@ import { ICON } from "@/components/icon";
 import { Button, IconButton, Notice, NoticeActions } from "@/components";
 import { BlankLine } from "./BlankLine";
 import { ColorDot } from "./ColorDot";
-import { type Action, conditionSummary } from "./model";
+import { type Action, conditionSummary, eachImage } from "./model";
 import type { MappedProblem } from "./problems";
 import { recheck } from "./thumbs";
 import s from "./ConditionRow.module.css";
@@ -20,6 +20,8 @@ interface HeaderProps {
   unreadable: ReadonlyMap<string, string>;
   /** Those of them read that the analysis cannot measure (`unfitPaths`). */
   unfit?: ReadonlySet<string>;
+  /** How many images each multi-image file holds, by path: counted once per image. */
+  images?: ReadonlyMap<string, number>;
   usesBlanks: boolean;
   /** No condition has a blank, which the sheet says once: the row does not say it again. */
   noBlankSaid?: boolean;
@@ -86,7 +88,7 @@ export function ConditionHeader(p: HeaderProps) {
       </div>
       {/* the stacks that cannot be read are not counted: the problem below names them */}
       <p className={s.summary}>
-        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras, noun: p.noun }) : noneUsable(c.stacks, p.unfit, p.noun)}
+        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: eachImage(readable, p.images ?? new Map()) }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras, noun: p.noun }) : noneUsable(c.stacks, p.unfit, p.noun)}
       </p>
       {p.usesBlanks && <BlankLine condition={c} pool={p.blankPool} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />

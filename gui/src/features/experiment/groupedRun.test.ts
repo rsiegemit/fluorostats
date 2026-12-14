@@ -3,7 +3,7 @@ import type { Analysis, AnalysisId } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
 import { CATALOG } from "@/test/catalog";
 import { folderGroups, isGroupedAnalysis, isManifestAnalysis } from "./manifest";
-import { emptyDraft, inRunOrder, makeStack } from "./model";
+import { conditionSummary, draftByImage, emptyDraft, inRunOrder, makeStack } from "./model";
 import { describeRun, type RunState } from "./runReadiness";
 import { groupedJob } from "./useSubmitRun";
 import type { Condition, Draft } from "./draft";
@@ -117,6 +117,19 @@ describe("describeRun on the experiment's conditions", () => {
     const run = describeRun(state({}));
     expect(run.blocked).toBeNull();
     expect([run.runCount, run.ignoredExtras, run.runLabel]).toEqual([4, 1, "Run the experiment"]);
+  });
+
+  // r16 app F3: a file of several images is a sample per image in a folder analysis, said before the run as the run counts them
+  it("counts each image of a multi-image file as a sample, so one such file per condition can be tested", () => {
+    const files: Draft = { ...emptyDraft(), conditions: [condition("c1", "Ctrl", 0, ["/d/ctrl.ome.tif"]), condition("c2", "Drug", 1, ["/d/drug.ome.tif"])] };
+    expect(describeRun(state({ draft: files })).designNote).toBe("No condition has two samples, so nothing can be tested: the run reports values only.");
+    const images = new Map([["/d/ctrl.ome.tif", 3], ["/d/drug.ome.tif", 3]]);
+    const counted = draftByImage(files, images);
+    expect(describeRun(state({ draft: counted })).designNote).toBeNull();
+    expect(describeRun(state({ draft: counted })).runCount).toBe(6);
+    expect(conditionSummary(counted.conditions[0]!, true, { blanks: false, extras: false, noun: "image" })).toBe("The control, 3 images");
+    // a file of one image, or no count read, stays one
+    expect(draftByImage(files, new Map([["/d/other.tif", 1]]))).toBe(files);
   });
 
   it("will not run when every stack is marked extra", () => {

@@ -9,7 +9,7 @@ import type { Imaging } from "./thumbs";
 import { isBlankName } from "@/lib/names";
 
 /** What the checks read of the analysis: its id and the catalog's flags. */
-export type CheckedAnalysis = Pick<Analysis, "id"> & Partial<Pick<Analysis, "planes" | "fits_windows" | "surface_check">>;
+export type CheckedAnalysis = Pick<Analysis, "id"> & Partial<Pick<Analysis, "planes" | "fits_windows" | "surface_check" | "input">>;
 
 /** Whether a reason is `zStackFor2d`'s: a z-stack under an analysis of single 2D images. */
 export const isZStackFor2d = (why: string) => /^it is a z-stack of \d+ planes, and this analysis measures single 2D images/.test(why);

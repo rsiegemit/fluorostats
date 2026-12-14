@@ -87,6 +87,8 @@ interface ConditionRowProps {
   unreadable: ReadonlyMap<string, string>;
   /** The stacks read that the analysis cannot measure (a 2D image for an analysis of depth, a flat stack). */
   unfit?: ReadonlySet<string>;
+  /** How many images each multi-image file holds, by path, as a folder analysis measures them (`eachImage`). */
+  images?: ReadonlyMap<string, number>;
 }
 
 /** The line showing where a dragged condition would land: above this row, or below the last. */

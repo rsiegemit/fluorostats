@@ -76,7 +76,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
             onLeaveOut={leaveOut}
             onRemove={() => out.removeCondition(c.id)}
             unreadable={ex.unreadable}
-            unfit={ex.unfitPaths}
+            unfit={ex.unfitPaths} images={ex.images}
           />
         ))}
       </div>

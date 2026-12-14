@@ -46,6 +46,9 @@ class Header(BaseModel):
     # from the header alone: Run's channel check waits for these, not for the pixels
     channel_labels: list[str] = []
     live_dead_note: str = ""
+    # how many images the file holds (an OME-TIFF's series, a LIF's images): a folder analysis
+    # measures each as a sample, so Experiment counts them before the run
+    series: int = 1
 
 
 def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Header:
@@ -69,6 +72,7 @@ def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Head
         imaging=imaging_of(shape, {**meta, PLANES_SAID: said.get(str(p))}, None),
         channel_labels=[channel_label(names, c) for c in range(int(shape[0]))],
         live_dead_note=live_dead_note(names, int(shape[0])),
+        series=len(fio.series_names(p)),
     )
 
 
