@@ -74,11 +74,6 @@ def test_conditions_are_named_as_the_folders_are(lab, analysis, spec):
     _holds(lab, "conditions", analysis, spec)
 
 
-@pytest.mark.parametrize("analysis,spec", _cases("plane_files"))
-def test_plane_files_of_several_stacks_are_not_measured_as_samples(lab, analysis, spec):
-    _holds(lab, "plane_files", analysis, spec)
-
-
 NOTHING = [
     pytest.param(a, kind, id=f"{a}-{kind}", marks=defects.marks("cli:nothing", a, kind))
     for a in ("quant2d", "quant3d")

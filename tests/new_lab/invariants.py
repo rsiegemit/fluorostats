@@ -12,7 +12,6 @@ the problems it finds (an empty list: it holds).
   series         a container of N images gives N samples
   blank          a file whose name says it holds no dye is never measured as a sample unsaid
   conditions     the conditions of the outputs are the folders' (or file names') own words
-  plane_files    the plane files of several stacks in one folder are not measured one by one
 """
 
 from __future__ import annotations
@@ -64,14 +63,8 @@ def _measured(run: Run) -> set[Path]:
 
 
 def _items(run: Run) -> list[Item]:
-    """The dataset's units a run is held to: every one, unless a layout is refused whole."""
-    return [] if _refused_whole(run) else list(run.ds.items)
-
-
-def _refused_whole(run: Run) -> bool:
-    """Plane files of several stacks in one folder: no unit of them is a stack, so the
-    dataset is held to a plain refusal (quant3d) or to the listing's counts, never a unit each."""
-    return run.ds.refused_by_quant3d
+    """The dataset's units a run is held to: each file, or folder of plane files."""
+    return list(run.ds.items)
 
 
 def results(run: Run) -> bool:
@@ -151,7 +144,7 @@ def accounted(run: Run) -> list[str]:
         for s in g["stacks"]:
             has = (
                 rows is not None
-                and ((rows["group"] == g["name"]) & (rows["stack"] == s["label"])).any()
+                and ((rows["group"] == g["name"]) & _is_stack(rows["stack"], s["label"])).any()
             )
             if not has and (g["name"], s["label"]) not in failed and run.exit_code == 0:
                 out.append(f"{g['name']}/{s['label']} has no row and no failure")  # fmt: skip
@@ -163,10 +156,13 @@ def fill_accounts(run: Run) -> list[str]:
     if run.fill is None:
         return []
     placed = _resolved([*run.fill.stacks, *run.fill.blanks, *run.fill.left_out])
+    # plane files beside other images are no folder to the listing, which offers each file
+    # (`gui_invariants.counts` holds that to account): a folder whose files are placed is placed
     return [
         f"{label(i)} ({i.kind}) is in no condition and is not listed as left out"
         for i in run.ds.items
-        if i.path.resolve() not in placed and not _refused_whole(run)
+        if i.path.resolve() not in placed
+        and not any(p.is_relative_to(i.path.resolve()) for p in placed)
     ]
 
 
@@ -195,7 +191,7 @@ def _channel_fallback(run: Run) -> str | None:
 def _has_note(run: Run, prefix: str, item: Item) -> bool:
     if prefix == "channel" and run.analysis == "viability":  # Live/Dead's own record of a guess
         flags = run.config.get("channel_flags", [])
-        if any(f["stack"] == item.path.stem for f in flags):
+        if any(_names_stack(f["stack"], item.path.stem) for f in flags):
             return True
     return any(
         n["code"].startswith(prefix) and label(item) in n["text"] and item.path.name in n["text"]
@@ -317,11 +313,20 @@ def _rows_of(run: Run, item: Item):
         if not item.loose and not run.ds.flat:  # a flat folder's conditions are read from names
             same &= rows["condition"].astype(str).map(_nfc) == _nfc(item.condition)
         return rows[same]
-    stem = item.path.stem
-    same = rows["stack"].astype(str).map(lambda s: s == stem or s.startswith(f"{stem} ["))
+    same = _is_stack(rows["stack"], item.path.stem)
     if not run.ds.flat:
         same &= rows["group"].astype(str).map(_nfc) == _nfc(item.condition)
     return rows[same]
+
+
+def _names_stack(name: str, stem: str) -> bool:
+    """Whether a table's stack ``name`` is the stack ``stem``, or one of its images ("stem [image]")."""
+    return name == stem or name.startswith(f"{stem} [")
+
+
+def _is_stack(column, stem: str):
+    """The rows of ``column`` (a table's stack names) that name the stack ``stem``."""
+    return column.astype(str).map(lambda s: _names_stack(s, stem))
 
 
 def _nfc(s: str) -> str:
@@ -329,12 +334,13 @@ def _nfc(s: str) -> str:
 
 
 def series(run: Run) -> list[str]:
-    """A file of N images is N samples."""
+    """A file of N images is N samples (unless the fill left the file out, and said so)."""
     if run.rows is None:
         return []
     out = []
+    left_out = _resolved(run.fill.left_out) if run.fill else set()
     for item in _items(run):
-        if item.n_images > 1 and item.readable:
+        if item.n_images > 1 and item.readable and item.path.resolve() not in left_out:
             got = len(_rows_of(run, item))
             if got != item.n_images:
                 out.append(
@@ -388,16 +394,6 @@ def conditions(run: Run) -> list[str]:
     ] * bool(extra)
 
 
-def plane_files(run: Run) -> list[str]:
-    """Plane files of several stacks in one folder are no samples of their own: a run reads
-    them as the stacks they are, or refuses (a table with a row for each plane file is neither)."""
-    if run.ds.refused_by_quant3d and run.rows is not None:
-        stacks = len(run.ds.items)
-        if len(run.rows) != stacks:
-            return [f"{len(run.rows)} samples measured from {stacks} stacks of plane files"]
-    return []
-
-
 INVARIANTS = {
     "plain": plain,
     "refusal": refusal,
@@ -409,5 +405,4 @@ INVARIANTS = {
     "series": series,
     "blank": blank,
     "conditions": conditions,
-    "plane_files": plane_files,
 }
