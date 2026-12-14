@@ -6,7 +6,6 @@ import { type CheckedAnalysis, imagingNotes, unmeasurable } from "./imagingCheck
 import { imagingAsks, planesAsk, uncalibratedBlanks } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
-import { isGroupedAnalysis } from "./manifest";
 import { useImaging, useStackReads, useUnreadable } from "./thumbs";
 import { useDuplicates } from "./Duplicates";
 import type { Draft } from "./draft";
@@ -64,8 +63,9 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const reads = useMemo(() => withHeaders(pictured, headers), [pictured, headers]);
   const drawn = useImaging(stackPaths);
   const imaging = useMemo(() => headerImaging(drawn, headers), [drawn, headers]);
-  // a folder analysis measures each image of a multi-image file as a sample: counted so before the run (r16 app F3)
-  const images = useMemo(() => new Map(isGroupedAnalysis(analysis) ? [...headers].flatMap(([path, h]) => ((h.series ?? 1) > 1 ? [[path, h.series!] as const] : [])) : []), [analysis, headers]);
+  // every analysis measures each image of a multi-image file (a container's series, a folder of several stacks' planes) as a
+  // sample, a manifest one as a stack of its own: counted so before the run (r16 app F3)
+  const images = useMemo(() => new Map([...headers].flatMap(([path, h]) => ((h.series ?? 1) > 1 ? [[path, h.series!] as const] : []))), [headers]);
   const predicted = useDepthPrecheck(analysis?.surface_check ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `predicted` is rebuilt every render; its content is the key

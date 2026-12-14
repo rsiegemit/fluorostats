@@ -198,6 +198,41 @@ def test_files_flags_label_images_and_the_image_each_labels(env):
     }
 
 
+def test_files_flags_the_planes_of_stacks_saved_plane_by_plane_beside_other_images(env):
+    """A folder of planes only is one input, listed as a volume; planes beside another image are
+    read by no run as samples, so the listing says whose planes they are and the fill leaves them out."""
+    import numpy as np
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    only, mixed = root / "only planes", root / "planes and a picture"
+    for folder in (only, mixed):
+        folder.mkdir()
+        for stack in ("Series001", "Series002"):
+            for z in range(2):
+                tifffile.imwrite(folder / f"{stack}_z{z:02d}_ch00.tif", np.zeros((8, 8), np.uint16))
+    tifffile.imwrite(mixed / "overview.tif", np.zeros((8, 8), np.uint16))
+    flagged = {
+        folder.name: {
+            e["name"]: e["plane_of"]
+            for e in c.get("/api/files", params={"path": str(folder)}).json()["entries"]
+        }
+        for folder in (only, mixed)
+    }
+    assert set(flagged["only planes"].values()) == {None}
+    assert flagged["planes and a picture"] == {
+        "overview.tif": None,
+        **{f"{s}_z{z:02d}_ch00.tif": s for s in ("Series001", "Series002") for z in range(2)},
+    }
+    top = {e["name"]: e for e in c.get("/api/files", params={"path": str(root)}).json()["entries"]}
+    assert [
+        (top[n]["kind"], top[n]["stacks"]) for n in ("only planes", "planes and a picture")
+    ] == [
+        ("volume", 2),
+        ("folder", 1),
+    ]  # a folder of several stacks' planes says how many: a folder of stacks, not a stack
+
+
 def test_files_lists_and_classifies(env, monkeypatch):
     c, root = env["client"], env["root"]
     (root / ".hidden").write_text("x")

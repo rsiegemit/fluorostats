@@ -13,6 +13,7 @@ import { groupOfStem, sampleGroups, splitByName, suggestExtras, wordBag } from "
 import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
 import { looseNote } from "./looseFiles";
+import { planeFilesNote } from "./planeFiles";
 import { picturesHere, picturesIn, picturesOnlyOf, savedPicturesNote } from "./pictures";
 import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
 import type { Condition, Draft } from "./draft";
@@ -22,7 +23,7 @@ import { orderedSeries, seriesNumbers } from "@/lib/series";
 /** Entries that can be a sample in a batch analysis: z-stacks. One named like a label image or mask is never left out
     without a word: beside the image it labels it joins that image's condition afterwards (so it never splits the folder
     into conditions or becomes a blank), and Run asks whether to measure it (`markLabels`). */
-const isVolume = (e: Entry) => e.kind === "volume" && !e.label_of && !e.derived;
+const isVolume = (e: Entry) => e.kind === "volume" && !e.label_of && !e.derived && !e.plane_of;
 
 /**
  * A lone condition's samples that look like different samples, not replicates of one ("a1", "b7", "c3"; never
@@ -233,7 +234,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   if (levels && level !== null && level < levels.length) {
     const marked = markLabels(levelConditions(leaves, level, sharedBlanks, blanksOf), [root, ...subs]);
     const { draft, notes: pictures } = withPicturesLeftOut(withCopiesLeftOut(withControl(marked.conditions, root.path), [root, ...subs]), [root, ...subs]);
-    return { draft, notes: [levelNote(levels, level, guessed !== null), ...labelNotes(marked), ...pictures], nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
+    return { draft, notes: [levelNote(levels, level, guessed !== null), ...labelNotes(marked), ...pictures, ...planeFilesNote([root, ...subs])], nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
   }
   const read = mode === "group" ? "group" : "split";
 
@@ -279,7 +280,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   notes.push(...labelNotes(marked));
   const pictured = withPicturesLeftOut(withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]), [root, ...subs]);
   if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks, blankTakers));
-  return { draft: pictured.draft, notes: [...notes, ...pictured.notes], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}), ...picturesOnlyOf(conditions, [root, ...subs]) };
+  return { draft: pictured.draft, notes: [...notes, ...pictured.notes, ...planeFilesNote([root, ...subs])], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}), ...picturesOnlyOf(conditions, [root, ...subs]) };
 }
 
 /** Why the fill left out a file named like a blank that belongs to no condition, for the run's record. */
