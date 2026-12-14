@@ -14,15 +14,22 @@ describe("a blank by its file name, in the package's words", () => {
     }
   });
 
+  // r16 app F1: a depth run measured these no-dye stacks as samples, asking nothing
+  it("takes the no-dye words of other languages as blanks", () => {
+    for (const name of ["ohne Farbstoff 1.tif", "sans colorant 2.tif", "senza colorante 1.tif", "sin colorante 3.tif", "sem corante 1.tif"]) {
+      expect([name, isBlankName(name)]).toEqual([name, true]);
+    }
+  });
+
   it("asks about a name that may say blank, and never takes it for one", () => {
     // a blank word joined to another, a dye's name left out, a negative control's short name
-    for (const name of ["Blank-slate gel 3.tif", "no-FITC 1.tif", "NC_1.tif", "neg ctrl 1.tif", "minus PI 2.tif", "blanco 1.tif"]) {
+    for (const name of ["Blank-slate gel 3.tif", "no-FITC 1.tif", "no TRITC 1.tif", "NC_1.tif", "neg ctrl 1.tif", "minus PI 2.tif", "blanco 1.tif"]) {
       expect([name, isBlankName(name), mayBeBlankName(name), looksLikeBlank(name)]).toEqual([name, false, true, true]);
     }
   });
 
   it("leaves names that only contain the letters alone", () => {
-    for (const name of ["Gel A 1.tif", "PNC 2.tif", "uncontrolled 1.tif", "Nocodazole 1.tif", "Blankenship 1.tif"]) {
+    for (const name of ["Gel A 1.tif", "PNC 2.tif", "uncontrolled 1.tif", "Nocodazole 1.tif", "Blankenship 1.tif", "Semaphorin 1.tif", "Sinusoid 2.tif"]) {
       expect([name, looksLikeBlank(name)]).toEqual([name, false]);
     }
   });

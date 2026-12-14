@@ -45,8 +45,8 @@ const blankRules = fromVocabulary(({ dyes, blank_words: words }) => {
   // "no", "minus", "without" before what is left out
   const without = `${either(words.without)}[\\s_-]?`;
   const saysBlank = [...words.blank, `${without}${either(words.without_dye)}`];
-  // a dye's own name (dyes.json's live and dead dyes, and its signal names): "no-FITC" may be a blank or a stain left out
-  const dyeNames = [...dyes.live.dyes, ...dyes.dead.dyes, ...dyes.signal];
+  // a dye's own name (dyes.json's live and dead dyes, the filter set a dye is named by, and its signal names): "no-FITC", "no TRITC" may be a blank or a stain left out
+  const dyeNames = [...dyes.live.dyes, ...dyes.dead.dyes, ...dyes.dead.filter_sets, ...dyes.signal];
   return {
     // whole words that say no dye, never joined by a hyphen to the next word ("Blank-slate gel 3" is only asked about)
     blank: wholeWords(saysBlank, "(?![-'’]\\p{L})"),

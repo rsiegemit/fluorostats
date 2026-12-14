@@ -259,7 +259,9 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p) && !aside.includes(p)));
   // a file named as a blank (an analysis without blanks) that names no group ("blank.tif" beside "Control 1", "Treated 1")
   // is no condition of its own: set aside, and asked about; a lone "control", or a word that may mean blank, stays a condition
-  const unplaced = split ? aside.filter((p) => isBlankName(p) && !split.some(([n]) => wordBag(n) === wordBag(groupOfStem(nameOf(p))))) : [];
+  // beside condition folders (not a condition of their own beside one folder), such a file is asked about the same way: left out until put back (r16 depth D-4)
+  const besideFolders = conditions.length > 0 && !(conditions.length === 1 && !nested.length);
+  const unplaced = split ? aside.filter((p) => isBlankName(p) && !split.some(([n]) => wordBag(n) === wordBag(groupOfStem(nameOf(p))))) : besideFolders ? aside : [];
   if (split) {
     const groups = withAside(split, aside.filter((p) => !unplaced.includes(p)));
     for (const [name, paths] of groups) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks, blanksOf));
@@ -267,7 +269,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   } else if (!conditions.length && topVolumes.length) {
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, [], blanksOf));
   } else {
-    const loose = topVolumes.filter((p) => !sharedBlanks.includes(p));
+    const loose = topVolumes.filter((p) => !sharedBlanks.includes(p) && !unplaced.includes(p));
     // files beside the one folder that holds others are a condition of their own, as Explore counts them (r14 ood N5)
     const own = loose.length && conditions.length === 1 && !nested.length ? conditionFrom(basename(root.path), 1, loose, sharedBlanks, blanksOf) : null;
     if (own) conditions.push(own);
