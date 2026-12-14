@@ -211,7 +211,7 @@ export const api = {
     Promise.all([get<Analysis[]>("/analyses"), get<Vocabulary>("/vocabulary").catch(() => null)]).then(([all, vocabulary]) => {
       takeTrendMin(all);
       takeTestLimits(all);
-      if (vocabulary?.dyes && vocabulary.blank_words) takeVocabulary(vocabulary);
+      if (vocabulary?.dyes && vocabulary.blank_words && vocabulary.units && vocabulary.measures) takeVocabulary(vocabulary);
       return all;
     }),
   commands: () => get<Command[]>("/commands"),
