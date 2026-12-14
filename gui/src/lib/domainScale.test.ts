@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
 import { fieldOf, narrowest, sizeNotes, wideStructureNote } from "./domainScale";
+import { setPixelUnits, shownUnits } from "./metrics";
 
 // the analysis's defaults (`domains.segment_domains`, `domains_batch.DEFAULTS`); the fit itself is the engine's
 // (`fit_defaults.fit_sizes`, tests/test_fit_defaults.py), here as it serves it for a 12.8 µm field of 0.1 µm pixels
@@ -19,6 +20,17 @@ describe("what the structure sizes' fit to the stacks says", () => {
     const g = geometry(128, 0.1, 5); // 12.8 µm field, 50:1 anisotropic
     expect(wideStructureNote(FITTED, g, "Smallest structure")).toBeNull();
     expect(sizeNotes(PARAMS, DEFAULTS, FITTED, FITTED, g)).toEqual(["Smallest structure is set to 0.8 µm for the 0.1 µm pixels and 12.8 µm field. Set it to the size you look for."]);
+  });
+
+  // Regression (r21 N13): files with no pixel size are measured in pixels, where the pixel is the unit: "the 1 px pixels" said nothing
+  it("in pixels, names the field only", () => {
+    const g = geometry(48, 1, 1);
+    try {
+      setPixelUnits(true);
+      expect(sizeNotes(PARAMS, DEFAULTS, FITTED, FITTED, g).map(shownUnits)).toEqual(["Smallest structure is set to 0.8 px for the 48 px field. Set it to the size you look for."]);
+    } finally {
+      setPixelUnits(false);
+    }
   });
 
   it("that a smallest structure set by hand is wider than the field", () => {

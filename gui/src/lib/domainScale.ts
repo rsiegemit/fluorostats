@@ -5,6 +5,7 @@
 import type { Param, StackMeta } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { fmtNumber } from "./format";
+import { shownUnits } from "./metrics";
 
 /** What the sizes are fitted to: the narrowest field, its pixels across, and the coarsest pixel. */
 interface FieldGeometry {
@@ -52,5 +53,7 @@ export function sizeNotes(params: readonly Param[], raw: SettingValues, fitted: 
 /** "Smallest structure is set to 4 µm for the 0.5 µm pixels and 64 µm field. …" when the fit changed them, else null. */
 export function scaledNote(before: SettingValues, after: SettingValues, g: FieldGeometry | null, label: string): string | null {
   if (g === null || Object.keys(after).every((k) => JSON.stringify(after[k]) === JSON.stringify(before[k]))) return null;
-  return `${label} is set to ${fmtNumber(num(after.min_diameter_um))} µm for the ${fmtNumber(g.pixelUm)} µm pixels and ${fmtNumber(g.fieldUm)} µm field. Set it to the size you look for.`;
+  // in pixels the pixel is the unit: "for the 48 px field", never "for the 1 px pixels and 48 px field"
+  const pixels = shownUnits("1 µm") === "1 µm" ? `${fmtNumber(g.pixelUm)} µm pixels and ` : "";
+  return `${label} is set to ${fmtNumber(num(after.min_diameter_um))} µm for the ${pixels}${fmtNumber(g.fieldUm)} µm field. Set it to the size you look for.`;
 }

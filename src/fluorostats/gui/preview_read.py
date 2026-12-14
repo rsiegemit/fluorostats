@@ -104,6 +104,7 @@ class PreviewOut(BaseModel):
     id: str
     seconds: float
     scale: int
+    shape: tuple[int, int, int]  # `Result.shape`: the overlay has no plane past these (z, y, x)
     summary: dict[str, Any]
     table: list[dict[str, Any]] = []
     warnings: list[str] = []

@@ -172,8 +172,8 @@ describe("readRecord", () => {
       { name: "Agar 1%", primary: 3, aux: 1, background: ["/d/Agar/control.oib"] },
     ]);
     expect(r.inputs).toEqual([
-      { label: "Stacks", paths: ["/d/a", "/d/b"] },
-      { label: "Blanks", paths: ["/d/Glass/control.oib"] },
+      { label: "Stacks", paths: ["/d/a", "/d/b"], measured: 3 },
+      { label: "Blanks", paths: ["/d/Glass/control.oib"], measured: 1 },
     ]);
     expect(r.readers).toEqual([
       ["oiffile", true],
