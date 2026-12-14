@@ -42,3 +42,11 @@ def test_folders_of_other_names_in_one_condition_are_no_pool(tmp_path):
     assert (
         env["client"].post("/api/conditions/pooled", json={"conditions": conditions}).json() == []
     )
+
+
+def test_no_stacks_are_no_pool(tmp_path):
+    env = served(tmp_path)
+    conditions = [{"name": "empty", "paths": []}]
+    assert (
+        env["client"].post("/api/conditions/pooled", json={"conditions": conditions}).json() == []
+    )
