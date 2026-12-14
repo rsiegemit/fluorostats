@@ -316,16 +316,29 @@ def test_the_command_line_prints_warnings_as_plain_lines(tmp_path):
 SEG = {"sigma": 1.0, "bg_radius": 0, "threshold": "otsu", "threshold_scale": 1.0, "min_size": 0}
 
 
-def test_segmentation_refuses_no_contrast_and_counts_nan_as_background():
+def test_segmentation_refuses_no_contrast_and_leaves_nan_out():
     with pytest.raises(ValueError, match="no contrast: every voxel holds 5"):
         cli_measure.segment_with_options(np.full((4, 8, 8), 5, np.uint16), **SEG)
     with pytest.raises(ValueError, match="no voxel holds a number"):
         cli_measure.segment_with_options(np.full((4, 8, 8), np.nan), **SEG)
     img = _blobs((6, 24, 24)).astype(np.float64)
     img[:, :3] = np.nan
-    with pytest.warns(DataNote, match="counted as background"):
+    with pytest.warns(DataNote, match="left out of the area and volume fractions"):
         _, mask = cli_measure.segment_with_options(img, **SEG)
     assert mask.any() and not mask[:, :3].any()
+
+
+def test_several_green_dye_names_say_which_was_measured():
+    names = ["Hoechst", "Phalloidin-Alexa 488", "MitoTracker Red", "LysoTracker Green"]
+    with pytest.warns(
+        DataNote, match=r"channels 2 and 4 \(Phalloidin-Alexa 488, LysoTracker"
+    ) as rec:
+        assert preprocess.green_channel_index(names, 4) == 1
+    assert rec[0].message.code == "channel_first_of_several"
+    assert "measured channel 2, the first" in str(rec[0].message)
+    with warnings.catch_warnings():  # one green dye: nothing to say
+        warnings.simplefilter("error", DataNote)
+        assert preprocess.green_channel_index(names[:3], 3) == 1
 
 
 def test_a_channel_taken_by_position_is_a_note():
