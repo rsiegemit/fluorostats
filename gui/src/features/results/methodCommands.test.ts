@@ -279,6 +279,10 @@ describe("trend", () => {
     expect(trendVerdict(base, "Structures per mm³")).toBe("Structures per mm³ rises along the order: a clear trend (Jonckheere–Terpstra q = 0.009, Spearman ρ +0.79, q = 0.004, n = 12).");
     expect(trendVerdict({ ...base, rho: -0.79, z: -2.85 }, "Structures per mm³")).toMatch(/^Structures per mm³ falls along the order: a clear trend/);
     expect(trendVerdict({ ...base, jtQ: 0.2 }, "Structures per mm³")).toBe("No clear trend in structures per mm³ along the order (Jonckheere–Terpstra q = 0.2, Spearman ρ +0.79, q = 0.004, n = 12).");
+    // r16 cells RG2: a user's own column keeps its case in the sentence
+    expect(trendVerdict({ ...base, metric: "Fluorostats", jtQ: 0.2 }, "Fluorostats")).toMatch(/^No clear trend in Fluorostats along the order/);
+    const own = { ...base, metric: "Fluorostats", order: "a < b < c < d", nGroups: 4, missing: [], jtQ: 0.001, rhoQ: 0.001 };
+    expect(trendHeadline([own, { ...own, metric: "Other" }], (m) => m)).toMatch(/^Clear rising trend in Fluorostats \(/);
     expect(trendVerdict({ ...base, jtQ: null, jtP: null }, "AUC")).toMatch(/^AUC rises along the order: a clear trend \(Spearman q = 0\.004/);
     expect(trendVerdict({ ...base, rhoP: null, jtP: null, reason: "n<2" }, "AUC")).toBe("AUC: not tested (n<2).");
   });
@@ -307,7 +311,7 @@ describe("trend", () => {
     // a measure whose label is a place is named by its noun (r14 hc R9); a column named by a preposition takes no second "in"
     expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in share of signal in the largest piece along the order/);
     expect(trendVerdict(clear, "In the largest piece")).toMatch(/^Share of signal in the largest piece rises along the order/);
-    expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the core")).toMatch(/^No clear trend in the core along the order/);
+    expect(trendVerdict({ ...clear, metric: "auc_normalized", jtQ: 0.5, rhoQ: 0.5 }, "In the core")).toMatch(/^No clear trend in the core along the order/);
     const [three] = trends(table(t.columns, [["auc", "a < b < c", 9, 3, 0.9, null, 0.001, 0.001, "Spearman", "BH", null]]), ["a", "b", "c", "d"]);
     expect(trendVerdict(three!, "AUC")).toContain("The tests covered 3 of the 4 groups (a, b, c); d had no value, so it was left out (");
   });

@@ -5,7 +5,7 @@ import { orderOf } from "@/lib/trendOrder";
 import { type Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { fmtValue, upperFirst, MISSING, realMinus, isClear } from "@/lib/format";
-import { inProse, metricInfo } from "@/lib/metrics";
+import { columnInProse, metricInfo } from "@/lib/metrics";
 import { deltaText, qText, withFacts, rhoText } from "./board/words";
 import type { DotRow } from "./DotChart";
 import { trendMinGroups } from "@/lib/trendMin";
@@ -107,18 +107,19 @@ export function trendVerdict(tr: Trend, label: string): string {
   const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? MISSING}`;
   if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
   // a measure as a noun ("share of signal in the largest piece"); a column named by a preposition is not preceded by another "in"
-  const noun = inProse(label);
+  const noun = columnInProse(tr.metric, label);
   if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(noun) ? "" : "in "}${noun} along the order (${facts}).`;
   return `${upperFirst(noun)} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
 /** A measure named mid-sentence: in prose, and a name in Title Case (every word capitalised, as a table's column may be:
     "Nucleus Volume CV") in sentence case ("nucleus volume CV"); a word in capitals stays. */
-function midSentence(label: string): string {
+function midSentence(column: string, label: string): string {
   const words = label.match(/\p{L}+/gu) ?? [];
   const titled = words.filter((w) => /^\p{Lu}\p{Ll}+$/u.test(w));
   const title = titled.length >= 2 && words.every((w) => /^\p{Lu}/u.test(w));
-  return title ? label.replace(/\p{L}+/gu, (w) => (/^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w)) : inProse(label);
+  // a user's own column of another case is named as it is shown (`columnInProse`)
+  return title ? label.replace(/\p{L}+/gu, (w) => (/^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w)) : columnInProse(column, label);
 }
 
 /** The tests ran over fewer groups than a trend needs, or left groups of the order out: what they show is not a trend along the order. */
@@ -165,11 +166,11 @@ export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: s
   // each statistic with its own q, never ρ beside the other test's
   const facts = best.jtQ !== null ? `Jonckheere–Terpstra ${qText(best.jtQ)}; ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}` : `ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}`;
   const measures = tested.length === 1 ? "the 1 measure read as a trend" : `any of the ${tested.length} measures read as a trend`;
-  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${withFacts(midSentence(labelOf(best.metric)), facts)}.${unread}`;
-  const list = (trs: Trend[]) => trs.map((tr) => withFacts(midSentence(labelOf(tr.metric)), qText(trendQ(tr)))).join(", ");
+  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${withFacts(midSentence(best.metric, labelOf(best.metric)), facts)}.${unread}`;
+  const list = (trs: Trend[]) => trs.map((tr) => withFacts(midSentence(tr.metric, labelOf(tr.metric)), qText(trendQ(tr)))).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
   const not = tested.filter((tr) => !isClearTrend(tr));
-  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${withFacts(midSentence(labelOf(best.metric)), facts)}${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${withFacts(midSentence(best.metric, labelOf(best.metric)), facts)}${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
 }
 
 /** "Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (…)." */
