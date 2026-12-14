@@ -258,15 +258,18 @@ def segment_with_options(
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
     disk(1) for every choice but "none"). A channel with one value everywhere is
-    refused (nothing to segment); voxels that are not a number count as background
-    (the lowest value of the channel), and the run's notes say so."""
-    if img.dtype.kind == "f" and not (finite := np.isfinite(img)).all():
-        if not finite.any():
+    refused (nothing to segment). Voxels that are not a number (a masked, stitched or
+    registered field) are left out: the threshold is found from the others, they are
+    never foreground, and the run's notes say so (the fractions that count only the
+    measured voxels take the same region from `segment.finite_region`)."""
+    if (valid := segment.finite_region(img)) is not None:
+        if not valid.any():
             raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
-        img = np.where(finite, img, img[finite].min())
+        img = np.where(valid, img, img[valid].min())
         notes.note(
-            f"{np.count_nonzero(~finite) / img.size:.2%} of the voxels are not a number; "
-            "they were counted as background (no signal), so fractions are of the whole field.",
+            f"{np.count_nonzero(~valid) / img.size:.2%} of the voxels are not a number; the "
+            "threshold was found from the others, and they are left out of the area and "
+            "volume fractions and of the coverage uniformity (not foreground, not counted).",
             "nan",
         )
     if img.min() == img.max():
@@ -281,6 +284,7 @@ def segment_with_options(
         sigma=sigma,
         bg_radius=bg_radius,
         opening=opening,
+        valid=valid,
     )
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim)
@@ -396,6 +400,7 @@ def measure_loaded_volume(
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     vol, mask = segment_with_options(arr[ch], **seg)
+    valid = segment.finite_region(arr[ch])
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
     # NaN (not measured) rather than 0 (measured, nothing there), so skipped
@@ -410,10 +415,10 @@ def measure_loaded_volume(
         "voxel_size_um": str(voxel_size),
         "voxel_size_source": meta.get("voxel_size_source", ""),
         "channel_used": preprocess.measured_channel(ch, meta["channel_names"]),
-        "volume_fraction": metrics_3d.volume_fraction(mask),
+        "volume_fraction": metrics_3d.volume_fraction(mask, valid),
         **metrics_3d.connectivity_metrics(mask),
         **skel,
-        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer, valid),
     }
     if densities:
         metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size)
@@ -451,6 +456,7 @@ def measure_image(
         window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     img, mask = segment_with_options(arr[ch], **seg)
+    valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
     found = _objects_if(
@@ -465,8 +471,8 @@ def measure_image(
         "voxel_size_source": meta.get("voxel_size_source", ""),
         "auto_crop_box": crop_box,
         "channel_used": preprocess.measured_channel(ch, meta["channel_names"]),
-        **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"]),
-        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
+        **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"], valid=valid),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer, valid),
         **counted,
         **cli_field.field_metrics(img, mask, meta, analyses),
     }

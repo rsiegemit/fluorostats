@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .natural_order import natural_key
 
-__all__ = ["group_of_stem", "sample_groups", "split_by_name", "stem_of"]
+__all__ = ["dates_of", "group_of_stem", "sample_groups", "split_by_name", "stem_of"]
 
 # A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3").
 _REPLICATE = re.compile(r"[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$", re.IGNORECASE)
@@ -20,12 +20,11 @@ _REPLICATE = re.compile(r"[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$", re.IGNORECA
 _BRACKETED = re.compile(r"\s*\(\d+\)\s*$")
 # A word after a name's replicate number ("1_3 deep2"): the name before it ("1_3").
 _AFTER_NUMBER = re.compile(r"^(.*\d)[\s_-]+[^\W\d_]+\d*$")
+# A word that says when: a date.
+_DATE = r"\d{4}-\d{2}-\d{2}|\d{8}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}"
 # A word that says when, or which replicate, never what was done: a date, a replicate
 # token, a bare number.
-_NOT_CONDITION = re.compile(
-    r"^(?:\d{4}-\d{2}-\d{2}|\d{8}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|(?:rep(?:licate)?|r|n)?\d+)$",
-    re.IGNORECASE,
-)
+_NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:rep(?:licate)?|r|n)?\d+)$", re.IGNORECASE)
 
 
 def stem_of(path: str | Path) -> str:
@@ -40,6 +39,11 @@ def group_of_stem(stem: str) -> str:
     if _BRACKETED.search(stem):
         return rest
     return re.sub(r"[\s_.-]*\d+$", "", _REPLICATE.sub("", rest)).strip()
+
+
+def dates_of(path: str | Path) -> list[str]:
+    """The dates among the words of a file's name ("20240105_Ctrl_1": ["20240105"])."""
+    return [w for w in _words_of(str(path)) if re.fullmatch(_DATE, w)]
 
 
 def _word_bag(name: str) -> str:
