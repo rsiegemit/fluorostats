@@ -23,6 +23,8 @@ const rules = fromVocabulary(({ dyes }) => ({
   name: { live: join(sectionsOf(dyes, "live")), dead: join(sectionsOf(dyes, "dead")) },
   // never live or dead, by name or by position (`viability.NOT_LIVE_DEAD`)
   never: join([...dyes.nuclear_or_transmitted, ...dyes.not_live_dead]),
+  // of those, the nuclear stains and transmitted light: the rest are fixed-cell stains and apoptosis markers
+  nuclear: join(dyes.nuclear_or_transmitted),
   // a laser line or colour, not a dye (`viability._IMAGED_AS`); global, to blank them out
   imagedAs: join([...dyes.live.imaged_as, ...dyes.dead.imaged_as], "gi"),
 }));
@@ -33,6 +35,9 @@ export const roleName = (role: Role): RegExp => rules().name[role];
 /** Channels never taken as live or dead, by name or by position: nuclear stains, transmitted light, fixed-cell stains
     and apoptosis markers. */
 export const notLiveDead = (): RegExp => rules().never;
+
+/** What a channel that is never live or dead is, as the engine says it (`viability_channels.NUCLEAR_LEFT`, `DEATH_LEFT`). */
+export const notLiveDeadKind = (name: string): string => (rules().nuclear.test(name) ? "a nuclear stain or transmitted light" : "an apoptosis marker or a fixed-cell stain");
 
 /** How a microscope names a channel by its laser line or colour, not its dye; global, to blank them out. */
 export const imagedAs = (): RegExp => rules().imagedAs;

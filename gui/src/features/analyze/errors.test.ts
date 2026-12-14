@@ -58,6 +58,11 @@ describe("preview errors", () => {
     // several channels left, each named as the stack names it (r14 ood L11)
     const three = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['DAPI', 'Phalloidin-488', 'Ki-67 (Cy5)'], and the channel left by position (DAPI, Phalloidin-488, Ki-67 (Cy5)) is a nuclear stain or transmitted light, not a live dye; set live_channel to choose it"));
     expect(three.message).toBe("No channel name shows a live dye, and the channels left, “DAPI”, “Phalloidin-488”, “Ki-67 (Cy5)”, are nuclear or structural stains or transmitted light, which mark every cell or none: choose the live channel.");
+    // an apoptosis marker is said as one, never as a nuclear stain
+    const annexin = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['Annexin V-FITC', 'PI'], and the channel left by position (Annexin V-FITC) is an apoptosis marker or a fixed-cell stain, not a live dye; set live_channel to choose it"));
+    expect(annexin.message).toBe("No channel name shows a live dye, and the channel left, Annexin V-FITC, is an apoptosis marker or a fixed-cell stain, which is no live or dead dye: choose the live channel.");
+    const markers = previewErrorText(new ApiError(422, "no channel name identifies the dead channel among ['Annexin V-FITC', 'Phalloidin-488'], and the channel left by position (Annexin V-FITC, Phalloidin-488) is an apoptosis marker or a fixed-cell stain, not a dead dye; set dead_channel to choose it"));
+    expect(markers.message).toBe("No channel name shows a dead dye, and the channels left, “Annexin V-FITC”, “Phalloidin-488”, are apoptosis markers or fixed-cell stains, which are no live or dead dyes: choose the dead channel.");
   });
 
   it("gives an unreadable stack's reason once, with no setting to change (S17)", () => {
