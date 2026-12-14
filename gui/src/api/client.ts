@@ -261,6 +261,7 @@ export const api = {
   loadManifest: (path: string) => get<{ path: string; manifest: Manifest }>("/manifests/load", { path }),
 
   /** The groups of `paths` that are one stack: links to one file, or byte-identical copies. */
+  pooled: (conditions: { name: string; paths: string[] }[]) => post<{ condition: string; folders: { name: string; paths: string[] }[] }[]>("/conditions/pooled", { conditions }),
   duplicates: (paths: readonly string[]) => post<{ paths: string[]; how: "link" | "copy" }[]>("/files/duplicates", { paths }),
 
   jobs: () => get<Job[]>("/jobs"),

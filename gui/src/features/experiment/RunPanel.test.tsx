@@ -44,6 +44,7 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     out: { leaveOut: () => {} },
     leaveOutUnreadable: () => {},
     duplicateQuestion: { open: false, copies: [], links: [], across: [], copiesOpen: false, keep: () => {} },
+    pooledQuestion: { found: [], open: false, pending: false, merge: () => {}, keepApart: () => {} },
     emptyConditions: [],
     stackProgress: { done: 0, total: 0 },
     leaveOutPaths: () => {},

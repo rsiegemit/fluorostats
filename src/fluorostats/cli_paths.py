@@ -97,27 +97,31 @@ def name_conditions(files: list[Path]) -> dict[Key, str]:
     return out
 
 
-def say_pooled_conditions(files: list[Path], mode: str) -> None:
-    """A note for each condition that ``--condition-from`` ``mode`` (parent or grandparent)
-    names for two or more different folders ("day 1" under Ctrl and under Drug A): their
-    files are one condition, compared as one, which is the lab's layout only when the
-    folders are replicates."""
+def pooled_folders(files: Iterable[Path], mode: str = "parent") -> dict[str, set[Path]]:
+    """The conditions that ``--condition-from`` ``mode`` (parent or grandparent) names for two
+    or more different folders ("day 1" under Ctrl and under Drug A), each with its folders:
+    their files are one condition, compared as one, which is the lab's layout only when the
+    folders are replicates. The one rule of the CLI's note and the interface's question."""
     named: dict[str, set[Path]] = {}
     for f in files:
         folder = f.parent.parent if mode == "grandparent" else f.parent
         named.setdefault(folder.name, set()).add(folder)
-    for name, folders in named.items():
-        if len(folders) > 1:
-            root = Path(os.path.commonpath([f.parent for f in files]))
-            where = ", ".join(sorted(d.relative_to(root).as_posix() for d in folders))
-            other = "parent" if mode == "grandparent" else "grandparent"
-            notes.note(
-                f"the condition '{name}' pools the files of {where}, so they are compared as one "
-                f"condition. If they are different conditions, name each with --conditions (or "
-                f"try --condition-from {other}).",
-                "conditions_pooled",
-                condition=name,
-            )
+    return {name: folders for name, folders in named.items() if len(folders) > 1}
+
+
+def say_pooled_conditions(files: list[Path], mode: str) -> None:
+    """A note for each condition `pooled_folders` finds."""
+    for name, folders in pooled_folders(files, mode).items():
+        root = Path(os.path.commonpath([f.parent for f in files]))
+        where = ", ".join(sorted(d.relative_to(root).as_posix() for d in folders))
+        other = "parent" if mode == "grandparent" else "grandparent"
+        notes.note(
+            f"the condition '{name}' pools the files of {where}, so they are compared as one "
+            f"condition. If they are different conditions, name each with --conditions (or "
+            f"try --condition-from {other}).",
+            "conditions_pooled",
+            condition=name,
+        )
 
 
 def _at(f: Path) -> Key:

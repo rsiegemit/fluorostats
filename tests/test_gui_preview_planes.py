@@ -1,0 +1,23 @@
+"""A preview reads the planes of a file as the user said (fluorostats.gui.preview)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+import tifffile
+
+pytest.importorskip("fastapi")
+
+from gui_data import served  # noqa: E402
+
+
+def test_a_2d_preview_after_channels_was_answered_says_one_reading_not_two(tmp_path):
+    env = served(tmp_path)
+    c, path = env["client"], env["root"] / "planes.tif"
+    tifffile.imwrite(path, (np.random.default_rng(0).random((5, 64, 64)) * 4000).astype("uint16"))
+    c.post("/api/stack/planes", json={"paths": [str(path)], "planes": "channels"})
+    res = c.post("/api/preview/quant2d", json={"path": str(path)})
+    assert res.status_code == 200, res.text
+    said = [w for w in res.json()["warnings"] if "does not say whether its 5 planes" in w]
+    assert len(said) == 1 and "read as channels, as asked" in said[0]
+    assert not any("nothing said otherwise" in w for w in res.json()["warnings"])

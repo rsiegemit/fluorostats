@@ -91,7 +91,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
   // the analyses that take blanks named where a fill leaves a blank out for want of one (`blankTakers`: r15 walk-6 N6)
-  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d", analyses.find((a) => a.general && a.planes === "2d"), useMemo(() => analyses.filter((a) => a.uses_blank).map((a) => a.title), [analyses]));
+  const { fill, nesting, updating, pooledQuestion } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d", analyses.find((a) => a.general && a.planes === "2d"), useMemo(() => analyses.filter((a) => a.uses_blank).map((a) => a.title), [analyses]));
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);
@@ -158,8 +158,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
-    checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
-    shallow, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
+    checking: plan.checking || surfaceChecking || duplicatesPending || pooledQuestion.pending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
+    shallow, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, pooledQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], firstPicture: meta.data?.picture, settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),

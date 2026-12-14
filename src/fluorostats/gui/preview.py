@@ -34,6 +34,7 @@ from .. import (
 from .. import viability as viab
 from ..depth import lambda_reason, parse_window, window_label, window_title
 from ..io import value_range
+from ..io_canonical import planes as planes_read
 from ..manifest import DEPTH_BOUNDS, depth_reducer_problems, window_problems
 from ..report import OBJECT_DIAMETERS
 from . import budget
@@ -203,19 +204,21 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
     t0 = time.perf_counter()
     notes = list(st.warnings)
     seg = body.model_dump(include=set(cli_options.SEGMENTATION_KEYWORDS))
-    metrics = run_analysis(
-        cli_measure.measure_image,
-        st.path,
-        ch_override=body.channel,
-        auto_crop=body.auto_crop,
-        overlay_dir=None,
-        input_root=None,
-        # as `cli.quant2d`: a split distance counts objects
-        count_objects=body.count_objects or body.split_min_distance_um > 0,
-        split_min_distance_um=body.split_min_distance_um,
-        notes=notes,
-        **seg,
-    )
+    # the file is read again here, its unnamed planes as the user said, as the stack was
+    with planes_read(request.app.state.stacks.planes.get(str(st.path))):
+        metrics = run_analysis(
+            cli_measure.measure_image,
+            st.path,
+            ch_override=body.channel,
+            auto_crop=body.auto_crop,
+            overlay_dir=None,
+            input_root=None,
+            # as `cli.quant2d`: a split distance counts objects
+            count_objects=body.count_objects or body.split_min_distance_um > 0,
+            split_min_distance_um=body.split_min_distance_um,
+            notes=notes,
+            **seg,
+        )
     mask = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
     key = request.app.state.previews.put(Result(mask, (vs[0], vs[1], vs[2]), 1))

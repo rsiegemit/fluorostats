@@ -50,6 +50,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     channelNotes: [],
     out: { leaveOut: vi.fn() },
     duplicateQuestion: { open: false, copies: [], links: [], across: [], copiesOpen: false, keep: () => {} },
+    pooledQuestion: { found: [], open: false, pending: false, merge: () => {}, keepApart: () => {} },
     emptyConditions: [],
     stackProgress: { done: 0, total: 0 },
     leaveOutPaths: vi.fn(),
