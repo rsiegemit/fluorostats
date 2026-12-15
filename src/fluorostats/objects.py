@@ -19,7 +19,7 @@ from ._numpy_compat import quiet_shape_setting
 from .distance import distance_transform
 from .metrics_3d import density_per_mm3
 from .segment import label_sizes, remove_small_labels
-from .spatial import DEFAULT_TILES, tile_point_density
+from .spatial import DEFAULT_TILES, tile_point_density, tile_reduce
 from .stats import coefficient_of_variation, gini
 
 
@@ -487,6 +487,7 @@ def centroid_homogeneity(
     centroids: np.ndarray,
     shape_zyx: tuple[int, int, int],
     tiles: int = DEFAULT_TILES,
+    valid: np.ndarray | None = None,
 ) -> dict:
     """Spatial uniformity of object centroids over an XY tile grid.
 
@@ -495,16 +496,24 @@ def centroid_homogeneity(
     (Z, Y, X) or (Y, X) shape; only the last two axes are tiled. Same Gini/CV
     summary as
     `morphometry.lateral_homogeneity`, but computed on object *counts per
-    tile* rather than intensity per tile.
+    tile* rather than intensity per tile. With ``valid`` (2D, the measured pixels of a
+    field masked with NaN: `segment.finite_region`) only the tiles it covers wholly are
+    counted, a tile partly outside it would read low by what it lacks; fewer than two
+    such tiles give NaN.
 
     Returns dict with keys: centroid_gini, centroid_cv, n_objects.
     """
     n_obj = centroids.shape[0]
+    nan = {"centroid_gini": float("nan"), "centroid_cv": float("nan"), "n_objects": int(n_obj)}
     if n_obj == 0:
-        return {"centroid_gini": float("nan"), "centroid_cv": float("nan"), "n_objects": 0}
-    counts = tile_point_density(
-        centroids, (shape_zyx[-2], shape_zyx[-1]), grid=(tiles, tiles)
-    ).ravel()
+        return nan
+    counts = tile_point_density(centroids, (shape_zyx[-2], shape_zyx[-1]), grid=(tiles, tiles))
+    if valid is not None:
+        measured = tile_reduce(valid, lambda t: bool(t.all()), grid=(tiles, tiles))
+        counts = counts[measured == 1]
+        if counts.size < 2:
+            return nan
+    counts = counts.ravel()
     return {
         "centroid_gini": float(gini(counts)),
         "centroid_cv": float(coefficient_of_variation(counts)),

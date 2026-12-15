@@ -125,11 +125,17 @@ def counts_objects(config: dict) -> bool:
     return bool(config["count_objects"] or config["split_min_distance_um"] > 0 or asked)
 
 
-def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> dict:
+def object_analyses(
+    labels: np.ndarray, meta: dict, assoc_mask, opts: dict, valid: np.ndarray | None = None
+) -> dict:
     """The per-file columns (and objects.csv's per-object columns, under
     `report.OBJECT_COLUMNS`) of the per-object analyses in ``opts``, for the counted
-    objects ``labels``; ``assoc_mask`` is --associate-channel's mask (or None)."""
+    objects ``labels``; ``assoc_mask`` is --associate-channel's mask (or None).
+    ``valid`` is the measured region of a field masked with NaN (`segment.finite_region`),
+    else None: the analyses that tile or centre on the field take its in-plane region (a
+    stack's pixels measured in every slice) rather than the whole field."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])[-labels.ndim :]
+    region = valid.all(axis=0) if valid is not None and valid.ndim == 3 else valid
     centroids = objects.object_centroids(labels)
     out: dict = {}
     if opts.get("object_shape"):
@@ -139,15 +145,15 @@ def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> d
         values = (nn["mean_nn_dist"], nn["median_nn_dist"], nn["clark_evans_R"])
         out |= dict(zip(report.OPTIONAL_METRICS["object_spacing"], values))
     if opts.get("object_homogeneity"):
-        h = objects.centroid_homogeneity(centroids, labels.shape, HOMOGENEITY_TILES)
+        h = objects.centroid_homogeneity(centroids, labels.shape, HOMOGENEITY_TILES, region)
         spread = (h["centroid_gini"], h["centroid_cv"])
         out |= dict(zip(report.OPTIONAL_METRICS["object_homogeneity"], spread))
     if opts.get("point_pattern"):
         yx = centroids[:, -2:]
-        stats = point_patterns.pattern_statistics(yx, labels.shape[-2:], vs[-2:])
+        stats = point_patterns.pattern_statistics(yx, labels.shape[-2:], vs[-2:], valid=region)
         out |= {c: stats[c] for c in report.OPTIONAL_METRICS["point_pattern"]}
     if opts.get("radial_centre", "off") != "off":
-        out |= _radial(centroids, labels.shape, vs, opts["radial_centre"])
+        out |= _radial(centroids, labels.shape, vs, opts["radial_centre"], region)
     if assoc_mask is not None:
         a = objects.object_mask_association(centroids, assoc_mask, vs)
         values = (a["median_distance"], a["mean_distance"], a["frac_within"])
@@ -181,13 +187,32 @@ def _shape(labels: np.ndarray, vs: tuple[float, ...]) -> dict:
     }
 
 
-def _radial(centroids, shape, vs, centre: str) -> dict:
+def _field_centre(shape, region: np.ndarray | None) -> np.ndarray:
+    """The centre (y, x, in pixels) of the field: of the image, or of its measured region
+    ``region`` (`segment.finite_region`) when it has voxels that are not a number. That
+    centre is a ValueError when no measured pixel holds it (a frame around a hole)."""
+    if region is None:
+        return (np.asarray(shape[-2:], float) - 1) / 2
+    ys, xs = np.nonzero(region)
+    if ys.size:
+        centre = np.array([ys.mean(), xs.mean()])
+        if region[tuple(np.rint(centre).astype(int))]:
+            return centre
+    raise ValueError(
+        "--radial-centre image takes the centre of the measured region, and that centre is not "
+        "a measured pixel (a masked, stitched or registered image): crop the image to its "
+        "measured region, or use --radial-centre objects"
+    )
+
+
+def _radial(centroids, shape, vs, centre: str, region: np.ndarray | None) -> dict:
     """--radial-centre: `objects.radial_distribution` and `objects.angular_homogeneity`
-    of the objects' (y, x) centres about the field centre or their own centroid, in µm."""
+    of the objects' (y, x) centres about the field centre (of the measured region ``region``
+    of a masked field) or their own centroid, in µm."""
     yx_um = np.asarray(vs[-2:])
     points = centroids[:, -2:] * yx_um
     if centre == "image":
-        middle = (np.asarray(shape[-2:], float) - 1) / 2 * yx_um
+        middle = _field_centre(shape, region) * yx_um
     else:
         middle = points.mean(axis=0) if len(points) else np.zeros(2)
     c = (float(middle[0]), float(middle[1]))

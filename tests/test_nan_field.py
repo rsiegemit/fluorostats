@@ -9,7 +9,7 @@ from scipy import ndimage as ndi
 from skimage.filters import gaussian, threshold_li, threshold_otsu
 from skimage.morphology import disk, remove_small_objects
 
-from fluorostats import cli_measure, report, spatial
+from fluorostats import cli_measure, cli_objects, objects, point_patterns, report, spatial
 from fluorostats.notes import DataNote
 
 SEG = {"sigma": 0.0, "bg_radius": 0, "threshold": "otsu", "threshold_scale": 1.0, "min_size": 0}
@@ -195,3 +195,102 @@ def test_ring_is_of_the_wall_in_the_measured_pixels(tmp_path):
     for column in report.OPTIONAL_METRICS["ring"]:
         assert masked[column] == pytest.approx(cropped[column], rel=0.02), column
     assert masked["ring_lumen_present"] == 1
+
+
+# The per-object spacing analyses and the ring, on a field with a NaN gap.
+def _blobs(shape=(200, 200), seed=0) -> np.ndarray:
+    """Bright discs on a jittered lattice, clear of one another, of the NaN columns and of every
+    other border, so the masked and the cropped field segment to the same objects."""
+    rng = np.random.default_rng(seed)
+    img = 40 + 8 * rng.standard_normal(shape)
+    yy, xx = np.mgrid[: shape[0], : shape[1]]
+    for cy in range(20, shape[0] - 19, 30):
+        for cx in range(GAP + 25, 176, 30):
+            y, x = np.array([cy, cx]) + rng.integers(-5, 6, 2)
+            img[(yy - y) ** 2 + (xx - x) ** 2 < 7**2] += 300
+    return img.astype(np.float32)
+
+
+def _counted(measure, folder, full, axes, **analyses):
+    masked_file, cropped_file = _pair(folder, full, axes)
+    args = (ARGS_2D if axes == "YX" else ARGS_3D) | {"count_objects": True, "analyses": analyses}
+    shared = FILE if axes == "YX" else VOLUME
+    with pytest.warns(DataNote):
+        masked = measure(masked_file, **args, **shared)
+    return masked, measure(cropped_file, **args, **shared)
+
+
+def _same(masked, cropped, columns):
+    # the filled gap moves an object's edge by a pixel at most (rel 1e-3, more for a small
+    # resultant length), enough to put one object across a radial shell edge; the whole-field
+    # centre and area they replace were 10% off
+    for column in columns:
+        one_object = 1.5 / masked["n_objects"] if "shell" in column else 0.0
+        expect = pytest.approx(cropped[column], rel=1e-2, abs=one_object, nan_ok=True)
+        assert masked[column] == expect, column
+
+
+def test_object_spacing_is_of_the_objects_alone(tmp_path):
+    masked, cropped = _counted(
+        cli_measure.measure_image, tmp_path, _blobs(), "YX", object_spacing=True
+    )
+    assert masked["n_objects"] == cropped["n_objects"] >= 10
+    _same(masked, cropped, report.OPTIONAL_METRICS["object_spacing"])
+
+
+def test_radial_image_centre_is_the_centre_of_the_measured_region(tmp_path):
+    masked, cropped = _counted(
+        cli_measure.measure_image, tmp_path / "plane", _blobs(), "YX", radial_centre="image"
+    )
+    _same(masked, cropped, report.OPTIONAL_METRICS["radial_centre"])
+    stack = np.stack([_blobs((80, 200), seed=1)] * 4)
+    masked, cropped = _counted(
+        cli_measure.measure_volume, tmp_path / "volume", stack, "ZYX", radial_centre="image"
+    )
+    _same(masked, cropped, report.OPTIONAL_METRICS["radial_centre"])
+
+
+def test_radial_image_centre_refuses_a_centre_that_is_not_measured():
+    valid = np.ones((64, 64), bool)
+    valid[16:48, 16:48] = False  # a measured frame around a hole: its centre is not measured
+    labels = np.zeros((64, 64), int)
+    labels[2:6, 2:6] = 1
+    meta = {"voxel_size_um": (1.0, 1.0)}
+    with pytest.raises(ValueError, match="--radial-centre image.*--radial-centre objects"):
+        cli_objects.object_analyses(labels, meta, None, {"radial_centre": "image"}, valid)
+    around = cli_objects.object_analyses(labels, meta, None, {"radial_centre": "objects"}, valid)
+    assert around[report.OPTIONAL_METRICS["radial_centre"][0]] == 0.0
+
+
+def test_object_homogeneity_counts_the_measured_tiles_only(tmp_path):
+    img = np.full((200, 200), 40.0, np.float32)  # one disc at the middle of each of 8x8 tiles
+    yy, xx = np.mgrid[:200, :200]
+    for cy, cx in np.ndindex(8, 8):
+        img[(yy - (25 * cy + 12)) ** 2 + (xx - (25 * cx + 12)) ** 2 < 7**2] += 300
+    masked, _ = _counted(cli_measure.measure_image, tmp_path, img, "YX", object_homogeneity=True)
+    # 48 tiles lie wholly in the measured columns, one object each: even, not 16 empty of 64
+    assert masked["n_objects"] == 48
+    for column in report.OPTIONAL_METRICS["object_homogeneity"]:
+        assert masked[column] == pytest.approx(0.0, abs=1e-9), column
+
+
+def test_object_homogeneity_needs_two_measured_tiles():
+    valid = np.zeros((64, 64), bool)
+    valid[:8, :8] = True  # one whole tile of the 8x8 grid
+    h = objects.centroid_homogeneity(np.array([[4.0, 4.0]]), (64, 64), 8, valid)
+    assert np.isnan(h["centroid_gini"]) and np.isnan(h["centroid_cv"])
+
+
+def test_point_pattern_clark_evans_is_of_the_measured_area(tmp_path):
+    masked, cropped = _counted(
+        cli_measure.measure_image, tmp_path, _blobs(), "YX", point_pattern=True
+    )
+    assert masked["n_objects"] == cropped["n_objects"] >= point_patterns.MIN_POINTS
+    _same(masked, cropped, ["clark_evans_field"])
+
+
+def test_ring_refuses_a_tube_the_image_border_cuts(tmp_path):
+    tifffile.imwrite(tmp_path / "cut.tif", _tube(centre_x=170))  # reaches past x = 199
+    args = ARGS_2D | {"analyses": {"ring": True}}
+    with pytest.raises(ValueError, match="tube.*image border"):
+        cli_measure.measure_image(tmp_path / "cut.tif", **args, **FILE)

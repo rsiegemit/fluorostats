@@ -35,8 +35,8 @@ def ring_morphometry(
         count as a lumen — rejects tiny interior specks.
     valid : 2D bool array, optional
         The measured pixels (`segment.finite_region`) of a field masked with NaN. A
-        tube whose outer boundary reaches a pixel outside them is cut, its lumen and
-        wall are of what is left: a ValueError.
+        tube whose outer boundary reaches a pixel outside them, or the image border, is
+        cut, its lumen and wall are of what is left: a ValueError.
 
     Returns
     -------
@@ -75,11 +75,14 @@ def ring_morphometry(
         return empty
 
     outer = _outer_region(m)
-    if valid is not None and (ndi.binary_dilation(outer) & ~valid).any():
+    region = np.ones_like(m) if valid is None else valid
+    # beyond the image is unmeasured too: a tube that reaches the border is cut by it
+    if (ndi.binary_dilation(np.pad(outer, 1)) & ~np.pad(region, 1)).any():
         raise ValueError(
-            "the tube cross-section reaches pixels that are not a number (a masked, stitched "
-            "or registered image), so its wall and lumen would be of what is left: keep the "
-            "whole tube inside the measured region (crop the image to it)"
+            "the tube cross-section reaches the edge of the measured region (the image border, "
+            "or pixels that are not a number in a masked, stitched or registered image), so its "
+            "wall and lumen would be of what is left: keep the whole tube inside the image "
+            "(widen the field of view, or crop the image to the tube)"
         )
     wall = m & outer
     outer_area = float(outer.sum()) * pix_area
