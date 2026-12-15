@@ -453,6 +453,26 @@ def test_the_uncalibrated_note_carries_the_unread_unit_as_a_field_in_the_run_rec
     assert said["read_um"] == {"y": 0.5, "x": 0.5}
 
 
+def test_a_stack_with_only_the_z_step_missing_names_only_the_z_quantities(tmp_path):
+    # r33 real-data N1: the in-plane size is read, so no area is in pixel units
+    p = _ome_with_units(tmp_path, PhysicalSizeX=0.5, PhysicalSizeY=0.5)
+    with notes.recording():
+        load_volume(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert said["axes"] == ["z"]
+    assert "so depths, volumes and lengths along it are in pixel units" in said["text"]
+    assert "areas" not in said["text"] and "densities" not in said["text"]
+
+
+def test_a_stack_with_no_in_plane_size_still_names_every_quantity(tmp_path):
+    p = _ome_with_units(tmp_path, PhysicalSizeZ=3.0)
+    with notes.recording():
+        load_volume(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert said["axes"] == ["y", "x"]
+    assert "lengths, areas, volumes and densities along it" in said["text"]
+
+
 def test_an_uncalibrated_note_with_no_unit_to_name_carries_none(tmp_path):
     p = tmp_path / "plain.tif"
     tifffile.imwrite(p, np.arange(64, dtype=np.uint16).reshape(8, 8))

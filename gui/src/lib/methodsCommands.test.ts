@@ -4,6 +4,30 @@ import { omnibusOf, rejectedFits, testedOf } from "./methods";
 
 const env = { python: "3.13.5", packages: { fluorostats: "0.9.1" } };
 
+describe("a figure's Methods in words (r33 real-data N3)", () => {
+  const figure = { tool: "figure", kind: "strip", table: "/runs/r/final.csv", options: { group: "formulation", metric: ["nn_dist_um"], order: "Vehicle, Dose 0.5, Dose 1.0", center: "mean" }, _environment: env };
+
+  it("says what a dot plot shows, never the internal kind name", () => {
+    const text = methodsParagraph(figure);
+    expect(text).not.toContain("(strip)");
+    expect(text).toContain("a dot plot of ");
+    expect(text).toContain("by the column “");
+    expect(text).toContain("in the order Vehicle, Dose 0.5 and Dose 1.0");
+    expect(text).toContain("each sample is a dot, and a bar across each group marks its mean");
+  });
+
+  it("says what a box plot shows, and counts a figure for each measure", () => {
+    const text = methodsParagraph({ ...figure, kind: "box", options: { ...figure.options, metric: ["nn_dist_um", "nucleus_vol_cv"] } });
+    expect(text).toContain("a box plot of ");
+    expect(text).toContain("(one figure each)");
+    expect(text).toContain("from the first to the third quartile with the median across");
+  });
+
+  it("keeps another kind's name in brackets as before", () => {
+    expect(methodsParagraph({ ...figure, kind: "forest", options: {} })).toContain("The figure (forest) was drawn with");
+  });
+});
+
 describe("a command's Methods in words", () => {
   const stats = {
     tool: "stats",
