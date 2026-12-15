@@ -235,29 +235,23 @@ def label_ids(channel: np.ndarray) -> int | None:
     return int(hi) if classes or flat else None
 
 
+LABEL_NEARLY_ALL = 0.95  # of the measured pixels: more foreground than this is not a label image's
+
+
 def read_as_mask(
     channel: np.ndarray, valid: np.ndarray | None = None, *, channel_is_labels: bool = False
 ) -> np.ndarray | None:
     """The foreground of ``channel`` when it is a segmentation already, as given, with a note
     (``read_as_mask``) that says so; None for a picture. A channel of exactly two values is a
-    mask, the higher foreground (`two_values`). With ``channel_is_labels`` (the user says it is
-    a label or class image) every value above 0, or above the lowest value when that is
-    negative, is foreground. A picture that looks like a label image (`label_ids`) gets a note
-    (``looks_like_labels``) naming the option, and is thresholded. ``valid`` is the region
-    measured (`segment.finite_region`): nothing outside it is foreground."""
-    if channel_is_labels:
-        lo, hi = value_range(channel)
-        floor = min(0, lo)
-        notes.note(
-            f"this channel was read as a label image, as asked (each object numbered): every "
-            f"pixel above {floor:g} is foreground, measured as given, with no smoothing, "
-            "background subtraction, threshold, opening or --min-size.",
-            "read_as_mask",
-            stacklevel=3,
-            ids=int(np.nan_to_num(hi)),
-        )
-        mask = channel > floor
-    elif (pair := two_values(channel)) is not None:
+    mask, the higher foreground (`two_values`), with or without ``channel_is_labels``. With it
+    (the user says it is a label or class image) every value above the background is
+    foreground: 0 when any pixel is 0 (a void below it, such as -1, is not foreground), else
+    the lowest value, which the note names. The note also asks whether it is the right channel when the foreground is
+    more than `LABEL_NEARLY_ALL` of the measured pixels. A picture that looks like a label
+    image (`label_ids`) gets a note (``looks_like_labels``) naming the option, and is
+    thresholded. ``valid`` is the region measured (`segment.finite_region`): nothing outside
+    it is foreground."""
+    if (pair := two_values(channel)) is not None:
         low, high = pair
         notes.note(
             f"this channel holds only two values ({low:g} and {high:g}): it was read as a mask "
@@ -269,6 +263,30 @@ def read_as_mask(
             high=high,
         )
         mask = channel == high
+    elif channel_is_labels:
+        lo, hi = value_range(channel)
+        has_zero = any((p == 0).any() for p in channel.reshape(-1, *channel.shape[-2:]))
+        floor = 0 if has_zero else lo
+        mask = channel > floor
+        foreground = np.count_nonzero(mask if valid is None else mask & valid)
+        measured = channel.size if valid is None else np.count_nonzero(valid)
+        clauses = [
+            f"every pixel above {floor:g} is foreground, measured as given, with no smoothing, "
+            "background subtraction, threshold, opening or --min-size"
+        ]
+        if not has_zero:
+            clauses.append(f"no pixel is 0: the lowest value, {lo:g}, was taken as background")
+        if foreground > LABEL_NEARLY_ALL * max(measured, 1):
+            clauses.append("nearly every pixel is a labelled object: is this the right channel?")
+        notes.note(
+            "this channel was read as a label image, as asked (each object numbered): "
+            + "; ".join(clauses)
+            + ("" if clauses[-1].endswith("?") else "."),
+            "read_as_mask",
+            stacklevel=3,
+            ids=int(np.nan_to_num(hi)),
+            background=float(floor),
+        )
     else:
         hint_labels(channel, stacklevel=4)
         return None

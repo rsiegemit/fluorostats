@@ -220,6 +220,21 @@ def test_the_one_label_switch_of_the_library_is_refused():
         live_dead_fractions(np.ones((8, 8)), np.ones((8, 8)), channel_is_labels=True)
 
 
+def test_the_labels_switch_on_intensity_stacks_asks_whether_they_are_the_right_channels(
+    monkeypatch,
+):
+    # Regression (r31 R31-3): intensity stacks read as labels gave dead coverage 1.0
+    # and live 0.98 with only the generic note
+    from fluorostats import notes
+
+    rng = np.random.default_rng(4)
+    live, dead = (rng.integers(40, 900, (96, 96)).astype(np.uint16) for _ in range(2))
+    with notes.collecting() as caught:
+        _measured(monkeypatch, live, dead, {"live_is_labels": True, "dead_is_labels": True})
+    said = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
+    assert said and all("nearly every pixel is a labelled object" in s for s in said)
+
+
 def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
     # Regression (r29 N36): the note named no file, so six files with one text counted as one
     from pathlib import Path
