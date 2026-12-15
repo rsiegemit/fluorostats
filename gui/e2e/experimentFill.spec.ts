@@ -65,3 +65,42 @@ test("fields saved one file per channel are said at fill, and one button per cha
   await expect(page.getByText(/saved as one file per channel/)).toHaveCount(0);
   await expect(run).toBeEnabled();
 });
+
+test("filling a folder never shows another analysis, or a left-out list, before its own is known", async ({ page }) => {
+  // Regression (r33 real-data F1): the general analysis and the blanks it leaves out showed for seconds before Dye penetration took over.
+  // The first stack is read slowly, so the time before its analysis is known is long enough to sample; the page is sampled every
+  // 50 ms from the moment the fill starts reading, for the analysis heading and for a "Left out of the run" list.
+  await page.route("**/api/stack/meta**", async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const seen = { started: false, headings: new Set<string>(), leftOut: 0 };
+    (window as unknown as { __seen: typeof seen }).__seen = seen;
+    new MutationObserver(() => {
+      if (document.querySelector('[aria-busy="true"][aria-label^="Reading"]')) seen.started = true;
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+    setInterval(() => {
+      if (!seen.started) return;
+      const h = document.querySelector('section[aria-label="Analysis"] h2')?.textContent;
+      if (h) seen.headings.add(h);
+      if (/Left out of the run \(\d+\)/.test(document.body.innerText)) seen.leftOut += 1;
+    }, 50);
+  });
+  // a fresh profile: no analysis remembered, so the first stack decides
+  await page.goto(`/?token=${TOKEN}`);
+  await expect(page).toHaveURL(/\/$/);
+  await page.waitForLoadState("networkidle");
+  await page.goto(folder("experiment"));
+  await expect(side(page).getByRole("heading", { level: 2, name: "Dye penetration with depth" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Condition Treated" })).toBeVisible();
+  await page.waitForTimeout(300);
+  const seen = await page.evaluate(() => {
+    const s = (window as unknown as { __seen: { started: boolean; headings: Set<string>; leftOut: number } }).__seen;
+    return { started: s.started, headings: [...s.headings], leftOut: s.leftOut };
+  });
+  expect(seen.started).toBe(true);
+  // the analysis heading is only ever its own (or the placeholder before it), and no left-out list came and went
+  expect(seen.headings.filter((h) => h !== "Dye penetration with depth" && h !== "Analysis")).toEqual([]);
+  expect(seen.leftOut).toBe(0);
+});
