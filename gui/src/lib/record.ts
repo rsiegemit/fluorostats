@@ -190,8 +190,9 @@ const UNITS: Record<string, string> = {
 /** Steps a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning): said "Off", never "0 µm". */
 const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length"]);
 
-/** How a run read its files (`manifest.READING_FIELDS`): a manifest may keep them, and the record has them beside it. */
-const READING = new Set(["time_points", "pixel_size_um", "z_step_um", "planes"]);
+/** What a manifest keeps and the record has again beside it, said once: how the run read its files (`manifest.READING_FIELDS`)
+ * and the dataset folder it was filled from (`run_record`'s `data_folder`). */
+const BESIDE_MANIFEST = new Set(["time_points", "pixel_size_um", "z_step_um", "planes", "data_folder"]);
 
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
@@ -515,8 +516,8 @@ export function readRecord(
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
-      // a reading choice the manifest kept is recorded beside it too (`io.reading_record`): said once
-      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || unusedIn(config, key) || (READING.has(key) && key in resolved)) continue;
+      // a reading choice or the dataset folder the manifest kept is recorded beside it too (`io.reading_record`): said once
+      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || unusedIn(config, key) || (BESIDE_MANIFEST.has(key) && key in resolved)) continue;
       settings.push(recordedFact(key, v) ?? describe(key, v));
     }
   }
