@@ -94,6 +94,10 @@
     "quantity": ["t", "time", "dose", "conc", "concentration", "ph", "temp", "temperature", "passage", "p", "level", "ratio", "percent", "pct"],
     "label": ["clone", "line", "batch", "lot", "rep", "replicate", "well", "plate", "donor", "mouse", "animal", "patient", "sample", "field", "fov", "pos", "position", "run", "exp", "experiment", "ko", "kd", "sh", "sg", "guide", "mutant", "isolate", "strain"],
     "date": ["\\p{Nd}{4}-\\p{Nd}{2}-\\p{Nd}{2}", "\\p{Nd}{8}", "\\p{Nd}{1,2}[./-]\\p{Nd}{1,2}[./-]\\p{Nd}{2,4}"],
+    "replicate": ["rep", "replicate", "r", "n"],
+    "replicate_why": "A replicate word, matched whole and ignoring case, before a replicate's number in a file name (\"Sample_A_rep1\", \"WT r2\", \"KO n3\", or the word \"rep1\" of a name): the number says which replicate, never what was done.",
+    "level": ["rep", "replicate", "run", "batch", "exp", "experiment", "plate", "well", "field", "fov", "pos", "position", "n", "r"],
+    "level_why": "Words a folder level may be made of that say which replicate, batch or day of imaging it holds (\"replicate 2\", \"run 3\", \"n1\", \"field_01\"), never what was done. The level that names the conditions is the one whose folders are not these. Fewer words than label: \"mouse 1\" or \"donor 2\" may be what was done.",
     "date_why": "Dates (2024-01-15, 20240115, 15.01.2024), each a JavaScript regular expression (\\p{Nd}: any digit) matched on a whole word. A word or a folder name that is a date, a bare number or a label word's number says when or which replicate, never what was done: it never names a condition."
   }
 }
