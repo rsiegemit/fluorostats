@@ -16,6 +16,7 @@ from .natural_order import WORDS, natural_key
 __all__ = [
     "dates_of",
     "group_of_stem",
+    "names_a_level",
     "names_a_session",
     "sample_groups",
     "split_by_name",
@@ -23,7 +24,10 @@ __all__ = [
 ]
 
 # A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3").
-_REPLICATE = re.compile(r"[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$", re.IGNORECASE)
+_REPLICATE_WORDS = "|".join(
+    WORDS["replicate"]
+)  # units.json words.replicate, which the interface reads too
+_REPLICATE = re.compile(rf"[\s_-]+(?:{_REPLICATE_WORDS})[\s_-]?\d+$", re.IGNORECASE)
 # One replicate number in brackets at the end of a name ("12 h (2)").
 _BRACKETED = re.compile(r"\s*\(\d+\)\s*$")
 # A word after a name's replicate number ("1_3 deep2"): the name before it ("1_3").
@@ -32,7 +36,7 @@ _AFTER_NUMBER = re.compile(r"^(.*\d)[\s_-]+[^\W\d_]+\d*$")
 _DATE = "|".join(WORDS["date"]).replace(r"\p{Nd}", r"\d")
 # A word that says when, or which replicate, never what was done: a date, a replicate
 # token, a bare number.
-_NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:rep(?:licate)?|r|n)?\d+)$", re.IGNORECASE)
+_NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:{_REPLICATE_WORDS})?\d+)$", re.IGNORECASE)
 
 
 # A folder name that says when or which batch, never what was done: a date, a bare number, or
@@ -40,6 +44,18 @@ _NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:rep(?:licate)?|r|n)?\d+)$", re.IGN
 _SESSION = re.compile(
     rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'])}|r|n)[\s_-]*\d+|\d+)$", re.IGNORECASE
 )
+
+
+# A folder level's name that says which replicate, batch or day, never what was done ("replicate 2",
+# "run 3", "n1", "2024-01-15", "7"): units.json words.level, the rule the interface's guess of the
+# level that names the conditions reads.
+_LEVEL = re.compile(rf"^(?:{_DATE}|(?:{'|'.join(WORDS['level'])})[\s_-]*\d+|\d+)$", re.IGNORECASE)
+
+
+def names_a_level(folder: str) -> bool:
+    """Whether a folder level's name says which replicate, batch or day ("run 3", "n1",
+    "2024-01-15"), never what was done: "mouse 1" may be (a label word, not a level word)."""
+    return bool(_LEVEL.match(folder.strip()))
 
 
 def names_a_session(folder: str) -> bool:
