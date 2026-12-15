@@ -186,7 +186,8 @@ describe("loadManifest", () => {
     const strip = (x: Draft) => x.conditions.map((c) => ({ ...c, id: "", stacks: c.stacks.map((s) => ({ ...s, id: "" })) }));
     expect(strip(back.draft)).toEqual(strip(d));
     const again = buildManifest({ kind: back.kind, analysis: analysis(back.kind), draft: back.draft, settings: back.settings, title: "T", colors: COLORS, extras: back.extras });
-    expect(again).toEqual(m);
+    // the folder it was loaded in is the dataset folder it now records (r29 walk-huvec L-n)
+    expect(again).toEqual({ ...m, data_folder: "/d" });
   });
 
   it("keeps custom labels and reads viability settings", () => {
