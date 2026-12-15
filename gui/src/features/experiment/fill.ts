@@ -199,7 +199,7 @@ function withAside(split: [string, string[]][], aside: readonly string[]): [stri
 /** The note on conditions that are folders named like dates or batches, when the file names split into conditions of two or
     more stacks each across them (the CLI's hint, `cli_quant._hint_name_split`): the run would compare the days, not what was done.
     Empty when they do not, or the folders name what was done. */
-function sessionFoldersNote(conditions: readonly Condition[]): string[] {
+function sessionFoldersNote(conditions: readonly Condition[], noun = "stack"): string[] {
   const groups = nameSplitOfSessions(conditions);
   if (!groups) return [];
   const folders = listed(conditions.map((c) => `“${c.name}”`));
@@ -207,8 +207,11 @@ function sessionFoldersNote(conditions: readonly Condition[]): string[] {
   const placed = new Set(groups.flatMap((g) => g.stacks.map((st) => st.id)));
   const strays = [...new Set(conditions.flatMap((c) => c.stacks.filter((st) => !placed.has(st.id)).map((st) => `“${fileStem(basename(st.path))}”`)))];
   const stray = strays.length ? ` ${listed(strays)} ${strays.length === 1 ? "names" : "name"} no condition.` : "";
-  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, "stack")})`))}. If those are the conditions, make a condition of each and move its stacks into it.${stray}`];
+  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
 }
+
+/** A fill's note as the sheet says it: the session note counts the run's samples ("6 images"), not always stacks (r35 app-real F1). */
+export const noteIn = (note: string, draft: Draft, noun: string): string => (note.includes(SESSION_NOTE_WORDS) ? (sessionFoldersNote(draft.conditions, noun)[0] ?? note) : note);
 
 /** How a note on session folders says what they are read as; `noteHolds` finds it by these words. */
 const SESSION_NOTE_WORDS = "read as dates or batches, not what was done";
@@ -484,6 +487,14 @@ export function fillSummary(filled: Filled): string {
   if (n === 0) return nothingFound(filled);
   const stacks = filled.draft.conditions.reduce((a, c) => a + c.stacks.length, 0);
   return `${count(n, "condition")}, ${count(stacks, "stack")}`;
+}
+
+/** What the picker counts for `root`: as the fill counts, except that a folder of only files named like blanks is counted as the
+    fill will make it, for the analysis that uses blanks (0 stacks), never as stacks the page would not have (r35 real-data N3). */
+export function summaryFill(root: Listing, subs: Listing[], truncated: boolean, usesBlanks: boolean): Filled {
+  const asked = conditionsFromFolders(root, subs, "auto", truncated, usesBlanks);
+  const stacks = asked.draft.conditions.flatMap((c) => c.stacks);
+  return !usesBlanks && stacks.length > 0 && stacks.every((st) => isBlankName(st.path)) ? conditionsFromFolders(root, subs, "auto", truncated, true) : asked;
 }
 
 /** Words that name a control condition, whole words in any script: control, vehicle, sham, the usual solvents,
