@@ -261,10 +261,18 @@ def segment_with_options(
     refused (nothing to segment). Voxels that are not a number (a masked, stitched or
     registered field) are left out: the threshold is found from the others, they are
     never foreground, and the run's notes say so (the fractions that count only the
-    measured voxels take the same region from `segment.finite_region`)."""
+    measured voxels take the same region from `segment.finite_region`). A channel of two
+    values is a mask already: the higher value is foreground, as given (`qc.two_values`)."""
     if (valid := segment.finite_region(img)) is not None:
-        if not valid.any():
+        if not (measured := int(np.count_nonzero(valid))):
             raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
+        if measured < segment.MIN_MEASURED:
+            raise ValueError(
+                f"the measured region is too small: {measured} of the {img.size} "
+                f"{'pixels' if img.ndim == 2 else 'voxels'} hold a number, and a threshold needs "
+                f"at least {segment.MIN_MEASURED}; check the image's mask or registration, or "
+                "measure a larger field"
+            )
         img = np.where(valid, img, img[valid].min())
         notes.note(
             f"{np.count_nonzero(~valid) / img.size:.2%} of the voxels are not a number; the "
@@ -276,6 +284,17 @@ def segment_with_options(
         raise ValueError(
             f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
         )
+    if (pair := qc.two_values(img)) is not None:  # already a segmentation: as given
+        low, high = pair
+        notes.note(
+            f"this channel holds only two values ({low:g} and {high:g}): it was read as a mask "
+            f"({high:g} is foreground) and measured as given, with no smoothing, background "
+            "subtraction, threshold, opening or --min-size.",
+            "read_as_mask",
+            low=low,
+            high=high,
+        )
+        return img.astype(np.float64), (img == high) & (True if valid is None else valid)
     img, whole = segment.segment_channel(
         img,
         method=threshold,

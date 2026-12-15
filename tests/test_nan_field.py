@@ -9,7 +9,7 @@ from scipy import ndimage as ndi
 from skimage.filters import gaussian, threshold_li, threshold_otsu
 from skimage.morphology import disk, remove_small_objects
 
-from fluorostats import cli_measure, cli_objects, objects, point_patterns, report, spatial
+from fluorostats import cli_measure, cli_objects, objects, point_patterns, report, segment, spatial
 from fluorostats.notes import DataNote
 
 SEG = {"sigma": 0.0, "bg_radius": 0, "threshold": "otsu", "threshold_scale": 1.0, "min_size": 0}
@@ -263,7 +263,8 @@ def test_radial_image_centre_refuses_a_centre_that_is_not_measured():
 
 
 def test_object_homogeneity_counts_the_measured_tiles_only(tmp_path):
-    img = np.full((200, 200), 40.0, np.float32)  # one disc at the middle of each of 8x8 tiles
+    # one disc at the middle of each of 8x8 tiles, on a noisy floor (two values only would be a mask)
+    img = (40 + np.random.default_rng(0).standard_normal((200, 200))).astype(np.float32)
     yy, xx = np.mgrid[:200, :200]
     for cy, cx in np.ndindex(8, 8):
         img[(yy - (25 * cy + 12)) ** 2 + (xx - (25 * cx + 12)) ** 2 < 7**2] += 300
@@ -294,3 +295,52 @@ def test_ring_refuses_a_tube_the_image_border_cuts(tmp_path):
     args = ARGS_2D | {"analyses": {"ring": True}}
     with pytest.raises(ValueError, match="tube.*image border"):
         cli_measure.measure_image(tmp_path / "cut.tif", **args, **FILE)
+
+
+# The edge of the measured region is neutral: the blur, the background subtraction and the
+# 3D opening of a masked field give what the same pixels cropped give.
+def _blurred_seg(**more) -> dict:
+    seg = {"sigma": 1.0, "bg_radius": 0, "threshold": "li", "threshold_scale": 1.0}
+    return seg | {"min_size": 0, "opening": "none"} | more
+
+
+@pytest.mark.parametrize("bg_radius", [0, 8])
+def test_the_blur_and_background_subtraction_do_not_see_the_masked_edge(bg_radius):
+    full, seg = _field(), _blurred_seg(bg_radius=bg_radius)
+    with pytest.warns(DataNote):
+        _, masked = cli_measure.segment_with_options(_masked(full), **seg)
+    _, cropped = cli_measure.segment_with_options(full[:, GAP:], **seg)
+    assert masked[:, GAP:].mean() == pytest.approx(cropped.mean(), rel=0.01)
+    assert (masked[:, GAP:] != cropped).mean() < 0.01
+
+
+def test_the_blur_is_of_the_measured_voxels_only():
+    ramp = np.tile(np.linspace(200, 100, 30, dtype=np.float32), (40, 1))
+    padded = np.concatenate([np.full((40, 12), np.nan, np.float32), ramp], axis=1)
+    seg = _blurred_seg(sigma=2.0)
+    with pytest.warns(DataNote):
+        blurred, _ = cli_measure.segment_with_options(padded, **seg)
+    cropped, _ = cli_measure.segment_with_options(ramp, **seg)
+    assert np.abs(blurred[:, 12:] - cropped).max() < 5  # the minimum fill pulled the edge ~40 down
+
+
+def test_the_3d_opening_does_not_erode_at_the_masked_edge():
+    stack, seg = _stack(), SEG | {"opening": "ball", "min_size": 0}
+    with pytest.warns(DataNote):
+        _, masked = cli_measure.segment_with_options(_masked(stack), **seg)
+    _, cropped = cli_measure.segment_with_options(stack[..., GAP:], **seg)
+    assert np.array_equal(masked[..., GAP:], cropped)
+
+
+def test_a_field_with_almost_nothing_measured_is_refused():
+    rng = np.random.default_rng(0)
+    img = np.full((100, 100), np.nan, np.float32)
+    img[:4, :4] = rng.uniform(0, 100, (4, 4))  # 16 measured pixels
+    seg = _blurred_seg()
+    with pytest.raises(ValueError, match="measured region is too small") as refused:
+        cli_measure.segment_with_options(img, **seg)
+    assert "16 of the 10000" in str(refused.value) and "--min-size" not in str(refused.value)
+    side = int(segment.MIN_MEASURED**0.5)
+    img[:side, :side] = rng.uniform(0, 100, (side, side))  # as many as the floor asks
+    with pytest.warns(DataNote):
+        cli_measure.segment_with_options(img, **seg)
