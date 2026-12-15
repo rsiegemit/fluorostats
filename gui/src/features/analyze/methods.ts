@@ -15,6 +15,8 @@ export interface MethodsContext {
   channelNames: string[];
   /** The blank (no-dye) stack in effect, or null for none. */
   blank: string | null;
+  /** The several blanks averaged slice by slice, when the preview averages them: they replace `blank`. */
+  blanks?: readonly string[];
   /** fluorostats version, when known. */
   version: string | null;
   /** The newest preview: what the server ran with that the settings do not say (AUC windows, R² threshold, grid). */
@@ -64,7 +66,7 @@ export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsCo
   const common = {
     tool: a.id,
     channel_names: ctx.channelNames,
-    files_read: { backgrounds: ctx.blank ? [ctx.blank] : [], ...(ctx.uncalibrated ? { stacks: [ctx.uncalibrated] } : {}) },
+    files_read: { backgrounds: ctx.blanks && ctx.blanks.length > 1 ? [...ctx.blanks] : ctx.blank ? [ctx.blank] : [], ...(ctx.uncalibrated ? { stacks: [ctx.uncalibrated] } : {}) },
     // the loader's note on such a stack (`io._record_calibration`), so Methods says its lengths are in pixels
     ...(ctx.uncalibrated ? { notes: [{ code: "uncalibrated", text: `${basename(ctx.uncalibrated)}: no y/x calibration found in the file; lengths, areas and densities are in pixel units.` }] } : {}),
     _environment: { packages: ctx.version ? { fluorostats: ctx.version } : {} },

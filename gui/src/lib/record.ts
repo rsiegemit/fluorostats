@@ -64,6 +64,8 @@ export interface RecordView {
   channelNames: string[];
   /** A blank (no-dye) stack was subtracted: a condition or the files read name one. */
   blanked: boolean;
+  /** How many blank files the files read name: the blanks of a record with no conditions of its own (an Explore preview), averaged when several. */
+  blankFiles: number;
   /** When others had a blank, the conditions that had none, so were not background-subtracted. */
   unblanked: string[];
   /** Files a folder run found but left out of its samples, chosen as blanks before the run (`--leave-out`; their paths). */
@@ -522,7 +524,7 @@ export function readRecord(
     .filter((i) => i.paths.length > 0);
   if (!resolved && str(config.input_dir)) inputs.unshift({ label: "Input folder", paths: [str(config.input_dir)!] });
   const conditions = conditionsOf(resolved);
-  const backgrounds = Array.isArray(filesRead.backgrounds) && filesRead.backgrounds.length > 0;
+  const blankFiles = Array.isArray(filesRead.backgrounds) ? filesRead.backgrounds.length : 0;
 
   return {
     tool,
@@ -544,7 +546,7 @@ export function readRecord(
     packages: Object.entries(packages).map(([k, v]) => [k, v === null || v === undefined ? "not recorded" : String(v)] as [string, string]),
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),
     channelNames,
-    blanked: backgrounds || conditions.some((c) => c.background.length > 0),
+    blanked: blankFiles > 0 || conditions.some((c) => c.background.length > 0), blankFiles,
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
     ...blankChoices(config, filesRead, resolved),
   };

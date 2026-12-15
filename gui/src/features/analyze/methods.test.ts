@@ -52,6 +52,15 @@ describe("the Analyze panel's methods", () => {
     expect(text).not.toContain("Mann–Whitney");
   });
 
+  it("names the several blanks a preview averages as a run does, never one blank for the mean of many (r29 real-data E1)", () => {
+    const a = analysis("depth", []);
+    const values = { channel: 1, surface: "first_slice", n_surface: 3, reducer: "median" };
+    const one = methods(a, values, ctx);
+    const many = methods(a, values, { ...ctx, blank: "/d/b (1).oib", blanks: ["/d/b (1).oib", "/d/b (2).oib", "/d/b (3).oib"] });
+    expect(one).toContain("the condition's blank (no-fluorophore) stack was subtracted as background");
+    expect(many).toContain("the condition's blank (no-fluorophore) stacks were subtracted (replicate blanks averaged slice by slice) as background");
+  });
+
   it("states depth settings, the server's windows and R² threshold once previewed, and a missing blank", () => {
     const a = analysis("depth", []);
     const values = { channel: 1, surface: "first_slice", n_surface: 3, reducer: "median" };
