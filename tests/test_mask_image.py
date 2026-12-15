@@ -6,6 +6,8 @@ import warnings
 import numpy as np
 import pytest
 import tifffile
+from PIL import Image
+from scipy import ndimage
 
 from fluorostats import cli_measure, io, qc
 from fluorostats.notes import DataNote
@@ -121,11 +123,43 @@ def _labels(classes: bool = False) -> np.ndarray:
     return labels
 
 
-@pytest.mark.parametrize("classes", [False, True], ids=["instances", "three_values"])
-def test_a_label_image_is_measured_as_the_mask_of_its_ids(tmp_path, classes):
+def _cells(n: int, seed: int = 0, size: int = 256) -> np.ndarray:
+    """A segmenter's output: ``n`` cells, each the part of its Voronoi territory within a
+    radius of its seed, ids 1..n in the order the seeds were drawn (cellpose-style)."""
+    rng = np.random.default_rng(seed)
+    seeds = rng.integers(0, size, (n, 2))
+    yy, xx = np.mgrid[:size, :size]
+    d2 = (yy[..., None] - seeds[:, 0]) ** 2 + (xx[..., None] - seeds[:, 1]) ** 2
+    labels = d2.argmin(-1) + 1
+    labels[d2.min(-1) > rng.uniform(12, 20) ** 2] = 0
+    return labels.astype(np.uint16)
+
+
+def _tiles(per_side: int = 6, side: int = 20) -> np.ndarray:
+    """Touching cells numbered along the rows (a watershed of seeds taken in raster order):
+    a neighbour is often the next id, which a photograph's bands are as well."""
+    ids = np.arange(1, per_side**2 + 1, dtype=np.uint16).reshape(per_side, per_side)
+    return np.pad(np.kron(ids, np.ones((side, side), np.uint16)), 8)
+
+
+def _measure(path, **over):
+    """``measure_image`` on a file: its measurements and the note codes it raised."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        got = cli_measure.measure_image(path, **{**ARGS_2D, **SEG, **over})
+    return got, _codes(caught)
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [_labels(), _labels(classes=True), _cells(64), _cells(300), _cells(40, size=96), _tiles()],
+    ids=["five_discs", "two_classes", "cells_64", "cells_300", "cells_40_tight", "touching_tiles"],
+)
+@pytest.mark.parametrize("dtype", [np.uint16, np.int32, np.float32, np.float64])
+def test_a_label_image_is_measured_as_the_mask_of_its_ids(tmp_path, labels, dtype):
     # Regression (r25 NL-I, N25): ids 0..N were smoothed and thresholded as a photograph
-    # (area +4 % to +21 %), with no word
-    labels = _labels(classes)
+    # (area +4 % to +21 %), with no word. Float labels (r27 NL-N, +9 % to +22 %) likewise
+    labels = labels.astype(dtype)
     tifffile.imwrite(tmp_path / "labels.tif", labels)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -134,6 +168,28 @@ def test_a_label_image_is_measured_as_the_mask_of_its_ids(tmp_path, classes):
     said = [str(w.message) for w in caught if isinstance(w.message, DataNote)]
     assert any("label image" in s and "read as a mask" in s for s in said)
     assert "read_as_mask" in _codes(caught)
+    assert "size_limit" not in _codes(caught)
+
+
+def test_labels_of_objects_under_16_px_are_a_mask_too(tmp_path):
+    # Regression (r27 NL-O): 3 x 3 px objects were measured as intensity (75 % to 100 % low),
+    # and the note blamed --min-size
+    labels = np.zeros((128, 128), np.uint16)
+    for i, (y, x) in enumerate(np.ndindex(7, 7), start=1):
+        labels[10 + 16 * y : 13 + 16 * y, 10 + 16 * x : 13 + 16 * x] = i
+    tifffile.imwrite(tmp_path / "puncta.tif", labels)
+    got, codes = _measure(tmp_path / "puncta.tif")
+    assert got["area_fraction"] == pytest.approx((labels > 0).mean(), abs=1e-12)
+    assert "read_as_mask" in codes and "size_limit" not in codes
+
+
+def test_a_float_label_image_with_a_masked_border_is_a_mask(tmp_path):
+    labels = _cells(64).astype(np.float32)
+    labels[:, :30] = np.nan  # outside a registered field: neither foreground nor counted
+    tifffile.imwrite(tmp_path / "masked.tif", labels)
+    got, codes = _measure(tmp_path / "masked.tif")
+    assert got["area_fraction"] == pytest.approx(np.nansum(labels > 0) / (256 * 226), abs=1e-12)
+    assert "read_as_mask" in codes
 
 
 def test_a_label_stack_is_measured_as_the_mask_of_its_ids_in_3d():
@@ -156,5 +212,98 @@ def test_a_photograph_with_a_zero_in_it_is_not_a_label_image():
         picture[0, 0] = 0
         assert qc.label_ids(picture) is None
     assert qc.label_ids(_labels()) == 5
-    assert qc.label_ids(_labels().astype(np.float32)) is None  # whole numbers, but a float
     assert qc.label_ids(_labels() + 1) is None  # ids do not start at 0: no background
+
+
+def test_a_float_is_a_label_image_only_when_every_value_is_a_whole_number():
+    labels = _labels()
+    assert qc.label_ids(labels.astype(np.float32)) == 5
+    assert qc.label_ids(labels.astype(np.float64)) == 5
+    assert qc.label_ids(labels * np.float32(0.5)) is None  # 0.5, 1.0, 1.5 ...
+    with_inf = labels.astype(np.float32)
+    with_inf[0, 0] = np.inf
+    assert qc.label_ids(with_inf) is None
+
+
+def test_two_objects_are_a_label_image_and_one_id_is_a_mask():
+    # Regression (r25 N25): a three-valued label image (0, 1, 2) was thresholded like a photograph
+    two = _labels() * (_labels() < 3)
+    assert qc.label_ids(two) == 2
+    assert qc.label_ids(two // 2) is None  # one id: two values, a mask (`qc.two_values`)
+
+
+def _micrograph(
+    seed: int, peak: float, sigma: float, blobs: int = 40, dtype=np.uint8, size: int = 256
+) -> np.ndarray:
+    """Blobs with photon noise and a zero background, smoothed, then quantised to ``dtype``."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[:size, :size]
+    scene = np.zeros((size, size))
+    for _ in range(blobs):
+        cy, cx = rng.integers(0, size, 2)
+        r = rng.uniform(5, 18)
+        scene += rng.uniform(0.3, 1.0) * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2 * r**2))
+    noisy = rng.poisson(scene / scene.max() * peak).astype(float)
+    smooth = ndimage.gaussian_filter(noisy, sigma) if sigma else noisy
+    return np.clip(np.rint(smooth), 0, np.iinfo(dtype).max).astype(dtype)
+
+
+def _one_blob(peak: int, size: int = 256) -> np.ndarray:
+    """A single smooth object, noise-free (rendered, or averaged down): one region a level."""
+    yy, xx = np.mgrid[:size, :size]
+    blob = peak * np.exp(-((yy - 130) ** 2 + (xx - 120) ** 2) / (2 * 40.0**2))
+    return np.rint(blob).astype(np.uint8)
+
+
+def _jpeg(path, picture: np.ndarray, quality: int) -> np.ndarray:
+    Image.fromarray(picture).save(path, quality=quality)
+    return np.array(Image.open(path))
+
+
+PHOTOGRAPHS = {
+    "dim_8bit_smoothed": lambda: _micrograph(0, 20, 1.5),
+    "dim_8bit_smoothed_more": lambda: _micrograph(1, 8, 2.0),
+    "dim_8bit_peak_5": lambda: _micrograph(2, 5, 2.0),
+    "dim_8bit_peak_10": lambda: _micrograph(3, 10, 1.5),
+    "dim_8bit_one_cell": lambda: _micrograph(4, 20, 2.0, blobs=1),
+    "dim_8bit_two_cells": lambda: _micrograph(5, 8, 3.0, blobs=2),
+    "twelve_bit_smoothed": lambda: _micrograph(6, 30, 2.0, dtype=np.uint16),
+    "twelve_bit_dim": lambda: _micrograph(7, 60, 1.0, dtype=np.uint16),
+    "smoothed_and_quantised": lambda: _one_blob(20),
+    "few_levels_quantised": lambda: _one_blob(4),
+    "vignetting_only": lambda: np.tile(np.linspace(0, 40, 256).round(), (256, 1)).astype(np.uint8),
+}
+
+
+@pytest.mark.parametrize("name", PHOTOGRAPHS)
+def test_an_intensity_image_is_never_read_as_a_label_image(tmp_path, name):
+    # Regression (r27 NL-M): dim smoothed 8-bit images were read as masks (area 0.14 -> 0.63)
+    picture = PHOTOGRAPHS[name]()
+    assert qc.label_ids(picture) is None
+    tifffile.imwrite(tmp_path / "photo.tif", picture)
+    got, codes = _measure(tmp_path / "photo.tif")
+    assert "read_as_mask" not in codes
+    assert 0 < got["area_fraction"] < 1
+
+
+JPEG_SOURCES = {
+    "bright_micrograph": lambda: _micrograph(8, 200, 1.0),
+    "dim_micrograph": lambda: _micrograph(9, 30, 1.0),
+    "label_image": lambda: _cells(64).astype(np.uint8),  # no picture of ids is the ids
+}
+
+
+@pytest.mark.parametrize("quality", [1, 3, 5, 10, 25, 50, 75, 95])
+@pytest.mark.parametrize("source", JPEG_SOURCES)
+def test_a_lossy_jpeg_is_never_a_label_image(tmp_path, quality, source):
+    assert qc.label_ids(_jpeg(tmp_path / "frame.jpg", JPEG_SOURCES[source](), quality)) is None
+
+
+@pytest.mark.parametrize("quality", [10, 50])
+@pytest.mark.parametrize("source", JPEG_SOURCES)
+def test_a_lossy_jpeg_is_thresholded_not_read_as_a_mask(tmp_path, quality, source):
+    # Regression (r27 NL-M): JPEG quality 10 of a micrograph was read as a mask (0.037 -> 0.995)
+    _jpeg(tmp_path / "frame.jpg", JPEG_SOURCES[source](), quality)
+    got, codes = _measure(tmp_path / "frame.jpg")
+    assert "read_as_mask" not in codes and "lossy" in codes
+    assert got["area_fraction"] < 0.9

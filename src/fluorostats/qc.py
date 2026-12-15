@@ -180,25 +180,50 @@ def two_values(channel: np.ndarray) -> tuple[float, float] | None:
     return (lo, hi) if held == channel.size else None
 
 
-# A label image's pixels of one value form regions this large (pixels) on average in its
-# fullest plane; the speckle of a photograph, whose equal values touch in twos and threes,
-# never does.
-LABEL_REGION_PX = 16
+# What tells a label image from a photograph is how the pixels of one value lie. A label id
+# fills about one region (an object), so the regions number about the distinct ids; a photograph's
+# equal values form bands and speckle, many regions to a value, and where two values touch they
+# differ by one step. A lossy JPEG never meets this: its blocks and ringing leave regions by the
+# hundred to an id. One id is a two-valued channel, a mask (`two_values`).
+LABEL_MIN_IDS = 2
+LABEL_REGIONS_PER_ID = 1.5
+LABEL_REGIONS_SLACK = 2  # an object cut in two by a plane, a mask's stray speck
+LABEL_ONE_STEP_SHARE = 0.9  # of the touching pairs of different ids: a photograph's bands
+
+
+def _is_banded(plane: np.ndarray) -> bool:
+    """True when at least `LABEL_ONE_STEP_SHARE` of the touching pairs of different non-zero
+    values of ``plane`` differ by exactly one (a photograph's levels, not a segmenter's ids)."""
+    gaps = []
+    for a, b in ((plane[:, :-1], plane[:, 1:]), (plane[:-1], plane[1:])):
+        touching = (a != b) & (a > 0) & (b > 0)
+        gaps.append(np.abs(a[touching] - b[touching]))
+    gap = np.concatenate(gaps)
+    return gap.size > 0 and np.mean(gap == 1) >= LABEL_ONE_STEP_SHARE
 
 
 def label_ids(channel: np.ndarray) -> int | None:
     """The largest id of ``channel`` when it is a label image (a segmenter's export: whole
-    numbers from 0, the background, up, each id's pixels in regions of at least
-    `LABEL_REGION_PX` on average, counted on the plane holding the most of them); else None.
-    A float is never one. Two values alone make a mask (`two_values`)."""
-    if channel.dtype.kind not in "ui":
+    numbers from 0, the background, up; at least `LABEL_MIN_IDS` ids, about one region to an id
+    and not a photograph's bands, counted on the plane holding the most non-zero pixels); else
+    None. A float is one when all its values are whole numbers. Two values alone make a mask
+    (`two_values`)."""
+    if channel.dtype.kind not in "uif":
         return None
     lo, hi = value_range(channel)
-    if lo != 0 or hi < 1:
+    if lo != 0 or not 1 <= hi < math.inf:
         return None
-    plane = max(channel.reshape(-1, *channel.shape[-2:]), key=np.count_nonzero)
+    planes = channel.reshape(-1, *channel.shape[-2:])
+    if channel.dtype.kind == "f" and not all(np.all((p == np.floor(p)) | (p != p)) for p in planes):
+        return None
+    plane = np.nan_to_num(max(planes, key=np.count_nonzero)).astype(np.int64)
     regions = measure.label(plane, background=0, return_num=True)[1]
-    return int(hi) if np.count_nonzero(plane) >= LABEL_REGION_PX * regions else None
+    if regions > LABEL_REGIONS_PER_ID * hi + LABEL_REGIONS_SLACK:  # ids <= hi: no need to count
+        return None
+    ids = np.unique(plane[plane > 0]).size
+    if ids < LABEL_MIN_IDS or regions > LABEL_REGIONS_PER_ID * ids + LABEL_REGIONS_SLACK:
+        return None
+    return None if _is_banded(plane) else int(hi)
 
 
 def read_as_mask(channel: np.ndarray, valid: np.ndarray | None = None) -> np.ndarray | None:

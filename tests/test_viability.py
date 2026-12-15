@@ -7,7 +7,7 @@ import warnings
 import numpy as np
 import pytest
 
-from fluorostats import viability
+from fluorostats import viability, viability_batch
 from fluorostats.viability import (
     live_dead_fractions,
     viability_depth_profile,
@@ -92,6 +92,57 @@ def test_live_dead_fractions_read_two_valued_channels_as_the_masks_they_are():
     )
     said = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
     assert said and "read as a mask" in said[0]
+
+
+LIVE_CELLS = ((15, 15), (15, 48), (15, 80), (48, 20), (48, 70), (80, 30), (80, 70))
+DEAD_CELLS = ((30, 32), (64, 50), (64, 85), (85, 10))
+
+
+def _label_channel(centres, radius=9, size=96) -> np.ndarray:
+    """A segmenter's label channel (uint16): one disc per cell, ids 1..n."""
+    yy, xx = np.mgrid[:size, :size]
+    labels = np.zeros((size, size), np.uint16)
+    for i, (cy, cx) in enumerate(centres, start=1):
+        labels[(yy - cy) ** 2 + (xx - cx) ** 2 < radius**2] = i
+    return labels
+
+
+def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(monkeypatch):
+    # Regression (r27 N26): the batch cast every channel to float32 first, and a float was never
+    # a label image: live 0.0 for a true 0.18, no note, the preview the same
+    from fluorostats.notes import DataNote
+
+    live, dead = _label_channel(LIVE_CELLS), _label_channel(DEAD_CELLS)
+    vol = np.stack([live, dead])[:, None]  # (C, Z, Y, X), uint16
+    meta = {
+        "voxel_size_um": (1.0, 0.5, 0.5),
+        "voxel_size_source": "z:file,y:file,x:file",
+        "channel_names": ["Calcein", "PI"],
+    }
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
+    seg = {"method": "otsu", "min_size": 5}
+    cfg = {"live_channel": 0, "dead_channel": 1, "seg": seg, "count_method": "cc"}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        row = viability_batch.analyse_stack("labels.tif", cfg)
+    n_live, n_dead = np.count_nonzero(live), np.count_nonzero(dead)
+    assert row["live_cov_frac"] == pytest.approx(n_live / live.size, abs=1e-12)
+    assert row["dead_cov_frac"] == pytest.approx(n_dead / dead.size, abs=1e-12)
+    assert row["viability_area"] == pytest.approx(n_live / (n_live + n_dead), abs=1e-12)
+    assert [w.message.code for w in caught if isinstance(w.message, DataNote)].count(
+        "read_as_mask"
+    ) >= 1
+
+    pytest.importorskip("fastapi")  # the preview lives in the GUI server
+    from fluorostats.gui.preview import _viability_found
+
+    found, _, _ = _viability_found(
+        vol,
+        meta,
+        {"live_channel": 0, "dead_channel": 1, "attenuation_correction": None, "seg": seg},
+    )
+    assert np.array_equal((found & 1) > 0, live > 0)
+    assert np.array_equal((found & 2) > 0, dead > 0)
 
 
 def test_depth_profile_reveals_gradient():
