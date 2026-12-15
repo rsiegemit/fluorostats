@@ -4,6 +4,7 @@ import { api, ApiError } from "@/api/client";
 import type { Run } from "@/api/types";
 import { Button, Dialog } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { isTableName } from "@/features/library/libraryModel";
 import s from "./OpenRunFolder.module.css";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
@@ -23,6 +24,13 @@ export function OpenRunFolder({ onOpen, onClose }: { onOpen: (path: string) => v
     </Dialog>
   );
 }
+
+/** Whether a folder with no run record holds tables: a script wrote them, and they open as tables, as choosing the folder in the list does (r29 real-data). */
+const holdsScriptTables = (path: string) =>
+  api.files(path).then(
+    (listing) => !listing.in_run && listing.entries.some((e) => isTableName(e.name)),
+    () => false,
+  );
 
 /** A typed path, checked against the server before it opens. */
 function useOpenTypedPath(onOpen: (path: string) => void) {
@@ -51,8 +59,10 @@ function useOpenTypedPath(onOpen: (path: string) => void) {
       }
       onOpen(run.path);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) setError(NOT_A_RUN);
-      else setError(`${err instanceof Error ? err.message : String(err)}. Check the path, and that it is inside a folder ${APP_NAME} may read.`);
+      if (err instanceof ApiError && err.status === 404) {
+        if (await holdsScriptTables(path)) onOpen(path);
+        else setError(NOT_A_RUN);
+      } else setError(`${err instanceof Error ? err.message : String(err)}. Check the path, and that it is inside a folder ${APP_NAME} may read.`);
     } finally {
       setChecking(false);
     }

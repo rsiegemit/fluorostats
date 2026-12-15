@@ -10,7 +10,8 @@ import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
 import l from "./ExperimentWorkspace.module.css";
 import type { Draft } from "./draft";
-import { count } from "@/lib/format";
+import { count, namesApart } from "@/lib/format";
+import type { LeftOutStack } from "./draft";
 
 /** How long the Undo stays offered. */
 const UNDO_MS = 10_000;
@@ -20,6 +21,14 @@ interface Undo {
   text: string;
   /** Where focus goes once undone (a CSS selector): what came back, never the page's heading. */
   focus: string;
+}
+
+/** The names the left-out stacks are listed by: each its own name, except those two or more share ("p" for p.jpg and p.png), which
+    take their whole file names, extension included (`namesApart`), so no two rows read alike (r29 real-data N-1). */
+export function leftOutNames(kept: readonly LeftOutStack[]): string[] {
+  const names = kept.map((x) => stackName(x.stack));
+  const apart = namesApart(kept.map((x) => x.stack.path));
+  return names.map((n, i) => (names.some((m, j) => j !== i && m === n) ? apart[i]! : n));
 }
 
 /** Leave stacks out of the run, or remove a whole condition, in one step, with the draft as it
@@ -72,10 +81,12 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
   };
   /** Put a left-out stack back where it came from, or in the condition `into`, with an Undo. */
   const putBack = (path: string, into?: string) => {
-    const kept = (draft.leftOutStacks ?? []).find((x) => x.stack.path === path);
+    const all = draft.leftOutStacks ?? [];
+    const at = all.findIndex((x) => x.stack.path === path);
+    const kept = all[at];
     const home = kept && (into ? draft.conditions.find((c) => c.id === into) : leftOutHome(draft, kept));
     if (!kept || !home) return;
-    setUndo({ draft, text: `${stackName(kept.stack)} put back in ${home.name.trim() || "its condition"}`, focus: "#left-out-title" });
+    setUndo({ draft, text: `${leftOutNames(all)[at]!} put back in ${home.name.trim() || "its condition"}`, focus: "#left-out-title" });
     dispatch({ type: "restoreStack", path, ...(into ? { into } : {}) });
   };
   useModKey("z", () => undo && restore());
@@ -86,6 +97,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     back; one from no condition (set aside by the fill, or whose condition is gone) is put in the condition chosen. */
 export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (path: string, into?: string) => void }) {
   const kept = draft.leftOutStacks ?? [];
+  const names = leftOutNames(kept);
   if (!kept.length || !draft.conditions.length) return null;
   const choices = (path: string) => draft.conditions.map((c) => ({ key: c.id, label: c.name.trim() || "Unnamed condition", onSelect: () => onPutBack(path, c.id) }));
   return (
@@ -94,21 +106,22 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
         Left out of the run ({kept.length})
       </h2>
       <ul className={l.leftOutList}>
-        {kept.map((x) => {
+        {kept.map((x, i) => {
           const { stack } = x;
+          const name = names[i]!;
           const home = leftOutHome(draft, x)?.name.trim() || null;
           return (
             <li key={stack.path} className={l.leftOutItem}>
               <span className={l.leftOutName} title={stack.path}>
-                {stackName(stack)}
+                {name}
               </span>
               <span className={l.leftOutFrom}>{[home ? `from ${home}` : "not in any condition", draft.leftOutWhy?.[stack.path]].filter(Boolean).join(" · ")}</span>
               {home ? (
-                <Button variant="quiet" size="sm" onClick={() => onPutBack(stack.path)} aria-label={`Put ${stackName(stack)} back in ${home}`}>
+                <Button variant="quiet" size="sm" onClick={() => onPutBack(stack.path)} aria-label={`Put ${name} back in ${home}`}>
                   Put back
                 </Button>
               ) : (
-                <ActionMenu label={`Put ${stackName(stack)} in a condition`} text="Put in…" items={choices(stack.path)} />
+                <ActionMenu label={`Put ${name} in a condition`} text="Put in…" items={choices(stack.path)} />
               )}
             </li>
           );

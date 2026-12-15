@@ -292,7 +292,8 @@ export const api = {
   /** Server-sent events for a job: `log` (text) and `job` (state) until it ends. */
   jobEvents: (id: string) => new EventSource(`/api/jobs/${id}/events`, { withCredentials: true }),
 
-  run: (path: string) => get<Run>("/run", { path }),
+  /** A folder read as a run; a folder with no run record (a script's tables) is asked about, so it answers 404 without a failed request. */
+  run: (path: string) => askGet<Run>("/run", { path }),
   /** A run table, its rows capped at `maxRows` (default: the server's cap; 0: every row) with its `total`. */
   table: (path: string, maxRows?: number) => get<Table>("/run/table", { path, max_rows: maxRows }),
   rawUrl: (path: string, download = false) => imageUrl("/raw", { path, download }),

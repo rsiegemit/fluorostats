@@ -27,6 +27,11 @@ describe("the metric dictionary", () => {
     // another table's stems: acronyms and dyes kept, short forms spelt out, the unit last in brackets
     expect(["nn_dist", "gfp_coverage", "dapi_mean", "nucleus_vol_um3_median"].map(humanise)).toEqual(["NN distance", "GFP coverage", "DAPI mean", "Nucleus volume median (µm³)"]);
     expect(humanise("density_per_mm3")).toBe("Density per mm³");
+    // a script's test column: the test's name as the catalog writes it, the names it joins apart, a name with its own capitals kept (r29 real-data N-3)
+    expect(humanise("mwu_allBeta_vs_AlphaXY_p")).toBe("MWU all Beta vs AlphaXY p");
+    expect(humanise("mwu_allXY_vs_AlphaXY_p")).toBe("MWU all XY vs AlphaXY p");
+    expect(humanise("spearman_q_BH")).toBe("Spearman q BH");
+    expect(humanise("meanIntensity_mRNA")).toBe("Mean Intensity mRNA");
     // a share's short form spelt out (r15 quant walk S9)
     expect(humanise("condensed_nucleus_frac")).toBe("Condensed nucleus fraction");
     expect(humanise("pct")).toBe("%");
