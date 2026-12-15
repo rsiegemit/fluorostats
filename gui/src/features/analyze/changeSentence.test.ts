@@ -26,18 +26,27 @@ describe("changeSentence", () => {
     const count = [...PARAMS, param("count_objects", "Count objects", null, { kind: "boolean" })];
     const prev = snap({ count_objects: false }, "7", "4.1");
     const next = { ...snap({ count_objects: true }, "7", "4.1"), rows: [...prev.rows, { key: "n_objects", label: "Objects", value: "13" }, { key: "mean_area", label: "Mean area", value: "2.5", unit: "µm²" }] };
-    expect(changeSentence(prev, next, count)).toBe("Turning on count objects added 2 results: objects 13 and mean area 2.5 µm².");
-    expect(changeSentence(next, prev, count)).toBe("Turning off count objects, the readout did not change.");
+    expect(changeSentence(prev, next, count)).toBe("Turning on “Count objects” added 2 results: objects 13 and mean area 2.5 µm².");
+    expect(changeSentence(next, prev, count)).toBe("Turning off “Count objects”, the readout did not change.");
   });
 
   it("counts results added to the list below the readout, never saying nothing changed when they came", () => {
     const count = [...PARAMS, param("count_objects", "Count objects", null, { kind: "boolean" })];
     const prev = { ...snap({ count_objects: false }, "7", "4.1"), results: 9 };
     const next = { ...snap({ count_objects: true }, "7", "4.1"), results: 12 };
-    expect(changeSentence(prev, next, count)).toBe("Turning on count objects added 3 results.");
-    expect(changeSentence(next, prev, count)).toBe("Turning off count objects removed 3 results.");
+    expect(changeSentence(prev, next, count)).toBe("Turning on “Count objects” added 3 results.");
+    expect(changeSentence(next, prev, count)).toBe("Turning off “Count objects” removed 3 results.");
     const moved = { ...snap({ count_objects: true }, "8", "4.1"), results: 12 };
-    expect(changeSentence(prev, moved, count)).toBe("Turning on count objects, 1 more structures found, and added 3 results.");
+    expect(changeSentence(prev, moved, count)).toBe("Turning on “Count objects”, structures found rose from 7 to 8, and added 3 results.");
+  });
+
+  // Regression (r31 synthetic N42): "Turning on the channel is a label image ..., 1 more separate pieces."
+  it("names a switch by its label, and says a step of one from and to, never as a plural of one", () => {
+    const labels = [...PARAMS, param("channel_is_labels", "The channel is a label image", null, { kind: "boolean" })];
+    const prev = snap({ channel_is_labels: false }, "7", "4.1");
+    const next = snap({ channel_is_labels: true }, "8", "4.1");
+    expect(changeSentence(prev, next, labels)).toBe("Turning on “The channel is a label image”, structures found rose from 7 to 8.");
+    expect(changeSentence(prev, snap({ channel_is_labels: true }, "9", "4.1"), labels)).toBe("Turning on “The channel is a label image”, 2 more structures found.");
   });
 
   it("counts several changed settings, and says when the readout held still", () => {
