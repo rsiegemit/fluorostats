@@ -53,10 +53,12 @@ const imageFocus = (path: string) => ({
 
 export function Viewer() {
   const path = useApp((st) => st.stackPath);
-  const meta = useMeta(path);
+  const meta = useMeta(path, true);
+  const mountedAt = useRef(Date.now()).current;
   useReadSpeed(meta.isPending && !!path, meta.isSuccess, useListedSize(path ?? ""));
   if (!path) return null;
-  if (meta.isPending) return <StackLoading path={path} />;
+  // what was read before this view mounted is not drawn (no plane is asked for) until the stack answers again: it may be gone
+  if (meta.isPending || (meta.isFetching && !meta.isError && meta.dataUpdatedAt < mountedAt)) return <StackLoading path={path} />;
   if (meta.isError) return <StackError path={path} error={meta.error} />;
   return <StackView key={meta.data.path} meta={meta.data} />;
 }
