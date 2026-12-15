@@ -168,6 +168,13 @@ describe("whether a conclusion holds across the sweep", () => {
       "The conclusion (High 1.5% highest) holds at 1.5 but not at 1.3 and 2: Gel is highest at 1.3; Gel is highest at 2.",
     );
   });
+  it("names a reversal only where it is clear: another condition higher by a mean alone is \"not clear\" (r29 R29-1)", () => {
+    // Gel's mean is higher at 1.3 (q = 0.73) and at 2 (q = 0.01); only the clear one is said as a reversal
+    const alone = sweep({ 1.3: [4, 2, 3, 1], 1.5: [1, 2, 3, 5], 2: [5, 1, 1, 1] }, { 1.3: [-0.1, 0.5], 1.5: [0.2, 0.4], 2: [Number.NaN, Number.NaN] }, undefined, { 1.3: 0.73 });
+    expect(verdict(readings(alone, "volume_fraction"), 1.5, true).sentence).toBe(
+      "The conclusion (High 1.5% highest) holds at 1.5 but not at 1.3 and 2: the difference is not clear at 1.3 (q = 0.73); Gel is highest at 2.",
+    );
+  });
   it("tests no conclusion when no one condition is highest at the run's own value", () => {
     const tie = sweep({ 1.3: [1, 1, 1, 1], 1.5: [2, 2, 1, 1], 2: [1, 2, 3, 4] }, { 1.3: [0, 1], 1.5: [0, 1], 2: [0, 1] });
     expect(verdict(readings(tie, "volume_fraction"), 1.5, true)).toMatchObject({ claim: null, holds: false });

@@ -266,7 +266,8 @@ const noHighest = (r: Reading, top = "highest") =>
 /** Why a reading breaks the claim (the clear difference, the clear difference across all conditions, the clear trend), or null when it keeps it. */
 function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean, top = "highest", overall = false): string | null {
   if (difference) {
-    if (r.highest !== base.highest) return r.highest ? `${conditionText(r.highest)} is ${top} at ${r.name}` : noHighest(r, top);
+    // another condition's higher mean is a reversal only where its difference is clear; otherwise it is "not clear" (r29 R29-1)
+    if (r.highest !== base.highest && (!r.highest || isClear(r.q))) return r.highest ? `${conditionText(r.highest)} is ${top} at ${r.name}` : noHighest(r, top);
     if (!isClear(r.q)) return `the difference is not clear at ${r.name} (${qText(r.q)})`;
   }
   if (overall && !isClear(r.overallQ)) return `the conditions do not differ clearly overall at ${r.name} (Kruskal–Wallis ${qText(r.overallQ)})`;
