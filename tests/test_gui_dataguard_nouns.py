@@ -48,6 +48,8 @@ def test_the_sub_folders_a_run_reads_as_its_conditions_are_named_conditions(home
     with pytest.raises(HTTPException) as e:
         guard(root / "run", folders, home.parent / "work", roots=[home])
     assert "which holds the conditions “A” and “B”," in e.value.detail["message"]
-    # asked about the folder alone (no run), each is a dataset by its sample sheet
+    # asked about the folder alone (no run, as the folder chooser does), the same: folders that each
+    # hold stacks directly are what a fill reads as the root's conditions, a table beside them or not
+    # (r29 walk-extrusion L-b)
     held = data_holder((root / "run").resolve(), [home.resolve()])
-    assert held == (root.resolve(), "the datasets “A” and “B”")
+    assert held == (root.resolve(), "the conditions “A” and “B”")
