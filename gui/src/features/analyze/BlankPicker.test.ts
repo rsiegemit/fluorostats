@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@/api/types";
 import { blankHelp } from "./BlankPicker";
-import { blankGroups, sharedBlanks } from "./blank";
+import { blankGroups, conditionOf, sharedBlanks } from "./blank";
 
 const vol = (name: string) => ({ name, path: `/d/${name}`, kind: "volume" }) as Entry;
 
@@ -56,6 +56,31 @@ describe("the blanks Explore averages by default, as the Experiment gives them t
       ["/d/Matrix  no fluoro (3).oib", imaged(100, [1024, 1024])],
     ]);
     expect(sharedBlanks(entries, stack, imaging)).toEqual(["/d/Matrix  no fluoro (1).oib", "/d/Matrix  no fluoro (2).oib"]);
+  });
+});
+
+// r31 walk E-1: Explore chose the blank for a 30-slice stack by that stack alone, the run by its condition's deepest stack
+describe("the blanks of a stack shallower than its condition's others", () => {
+  const entries = [vol("Gel_1.oib"), vol("Gel_2.oib"), vol("Gel no fluo.oib"), vol("Gel no fluo 30st.oib")];
+  const imaged = (slices: number) => ({ slices, yx: [512, 512] as const });
+  const imaging = new Map([
+    ["/d/Gel_1.oib", imaged(100)],
+    ["/d/Gel_2.oib", imaged(30)],
+    ["/d/Gel no fluo.oib", imaged(100)],
+    ["/d/Gel no fluo 30st.oib", imaged(30)],
+  ]);
+  it("are the Experiment's: the blank reaching the condition's deepest stack, not the one of the stack's own depth", () => {
+    const condition = conditionOf(entries, "/d/Gel_2.oib");
+    expect(condition.stacks).toEqual(["/d/Gel_1.oib", "/d/Gel_2.oib"]);
+    expect(sharedBlanks(entries, "/d/Gel_2.oib", imaging, condition)).toEqual(["/d/Gel no fluo.oib"]);
+    expect(sharedBlanks(entries, "/d/Gel_2.oib", imaging)).toEqual(["/d/Gel no fluo 30st.oib"]);
+  });
+  it("are left as named while a stack of the condition is unread, and a stack alone in its folder is its own condition", () => {
+    const condition = conditionOf(entries, "/d/Gel_2.oib");
+    const unread = new Map([...imaging].filter(([p]) => p !== "/d/Gel_1.oib"));
+    expect(sharedBlanks(entries, "/d/Gel_2.oib", unread, condition)).toEqual(["/d/Gel no fluo.oib", "/d/Gel no fluo 30st.oib"]);
+    expect(conditionOf([vol("only.oib")], "/d/only.oib")).toEqual({ name: "d", stacks: ["/d/only.oib"] });
+    expect(conditionOf([], "/d/only.oib").stacks).toEqual(["/d/only.oib"]);
   });
 });
 

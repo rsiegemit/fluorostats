@@ -2,7 +2,9 @@
 
 import type { Entry } from "@/api/types";
 import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, nameOf, rankBlanks } from "@/lib/blankMatch";
+import { basename, dirname } from "@/lib/format";
 import { isBlankName, isLabelName, looksLikeBlank, naturalCompare } from "@/lib/names";
+import { splitByName } from "@/lib/sampleNames";
 
 /** A file name without its extension: "deep" sorts before "deep2 (1)", as the names read. */
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");
@@ -25,17 +27,37 @@ export function blankGroups(entries: Entry[], stackPath: string): { blanks: Entr
   return { blanks, others: all.filter((e) => !blanks.includes(e)) };
 }
 
+/** The condition a fill of the folder would put the stack at `stackPath` in: its name and its stacks (the folder's stacks
+    that are no blank or label image, split by name as a fill splits loose files, else all of them, the folder naming them). */
+export interface Condition {
+  name: string;
+  stacks: string[];
+}
+
+export function conditionOf(entries: Entry[], stackPath: string): Condition {
+  const samples = entries.filter((e) => e.kind === "volume" && !e.reader_missing && e.size !== 0 && !e.labels && !e.derived && !looksLikeBlank(e.name) && !isLabelName(e.path)).map((e) => e.path);
+  const group = splitByName(samples)?.find(([, paths]) => paths.includes(stackPath));
+  return group ? { name: group[0], stacks: group[1] } : { name: basename(dirname(stackPath)), stacks: samples.includes(stackPath) ? samples : [...samples, stackPath] };
+}
+
 /**
- * The blanks a run would subtract from the stack at `stackPath`, as the Experiment gives them to its condition: the files
- * whose names say blank (`isBlankName`), those naming the stack's material when some do, then, once all are read, those
- * that reach the stack or are imaged like it (`keepBlanksImagedLike`). A run averages several slice by slice.
+ * The blanks a run would subtract from the stack at `stackPath`, as the Experiment gives them to its `condition`
+ * (`conditionOf`; the stack alone by default): the files whose names say blank (`isBlankName`), those naming the
+ * condition's material when some do, then, once all are read, those that reach its deepest stack or are imaged like
+ * most of its stacks (`keepBlanksImagedLike`, the same functions on the same inputs). A run averages several slice by slice.
  */
-export function sharedBlanks(candidates: Entry[], stackPath: string, imaging: ReadonlyMap<string, Imaging> = new Map()): string[] {
-  const named = blanksNamedFor([nameOf(stackPath)], candidates.filter((e) => isBlankName(e.path) && !isLabelName(e.path)).map((e) => e.path));
-  const stack = imaging.get(stackPath);
-  if (!stack || named.some((p) => !imaging.has(p))) return named;
+export function sharedBlanks(
+  candidates: Entry[],
+  stackPath: string,
+  imaging: ReadonlyMap<string, Imaging> = new Map(),
+  condition: Condition = { name: nameOf(stackPath), stacks: [stackPath] },
+): string[] {
+  const named = blanksNamedFor([condition.name, ...condition.stacks.map(nameOf)], candidates.filter((e) => isBlankName(e.path) && !isLabelName(e.path)).map((e) => e.path));
+  const stacks = condition.stacks.map((p) => imaging.get(p));
+  // a condition with a file not read is left as it is, as a fill leaves it
+  if (stacks.some((st) => !st) || named.some((p) => !imaging.has(p))) return named;
   const read = named.map((path) => ({ ...imaging.get(path)!, path }));
-  return (blanksReaching([stack], read) ?? blanksImagedLike([stack], read) ?? read).map((b) => b.path);
+  return (blanksReaching(stacks as Imaging[], read) ?? blanksImagedLike(stacks as Imaging[], read) ?? read).map((b) => b.path);
 }
 
 /**

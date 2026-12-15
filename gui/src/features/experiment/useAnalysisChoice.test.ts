@@ -5,10 +5,9 @@ import { useAnalysisChoice } from "./useAnalysisChoice";
 import type { ExperimentSetup } from "./useExperimentSetup";
 import type { Draft } from "./draft";
 
-// Explore's rule, read from the stack at hand, and each filled stack's header (its planes)
-const { rule, meta } = vi.hoisted(() => ({ rule: vi.fn(), meta: vi.fn() }));
+// Explore's rule (`useDefaultAnalysis`), the one rule for the stack open in Explore and for the experiment's first stack
+const { rule } = vi.hoisted(() => ({ rule: vi.fn() }));
 vi.mock("./useDefaultAnalysis", () => ({ useDefaultAnalysis: rule }));
-vi.mock("@/api/hooks", () => ({ useMeta: meta }));
 
 const analysis = (id: string, planes: "2d" | "3d", over: Partial<Analysis> = {}): Analysis => ({ id, title: id, planes, general: true, params: [], ...over }) as unknown as Analysis;
 const FOR_3D = analysis("for-3d", "3d");
@@ -26,18 +25,14 @@ const draftOf = (paths: string[]): Draft => ({
 const setupOf = (draft: Draft, setAnalysisId = vi.fn()): ExperimentSetup =>
   ({ draft, analysisId: null, setAnalysisId, tunedOn: null, overrides: {}, setOverrides: vi.fn() }) as unknown as ExperimentSetup;
 
-/** A stack's header: one plane for "img" files, 12 for the rest; the channels a "live" file names as a microscope does. */
-const planesOf = (path: string | null) =>
-  path
-    ? { data: { shape: [1, path.includes("img") ? 1 : 12, 64, 64], channels: path.includes("live") ? [{ name: "SYTO 9" }, { name: "PI" }] : [{ name: "Ch1" }] }, isError: false }
-    : { data: undefined, isError: false };
+/** What the full rule finds for a stack: one plane for "img" files, a live and a dead dye for "live" files, a blank-named
+    stack in its folder ("with-blank", or any stack open in Explore's dataset), else the general analysis. */
+const ruled = (path: string | null) => (!path ? FOR_3D : path.includes("img") ? FOR_2D : path.includes("live") ? LIVE_DEAD : path.includes("with-blank") || path.startsWith("/e/") ? DEPTH : FOR_3D);
 
 beforeEach(() => {
   window.localStorage.clear();
   useApp.setState({ stackPath: null, pendingRun: null });
-  // the full rule on the open stack picks the depth analysis (blanks beside it); with none, the general one
-  rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: path ? DEPTH : FOR_3D, settled: true }));
-  meta.mockImplementation(planesOf);
+  rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: ruled(path), settled: true }));
 });
 
 describe("the analysis Experiment opens on with no stack open in Explore (r13 hc N3)", () => {
@@ -47,15 +42,25 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(result.current.kind).toBe("for-3d");
     expect(setAnalysisId).not.toHaveBeenCalled();
     rerender({ setup: setupOf(draftOf(["/d/img_1.tif", "/d/img_2.tif"]), setAnalysisId) });
-    expect(meta).toHaveBeenLastCalledWith("/d/img_1.tif");
+    expect(rule).toHaveBeenLastCalledWith(CATALOG, "/d/img_1.tif");
     expect(result.current.kind).toBe("for-2d");
     const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
     expect(keep(null)).toBe("for-2d");
   });
 
-  it("decides a filled folder by its planes and its first stack's channel names, never by blanks a stack open in Explore would", () => {
+  it("decides a filled folder by Explore's full rule on its first stack: planes, channel names, and no-dye stacks beside it", () => {
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/c1.tif"]))));
     expect(result.current.kind).toBe("for-3d");
+  });
+
+  // r31 real-data G1: a folder with one blank file opened on Dye penetration in Explore, on the 3D network in Experiment
+  it("opens a filled folder with a blank-named stack beside its first stack on the analysis Explore opens it on", () => {
+    const setAnalysisId = vi.fn();
+    const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/with-blank/c1.tif"]), setAnalysisId)));
+    expect(rule).toHaveBeenLastCalledWith(CATALOG, "/d/with-blank/c1.tif");
+    expect(result.current.kind).toBe("depth-like");
+    const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
+    expect(keep(null)).toBe("depth-like");
   });
 
   // r16 app F2: a folder of a live and a dead dye opened on the general analysis
@@ -72,7 +77,7 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     useApp.setState({ stackPath: "/e/open.tif" });
     const setAnalysisId = vi.fn();
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, { ...setupOf(draftOf(["/d/c1.tif"]), setAnalysisId), elsewhere: true }));
-    expect(rule).toHaveBeenLastCalledWith(CATALOG, null);
+    expect(rule).toHaveBeenCalledWith(CATALOG, null);
     expect(result.current.kind).toBe("for-3d");
     const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
     expect(keep(null)).toBe("for-3d");
@@ -81,8 +86,8 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
   it("reads the stack open in Explore by the full rule, the experiment's own stacks not at all", () => {
     useApp.setState({ stackPath: "/e/open.tif" });
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/img_1.tif"]))));
-    expect(rule).toHaveBeenLastCalledWith(CATALOG, "/e/open.tif");
-    expect(meta).toHaveBeenLastCalledWith(null);
+    expect(rule).toHaveBeenCalledWith(CATALOG, "/e/open.tif");
+    expect(rule).toHaveBeenLastCalledWith(CATALOG, null);
     expect(result.current.kind).toBe("depth-like");
   });
 });

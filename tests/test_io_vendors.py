@@ -95,7 +95,7 @@ def _make_fake_oiffile(mainfile, files=None):
 def _load_olympus(monkeypatch, tmp_path, mainfile, files=None):
     monkeypatch.setitem(sys.modules, "oiffile", _make_fake_oiffile(mainfile, files))
     path = tmp_path / "sample.oib"
-    path.write_bytes(b"")
+    path.write_bytes(b"x")
     return io.load_volume(path)
 
 
@@ -119,7 +119,7 @@ def test_an_oif_copied_without_its_data_folder_says_so(monkeypatch, tmp_path, wh
     monkeypatch.setattr(fake.OifFile, "__init__", refuse)
     monkeypatch.setitem(sys.modules, "oiffile", fake)
     path = tmp_path / "sample.oib"
-    path.write_bytes(b"")
+    path.write_bytes(b"x")
     with pytest.raises(OSError, match=said):
         io.load_volume(path)
 
@@ -222,7 +222,7 @@ def test_olympus_layout_refuses_a_file_missing_planes_before_reading_one(monkeyp
     monkeypatch.setitem(
         sys.modules, "oiffile", _make_fake_oiffile(_axis_sections(C=2, Z=4), _plane_files(C=2, Z=3))
     )
-    (tmp_path / "sample.oib").write_bytes(b"")
+    (tmp_path / "sample.oib").write_bytes(b"x")
     with pytest.raises(ValueError, match="hold 3 of its 4 Z planes"):
         io.read_volume_layout(tmp_path / "sample.oib")
 
@@ -415,7 +415,7 @@ def test_load_lif_empty_raises(monkeypatch, tmp_path):
     fake = _make_fake_readlif(1, 1, [2.0], empty=True)
     _install_readlif(monkeypatch, fake)
     path = tmp_path / "empty.lif"
-    path.write_bytes(b"")
+    path.write_bytes(b"x")
     with pytest.raises(ValueError, match="No images"):
         io.load_volume(path)
 
@@ -517,3 +517,42 @@ def test_lif_reading_the_first_mosaic_tile_is_announced(monkeypatch, tmp_path):
     path.write_bytes(b"")
     with pytest.warns(RuntimeWarning, match=r"\(1 images, 1 time points, 4 mosaic tiles"):
         io.load_volume(path)
+
+
+def _refusing_oiffile(monkeypatch, what):
+    fake = _make_fake_oiffile({})
+
+    def refuse(self, path):
+        raise ValueError(what)
+
+    monkeypatch.setattr(fake.OifFile, "__init__", refuse)
+    monkeypatch.setitem(sys.modules, "oiffile", fake)
+
+
+@pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
+@pytest.mark.parametrize(
+    "content, said",
+    [
+        # r31 real-data G2: an empty file is said to be empty, never as the reader's jargon
+        (b"", r"sample\.oib: the file is empty \(0 bytes\)"),
+        (b"\x00" * 64, r"sample\.oib: not a valid \.oib file$"),
+    ],
+)
+def test_an_oib_that_is_empty_or_not_an_oib_says_so_in_words(
+    monkeypatch, tmp_path, read, content, said
+):
+    _refusing_oiffile(monkeypatch, "not a compound document file")
+    path = tmp_path / "sample.oib"
+    path.write_bytes(content)
+    with pytest.raises(ValueError, match=said) as raised:
+        read(path)
+    assert "compound" not in str(raised.value)
+
+
+@pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
+def test_an_oib_failing_in_another_way_is_said_as_the_reader_says_it(monkeypatch, tmp_path, read):
+    _refusing_oiffile(monkeypatch, "bad stream")
+    path = tmp_path / "sample.oib"
+    path.write_bytes(b"\x00" * 64)
+    with pytest.raises(ValueError, match="bad stream"):
+        read(path)

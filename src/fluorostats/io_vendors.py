@@ -114,21 +114,29 @@ _OLYMPUS_PLANE_NAME = r"(?i)_?([CZTLAP])(\d{1,4})" + _OLYMPUS_INDEX * 5 + r"\.ti
 _OLYMPUS_INDEX_AXES = {"T": "time point", "L": "lambda step"}
 
 
-def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
-    """Olympus .oib/.oif -> ((C, Z, Y, X), meta), ordered by the axis letters in
-    the plane file names; z step from the axis section (nm or µm)."""
-    oiffile = _reader("oiffile")
+def _open_oif(path: Path):
+    """The Olympus file at ``path`` opened, its refusals in words that say what to do."""
     try:
-        opened = oiffile.OifFile(str(path))
+        return _reader("oiffile").OifFile(str(path))
     except OSError as e:
         # an .oif keeps its planes in a folder beside it: copied without it, it has none
         if "storage path not found" not in str(e):
             raise
         raise OSError(
-            f"its data folder “{Path(path).name}.files” is missing beside it; copy the "
+            f"its data folder “{path.name}.files” is missing beside it; copy the "
             ".oif file together with that folder from the microscope"
         ) from e
-    with opened as oif:
+    except ValueError as e:
+        # the reader's jargon for a file that is no .oib (an empty one is said so by `io`)
+        if "not a compound document file" not in str(e):
+            raise
+        raise ValueError(f"{path.name}: not a valid {path.suffix.lower()} file") from e
+
+
+def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
+    """Olympus .oib/.oif -> ((C, Z, Y, X), meta), ordered by the axis letters in
+    the plane file names; z step from the axis section (nm or µm)."""
+    with _open_oif(path) as oif:
         files = list(oif.series[0])
         planes = tifffile.TiffSequence(files, imread=oif.asarray, pattern=_OLYMPUS_PLANE_NAME)
         arr, axes = planes.asarray(), planes.axes.upper()
@@ -143,8 +151,7 @@ def read_olympus_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
     """The (C, Z, Y, X) shape and ``meta`` `load_olympus_volume` gives, from the file's
     settings, its plane names and its first plane only: a file missing planes is refused
     with the same words."""
-    oiffile = _reader("oiffile")
-    with oiffile.OifFile(str(path)) as oif:
+    with _open_oif(path) as oif:
         files = list(oif.series[0])
         planes = tifffile.TiffSequence(files, imread=oif.asarray, pattern=_OLYMPUS_PLANE_NAME)
         axes = planes.axes.upper()
