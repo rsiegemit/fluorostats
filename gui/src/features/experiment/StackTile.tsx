@@ -83,7 +83,7 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
   const box = useRef<HTMLDivElement>(null);
   const extra = usesExtras && stack.role === ROLE.aux;
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
-  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${file}. Double-click to open it in Explore, or Shift+F10 for its menu.`;
+  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${stack.label ? `${stack.label} (${file})` : file}. Double-click to open it in Explore, or Shift+F10 for its menu.`; // a label tells the folder apart (r31 real-data G-1)
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (opensMenu(ev)) {
       ev.preventDefault();

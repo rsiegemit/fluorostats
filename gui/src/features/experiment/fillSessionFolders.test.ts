@@ -61,6 +61,25 @@ describe("Split by file name (r29 real-data N34)", () => {
     expect(splitByFileName(filled(undefined, [...files, "odd.tif"]).draft)).toBeNull();
   });
 
+  it("labels same-named stacks of different folders apart, each with its folder, so no label repeats in a condition (r31 real-data G-1)", () => {
+    // `2026-03-01/Ctrl_1` and `2026-03-08/Ctrl_1` meet in the condition Ctrl: both read "Ctrl_1", and Run was blocked
+    const split = splitByFileName(filled().draft)!;
+    const labels = folderGroups(split, ["#000000", "#111111"]).map((g) => g.stacks.map((st) => st.label));
+    expect(labels[0]).toEqual(["2026-03-01 Ctrl_1", "2026-03-01 Ctrl_2", "2026-03-08 Ctrl_1", "2026-03-08 Ctrl_2"]);
+    expect(labels.every((own) => new Set(own).size === own.length)).toBe(true);
+    // the same label before the split: each stack keeps what it was called
+    const before = folderGroups(filled().draft, ["#000000", "#111111"]).flatMap((g) => g.stacks.map((st) => st.label));
+    expect(labels.flat().sort()).toEqual([...before].sort());
+  });
+
+  it("leaves labels alone when no two stacks of a condition share a name", () => {
+    const R = "/d/Imaging";
+    const days = ["2026-03-01", "2026-03-08"];
+    const subs = [folder(`${R}/${days[0]}`, [], files), folder(`${R}/${days[1]}`, [], ["Ctrl_3.tif", "Ctrl_4.tif", "Drug_3.tif", "Drug_4.tif"])];
+    const split = splitByFileName(conditionsFromFolders(folder(R, days), subs).draft)!;
+    expect(split.conditions.flatMap((c) => c.stacks.map((st) => st.label))).toEqual(Array(8).fill(null));
+  });
+
   it("stops saying so once a condition is edited", () => {
     const split = splitByFileName(filled().draft)!;
     expect(reducer(split, { type: "renameCondition", id: split.conditions[0]!.id, name: "Vehicle" }).namedBy).toBeUndefined();
