@@ -1,6 +1,6 @@
 import { usePixelUnits } from "@/lib/usePixelUnits";
 import { PLACEHOLDER } from "./chartMargins";
-import { measuredInPixels } from "@/lib/dataNotes";
+import { runUnits } from "@/lib/dataNotes";
 import clsx from "clsx";
 import { useEffect, useRef, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -103,8 +103,10 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
   const kindLabel = useKindLabel();
-  // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder, while its view shows
-  usePixelUnits(!!run.data && measuredInPixels(run.data.config));
+  // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder, while its view shows; a
+  // depth analysis of files with no z-step says slices for what runs along z
+  const catalog = useAnalyses();
+  usePixelUnits(!run.data ? false : runUnits(run.data.config, !!catalog.data?.find((a) => a.id === tool)?.fits_windows));
   // Viewing a run never changes the window's open dataset: the top bar names the run's own (`resultsDocumentName`),
   // and only an explicit open (Explore, the library, Fill from a folder) changes it (r14 walk-3 R13-8b).
 

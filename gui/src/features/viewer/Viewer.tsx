@@ -7,7 +7,8 @@ import { basename } from "@/lib/format";
 import { takeStageFocus } from "@/lib/stageFocus";
 import { DepthColumn } from "./DepthColumn";
 import { fittedBox, orthoLayout, sliceLayout } from "./layout";
-import { axisLength, uncalibratedAxes } from "./maths";
+import { axisLength, missingAxesOf, uncalibratedAxes } from "./maths";
+import { depthUnitsOf } from "@/lib/metrics";
 import type { PlanesState } from "./planes";
 import { PointerLine } from "./PointerLine";
 import { Stage } from "./Stage";
@@ -80,7 +81,8 @@ function useFocusWhenOpened(path: string, image: RefObject<HTMLElement>): RefObj
 
 /** The plane stepping of the current view: depth, or the side axis of a side-on slice. */
 function stepOf(meta: StackMeta, axis: Axis): Step {
-  return { axis, length: axisLength(meta.shape, axis), umPerStep: meta.voxel_size_um["zyx".indexOf(axis)]!, pixels: uncalibratedAxes(meta.voxel_size_source).has(axis) };
+  const missing = missingAxesOf(meta);
+  return { axis, length: axisLength(meta.shape, axis), umPerStep: meta.voxel_size_um["zyx".indexOf(axis)]!, pixels: missing.has(axis), slices: axis === "z" && depthUnitsOf(missing) === "slices" };
 }
 
 function StackView({ meta }: { meta: StackMeta }) {

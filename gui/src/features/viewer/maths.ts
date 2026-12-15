@@ -157,6 +157,10 @@ export function uncalibratedAxes(source: string): Set<string> {
   return new Set(source.split(",").flatMap((p) => (p.trim().endsWith(":default") ? [p.trim().split(":")[0]!] : [])));
 }
 
+/** The axes a stack lacks a size for: its `missing_axes` (`stacks.imaging`: only the axes it has), else those its
+    `voxel_size_source` marks "default" (a server that does not send them). */
+export const missingAxesOf = (meta: { voxel_size_source: string; missing_axes?: readonly string[] }): Set<string> => new Set(meta.missing_axes ?? uncalibratedAxes(meta.voxel_size_source));
+
 /** Plain-language summary of a `voxel_size_source` such as "z:file,y:default,x:default"; for a single plane
     (`slices` 1) its z, which nothing measures, is left out. */
 export function describeCalibration(source: string, slices?: number): { text: string; calibrated: boolean } {

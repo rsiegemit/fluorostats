@@ -139,3 +139,20 @@ def test_a_green_only_colour_picture_has_a_thumbnail_of_its_green(env):
 
     assert shown(brightest=True).std() > 0
     assert (shown(brightest=True) == shown(channel=1)).all()
+
+
+def test_a_stack_meta_says_which_axes_lack_a_size(env):
+    """The interface reads its depth units (slices when only the z-step is missing) from the meta's `missing_axes`."""
+    c, root = env["client"], env["root"]
+    tifffile.imwrite(
+        root / "inplane_only.tif",
+        np.zeros((4, 24, 24), np.uint16),
+        imagej=True,
+        resolution=(2.0, 2.0),
+        metadata={"unit": "um", "axes": "ZYX"},
+    )
+    meta = c.get("/api/stack/meta", params={"path": str(root / "inplane_only.tif")}).json()
+    assert meta["missing_axes"] == ["z"]
+    assert c.get("/api/stack/meta", params={"path": str(root / "bare.tif")}).json()[
+        "missing_axes"
+    ] == ["z", "y", "x"]
