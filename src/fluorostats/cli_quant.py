@@ -20,6 +20,7 @@ from . import (
     plots,
     pubfig,
     report,
+    sample_names,
     stats,
     stats_omnibus,
 )
@@ -105,17 +106,26 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
 
 def _hint_name_split(files: list[Path], condition_from: str) -> None:
     """Say, as `grouped` says what --condition-from filename read, when the folders make one
-    condition of ``files`` but their names make two or more of at least two files each
-    ("Ctrl_A" .. "Drug_C" in one folder): nothing is tested, and the split is one option away."""
-    if len({cli_paths.get_condition(f, condition_from) for f in files}) != 1:
+    condition of ``files``, or one for each date or batch (`sample_names.names_a_session`),
+    but their names make two or more of at least two files each ("Ctrl_A" .. "Drug_C" in one
+    folder; "Ctrl_1" .. "Drug_2" in each day's): nothing is tested, or the days are compared,
+    and the split is one option away."""
+    folders = sorted({cli_paths.get_condition(f, condition_from) for f in files})
+    sessions = len(folders) > 1 and all(sample_names.names_a_session(c) for c in folders)
+    if len(folders) != 1 and not sessions:
         return
     counts = Counter(cli_paths.name_conditions(files).values())
     if sum(n >= 2 for n in counts.values()) >= 2:
         said = ", ".join(f"{c} ({n} files)" for c, n in counts.items() if n >= 2)
+        what = (
+            f"The conditions are the folders {', '.join(folders)}: when the files were taken, "
+            "not what was done, so a run compares one with the other, but"
+            if sessions
+            else f"All {len(files)} files are one condition, so none can be tested, but"
+        )
         click.echo(
-            f"All {len(files)} files are one condition, so none can be tested, but their names "
-            f"read as {said}. If those are the conditions, use --condition-from filename (or "
-            "name each with --conditions)."
+            f"{what} their names read as {said}. If those are the conditions, use "
+            "--condition-from filename (or name each with --conditions)."
         )
 
 

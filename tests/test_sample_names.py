@@ -136,3 +136,49 @@ def test_condition_from_filename_says_when_every_condition_holds_one_file(tmp_pa
     assert res.exit_code == 0, res.output
     assert "Every condition holds one file" in res.output
     assert "--conditions" in res.output
+
+
+def _session_folders(root: Path, folders, names) -> Path:
+    folder = root / "in"
+    for day in folders:
+        (folder / day).mkdir(parents=True)
+        for i, name in enumerate(names):
+            tifffile.imwrite(folder / day / f"{name}.tif", _blob(i))
+    return folder
+
+
+@pytest.mark.parametrize("folders", [("2026-03-01", "2026-03-08"), ("batch 1", "batch 2")])
+def test_session_folders_hint_at_the_split_the_file_names_make(tmp_path, folders):
+    # Regression (r29 N34): Ctrl_1 .. Drug_2 under two date folders ranked the dates, no word of it
+    folder = _session_folders(tmp_path, folders, ("Ctrl_1", "Ctrl_2", "Drug_1", "Drug_2"))
+    res = _quant2d(tmp_path, folder)
+    assert res.exit_code == 0, res.output
+    assert f"{folders[0]}, {folders[1]}" in res.output
+    assert "Ctrl (4 files), Drug (4 files)" in res.output
+    assert "--condition-from filename" in res.output
+
+
+def test_no_hint_when_the_folders_name_what_was_done(tmp_path):
+    folder = _session_folders(tmp_path, ("Ctrl", "Drug"), ("WT_1", "WT_2", "KO_1", "KO_2"))
+    res = _quant2d(tmp_path, folder)
+    assert res.exit_code == 0, res.output
+    assert "--condition-from filename" not in res.output
+
+
+@pytest.mark.parametrize(
+    "name, session",
+    [
+        ("2026-03-01", True),
+        ("20260301", True),
+        ("15.01.2026", True),
+        ("batch 2", True),
+        ("Rep_3", True),
+        ("7", True),
+        ("Ctrl", False),
+        ("Drug A", False),
+        ("Day 1", False),
+        ("2026-03-01 Ctrl", False),
+    ],
+)
+def test_a_folder_name_that_says_when_or_which_batch_is_no_condition(name, session):
+    assert sample_names.names_a_session(name) is session

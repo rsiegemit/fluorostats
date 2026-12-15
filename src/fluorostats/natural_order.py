@@ -146,6 +146,7 @@ _ANY_QUANTITY = re.compile(
 )
 _WORD_BEFORE = re.compile(r"([^\W\d_]+)([\s_=:-]*)$")
 _WORDS = _TABLE["words"]
+WORDS = _WORDS  # also read by sample_names (a folder or file name that says when)
 _TIME_WORDS = {w.lower(): _KINDS["time"]["units"][w] for w in _KINDS["time"]["leading"]}
 # a kind that keeps case ("M", molar, is no "m") is looked up as written, any other lower-cased
 _CASED_UNITS = {
