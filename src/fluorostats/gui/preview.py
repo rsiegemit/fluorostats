@@ -489,11 +489,12 @@ class ViabilityIn(Reading):
 VIABILITY_3D = viability_batch.THREE_D_COLUMNS
 
 
-def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarray, int, int]:
+def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarray, int, int, bool]:
     """Live (1) and dead (2) signal of the projections `analyse_stack` measures
     coverage on (attenuation-corrected first when asked), as one (Y, X) plane, with the
-    live and dead channels' indices. A pixel in both masks is 3 (both bits): the analysis
-    counts it in both coverages."""
+    live and dead channels' indices, and whether the live channel was a mask already (no noise
+    to measure a signal-to-noise against). A pixel in both masks is 3 (both bits): the
+    analysis counts it in both coverages."""
     li, di = viab.live_dead_channels(
         meta["channel_names"], cfg["live_channel"], cfg["dead_channel"]
     )
@@ -505,14 +506,17 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
 
     seg = viability_batch.resolved_seg(cfg["seg"], meta)
 
+    given: dict[int, bool] = {}
+
     def found(c: int) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
         p = projected(c)
-        given = qc.read_as_mask(p)
-        return segment.binarize(p, **seg) if given is None else given
+        mask = qc.read_as_mask(p)
+        given[c] = mask is not None
+        return segment.binarize(p, **seg) if mask is None else mask
 
     live, dead = (found(c) for c in (li, di))
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
-    return labels, li, di
+    return labels, li, di, given[li]
 
 
 def _viability_depths(data: np.ndarray, projected: np.ndarray, live: int, dead: int) -> np.ndarray:
@@ -557,7 +561,9 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
     row = run_on_file(request, st, viability_batch.analyse_stack, st.path, cfg, notes=notes)
     if st.data.shape[1] == 1:  # one plane: 3D, projected and per-slice readouts repeat the 2D ones
         row = {k: v for k, v in row.items() if k not in VIABILITY_3D}
-    projected, li, di = run_analysis(_viability_found, st.data, st.meta, cfg)
+    projected, li, di, live_mask = run_analysis(_viability_found, st.data, st.meta, cfg)
+    if live_mask:  # a mask has no noise: its signal-to-noise is no number, never a huge one
+        row = {**row, "regime_snr": float("nan")}
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
     found = np.broadcast_to(projected, st.data.shape[1:])  # the counts' projection, every slice
     depths = _viability_depths(st.data, projected, li, di)
