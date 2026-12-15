@@ -123,6 +123,7 @@ describe("a correction and its family in a word, whole on hover (r13 aes A7)", (
   it("shortens the correction to its method and count", () => {
     expect(shortCorrection("Benjamini–Hochberg FDR across 3 measures")).toBe("BH, 3 measures");
     expect(shortCorrection("Benjamini–Hochberg across 6 tests (measure × condition pair)")).toBe("BH, 6 tests");
+    expect(shortCorrection("Benjamini–Hochberg across 3 condition pairs")).toBe("BH, 3 condition pairs");
     expect(shortCorrection("none (single test; q = p)")).toBe("None, single test");
     expect(shortCorrection("none (alpha per metric)")).toBe("None");
     expect(shortCorrection("Holm")).toBe("Holm");
