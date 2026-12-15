@@ -91,6 +91,41 @@ def test_a_dot_before_the_replicate_number_is_a_separator_as_a_hyphen_is():
     }
 
 
+def _flat_folder(root: Path, names) -> Path:
+    folder = root / "in"
+    folder.mkdir()
+    for i, name in enumerate(names):
+        tifffile.imwrite(folder / f"{name}.tif", _blob(i))
+    return folder
+
+
+def _quant2d(root: Path, folder: Path, *extra: str):
+    args = ["quant2d", "--input", str(folder), "--output", str(root / "out"), "--no-plots"]
+    return CliRunner().invoke(cli, [*args, *extra])
+
+
+def test_a_flat_folder_pooled_into_one_condition_hints_at_the_split_its_names_make(tmp_path):
+    # Regression (r25 NL-L): Ctrl_A .. Drug_C were one condition, no word of --condition-from
+    folder = _flat_folder(tmp_path, [f"{g}_{r}" for g in ("Ctrl", "Drug") for r in "ABC"])
+    res = _quant2d(tmp_path, folder)
+    assert res.exit_code == 0, res.output
+    assert "Ctrl (3 files), Drug (3 files)" in res.output
+    assert "--condition-from filename" in res.output
+
+
+@pytest.mark.parametrize(
+    "names, extra",
+    [
+        (["Gel_1", "Gel_2", "Gel_3"], ()),  # one group of names: one condition is right
+        (["Ctrl_A", "Ctrl_B", "Drug_A", "Drug_B"], ("--condition-from", "filename")),  # it split
+    ],
+)
+def test_no_hint_when_the_names_make_one_condition_or_were_already_split(tmp_path, names, extra):
+    res = _quant2d(tmp_path, _flat_folder(tmp_path, names), *extra)
+    assert res.exit_code == 0, res.output
+    assert "--condition-from filename" not in res.output
+
+
 def test_condition_from_filename_says_when_every_condition_holds_one_file(tmp_path):
     folder = tmp_path / "in"
     folder.mkdir()
