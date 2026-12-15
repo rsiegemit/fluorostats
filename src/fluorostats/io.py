@@ -135,11 +135,14 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             said = ", ".join(repr(u) for u in sorted(unread))
             why = f" (its length unit {said} is not one this program reads, so it was not taken as µm)"
             fields["unit"] = ", ".join(sorted(unread))  # for the record, not the text
+        # only the z-step missing: the in-plane size is fine, and z is counted in slices, not pixels
+        z_only = missing == ["z"]
         notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file{why}; "
             "assuming "
-            f"1.0 µm per pixel on that axis, so {sizes} along it are in pixel units. Check "
-            "the pixel size the microscope saved with the file.",
+            f"1.0 µm {'between slices' if z_only else 'per pixel on that axis'}, so {sizes} along "
+            f"it are in {'slice' if z_only else 'pixel'} units. Check "
+            f"the {'z-step' if z_only else 'pixel size'} the microscope saved with the file.",
             "uncalibrated",
             stacklevel=3,
             **fields,

@@ -15,6 +15,9 @@
     {"files": ["a1.tif", "b7.tif", "c3.tif"], "split": null},
     {"files": ["1.tif", "2.tif", "3.tif"], "split": null},
     {"files": ["A_1.tif", "A_2.tif", "B_1.tif"], "split": null},
-    {"files": [], "split": null}
+    {"files": [], "split": null},
+    {"each": 1, "files": ["4h_1.tif", "72 h (1).tif"], "split": [["4h", ["4h_1.tif"]], ["72 h", ["72 h (1).tif"]]]},
+    {"each": 1, "files": ["Ctrl.tif", "Drug.tif"], "split": [["Ctrl", ["Ctrl.tif"]], ["Drug", ["Drug.tif"]]]},
+    {"each": 1, "files": ["WT_1.tif", "WT_2.tif"], "split": null}
   ]
 }

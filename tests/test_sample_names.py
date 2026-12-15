@@ -20,7 +20,7 @@ CASES = json.loads((Path(__file__).parent / "sample_names_cases.json").read_text
 @pytest.mark.parametrize("case", CASES["cases"], ids=lambda c: ", ".join(c["files"]) or "none")
 def test_the_package_splits_names_as_the_interface_does(case):
     # the interface's sampleNames.test.ts holds splitByName to the same cases
-    split = sample_names.split_by_name(case["files"])
+    split = sample_names.split_by_name(case["files"], case.get("each", 2))
     assert (None if split is None else [[n, ps] for n, ps in split]) == case["split"]
 
 

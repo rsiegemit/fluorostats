@@ -63,6 +63,20 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(keep(null)).toBe("depth-like");
   });
 
+  // r33 real-data F1: the general analysis (and the blanks it leaves out) showed for ~2.5 s before the first stack decided
+  it("shows no analysis while the first stack of a filled folder is still being read, then the one its rule finds", () => {
+    const setAnalysisId = vi.fn();
+    rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: path ? undefined : FOR_3D, settled: !path }));
+    const { result, rerender } = renderHook(({ setup }) => useAnalysisChoice(CATALOG, setup), { initialProps: { setup: setupOf(draftOf(["/d/with-blank/c1.tif"]), setAnalysisId) } });
+    expect(result.current.analysis).toBeUndefined();
+    expect(result.current.loading).toBe("Reading d…");
+    expect(setAnalysisId).not.toHaveBeenCalled();
+    rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: ruled(path), settled: true }));
+    rerender({ setup: setupOf(draftOf(["/d/with-blank/c1.tif"]), setAnalysisId) });
+    expect(result.current.loading).toBeNull();
+    expect(result.current.kind).toBe("depth-like");
+  });
+
   // r16 app F2: a folder of a live and a dead dye opened on the general analysis
   it("opens a filled folder whose first stack names a live and a dead dye on Live/Dead", () => {
     const setAnalysisId = vi.fn();

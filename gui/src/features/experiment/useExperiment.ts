@@ -169,7 +169,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     noun: samplesNoun(analysis, samples, imaging), channelAsk: channelAsk(choice.params, settings, settingsChannels), unavailable, outputPreview: outputIn(check.title), timeLapse: hasTimeLapse(imaging),
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
-    showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
+    showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !choice.loading,
   };
 }
 

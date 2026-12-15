@@ -106,18 +106,21 @@ def sample_groups(samples: Sequence[str]) -> dict[str, str]:
 
 
 def _groups_by(
-    samples: Sequence[str], key: Callable[[str], str], name: Callable[[str], str]
+    samples: Sequence[str],
+    key: Callable[[str], str],
+    name: Callable[[str], str],
+    each: int = 2,
 ) -> list[tuple[str, list[str]]] | None:
     """``samples`` grouped by ``key``, each named by the spelling most of its members use
     (the first member's when none is commoner), when that makes two or more named groups of
-    at least two files each; else None."""
+    at least ``each`` files each; else None."""
     members: dict[str, list[str]] = {}
     for p in sorted(samples, key=lambda p: natural_key(stem_of(p))):
         members.setdefault(key(p), []).append(p)
     # Counter keeps first-seen order, so a tie is named by the first file in sort order
     groups = [(Counter(name(p) for p in ps).most_common(1)[0][0], ps) for ps in members.values()]
     named = [g for g in groups if g[0]]
-    if len(named) < 2 or len(named) != len(groups) or any(len(ps) < 2 for _, ps in named):
+    if len(named) < 2 or len(named) != len(groups) or any(len(ps) < each for _, ps in named):
         return None
     return sorted(named, key=lambda g: natural_key(g[0]))
 
@@ -126,7 +129,7 @@ def _words_of(path: str) -> list[str]:
     return re.split(r"[\s_]+", stem_of(path).strip())
 
 
-def _by_word_place(samples: Sequence[str]) -> list[tuple[str, list[str]]] | None:
+def _by_word_place(samples: Sequence[str], each: int = 2) -> list[tuple[str, list[str]]] | None:
     """The samples grouped by the first word place whose words name conditions, unless
     every name has a date or number there ("2024-03-01_WT_rep1": WT)."""
     for i in range(max((len(_words_of(p)) for p in samples), default=0)):
@@ -137,16 +140,18 @@ def _by_word_place(samples: Sequence[str]) -> list[tuple[str, list[str]]] | None
 
         if all(_NOT_CONDITION.match(word(p)) for p in samples):
             continue
-        split = _groups_by(samples, lambda p: word(p).lower(), word)
+        split = _groups_by(samples, lambda p: word(p).lower(), word, each)
         if split:
             return split
     return None
 
 
-def split_by_name(samples: Sequence[str]) -> list[tuple[str, list[str]]] | None:
+def split_by_name(samples: Sequence[str], each: int = 2) -> list[tuple[str, list[str]]] | None:
     """One folder's samples split into conditions by name, the words in any order
     (`sample_groups`); failing that, by the words at one place of the names. Only when that
-    makes two or more conditions of at least two files each, else None."""
+    makes two or more conditions of at least ``each`` files each, else None. The folders
+    of dates or batches (`names_a_session`) read each with ``each=1``: a stack of each name
+    in every folder is one condition across them."""
     groups = sample_groups(samples)
-    by_name = _groups_by(samples, lambda p: _word_bag(groups[p]), groups.__getitem__)
-    return by_name or _by_word_place(samples)
+    by_name = _groups_by(samples, lambda p: _word_bag(groups[p]), groups.__getitem__, each)
+    return by_name or _by_word_place(samples, each)

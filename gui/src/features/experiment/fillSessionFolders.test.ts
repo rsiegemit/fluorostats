@@ -30,7 +30,17 @@ describe("session folders holding every condition's files", () => {
 
   it("are said nothing of when they name what was done, or the file names split into no conditions", () => {
     expect(notesOf(["Ctrl", "Drug"], ["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"])).not.toContain("read as dates");
-    expect(notesOf(["2026-03-01", "2026-03-08"], ["a1.tif", "b7.tif", "c3.tif"])).not.toContain("read as dates");
+    expect(notesOf(["2026-03-01", "2026-03-08"], ["WT_1.tif", "WT_2.tif", "WT_3.tif"])).not.toContain("read as dates");
+  });
+
+  // r33 real-data N3: a folder of one 4h and one 72 h stack, per plate, got no note and no split
+  it("are said to be, and split by file name, when each folder holds one stack of each name", () => {
+    const { root, subs } = sessions(["Plate A", "Plate B"], ["4h_1.tif", "72 h (1).tif"]);
+    const filled = conditionsFromFolders(root, subs);
+    expect(filled.notes.join("\n")).toContain("4h (2 stacks) and 72 h (2 stacks)");
+    expect(splitByFileName(filled.draft)!.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["4h", 2], ["72 h", 2]]);
+    // a stack of one name only, or names that are all one condition, offer nothing
+    expect(notesOf(["Plate A", "Plate B"], ["4h_1.tif", "4h_2.tif"])).not.toContain("read as dates");
   });
 });
 
@@ -56,9 +66,12 @@ describe("Split by file name (r29 real-data N34)", () => {
     expect(notes.some((n) => noteHolds(n, split))).toBe(false);
   });
 
-  it("is not offered when the folders name what was done, or a stack would be left without a condition", () => {
+  it("is not offered when the folders name what was done", () => {
     expect(splitByFileName(filled(["Ctrl", "Drug"], ["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"]).draft)).toBeNull();
-    expect(splitByFileName(filled(undefined, [...files, "odd.tif"]).draft)).toBeNull();
+  });
+
+  it("makes a condition of a name that every folder holds once, beside those it holds twice", () => {
+    expect(splitByFileName(filled(undefined, [...files, "odd.tif"]).draft)!.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["Ctrl", 4], ["Drug", 4], ["odd", 2]]);
   });
 
   it("labels same-named stacks of different folders apart, each with its folder, so no label repeats in a condition (r31 real-data G-1)", () => {
