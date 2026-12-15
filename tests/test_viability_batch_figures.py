@@ -187,6 +187,18 @@ def test_stack_figures_are_named_as_the_run_names_its_samples():
     assert stems == ["Gel_1_day_1_livedead", "Gel_5_days_1_livedead"]
 
 
+def test_a_stack_figure_named_as_its_sample_carries_its_condition_once():
+    # r31 real-data A-a: the sample "Gel 1 day (1)" of the condition "Gel 1 day" is
+    # "Gel_1_day_1_livedead", the condition once, whether or not the labels are unique
+    jobs = [("Gel 1 day", "Gel 1 day (1)"), ("Gel 5 days", "Gel 5 days (2)")]
+    assert report.figure_stems(jobs, "_livedead") == [
+        "Gel_1_day_1_livedead",
+        "Gel_5_days_2_livedead",
+    ]
+    repeated = report.figure_stems([*jobs, ("Gel 1 day", "Gel 1 day (1)")], "_livedead")
+    assert repeated == ["Gel_1_day_1_livedead", "Gel_5_days_2_livedead", "Gel_1_day_1_livedead_2"]
+
+
 def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
     # aes A2: each figure over its own range washed a sparse stack out; one run, one range
     seen = []
