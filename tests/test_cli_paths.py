@@ -2,6 +2,7 @@
 using cli_paths end to end are tested in test_cli.py and test_cli_outputs.py)."""
 
 import warnings
+from pathlib import Path
 
 import click
 import pytest
@@ -14,6 +15,7 @@ from fluorostats.cli_paths import (
     find_samples,
     get_condition,
     leave_out,
+    name_conditions,
     note_blank_names,
     pooled_folders,
     preview_of,
@@ -318,7 +320,7 @@ def test_days_pooled_by_a_file_name_condition_are_said():
 
     names = [f"20240105_{c}_{i}.tif" for c in ("Ctrl", "Drug") for i in (1, 2, 3)]
     files = [Path("in") / n for n in [*names, "20240112_Ctrl_1.tif"]]
-    of = cli_paths.name_conditions(files)
+    of = name_conditions(files)
     assert of[cli_paths._at(files[-1])] == "Ctrl"
     with pytest.warns(notes.DataNote, match=r"'Ctrl' pools .* \(20240105, 20240112\)") as rec:
         cli_paths.say_pooled_dates(files, of)
@@ -326,4 +328,17 @@ def test_days_pooled_by_a_file_name_condition_are_said():
     one_day = files[:-1]
     with warnings.catch_warnings():
         warnings.simplefilter("error", notes.DataNote)
-        cli_paths.say_pooled_dates(one_day, cli_paths.name_conditions(one_day))
+        cli_paths.say_pooled_dates(one_day, name_conditions(one_day))
+
+
+def test_folders_of_batches_with_one_stack_of_each_name_read_by_name_across_them():
+    # Regression (r33 real-data N3): "Plate A" and "Plate B" each hold one 4h and one 72 h stack
+    files = [Path(f"/d/{p}/{n}.tif") for p in ("Plate A", "Plate B") for n in ("4h_1", "72 h (1)")]
+    groups = name_conditions(files)
+    assert sorted(set(groups.values())) == ["4h", "72 h"]
+    assert sum(g == "4h" for g in groups.values()) == 2
+    # a folder that does not name a batch keeps the rule of two stacks of a name in it
+    kept = name_conditions(
+        [Path(f"/d/{p}/{n}.tif") for p in ("Ctrl", "Drug") for n in ("4h_1", "72 h (1)")]
+    )
+    assert sorted(set(kept.values())) == ["4h_1", "72 h (1)"]

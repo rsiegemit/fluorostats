@@ -86,3 +86,30 @@ describe("blanks moving with their stacks", () => {
     expect(moved.conditions.map((c) => c.blanks)).toEqual([["/Lab Gel no fluo.oib"], []]);
   });
 });
+
+describe("a folder of blanks beside the condition folders (r33 real-data N2)", () => {
+  const entry = (path: string, name: string, kind: Entry["kind"]): Entry => ({ name, path: `${path}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
+  const root = (): { root: Listing; subs: Listing[] } => ({
+    root: { path: "/d/perCond", parent: null, entries: ["4h", "72 h", "blanks"].map((n) => entry("/d/perCond", n, "folder")) },
+    subs: [
+      { path: "/d/perCond/4h", parent: null, entries: ["4h_1.tif", "4h_2.tif"].map((n) => entry("/d/perCond/4h", n, "volume")) },
+      { path: "/d/perCond/72 h", parent: null, entries: ["72 h (1).tif", "72 h (2).tif"].map((n) => entry("/d/perCond/72 h", n, "volume")) },
+      { path: "/d/perCond/blanks", parent: null, entries: ["no fluoro (1).tif", "no fluoro (2).tif"].map((n) => entry("/d/perCond/blanks", n, "volume")) },
+    ],
+  });
+
+  it("is the blanks of every condition, not a condition", () => {
+    const { root: r, subs } = root();
+    const out = conditionsFromFolders(r, subs);
+    expect(shape(out.draft)).toEqual([
+      ["4h", 2, ["no fluoro (1).tif", "no fluoro (2).tif"]],
+      ["72 h", 2, ["no fluoro (1).tif", "no fluoro (2).tif"]],
+    ]);
+    expect(out.notes.join("\n")).toContain("blanks holds only files named like blanks, so they are the blanks of every condition.");
+  });
+
+  it("stays a condition for an analysis without blanks, where its files are samples", () => {
+    const { root: r, subs } = root();
+    expect(conditionsFromFolders(r, subs, "auto", false, false).draft.conditions.map((c) => c.name)).toEqual(["blanks", "4h", "72 h"]);
+  });
+});

@@ -88,15 +88,15 @@ export function sampleGroups(samples: readonly string[]): Map<string, string> {
 /** Names that hold the same words in any order are one group ("middle new" and "new middle"). */
 export const wordBag = (name: string) => name.toLowerCase().split(/\s+/).sort().join(" ");
 
-/** `samples` grouped by `key`, each named by the spelling most of its members use (the first member's when none is commoner), when that makes two or more groups of at least two stacks each; else null. */
-function groupsBy(samples: readonly string[], key: (p: string) => string, name: (p: string) => string): [string, string[]][] | null {
+/** `samples` grouped by `key`, each named by the spelling most of its members use (the first member's when none is commoner), when that makes two or more groups of at least `each` stacks each; else null. */
+function groupsBy(samples: readonly string[], key: (p: string) => string, name: (p: string) => string, each = 2): [string, string[]][] | null {
   const groups = new Map<string, string[]>();
   for (const p of [...samples].sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))) {
     const k = key(p);
     groups.set(k, [...(groups.get(k) ?? []), p]);
   }
   const named = [...groups.values()].map((paths): [string, string[]] => [commonest(paths.map(name)), paths]).filter(([n]) => n);
-  if (named.length < 2 || named.length !== groups.size || named.some(([, paths]) => paths.length < 2)) return null;
+  if (named.length < 2 || named.length !== groups.size || named.some(([, paths]) => paths.length < each)) return null;
   return named.sort(([a], [b]) => naturalCompare(a, b));
 }
 
@@ -120,12 +120,12 @@ export const isNotCondition = (word: string) => notCondition().test(word);
  * "Lab Gel Dextran deep (1)": its material), unless every name has a date or number there
  * ("2024-03-01_WT_rep1": the second word, WT). Null when no place makes two or more groups of two.
  */
-function byWordPlace(samples: readonly string[]): [string, string[]][] | null {
+function byWordPlace(samples: readonly string[], each = 2): [string, string[]][] | null {
   const longest = Math.max(0, ...samples.map((p) => wordsOf(p).length));
   for (let i = 0; i < longest; i += 1) {
     const word = (p: string) => wordsOf(p)[i] ?? "";
     if (samples.every((p) => isNotCondition(word(p)))) continue;
-    const split = groupsBy(samples, (p) => word(p).toLowerCase(), word);
+    const split = groupsBy(samples, (p) => word(p).toLowerCase(), word, each);
     if (split) return split;
   }
   return null;
@@ -134,10 +134,11 @@ function byWordPlace(samples: readonly string[]): [string, string[]][] | null {
 /**
  * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…", "1_3 deep"), the
  * words in any order; failing that, by the words at one place of the names (`byWordPlace`). Only when
- * that makes two or more conditions of at least two stacks each, else null.
+ * that makes two or more conditions of at least `each` stacks each, else null. Folders of dates or batches
+ * read each with `each` 1 (`names_a_session`): a stack of each name in every folder is one condition across them.
  */
-export function splitByName(samples: string[]): [string, string[]][] | null {
+export function splitByName(samples: string[], each = 2): [string, string[]][] | null {
   const groups = sampleGroups(samples);
   const group = (p: string) => groups.get(p)!;
-  return groupsBy(samples, (p) => wordBag(group(p)), group) ?? byWordPlace(samples);
+  return groupsBy(samples, (p) => wordBag(group(p)), group, each) ?? byWordPlace(samples, each);
 }
