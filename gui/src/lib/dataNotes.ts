@@ -136,6 +136,13 @@ function emptyChannels(notes: readonly DataNote[]): string {
   return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "a channel";
 }
 
+/** The channels holding signal that the notes name, once each, counted from 1 ("channel 2", "channels 1 and 4"): a file's
+    `signal` field (`qc.check_values`), the one place it is said. */
+function signalChannels(notes: readonly DataNote[]): string {
+  const at = [...new Set(notes.flatMap((n) => (Array.isArray(n.signal) ? n.signal.filter((c): c is number => typeof c === "number").map((c) => String(c + 1)) : [])))].sort((a, b) => Number(a) - Number(b));
+  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "some channels";
+}
+
 /** What a run's unlabelled planes were read as, as its notes say: "z-slices", "channels", or both. */
 const planesAs = (texts: readonly string[]) =>
   [...new Set(texts.map((t) => (/read as channels/.test(t) ? "channels" : "z-slices")))].join(" or ");
@@ -201,6 +208,7 @@ const SUMMARY: Record<string, Words> = {
   negative: (n) => `${files(n)} with values below zero`,
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
   empty_channel: (n, _, __, notes) => `${files(n)} with ${emptyChannels(notes)} holding one value everywhere, beside channels that vary`,
+  signal_channels: (n, _, __, notes) => `${files(n)} with signal in only ${signalChannels(notes)}, the other channels holding one value everywhere`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, _, __, notes) => `${files(n)} cropped of a uniform border${mostCropped(notes)}`,
   blanks_common_depth: (_, __, ___, notes) => `Blanks averaged over their common depth${commonDepth(notes)}`,
