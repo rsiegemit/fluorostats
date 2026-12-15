@@ -120,9 +120,9 @@ const TOPICS: Record<Step, string> = {
 };
 
 /** All Run will ask when pressed (it never says "Ready" before them), with what they are about. */
-const countsOf = (due: Record<Step, boolean>) => ({
+const countsOf = (due: Record<Step, boolean>, zOnly: boolean) => ({
   due: ORDER.filter((st) => due[st]).length,
-  topics: ORDER.filter((st) => due[st]).map((st) => TOPICS[st]),
+  topics: ORDER.filter((st) => due[st]).map((st) => (st === "calibration" && zOnly ? "z-step" : TOPICS[st])),
 });
 
 /** The questions shown since Run was pressed, in order, so "Question 2 of 3" counts on while answers change the experiment:
@@ -207,7 +207,8 @@ export function useRunQuestions(ex: Experiment) {
     shown,
     of: order.of(shown, due),
     aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
-    ...countsOf(due),
+    // files that lack only the z-step (their `missing_axes`) are asked for it, not for a pixel size
+    ...countsOf(due, ex.imagingAsks?.uncalibrated.xy === false),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     // the files named like blanks, their question still unanswered: never counted as samples by this one (r14 walk-1 M-j)

@@ -406,6 +406,11 @@ def test_ome_unknown_unit_is_uncalibrated_and_named_never_taken_as_um(tmp_path):
     ]
     assert meta["voxel_size_um"] == (1.0, 0.5, 0.5)
     assert meta["voxel_size_source"] == "z:default,y:file,x:file"
+    # r33 real-data N-1: only the z-step is missing, so the note names it, in slices, not a pixel size
+    said = str(caught[0].message)
+    assert "1.0 µm between slices" in said and "in slice units" in said
+    assert said.endswith("Check the z-step the microscope saved with the file.")
+    assert "per pixel" not in said
 
 
 def test_the_uncalibrated_note_carries_the_unread_unit_as_a_field_in_the_run_record(tmp_path):
