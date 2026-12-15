@@ -105,7 +105,7 @@ export function filesReadOf(config: Config): string[] {
 
 /** A stack file as its folder and name: "/d/Sample B/stack 2_2.oib" → "Sample B/stack 2_2". */
 /** Files left out by their whole names ("stack 2_2.oib"), never without their format, so p.jpg and p.png stay two; a name
-    two of them share keeps its folder ("Sample B/stack 2_2.oib") (r12 walk-4 L3, r15 walk G-1). */
+    two of them share, or a stack kept in the run has, keeps its folder ("Sample B/stack 2_2.oib") (r12 walk-4 L3, r15 walk G-1, r33 real-data N-1). */
 const stackNames = namesApart;
 
 /**
@@ -113,7 +113,7 @@ const stackNames = namesApart;
  * `left_out`), as sentences for the run's header and record: possible extra fields it
  * still counted as samples, and stacks the user left out.
  */
-export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, kind = "stack"): string[] {
+export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, kind = "stack", kept: readonly string[] = []): string[] {
   const flagged = job.flagged ?? [];
   const gone = job.left_out ?? [];
   const one = flagged.length === 1;
@@ -121,7 +121,7 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
   const noun = leftOutNoun(gone, job.left_out_why, kind);
   return [
     ...(flagged.length ? [`${flagged.length} ${one ? "sample looked like an extra field but was counted as a sample" : "samples looked like extra fields but were counted as samples"}: ${flagged.join(", ")}.`] : []),
-    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? `${noun} was` : `${noun}s were`} left out: ${stackNames(gone).join(", ")}.`] : []),
+    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? `${noun} was` : `${noun}s were`} left out: ${stackNames(gone, kept).join(", ")}.`] : []),
   ];
 }
 
@@ -137,7 +137,7 @@ interface HeaderNote {
  * reason every one of them shares said once before them, else each with its own, those of one reason together. Files
  * are counted by their kind: label images as such, else `noun` ("image" for a run of single 2D images) (r13 walk-4 N7).
  */
-export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, noun = "stack"): HeaderNote[] {
+export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, noun = "stack", kept: readonly string[] = []): HeaderNote[] {
   const flagged = job.flagged ?? [];
   const skipped = job.skipped ?? [];
   // a run read from its record alone names its left-out stacks by their reasons
@@ -149,7 +149,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
     `${paths.length} ${paths.every((p) => why[p] === LABELS_WHY) ? "label image" : unusable ? "file" : leftOutNoun(paths, why, noun)}${s(paths.length)}`;
   // each file with why it was left out, when the run recorded it (an older job did not); a shared reason said once
   const named = (paths: readonly string[]): string[] => {
-    const names = stackNames(paths);
+    const names = stackNames(paths, kept);
     const reasons = [...new Set(paths.map((p) => why[p] ?? ""))];
     if (reasons.length === 1) return [...(reasons[0] && reasons[0] !== LABELS_WHY ? [`${reasons[0].charAt(0).toUpperCase()}${reasons[0].slice(1)}:`] : []), ...names];
     return reasons.flatMap((r) => paths.flatMap((p, i) => ((why[p] ?? "") === r ? [r ? `${names[i]} (${r})` : names[i]!] : [])));

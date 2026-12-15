@@ -170,8 +170,10 @@ def lambda_reason(fit: PenetrationFit, r2_threshold: float = FIT_R2_THRESHOLD) -
         )
     if not np.isfinite(fit.r_squared):
         return "no single exponential could be fitted to the profile (compare the AUC instead)"
+    r2 = f"{fit.r_squared:.2f}"
+    r2 = "0.00" if r2 == "-0.00" else r2  # a fit of no use is 0.00, never -0.00
     return (
-        f"the fit's R² {fit.r_squared:.2f} is below the {r2_threshold:g} required: the "
+        f"the fit's R² {r2} is below the {r2_threshold:g} required: the "
         "profile does not fall as one exponential (compare the AUC instead)"
     )
 

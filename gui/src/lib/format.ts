@@ -212,9 +212,12 @@ export function middlePath(path: string, max = PATH_CHARS): string {
 
 export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
 
-/** Files by name, a name another of them shares with its folder ("A/z.tif", "B/z.tif"), as the run's labels tell them apart. */
-export const namesApart = (paths: readonly string[]): string[] =>
-  paths.map((p) => (paths.filter((q) => basename(q) === basename(p)).length > 1 ? p.split(/[\\/]/).slice(-2).join("/") : basename(p)));
+/** Files by name, a name another of them shares with its folder ("A/z.tif", "B/z.tif"), as the run's labels tell them apart;
+    a name one of `among` (other files, not listed: the stacks kept in the run) has counts as shared too. */
+export const namesApart = (paths: readonly string[], among: readonly string[] = []): string[] => {
+  const all = [...paths, ...among.filter((q) => !paths.includes(q))];
+  return paths.map((p) => (all.filter((q) => basename(q) === basename(p)).length > 1 ? p.split(/[\\/]/).slice(-2).join("/") : basename(p)));
+};
 
 /** A file name without its extension (".ome.tif" counts as one): "dextran 1.oib" → "dextran 1".
     Any folder part is kept: "figures/a.png" → "figures/a". */
@@ -269,5 +272,5 @@ export const countWord = (n: number) => upperFirst(numberWord(n));
 export const count = (n: number, one: string, many = `${one}s`, words = false) => `${words ? numberWord(n) : n} ${n === 1 ? one : many}`;
 
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
-export const fileNames = (paths: readonly string[]) =>
-  paths.length <= 3 ? ` (${listed(namesApart(paths))})` : "";
+export const fileNames = (paths: readonly string[], among: readonly string[] = []) =>
+  paths.length <= 3 ? ` (${listed(namesApart(paths, among))})` : "";

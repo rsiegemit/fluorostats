@@ -45,7 +45,7 @@ const field = (i: Imaging) => `${i.yx[0]} × ${i.yx[1]}`;
 export const imagingWords = (i: Imaging) => `${i.slices} ${i.slices === 1 ? "slice" : "slices"} of ${field(i)}`;
 
 /** Slice counts a few apart (100 and 101, 105) are the same protocol. */
-const nearSlices = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, Math.round(0.1 * Math.max(a, b)));
+export const nearSlices =(a: number, b: number) => Math.abs(a - b) <= Math.max(2, Math.round(0.1 * Math.max(a, b)));
 
 /** Whether a blank was imaged like a stack: the same field, about as many slices. */
 export const imagedLike = (blank: Imaging, stack: Imaging) => field(blank) === field(stack) && nearSlices(blank.slices, stack.slices);

@@ -60,6 +60,8 @@ describe("what a run says about the stacks it counted and left out", () => {
       "2 samples looked like extra fields but were counted as samples: Gel B 1% dextran 3 better, Gel B 1.5% dextran 1_2.",
       "1 stack was left out: dextran 2_2.oib.",
     ]);
+    // a left-out file named like a stack the run kept is told from it by its folder (r33 real-data N-1)
+    expect(stackNotes({ left_out: ["/d/Group A/Gel 14D top2.oib", "/d/x/other.oib"] }, "stack", ["/d/Group B/Gel 14D top2.oib", "/d/x/other2.oib"])).toEqual(["2 stacks were left out: Group A/Gel 14D top2.oib, other.oib."]);
     expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: a.tif, b.tif."]);
     expect(stackWarnings({ flagged: ["A a1", "A a2"], left_out: ["/x/a.tif"] })).toEqual([
       { summary: "2 possible extra fields counted as samples", detail: "A a1, A a2" },

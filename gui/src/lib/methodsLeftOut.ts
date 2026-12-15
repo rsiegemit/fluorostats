@@ -13,8 +13,9 @@ export function reasonAmong(why: string | undefined, left: ReadonlySet<string>):
   return named && left.has(named[1]!) ? why!.trim().replace(/, which is measured instead$/, "") : why?.trim();
 }
 
-/** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
-export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}, sample = "stack"): string {
+/** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "";
+    a name a stack `kept` in the run also has carries its folder (r33 real-data N-1). */
+export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}, sample = "stack", kept: readonly string[] = []): string {
   const n = paths?.length ?? 0;
   if (!paths || n === 0) return "";
   // each reason the run recorded (`left_out_why`); a stack left out by choice adds none ("left out by you")
@@ -38,7 +39,7 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
   const lettered = items.some((t) => t.includes(";")) ? items.map((t, i) => `(${String.fromCharCode(97 + i)}) ${t}`) : items;
   const said = given.length === 0 ? "" : counts.size === 1 ? `: ${reasons(given[0]!, n)}` : `: ${lettered.join("; ")}`;
   const noun = leftOutNoun(paths, why, sample); // "images" for an analysis of single 2D images (r15 walk G-2)
-  return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${said}.`;
+  return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths, kept)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${said}.`;
 }
 
 /** A stack left out with no reason recorded, beside others that have one. */
