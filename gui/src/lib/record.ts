@@ -39,6 +39,8 @@ export interface Condition {
   control?: boolean;
   /** The files its time points are of, when a time-lapse's time points were counted as samples (`primary` then counts time points). */
   files?: number;
+  /** How its name was read, when the run recorded it (`cli_paths.NAMED_BY`: "filename", as `--condition-from filename`). */
+  namedBy?: string;
 }
 
 export interface RecordView {
@@ -333,6 +335,9 @@ export function flatten(obj: Obj, prefix = ""): [string, Json][] {
   );
 }
 
+/** Whether the run recorded every condition as read from the file names, as `--condition-from filename` does. */
+export const byFileName = (conditions: readonly Condition[]) => conditions.length > 0 && conditions.every((c) => c.namedBy === "filename");
+
 function conditionsOf(resolved: Obj | null): Condition[] {
   const groups = resolved?.groups;
   if (!Array.isArray(groups)) return [];
@@ -345,6 +350,7 @@ function conditionsOf(resolved: Obj | null): Condition[] {
       primary: stacks.length - aux,
       aux,
       background: typeof bg === "string" ? [bg] : Array.isArray(bg) ? bg.filter((b): b is string => typeof b === "string") : [],
+      ...(typeof g.named_by === "string" && { namedBy: g.named_by }),
       ...((g.control === true || (typeof resolved?.control === "string" && resolved.control === g.name)) && { control: true }),
     };
   });
@@ -538,7 +544,7 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))).map((s) => ({ ...s, ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }) })),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }) })),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),

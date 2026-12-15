@@ -1,6 +1,8 @@
 // Folders that are dates or batches, each holding the same file names (r29 N34): the fill says what the names read as.
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders } from "./fill";
+import { conditionsFromFolders, noteHolds, splitByFileName } from "./fill";
+import { folderGroups } from "./manifest";
+import { reducer } from "./model";
 
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
 const folder = (path: string, folders: string[], files: string[] = []): Listing => ({ path, parent: null, entries: [...folders.map((f) => e(path, f, "folder")), ...files.map((f) => e(path, f))] });
@@ -29,5 +31,39 @@ describe("session folders holding every condition's files", () => {
   it("are said nothing of when they name what was done, or the file names split into no conditions", () => {
     expect(notesOf(["Ctrl", "Drug"], ["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"])).not.toContain("read as dates");
     expect(notesOf(["2026-03-01", "2026-03-08"], ["a1.tif", "b7.tif", "c3.tif"])).not.toContain("read as dates");
+  });
+});
+
+describe("Split by file name (r29 real-data N34)", () => {
+  const files = ["Ctrl_1.tif", "Ctrl_2.tif", "Drug_1.tif", "Drug_2.tif"];
+  const filled = (names = ["2026-03-01", "2026-03-08"], held = files) => {
+    const { root, subs } = sessions(names, held);
+    return conditionsFromFolders(root, subs);
+  };
+
+  it("makes a condition of each name, keeps every stack, and records the conditions as named by file name", () => {
+    const { draft, notes } = filled();
+    const split = splitByFileName(draft)!;
+    expect(split.conditions.map((c) => c.name)).toEqual(["Ctrl", "Drug"]);
+    expect(split.conditions.map((c) => c.stacks.length)).toEqual([4, 4]);
+    expect(split.conditions.flatMap((c) => c.stacks.map((st) => st.id)).sort()).toEqual(draft.conditions.flatMap((c) => c.stacks.map((st) => st.id)).sort());
+    expect(split.namedBy).toBe("filename");
+    // the groups the run is sent with say so, as --condition-from filename does
+    expect(folderGroups(split, ["#000000", "#111111"]).map((g) => g.named_by)).toEqual(["filename", "filename"]);
+    expect(folderGroups(draft, ["#000000", "#111111"]).map((g) => g.named_by)).toEqual([undefined, undefined]);
+    // the note that offered it is no longer true of the new conditions
+    expect(notes.some((n) => noteHolds(n, draft))).toBe(true);
+    expect(notes.some((n) => noteHolds(n, split))).toBe(false);
+  });
+
+  it("is not offered when the folders name what was done, or a stack would be left without a condition", () => {
+    expect(splitByFileName(filled(["Ctrl", "Drug"], ["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"]).draft)).toBeNull();
+    expect(splitByFileName(filled(undefined, [...files, "odd.tif"]).draft)).toBeNull();
+  });
+
+  it("stops saying so once a condition is edited", () => {
+    const split = splitByFileName(filled().draft)!;
+    expect(reducer(split, { type: "renameCondition", id: split.conditions[0]!.id, name: "Vehicle" }).namedBy).toBeUndefined();
+    expect(reducer(split, { type: "load", draft: split }).namedBy).toBe("filename");
   });
 });

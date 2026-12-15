@@ -4,7 +4,8 @@ import { draftColors } from "./draftColors";
 import { Button, Notice, NoticeActions } from "@/components";
 import { BulkBar } from "./BulkBar";
 import { FillChoices } from "./FillChoices";
-import { differentSamples, eachSampleACondition, noteHolds } from "./fill";
+import { listed } from "@/lib/format";
+import { differentSamples, eachSampleACondition, noteHolds, splitByFileName } from "./fill";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
@@ -97,6 +98,8 @@ function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
   const notes = ex.notes.filter((n) => noteHolds(n, ex.draft));
   // one condition of stacks named apart: likely different samples pooled, one click makes each its own
   const mixed = differentSamples(ex.draft);
+  // folders named like dates or batches, whose files read as conditions (the fill's note): one click reads them so
+  const byName = notes.length ? splitByFileName(ex.draft) : null;
   if (!notes.length && !(ignoredExtras > 0 && analysis) && !noBlank && !mixed) return null;
   // stacks in sub-folders of the condition folders, or a sample sheet: the other ways to read them, one click away
   const current = nesting && nesting.folder === ex.draft.folder ? nesting : null;
@@ -116,6 +119,13 @@ function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
         <Notice tone="info">
           {notes.join(" ")}
           {current && <FillChoices nesting={current} onFill={(mode) => void ex.fill(current.folder, mode)} />}
+          {byName && (
+            <NoticeActions>
+              <Button size="sm" variant="quiet" onClick={() => ex.out.replace(byName, `Conditions read from the file names: ${listed(byName.conditions.map((c) => c.name))}`)}>
+                Split by file name
+              </Button>
+            </NoticeActions>
+          )}
         </Notice>
       )}
       {noBlank && (

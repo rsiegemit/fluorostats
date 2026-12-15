@@ -5,6 +5,19 @@ import { NO_TESTS, testedOf } from "./methods";
 const files = ["/d/A/1.oib", "/d/A/2.oib", "/d/B/3.oib", "/d/B/bad.oib"];
 const run = { tool: "quant3d", status: "complete", condition_from: "parent", no_skeleton: true, files_read: { files } };
 
+describe("a run on the experiment's conditions says how they were named", () => {
+  const group = (name: string, named_by?: string) => ({ name, ...(named_by ? { named_by } : {}), stacks: [{ path: `/d/${name}_1.oib` }, { path: `/d/${name}_2.oib` }] });
+  const on = (groups: object[]) => ({ ...run, conditions: "/x/conditions.json", resolved: { groups } });
+
+  it("by each file's name when every condition was read from the file names (r29 real-data N34)", () => {
+    expect(methodsParagraph(on([group("Ctrl", "filename"), group("Drug", "filename")]))).toContain("grouped into conditions by each file's name.");
+  });
+
+  it("as the experiment assigned them otherwise", () => {
+    expect(methodsParagraph(on([group("Ctrl", "filename"), group("Drug")]))).toContain("grouped into conditions as the experiment assigned them.");
+  });
+});
+
 describe("a folder run's Methods paragraph", () => {
   it("counts only the stacks measured, and names the ones that could not be read", () => {
     const text = methodsParagraph(run, undefined, null, [{ condition: "B", file: "bad.oib" }]);

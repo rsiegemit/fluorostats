@@ -102,7 +102,8 @@ function LoggedStacks({ log, error, active }: { log: string; error: string | nul
             </td>
             <td>{st.tag.split("/")[0]}</td>
             <td>
-              <LoggedState why={refused ?? whyFailed(failed, st.tag.split("/")[0]!, [st.label])} />
+              {/* a refused run: each stack's own cause where the error lists it, else none: its one cause is said above, once */}
+              <LoggedState why={whyFailed(failed, st.tag.split("/")[0]!, [st.label]) ?? (refused === null ? undefined : "")} />
             </td>
           </tr>
         ))}

@@ -37,10 +37,9 @@ describe("the Running screen of a run set up elsewhere", () => {
     const refused = run({ job: job({ status: "failed", error, done: 2, total: 2 }), log, progress: { done: 2, total: 2, fraction: 1 } });
     const { unmount } = render(<RunningView run={refused} onBack={() => {}} onResults={() => {}} />);
     const rows = within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row");
-    expect(rows.slice(1).map((r) => r.textContent)).toEqual([
-      "Ctrl1CtrlCould not be measuredthis stack is a mask, not a picture of the material",
-      "Drug1DrugCould not be measuredthis stack is a mask, not a picture of the material",
-    ]);
+    // the one cause is said once, in the title's sentence, never on every row as if each stack had it
+    expect(rows.slice(1).map((r) => r.textContent)).toEqual(["Ctrl1CtrlCould not be measured", "Drug1DrugCould not be measured"]);
+    expect(screen.getAllByText(/this stack is a mask, not a picture of the material/)).toHaveLength(1);
     unmount();
     render(
       <QueryClientProvider client={new QueryClient()}>
