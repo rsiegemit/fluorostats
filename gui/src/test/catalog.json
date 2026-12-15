@@ -588,6 +588,7 @@
   "previewable": true,
   "manifest_fields": [
    "title",
+   "data_folder",
    "live_channel",
    "dead_channel",
    "seg",
@@ -765,6 +766,7 @@
   "previewable": true,
   "manifest_fields": [
    "title",
+   "data_folder",
    "signal_label",
    "channel",
    "reducer",
@@ -927,6 +929,7 @@
   "previewable": true,
   "manifest_fields": [
    "title",
+   "data_folder",
    "channel",
    "surface",
    "downsample_xy",

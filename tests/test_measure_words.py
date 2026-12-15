@@ -39,10 +39,10 @@ def test_a_measure_missing_for_too_few_objects_names_the_engines_minimum():
     assert set(found) == {point_patterns.MIN_POINTS}
 
 
-def test_a_scripts_test_column_reads_as_words_with_the_names_it_joins_apart():
+def test_a_scripts_test_column_names_the_test_as_the_catalog_does_and_keeps_its_names():
     """The same words as the interface's (`metrics.humanise`): MWU as the catalog writes it,
-    the joined names spaced, a name with its own capitals or fewer than three letters first kept."""
-    assert measures.humanise("mwu_allBeta_vs_AlphaXY_p") == "MWU all Beta vs AlphaXY p"
-    assert measures.humanise("mwu_allXY_vs_AlphaXY_p") == "MWU all XY vs AlphaXY p"
+    the user's own names (joined or not) as written."""
+    assert measures.humanise("mwu_allBeta_vs_AlphaXY_p") == "MWU allBeta vs AlphaXY p"
+    assert measures.humanise("mwu_allXY_vs_AlphaXY_p") == "MWU allXY vs AlphaXY p"
     assert measures.humanise("spearman_q_BH") == "Spearman q BH"
-    assert measures.humanise("meanIntensity_mRNA") == "Mean Intensity mRNA"
+    assert measures.humanise("meanIntensity_mRNA") == "MeanIntensity mRNA"

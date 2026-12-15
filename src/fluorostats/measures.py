@@ -64,14 +64,6 @@ def _window_title(window: str) -> str:
     return f"{d[1]}{'.' + d[2] if d[2] else ''} µm" if d else window
 
 
-def _joined_names(word: str) -> str:
-    """A word of a script's own column that joins names with a capital ("allXY",
-    "meanIntensity") spaced where the capitals start: "all XY", "mean Intensity". A
-    word that starts with a capital ("AlphaXY") or has fewer than three lowercase letters
-    first ("mRNA", "pH") is kept."""
-    return re.sub(r"^([a-z]{3,})(?=[A-Z])", r"\1 ", word)
-
-
 def humanise(key: str) -> str:
     """The words of a column no entry knows: "mean_cluster_area_px" → "Mean cluster area
     (px)", "nn_dist" → "NN distance", "density_per_mm3" → "Density per mm³"."""
@@ -86,9 +78,7 @@ def humanise(key: str) -> str:
     )
     unit = _UNITS[parts[at].lower()] if at >= 0 else None
     words = " ".join(
-        _WORDS.get(w.lower(), _UNITS.get(w.lower(), _joined_names(w)))
-        for i, w in enumerate(parts)
-        if i != at
+        _WORDS.get(w.lower(), _UNITS.get(w.lower(), w)) for i, w in enumerate(parts) if i != at
     )
     text = words[:1].upper() + words[1:]
     if unit:
