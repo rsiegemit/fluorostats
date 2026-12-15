@@ -47,10 +47,12 @@ function measuredOf(job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "reco
 
 /** A run's samples as every list says them, in its word for one (`sampleNoun`): "13 stacks", "6 images", or "12 of 13
     stacks measured" for an incomplete run; null when unknown. */
-export function stacksText(job: Pick<Job, "status" | "total"> & Partial<Pick<Job, "error" | "record">>, noun = "stack"): string | null {
+export function stacksText(job: Pick<Job, "status" | "total"> & Partial<Pick<Job, "error" | "record" | "measured">>, noun = "stack"): string | null {
   const part = measuredOf(job);
   if (part) return `${part.measured} of ${part.found} ${noun}${part.found === 1 ? "" : "s"} measured`;
-  return job.total ? `${job.total} ${noun}${job.total === 1 ? "" : "s"}` : null;
+  // a finished folder run counts the images its record lists (a container once per image), not the files it read (`total`)
+  const n = job.measured || job.total;
+  return n ? `${n} ${noun}${n === 1 ? "" : "s"}` : null;
 }
 
 /** Done stacks clamped to the total (the server's count may overshoot). */

@@ -59,8 +59,10 @@ def given_path(request: Request, value: str | None) -> Path | None:
 def run_analysis(fn, *args, notes: list[str] | None = None, again: Stack | None = None, **kw):
     """Run an analysis, turning a data or settings problem into HTTP 422; the
     warnings it raises (missing calibration, a window past the stack) are appended
-    to ``notes`` for the interface to show; ``again`` is the stack ``fn`` reads again, whose own
-    notes of a kind ``fn`` raised are dropped from ``notes``."""
+    to ``notes`` for the interface to show; ``again`` is the stack ``notes`` start from (``fn``
+    may read its file again): its notes of a kind ``fn`` raised are dropped from ``notes``, and
+    so are the notes ``fn`` raised in the stack's own words of a kind it also said in words
+    of its own, so a kind is said once, by the analysis that measured it."""
     try:
         with collecting() as caught:
             out = fn(*args, **kw)
@@ -69,10 +71,13 @@ def run_analysis(fn, *args, notes: list[str] | None = None, again: Stack | None 
         missing = isinstance(e, ImportError) and not isinstance(e, MissingReader)
         raise HTTPException(422, MISSING_PART if missing else str(e)) from e
     if notes is not None:
+        said = user_notes(caught)
         if again is not None:
-            raised = set(note_codes(caught).values())
-            notes[:] = [n for n in notes if again.codes.get(n) not in raised]
-        notes.extend(user_notes(caught))
+            codes = note_codes(caught)
+            own = {kind for text, kind in codes.items() if text not in again.codes}
+            notes[:] = [n for n in notes if again.codes.get(n) not in set(codes.values())]
+            said = [n for n in said if again.codes.get(n) not in own]
+        notes.extend(said)
     return out
 
 

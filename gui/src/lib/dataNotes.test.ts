@@ -74,6 +74,18 @@ describe("the notes of a channel found by elimination, a container's images and 
   });
 });
 
+describe("several channels named for a green dye", () => {
+  // Regression (r23 N18): the header named one file for a note every file carried
+  it("is one line for all the files that carry it, in the header and on the Record, the notes behind it", () => {
+    const note = (f: string) => ({ code: "channel_first_of_several", text: `${f}: channels 2 and 3 (GFP, AF488) all name a green dye; measured channel 2, the first. Choose the channel to measure if that is not the signal.` });
+    const run = { notes: ["Ctrl/Ctrl1.ome.tif", "Ctrl/Ctrl2.ome.tif", "Drug/Drug1.ome.tif"].map(note) };
+    const [warning] = dataNoteWarnings(run);
+    expect(warning!.summary).toBe("3 files with several channels named for a green dye: the first was measured");
+    expect(warning!.detail).toContain("Drug/Drug1.ome.tif: channels 2 and 3");
+    expect(recordNoteLines(run)).toEqual(["3 files with several channels named for a green dye: the first was measured (Ctrl/Ctrl1.ome.tif, Ctrl/Ctrl2.ome.tif and Drug/Drug1.ome.tif)."]);
+  });
+});
+
 describe("blanks averaged over their common depth", () => {
   it("is said in Methods and on the Record when the run noted it, and not otherwise", () => {
     const text = "blanks b1.oib (0–139.2 µm) and b2.oib (0–475.2 µm) are averaged over their common depth, 0–139.2 µm; to cover 0–475.2 µm, use b2.oib alone.";

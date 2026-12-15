@@ -150,6 +150,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         min_size=body.min_size,
         opening=body.opening,
         notes=notes,
+        again=st,
     )
     metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
@@ -277,7 +278,14 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     f = body.downsample_xy
     data, region, origin = _region(st.data, body.region, f)
     res = run_analysis(
-        domains_batch.analyse_volume, data, st.meta, blank, cfg, st.path.name, notes=notes
+        domains_batch.analyse_volume,
+        data,
+        st.meta,
+        blank,
+        cfg,
+        st.path.name,
+        notes=notes,
+        again=st,
     )
     seg = res["seg"]
     grid = None if region is None else _grid(st.data, f)
@@ -387,7 +395,14 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         )
         notes += blank_notes
     r = run_analysis(
-        depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes
+        depth_batch.analyse_volume,
+        st.data,
+        st.meta,
+        blank,
+        cfg,
+        st.path.name,
+        notes=notes,
+        again=st,
     )
     if tilted := surface.tilt_note(st.data[r["channel"]], st.meta):  # r15 walk-6 L3
         notes.append(tilted)

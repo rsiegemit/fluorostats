@@ -39,6 +39,7 @@ from ..report import (
     record_skipped,
     record_windows_fitted,
 )
+from ..run_record import read_record
 from .commands import COMMAND_KINDS
 from .job_spec import (  # re-exported: callers import these from here
     GROUPED_KINDS,
@@ -88,6 +89,10 @@ class Job(BaseModel):
     returncode: int | None = None
     output_dir: str  # the folder the run writes (may differ from the one requested)
     total: int | None = None  # stacks to analyse, when known
+    # the images a folder run's record says it measured (a container once per image it
+    # holds, as `files_read.files` lists them), once it has run: its lists count these, not
+    # the files `total` counts
+    measured: int | None = None
     done: int = 0
     # processes the stacks are analysed in side by side, when known (as the run will
     # choose them, `parallel.resolve_workers`): how long is left depends on it
@@ -445,11 +450,22 @@ class JobManager:
                         "error": error,
                         "record": (out / RUN_RECORD).is_file(),
                         "labels": (out / LABELS_DIR).is_dir(),
+                        "measured": _measured(out, job) if status == "succeeded" else None,
                     }
                 )
             )
             self._procs.pop(job_id, None)
         self._schedule()
+
+
+def _measured(out: Path, job: Job) -> int | None:
+    """The images a folder run's record lists as read, less those it could not measure
+    (as its Methods counts them); None for a run whose record lists no files."""
+    try:
+        read = read_record(out)["files_read"]["files"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return len(read) - len(job.skipped)
 
 
 def _manifest_source(job: Job, job_dir: Path) -> str | None:
