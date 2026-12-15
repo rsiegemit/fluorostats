@@ -51,8 +51,10 @@ export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[
   return path ? title || datasetName(path) : null;
 }
 
-/** The folder holding every stack a run's record says it read (`files_read.stacks`), or null when it names none. */
+/** The dataset folder a run's record says it was filled from (`data_folder`), else the folder holding every stack it says it read
+    (`files_read.stacks`, for a run from before the record named it), or null when it names none. */
 export function recordDataFolder(config: Record<string, unknown> | null | undefined): string | null {
+  if (typeof config?.data_folder === "string" && config.data_folder) return config.data_folder;
   const read = config?.files_read;
   const stacks = read && typeof read === "object" ? (read as { stacks?: unknown }).stacks : null;
   return Array.isArray(stacks) ? commonFolder(stacks.filter((p): p is string => typeof p === "string")) : null;

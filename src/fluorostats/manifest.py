@@ -428,6 +428,7 @@ def reading_of(m: object) -> dict:
 # (anything else is refused).
 DEPTH_FIELDS = (
     "title",
+    "data_folder",
     "signal_label",
     "channel",
     "reducer",
@@ -521,7 +522,7 @@ def check_depth(m: dict) -> list[str]:
         for k in ("fit_offset", "parametric")
         if not isinstance(m[k], bool)
     ]
-    problems += not_strings(m, ("title", "signal_label", "output_dir"))
+    problems += not_strings(m, ("title", "signal_label", "output_dir", "data_folder"))
     r2 = m["fit_r2_threshold"]
     if not DEPTH_BOUNDS["fit_r2_threshold"].accepts(r2):
         problems.append(f"fit_r2_threshold must be a number in [0, 1], got {r2!r}")
