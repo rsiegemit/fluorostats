@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib
 import re
+import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import ModuleType
@@ -131,6 +132,9 @@ def _open_oif(path: Path):
         if "not a compound document file" not in str(e):
             raise
         raise ValueError(f"{path.name}: not a valid {path.suffix.lower()} file") from e
+    except struct.error as e:
+        # a file cut short (a copy that stopped): the reader runs out of bytes mid-record
+        raise ValueError(f"{path.name}: the file is truncated or damaged") from e
 
 
 def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
