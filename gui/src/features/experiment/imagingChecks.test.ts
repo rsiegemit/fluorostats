@@ -19,6 +19,14 @@ describe("checks across an experiment's stacks", () => {
     expect(imagingNotes(new Map([["/d/A/a.oib", im({ snr: [40, 30] })]]))).toEqual([]);
   });
 
+  it("names two folders' stacks of one file name apart (r29 real-data noticed)", () => {
+    const imaging = new Map([
+      ["/d/A/p.bmp", im({ snr: [40, 3.2] })],
+      ["/d/B/p.bmp", im({ snr: [35, 2.9] })],
+    ]);
+    expect(imagingNotes(imaging)[0]).toMatch(/in 2 stacks \(A\/p\.bmp and B\/p\.bmp:/);
+  });
+
   it("names an unnamed channel by its position, one stack by its name, and passes over channels it could not measure", () => {
     const imaging = new Map([["/d/A/x.tif", im({ channels: ["", ""], snr: [null, 3.4] })]]);
     expect(imagingNotes(imaging)).toEqual([

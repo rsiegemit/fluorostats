@@ -3,7 +3,7 @@
 // stack), stacks imaged at different pixel sizes or with different channels, which
 // the run would compare without a word, and a channel that stands near its noise.
 
-import { basename, listed, sig3 } from "@/lib/format";
+import { basename, listed, namesApart, sig3 } from "@/lib/format";
 import type { Analysis } from "@/api/types";
 import type { Imaging } from "./thumbs";
 import { isBlankName } from "@/lib/names";
@@ -97,15 +97,16 @@ const NEAR_NOISE = 4;
     (by name, else by position) that some stacks hold at or barely above their noise. A file named like a blank is
     never said to: a blank holds no stain, so its channels stand at the noise by design. */
 function noiseSentences(imaging: ReadonlyMap<string, Imaging>): string[] {
-  const low = new Map<string, { names: string[]; snrs: number[] }>();
+  const low = new Map<string, { paths: string[]; snrs: number[] }>();
   for (const [path, im] of imaging)
     (isBlankName(path) ? [] : (im.snr ?? [])).forEach((v, i) => {
       if (v === null || v >= NEAR_NOISE) return;
       const name = im.channels[i] || `Channel ${i + 1}`;
-      const at = low.get(name) ?? { names: [], snrs: [] };
-      low.set(name, { names: [...at.names, basename(path)], snrs: [...at.snrs, v] });
+      const at = low.get(name) ?? { paths: [], snrs: [] };
+      low.set(name, { paths: [...at.paths, path], snrs: [...at.snrs, v] });
     });
-  return [...low].map(([name, { names, snrs }]) => {
+  return [...low].map(([name, { paths, snrs }]) => {
+    const names = namesApart(paths); // two folders' p.bmp: A/p.bmp and B/p.bmp
     const lo = Math.min(...snrs).toFixed(1);
     const hi = Math.max(...snrs).toFixed(1);
     const range = lo === hi ? lo : `${lo} to ${hi}`;
