@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
 import type { Planes, StackHeader } from "@/api/types";
-import { filesAndBlanks } from "@/lib/dataNotes";
+import { filesAndBlanks, unitsSaid } from "@/lib/dataNotes";
 import { PLANES_WORDS, useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
 import type { Imaging } from "./thumbs";
 import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
@@ -15,7 +15,7 @@ interface ImagingAsks {
   /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths;
       `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15); `others`: how many
       stacks do record one, which the run cannot compare with the others in pixels (r19 N8). */
-  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number; others?: number };
+  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number; others?: number; units?: string[] };
   /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
       paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). `paths` are those still
       to answer, `all` every such file (an answer is the run's, so it goes for each), and `said` the answer every one of
@@ -43,7 +43,7 @@ export function imagingAsks(imaging: ReadonlyMap<string, Imaging>): ImagingAsks 
   const bare = [...imaging].filter(([, im]) => !im.calibrated);
   return {
     timeLapse: { n: lapses.length, points: Math.max(0, ...lapses.map(([, im]) => im.time_points ?? 1)), byPath: Object.fromEntries(lapses.map(([p, im]) => [p, im.time_points ?? 1])) },
-    uncalibrated: { n: bare.length, z: bare.some(([, im]) => im.shape[1] > 1), paths: bare.map(([p]) => p), others: imaging.size - bare.length },
+    uncalibrated: { n: bare.length, z: bare.some(([, im]) => im.shape[1] > 1), paths: bare.map(([p]) => p), others: imaging.size - bare.length, units: bare.flatMap(([, im]) => (im.unit ? [im.unit] : [])) },
   };
 }
 
@@ -231,7 +231,7 @@ const size = (text: string) => {
  * Run's question when files record no pixel size: their lengths, areas and densities would be in pixels.
  * The size can be given here (used only for files without one), or the run measures in pixels, as it says.
  */
-export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0 }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number }) {
+export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0, units = [] }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number; units?: readonly string[] }) {
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
   const given = size(pixel) ?? (z ? size(step) : null);
@@ -239,7 +239,7 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks
   useEffect(() => document.getElementById("run-pixel-size")?.focus(), []);
   return (
     <Notice>
-      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without a pixel size${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: lengths in µm cannot be compared with lengths in pixels. Give the size, or leave ${n + blanks === 1 ? "it" : "them"} out.` : ": lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels."}`}</span>
+      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without a pixel size${unitsSaid(units)}${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: lengths in µm cannot be compared with lengths in pixels. Give the size, or leave ${n + blanks === 1 ? "it" : "them"} out.` : ": lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels."}`}</span>
       <span className={s.answers}>
         <TextInput id="run-pixel-size" aria-label="Pixel size (µm)" placeholder="Pixel size, µm" value={pixel} onChange={setPixel} />
         {z && <TextInput id="run-z-step" aria-label="Z-step (µm)" placeholder="Z-step, µm" value={step} onChange={setStep} />}

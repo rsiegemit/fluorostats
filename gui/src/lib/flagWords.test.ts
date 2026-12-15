@@ -13,5 +13,11 @@ describe("the command line's options in the interface's text", () => {
   });
   // Regression (r25 N23): "--min-size" read "its setting", or stayed raw in Explore
   it("says the minimum object size by its name", () => expect(inInterfaceWords("with no threshold, opening or --min-size.")).toBe("with no threshold, opening or the minimum object size."));
+  // Regression (r27 N29): the article of the text stood before the phrase's own ("set a smaller the minimum object size")
+  it("drops its own article when the text has one before the option", () => {
+    expect(inInterfaceWords("set a smaller --min-size.")).toBe("set a smaller minimum object size.");
+    expect(inInterfaceWords("lower the --min-size, or its --foo, or a smaller --unknown")).toBe("lower the minimum object size, or its setting, or a smaller setting");
+    expect(inInterfaceWords("a different condition, name each with --conditions (or try --condition-from)")).toBe("a different condition, name each with the conditions in Experiment (or try the condition rule in Experiment)");
+  });
   it("leaves a text with no option as it is", () => expect(inInterfaceWords("Nothing to say.")).toBe("Nothing to say."));
 });

@@ -106,15 +106,21 @@ type Words = (n: number, texts: readonly string[], blanks: number, notes: readon
 
 /** The length units the files' uncalibrated notes say the program does not read ("'furlong'"), once each: the note's
     `unit` field (`io._record_calibration`; several units of one file joined by ", "). */
-const unreadUnits = (notes: readonly DataNote[]) => [
-  ...new Set(notes.flatMap((n) => (typeof n.unit === "string" && n.unit ? n.unit.split(", ").map((u) => `'${u}'`) : []))),
-];
+const unreadUnitsSaid = (notes: readonly DataNote[]) => unitsSaid(notes.flatMap((n) => (typeof n.unit === "string" && n.unit ? [n.unit] : [])));
 
-/** " (its length unit 'furlong' is not one this program reads)" when a file's pixel size is in a unit no table reads, else "". */
-function unreadUnitsSaid(notes: readonly DataNote[]): string {
-  const units = unreadUnits(notes);
+/** " (its length unit 'furlong' is not one this program reads)" when a file's pixel size is in a unit no table reads
+    (`says`: each file's unit as the engine gives it, "furlong"; several of one file joined by ", "), else "". */
+export function unitsSaid(says: readonly string[]): string {
+  const units = [...new Set(says.flatMap((u) => u.split(", ")))].map((u) => `'${u}'`);
   if (!units.length) return "";
   return units.length === 1 ? ` (its length unit ${units[0]} is not one this program reads)` : ` (their length units ${listed(units)} are not ones this program reads)`;
+}
+
+/** What the channels read as a mask are, from the notes' fields: two-valued notes carry `low` and `high`, a label image's `ids`. */
+function maskKinds(notes: readonly DataNote[]): string {
+  const labels = notes.filter((n) => typeof n.ids === "number").length;
+  if (labels === 0) return "a channel of only two values";
+  return labels === notes.length ? "a channel that is a label image" : "a channel of only two values or a label image";
 }
 
 const SUMMARY: Record<string, Words> = {
@@ -126,7 +132,7 @@ const SUMMARY: Record<string, Words> = {
   channel_position: (n) => `${files(n)} measured on a channel taken by position, not by name`,
   channel_by_elimination: (n) => `${files(n)} measured on the one channel that is no nuclear stain or transmitted light, not named for a dye`,
   channel_first_of_several: (n) => `${files(n)} with several channels named for a green dye: the first was measured`,
-  read_as_mask: (n) => `${files(n)} with a channel of only two values: read as a mask, measured as given and not thresholded`,
+  read_as_mask: (n, _texts, _blanks, notes) => `${files(n)} with ${maskKinds(notes)}: read as a mask, measured as given and not thresholded`,
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,
   size_limit: (n) => `${files(n)} where the size limit (in pixels) dropped most of the signal`,
   saturated: (n) => `${files(n)} with saturated pixels`,

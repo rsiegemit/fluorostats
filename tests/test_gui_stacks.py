@@ -513,6 +513,30 @@ def test_headers_say_which_stacks_can_be_read_and_how_without_reading_them(env, 
     assert denied["state"] == "unreadable" and "did not let FluoroStats read it" in denied["reason"]
 
 
+def test_a_stack_in_an_unread_length_unit_says_which_in_its_header_and_its_picture(env):
+    """Experiment's question about files without a pixel size names the unit those files carry
+    that no table reads: from the uncalibrated note's `unit` field, never from its text."""
+    import json
+    from urllib.parse import unquote
+
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    odd = root / "furlong.ome.tif"
+    tifffile.imwrite(
+        odd,
+        np.arange(3 * 8 * 8, dtype=np.uint16).reshape(3, 8, 8),
+        ome=True,
+        metadata={"axes": "ZYX", "PhysicalSizeX": 0.5, "PhysicalSizeY": 0.5, "PhysicalSizeZ": 3.0}
+        | {"PhysicalSizeXUnit": "furlong", "PhysicalSizeYUnit": "furlong"},
+    )
+    header = c.post("/api/stack/headers", json={"paths": [str(odd), env["paths"]["b2"]]}).json()
+    assert [h["imaging"]["unit"] for h in header] == ["furlong", None]
+    assert header[0]["imaging"]["calibrated"] is False
+    picture = c.get("/api/stack/thumb", params={"path": str(odd)})
+    assert json.loads(unquote(picture.headers["X-Imaging"]))["unit"] == "furlong"
+
+
 def test_a_header_counts_the_images_a_container_file_holds(env):
     """A container of several images (an OME-TIFF's series) is measured as one sample per image
     by a folder analysis, so Experiment counts them before the run (r16 app F3)."""

@@ -15,8 +15,13 @@ const WHERE: Record<string, string> = {
   "--min-size": "the minimum object size",
 };
 
-/** `text` with every option said as where the interface sets it, and each of `columns` (raw column names a note lists) by its label. */
+/** `text` with every option said as where the interface sets it, and each of `columns` (raw column names a note lists) by its label.
+    Each phrase opens with its article ("the", "its"); after one of the text's own ("a smaller --min-size", "the --x") it is dropped,
+    so the text reads "a smaller minimum object size", never "a smaller the minimum object size". */
 export function inInterfaceWords(text: string, columns: readonly string[] = []): string {
-  const said = text.replace(/--[a-z][a-z-]*/g, (flag) => WHERE[flag] ?? "its setting");
+  const said = text.replace(/((?:\b(?:an?|the|its|their|another)\b(?: [a-z]+)? )?)(--[a-z][a-z-]*)/gi, (_all, lead: string, flag: string) => {
+    const where = WHERE[flag] ?? "its setting";
+    return lead + (lead ? where.replace(/^(?:the|its) /, "") : where);
+  });
   return columns.reduce((out, column) => out.split(column).join(metricInfo(column).label), said);
 }
