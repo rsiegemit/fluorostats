@@ -210,13 +210,13 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
           <MethodsNote text={methods} />
         </Section>
       )}
-      <Foot kind={id} estimate={budget.estimate} planes={meta.data?.shape[1] ?? null} onRun={runOnExperiment} />
+      <Foot kind={id} analysis={analysis} estimate={budget.estimate} planes={meta.data?.shape[1] ?? null} onRun={runOnExperiment} />
     </div>
   );
 }
 
 /** The panel's foot: what a run would cost, and the button that takes these settings to Experiment. */
-function Foot({ onRun, ...cost }: { kind: string; estimate: PreviewEstimate | null | undefined; planes: number | null; onRun: () => void }) {
+function Foot({ onRun, ...cost }: { kind: string; analysis: Analysis; estimate: PreviewEstimate | null | undefined; planes: number | null; onRun: () => void }) {
   return (
     <div className={s.foot}>
       <RunCost {...cost} />
