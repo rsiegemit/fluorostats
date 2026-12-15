@@ -104,8 +104,19 @@ function mostCropped(notes: readonly DataNote[]): string {
 /** One kind's words: from how many files, its notes' texts, how many of the files are blanks, and the notes themselves. */
 type Words = (n: number, texts: readonly string[], blanks: number, notes: readonly DataNote[]) => string;
 
+/** The length units the files' uncalibrated notes say the program does not read ("'furlong'"), once each, as the engine quotes them. */
+// exception SIN-2: the note gives the unit only in its text (`io._record_calibration` has no field for it)
+const unreadUnits = (texts: readonly string[]) => [...new Set(texts.flatMap((t) => /length unit ('[^']*'|"[^"]*") is not one this program reads/.exec(t)?.[1] ?? []))];
+
+/** " (its length unit 'furlong' is not one this program reads)" when a file's pixel size is in a unit no table reads, else "". */
+function unreadUnitsSaid(texts: readonly string[]): string {
+  const units = unreadUnits(texts);
+  if (!units.length) return "";
+  return units.length === 1 ? ` (its length unit ${units[0]} is not one this program reads)` : ` (their length units ${listed(units)} are not ones this program reads)`;
+}
+
 const SUMMARY: Record<string, Words> = {
-  uncalibrated: (n, _, blanks) => `${filesAndBlanks(n, blanks)} with no pixel size: lengths, areas and densities are in pixels`,
+  uncalibrated: (n, texts, blanks) => `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(texts)}: lengths, areas and densities are in pixels`,
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
   index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
@@ -113,6 +124,7 @@ const SUMMARY: Record<string, Words> = {
   channel_position: (n) => `${files(n)} measured on a channel taken by position, not by name`,
   channel_by_elimination: (n) => `${files(n)} measured on the one channel that is no nuclear stain or transmitted light, not named for a dye`,
   channel_first_of_several: (n) => `${files(n)} with several channels named for a green dye: the first was measured`,
+  read_as_mask: (n) => `${files(n)} with a channel of only two values: read as a mask, measured as given and not thresholded`,
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,
   size_limit: (n) => `${files(n)} where the size limit (in pixels) dropped most of the signal`,
   saturated: (n) => `${files(n)} with saturated pixels`,

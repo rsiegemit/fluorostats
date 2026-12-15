@@ -21,6 +21,16 @@ describe("RunCost (r13 ood M6)", () => {
     expect(screen.getAllByText("2 stacks in this dataset (2 more files cannot be read).").length).toBeGreaterThan(0);
   });
 
+  // Regression (r25 N16): 4 files holding 12 series each are 48 stacks, as the Runs list and Experiment count them
+  it("counts the images a file holds, not the files", () => {
+    const paths = ["/d/a.ome.tif", "/d/b.ome.tif", "/d/c.ome.tif", "/d/d.ome.tif"];
+    Object.assign(tree, { paths, readable: paths });
+    headers.clear();
+    paths.forEach((p) => headers.set(p, { path: p, state: "read", reason: "", imaging: null, series: 12 }));
+    render(<RunCost kind="quant3d" />);
+    expect(screen.getAllByText("48 stacks in this dataset.").length).toBeGreaterThan(0);
+  });
+
   it("puts the time on a line of its own under the count, never cut after it (r13 desktop X11)", () => {
     const paths = ["/d/a.tif", "/d/b.tif"];
     Object.assign(tree, { paths, readable: paths });

@@ -12,6 +12,7 @@ const WHERE: Record<string, string> = {
   "--condition-from": "the condition rule in Experiment",
   "--planes": "the answer about the planes",
   "--time-points": "the time-points setting",
+  "--min-size": "the minimum object size",
 };
 
 /** `text` with every option said as where the interface sets it, and each of `columns` (raw column names a note lists) by its label. */

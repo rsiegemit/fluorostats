@@ -194,3 +194,42 @@ describe("the measures a run of mixed units left out", () => {
   it("are the columns its mixed_units note names", () => expect([...measuresLeftOut({ notes: [note] })]).toEqual(["total_length_um", "mean_branch_length_um"]));
   it("are none for a run whose files share one unit", () => expect(measuresLeftOut({ notes: [] }).size).toBe(0));
 });
+
+// Regression (r25 N22, N23): the board named one file of six for a note every file carries, and said "or its setting"
+describe("a channel of only two values, read as a mask", () => {
+  const mask = (f: string) => ({
+    code: "read_as_mask",
+    text: `${f}: this channel holds only two values (0 and 255): it was read as a mask (255 is foreground) and measured as given, with no smoothing, background subtraction, threshold, opening or --min-size.`,
+  });
+  const run = { notes: ["Ctrl/Ctrl1.tif", "Ctrl/Ctrl2.tif", "Drug/Drug1.png"].map(mask) };
+  it("is one line for the files that carry it, the Record naming them", () => {
+    const [warning] = dataNoteWarnings(run);
+    expect(warning!.summary).toBe("3 files with a channel of only two values: read as a mask, measured as given and not thresholded");
+    expect(recordNoteLines(run)).toEqual(["3 files with a channel of only two values: read as a mask, measured as given and not thresholded (Ctrl/Ctrl1.tif, Ctrl/Ctrl2.tif and Drug/Drug1.png)."]);
+  });
+  it("says the flag as the interface does, never as its setting", () => {
+    const { detail } = dataNoteWarnings(run)[0]!;
+    expect(detail).toContain("opening or the minimum object size.");
+    expect(detail).not.toMatch(/--|its setting/);
+  });
+});
+
+// Regression (r25 N24): a length unit no table reads was named in Explore and the record, not on the board
+describe("files whose length unit the program does not read", () => {
+  const bare = (f: string, unit: string) => ({
+    code: "uncalibrated",
+    text: `${f}: no z/y/x calibration found in the file${unit ? ` (its length unit ${unit} is not one this program reads, so it was not taken as µm)` : ""}; assuming 1.0 µm per pixel on that axis, so lengths, volumes and densities along it are in pixel units.`,
+  });
+  it("names the unit where the uncalibrated note is summarised, on the board and the Record", () => {
+    const run = { notes: [bare("A/a.tif", "'furlong'"), bare("A/b.tif", "'furlong'")] };
+    const said = "2 files with no pixel size (its length unit 'furlong' is not one this program reads): lengths, areas and densities are in pixels";
+    expect(dataNoteWarnings(run)[0]!.summary).toBe(said);
+    expect(recordNoteLines(run)[0]).toBe(`${said} (A/a.tif and A/b.tif).`);
+  });
+  it("says each unit once, and nothing of a unit for files that name none", () => {
+    expect(dataNoteWarnings({ notes: [bare("a.tif", "'furlong'"), bare("b.tif", "'rod'"), bare("c.tif", "'rod'")] })[0]!.summary).toBe(
+      "3 files with no pixel size (their length units 'furlong' and 'rod' are not ones this program reads): lengths, areas and densities are in pixels",
+    );
+    expect(dataNoteWarnings({ notes: [bare("a.tif", "")] })[0]!.summary).toBe("1 file with no pixel size: lengths, areas and densities are in pixels");
+  });
+});

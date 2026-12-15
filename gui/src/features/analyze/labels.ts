@@ -6,6 +6,7 @@ import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
 import { FULL_WINDOW } from "@/lib/windows";
 import { channelUsed } from "@/lib/channelName";
+import { inInterfaceWords } from "@/lib/flagWords";
 import { asFinite, fmtNumber, fmtPercent, MISSING } from "@/lib/format";
 import { humanise, metricInfo, metricValue, shownUnits, twinShownInstead, type MetricInfo } from "@/lib/metrics";
 
@@ -404,9 +405,11 @@ export function plainWarning(w: string): string {
   }
   // depth_batch's window warning and the loader's calibration warning point at code names: say what they mean instead
   if (!m)
-    return w
-      .replace(/\s*\(see window_covered_um\)/, ", and the run records how much of each window every stack covers")
-      .replace(/\bCheck voxel_size_um\b/, "Check the pixel size the microscope saved with the file");
+    return inInterfaceWords(
+      w
+        .replace(/\s*\(see window_covered_um\)/, ", and the run records how much of each window every stack covers")
+        .replace(/\bCheck voxel_size_um\b/, "Check the pixel size the microscope saved with the file"),
+    );
   const [, role, list, index] = m;
   // Python's list repr: each name in single quotes, or double quotes when it holds one ("Hoechst's")
   const names = [...list!.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1] ?? x[2] ?? "");

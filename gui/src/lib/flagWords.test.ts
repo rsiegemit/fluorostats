@@ -11,5 +11,7 @@ describe("the command line's options in the interface's text", () => {
   it("says a raw column name by its label", () => {
     expect(inInterfaceWords("The measures in µm (voxel_size_um, total_length_um) are left out", ["voxel_size_um", "total_length_um"])).not.toMatch(/_um/);
   });
+  // Regression (r25 N23): "--min-size" read "its setting", or stayed raw in Explore
+  it("says the minimum object size by its name", () => expect(inInterfaceWords("with no threshold, opening or --min-size.")).toBe("with no threshold, opening or the minimum object size."));
   it("leaves a text with no option as it is", () => expect(inInterfaceWords("Nothing to say.")).toBe("Nothing to say."));
 });
