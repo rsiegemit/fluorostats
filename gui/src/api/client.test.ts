@@ -42,6 +42,14 @@ describe("a preview the server refuses (r14 walk-3 L-q)", () => {
     expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
   });
 
+  // r31 real-data G-3: opening a file that cannot be read logged "422" for the memory estimate
+  it("asks the memory estimate of a stack it cannot read the same way, and throws the reason", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read c.tif: the file is cut short" }), { headers: { "X-Refusal-As-Answer": "422" } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.previewEstimate("quant3d", "/d/c.tif").catch((e: unknown) => e)).toMatchObject({ status: 422, message: "cannot read c.tif: the file is cut short" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
   it("asks the same of a stack it cannot read and of a run into its data: no failed request logged (r15 quant walk S4)", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read m.oif: its data folder is missing" }), { headers: { "X-Refusal-As-Answer": "422" } }));
     vi.stubGlobal("fetch", fetch);
