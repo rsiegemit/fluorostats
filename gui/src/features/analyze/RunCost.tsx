@@ -25,7 +25,7 @@ export function RunCost({ kind, estimate, planes = null, analysis = null }: { ki
   // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack (r13 ood M6)
   const headers = useHeaders(opened);
   const read = opened.filter((p) => headers.get(p)?.state !== "unreadable");
-  // and that the analysis can measure, as a fill counts them (`unmeasurable`): a lone 2D image is no z-stack (r35 walk-dextran)
+  // and that the analysis can measure, as a fill counts them (`unmeasurable`): a lone 2D image is no z-stack (r35 real-data)
   const unfit = unmeasurable(headerImaging(new Map(), headers), analysis);
   const readable = read.filter((p) => !unfit.has(p));
   // each image a file holds is a stack the run measures (an OME-TIFF's series), as Experiment and the Runs list count them
