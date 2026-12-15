@@ -23,9 +23,18 @@ export interface MethodsContext {
   result: PreviewResult | null;
   /** The open stack, when it records no pixel size: it is measured in pixels, as a run of it would note. */
   uncalibrated?: string | null;
+  /** The axes it lacks a size for (its `missing_axes`); y and x when not given. */
+  missingAxes?: readonly string[];
   /** The open stack's z slices, when known: one is a single plane, which a run records (`n_slices`) and Methods says. */
   slices?: number | null;
 }
+
+/** The loader's note on a stack lacking a size on `axes` (`io._record_calibration`): its `axes`, as a run's note carries them. */
+const uncalibratedNote = (path: string, axes: readonly string[]) => ({
+  code: "uncalibrated",
+  axes: [...axes],
+  text: `${basename(path)}: no ${axes.join("/")} calibration found in the file; ${axes.every((a) => a === "z") ? "depths are in slices" : "lengths, areas and densities are in pixel units"}.`,
+});
 
 /** What the newest preview of this analysis ran with, in the record's keys. */
 function previewFacts(a: Analysis, result: PreviewResult | null): Record<string, unknown> {
@@ -68,7 +77,7 @@ export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsCo
     channel_names: ctx.channelNames,
     files_read: { backgrounds: ctx.blanks && ctx.blanks.length > 1 ? [...ctx.blanks] : ctx.blank ? [ctx.blank] : [], ...(ctx.uncalibrated ? { stacks: [ctx.uncalibrated] } : {}) },
     // the loader's note on such a stack (`io._record_calibration`), so Methods says its lengths are in pixels
-    ...(ctx.uncalibrated ? { notes: [{ code: "uncalibrated", text: `${basename(ctx.uncalibrated)}: no y/x calibration found in the file; lengths, areas and densities are in pixel units.` }] } : {}),
+    ...(ctx.uncalibrated ? { notes: [uncalibratedNote(ctx.uncalibrated, ctx.missingAxes ?? ["y", "x"])] } : {}),
     _environment: { packages: ctx.version ? { fluorostats: ctx.version } : {} },
     ...previewFlags(a, ctx.result),
     ...(ctx.slices ? { n_slices: { min: ctx.slices, max: ctx.slices } } : {}),

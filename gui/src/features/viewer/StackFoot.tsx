@@ -17,6 +17,8 @@ export interface Step {
   umPerStep: number;
   /** The file records no size along this axis: its ruler says pixels, as the scale bar does. */
   pixels?: boolean;
+  /** Only the z-step is missing (the in-plane size was read): the depth ruler counts slices, never pixels. */
+  slices?: boolean;
 }
 
 /** The scale bar's longest length on screen (px), and its longest share of the image's width shown. */

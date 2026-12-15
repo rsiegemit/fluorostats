@@ -85,6 +85,29 @@ export function blanksReaching<T extends Imaging>(stacks: readonly Imaging[], bl
   return reach.length < blanks.length ? reach : null;
 }
 
+/**
+ * The blanks a condition's stacks take among its `blankPaths`, from what was read of each file (`imaging`): the one choice
+ * a fill (`keepBlanksImagedLike`) and Explore (`sharedBlanks`) both make, so they cannot differ. The blanks that reach its
+ * deepest stack, else those imaged like most of its stacks (`deep`: by depth); null when none is set aside (one blank, every
+ * blank alike) or a file is not read (the condition is left as it is).
+ */
+export function chooseBlanks(
+  stackPaths: readonly string[],
+  blankPaths: readonly string[],
+  imaging: ReadonlyMap<string, Imaging>,
+): { kept: (Imaging & { path: string })[]; deep: boolean } | null {
+  const stacks = stackPaths.map((p) => imaging.get(p));
+  if (stacks.some((st) => !st) || blankPaths.some((p) => !imaging.has(p))) return null;
+  const read = blankPaths.map((path) => ({ ...imaging.get(path)!, path }));
+  const deep = blanksReaching(stacks as Imaging[], read);
+  const kept = deep ?? blanksImagedLike(stacks as Imaging[], read);
+  return kept ? { kept, deep: deep !== null } : null;
+}
+
+/** Whether `blanks` were not all imaged alike (slices and field). Blanks alike lose none to `chooseBlanks`, whatever the
+    stacks, so only others need the stacks read; unlike a pairwise "near" test from the first blank, it does not depend on order. */
+export const differentlyImaged = (blanks: readonly Imaging[]): boolean => blanks.some((b) => b.slices !== blanks[0]!.slices || field(b) !== field(blanks[0]!));
+
 /** The order to offer `blanks` in for the stack at `stack`: the ones naming its material first, then those of its field, then by slice count nearest its own. */
 export function rankBlanks<T extends { path: string; imaging: Imaging | null }>(stack: string, imaging: Imaging | null, blanks: readonly T[]): T[] {
   const score = (b: T): [number, number, number] => {

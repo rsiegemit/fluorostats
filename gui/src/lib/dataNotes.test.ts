@@ -39,6 +39,16 @@ describe("an empty channel beside channels that vary", () => {
   });
 });
 
+describe("a picture with signal in only some channels", () => {
+  it("is one note per file, from its `signal` field, never one per empty channel (r33 real-data N4)", () => {
+    const green = (f: string) => ({ code: "signal_channels", text: `${f}: only the green channel holds signal; …`, signal: [1], empty: [0, 2] });
+    const files = { notes: [green("Ctrl/a.png"), green("Ctrl/b.png")] };
+    expect(dataNoteWarnings(files)[0]!.summary).toBe("2 files with signal in only channel 2, the other channels holding one value everywhere");
+    expect(dataNoteWarnings({ notes: [{ ...green("c.png"), signal: [0, 3] }, green("d.png")] })[0]!.summary).toMatch(/^2 files with signal in only channels 1, 2 and 4/);
+    expect(dataNoteWarnings({ notes: [{ code: "signal_channels", text: "e.png: reworded." }] })[0]!.summary).toMatch(/^1 file with signal in only some channels/);
+  });
+});
+
 describe("time points counted as samples, or time as the condition", () => {
   it("says the repeated measures in the header and in Methods", () => {
     const each = { notes: [{ code: "time_points_as_samples", text: "A/s1.tif: its 5 time points are 5 samples of one condition: pseudo-replication." }] };

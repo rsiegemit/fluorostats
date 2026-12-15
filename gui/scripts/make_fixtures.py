@@ -389,6 +389,16 @@ def make_many(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_no_z_step(root: Path) -> dict[str, str]:
+    """A dextran-like stack that records its in-plane size (0.8 µm) and no z-step: its depths are in slices."""
+    folder = root / "nozstep"
+    folder.mkdir(parents=True)
+    depth = np.exp(-np.arange(12) / 5.0)[:, None, None]
+    stack = (200 * depth * np.ones((12, 32, 32)) + np.random.default_rng(3).normal(0, 2, (12, 32, 32))).clip(0, 255).astype(np.uint8)
+    tifffile.imwrite(folder / "zonly.tif", stack, imagej=True, resolution=(1 / 0.8, 1 / 0.8), metadata={"unit": "um", "axes": "ZYX"})
+    return {"nozstep": str(folder / "zonly.tif")}
+
+
 def make_crowd(root: Path) -> dict[str, str]:
     """Seven and twelve conditions of three 2D images each: two close together (the mean
     among them) and one apart, each pair of neighbouring conditions alike."""
@@ -621,7 +631,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d, make_join, make_series, make_edge, make_many)
+    parts += (make_cells2d, make_join, make_series, make_edge, make_many, make_no_z_step)
     parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes, make_session_folders)
     return {k: v for make in parts for k, v in make(dest).items()}
 

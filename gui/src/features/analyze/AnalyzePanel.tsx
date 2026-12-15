@@ -10,11 +10,11 @@ import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
 import { basename, fileStem } from "@/lib/format";
-import { shownUnits } from "@/lib/metrics";
+import { depthUnitsOf, type PixelUnits, shownUnits } from "@/lib/metrics";
 import { usePixelUnits } from "@/lib/usePixelUnits";
 import { useDefaultAnalysis } from "@/features/experiment/useDefaultAnalysis";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
-import { uncalibratedAxes } from "@/features/viewer/maths";
+import { missingAxesOf } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
@@ -116,12 +116,14 @@ const catalogWindows = (analysis: Analysis) => analysis.params.find((p) => p.nam
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
 
-/** Whether the open stack records no pixel size: it is measured in pixels, and every unit shown says so while it is open,
-    as a run of it does. An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts. */
-function useStackUnits(meta: StackMeta | undefined, depthwise = false): boolean {
-  const uncalibrated = !!meta && uncalibratedAxes(meta.voxel_size_source).has(depthwise ? "z" : "x");
-  usePixelUnits(uncalibrated);
-  return uncalibrated;
+/** How the open stack's units show while it is open, as a run of it shows them: in pixels when it records no pixel size.
+    An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts: its depth is in slices when
+    only the z-step is missing (`depthUnitsOf`). */
+function useStackUnits(meta: StackMeta | undefined, depthwise = false): PixelUnits {
+  const missing = meta ? missingAxesOf(meta) : new Set<string>();
+  const units = depthwise ? depthUnitsOf(missing) : missing.has("x");
+  usePixelUnits(units);
+  return units;
 }
 
 /** Whether any setting differs from the stack's own. */
@@ -174,7 +176,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   usePreviewKey(preview.update, analysis.previewable);
 
   const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
-  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
+  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated, missingAxes: meta.data ? [...missingAxesOf(meta.data)] : undefined, slices: meta.data?.shape[1] ?? null });
   // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
   const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
   // a preview's notes hold the stack's own (the server seeds them from the stack's), less the kinds the analysis raised again in its own words:

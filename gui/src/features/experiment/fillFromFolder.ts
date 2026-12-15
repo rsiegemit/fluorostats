@@ -1,6 +1,6 @@
 import { api } from "@/api/client";
 import type { Entry, Listing } from "@/api/types";
-import { type Imaging, imagedLike } from "@/lib/blankMatch";
+import { differentlyImaged, type Imaging } from "@/lib/blankMatch";
 import { conditionsFromFolders, controlQuestion, type Filled, keepBlanksImagedLike, NEST_LEVELS, type NestMode } from "./fill";
 import { conditionsFromSheet, readSheet, type SheetReading, sheetsIn } from "./sampleSheet";
 import { basename, dirname } from "@/lib/format";
@@ -92,10 +92,7 @@ async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, image
   const several = filled.draft.conditions.filter((c) => c.blanks.length > 1);
   if (!several.length) return filled;
   const blanks = await imagingOf([...new Set(several.flatMap((c) => c.blanks))]);
-  const mixed = several.filter((c) => {
-    const [first, ...rest] = c.blanks.map((b) => blanks.get(b));
-    return first && rest.some((im) => im && !imagedLike(im, first));
-  });
+  const mixed = several.filter((c) => differentlyImaged(c.blanks.flatMap((b) => blanks.get(b) ?? [])));
   if (!mixed.length) return filled;
   const stacks = await imagingOf([...new Set(mixed.flatMap((c) => c.stacks.map((st) => st.path)))]);
   return keepBlanksImagedLike(filled, new Map([...blanks, ...stacks]));

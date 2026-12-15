@@ -5,6 +5,7 @@
 
 import { listed, upperFirst, countWord, numberWord, count, sig3 } from "./format";
 import { inInterfaceWords } from "./flagWords";
+import type { PixelUnits } from "./metrics";
 import { isObj } from "./record";
 import { pyG } from "./windows";
 
@@ -34,12 +35,29 @@ export function measuresLeftOut(config: unknown): ReadonlySet<string> {
 export function measuredInPixels(config: unknown): boolean {
   const notes = runDataNotes(config);
   const bare = new Set(notes.filter((n) => n.code === "uncalibrated" && /no (z\/)?y\/x calibration/.test(n.text)).map((n) => noteFile(n.text)));
+  return bare.size > 0 && bare.size >= filesMeasured(config) && !notes.some((n) => n.code === "pixel_size_given");
+}
+
+/** How many files a run measured: those it read, less the ones it could not read (its record's failures), which measured
+    nothing, in pixels or µm. */
+function filesMeasured(config: unknown): number {
   const read = isObj(config) && isObj(config.files_read) ? config.files_read : {};
   const files = [read.files, read.stacks].find(Array.isArray) ?? [];
-  // a file it could not read (its record's failures) measured nothing, in pixels or µm
-  const failed = isObj(config) && Array.isArray(config.failures) ? config.failures.length : 0;
-  return bare.size > 0 && bare.size >= files.length - failed && !notes.some((n) => n.code === "pixel_size_given");
+  return files.length - (isObj(config) && Array.isArray(config.failures) ? config.failures.length : 0);
 }
+
+/** Whether every file the run read records its in-plane size and no z-step, and none was given for the run: what runs
+    along z (depths) is then in slices, and lengths in the image plane are in µm. Read from the `uncalibrated` notes'
+    `axes`, never from their text. */
+export function measuredInSlices(config: unknown): boolean {
+  const notes = runDataNotes(config);
+  const bare = notes.filter((n) => n.code === "uncalibrated");
+  return lacksOnlyZ(bare) && new Set(bare.map((n) => noteFile(n.text))).size >= filesMeasured(config) && !notes.some((n) => n.code === "pixel_size_given");
+}
+
+/** How a run's units show: pixels for files with no pixel size, slices for a depth analysis (`depthwise`: its lengths
+    are all depths) of files with no z-step, else µm. */
+export const runUnits = (config: unknown, depthwise: boolean): PixelUnits => (measuredInPixels(config) ? true : depthwise && measuredInSlices(config) ? "slices" : false);
 
 /** The axes an `uncalibrated` note says have no size ("z", "y", "x"): its `axes` field. */
 function axesOf(note: DataNote): string[] {
@@ -118,6 +136,13 @@ function emptyChannels(notes: readonly DataNote[]): string {
   return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "a channel";
 }
 
+/** The channels holding signal that the notes name, once each, counted from 1 ("channel 2", "channels 1 and 4"): a file's
+    `signal` field (`qc.check_values`), the one place it is said. */
+function signalChannels(notes: readonly DataNote[]): string {
+  const at = [...new Set(notes.flatMap((n) => (Array.isArray(n.signal) ? n.signal.filter((c): c is number => typeof c === "number").map((c) => String(c + 1)) : [])))].sort((a, b) => Number(a) - Number(b));
+  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "some channels";
+}
+
 /** What a run's unlabelled planes were read as, as its notes say: "z-slices", "channels", or both. */
 const planesAs = (texts: readonly string[]) =>
   [...new Set(texts.map((t) => (/read as channels/.test(t) ? "channels" : "z-slices")))].join(" or ");
@@ -183,6 +208,7 @@ const SUMMARY: Record<string, Words> = {
   negative: (n) => `${files(n)} with values below zero`,
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
   empty_channel: (n, _, __, notes) => `${files(n)} with ${emptyChannels(notes)} holding one value everywhere, beside channels that vary`,
+  signal_channels: (n, _, __, notes) => `${files(n)} with signal in only ${signalChannels(notes)}, the other channels holding one value everywhere`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, _, __, notes) => `${files(n)} cropped of a uniform border${mostCropped(notes)}`,
   blanks_common_depth: (_, __, ___, notes) => `Blanks averaged over their common depth${commonDepth(notes)}`,

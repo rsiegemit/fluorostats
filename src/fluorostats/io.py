@@ -398,7 +398,7 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
         _record_calibration(meta, "yx", path)
     else:
         _record_calibration(meta, "zyx", path)
-    check_values(arr, path)
+    check_values(arr, path, meta.get("channel_names") or ())
     return arr, meta
 
 
@@ -412,7 +412,7 @@ def load_volume(path: str | Path) -> tuple[np.ndarray, dict]:
     path = Path(path)
     arr, meta = _read_volume(path)
     _record_calibration(meta, "zyx", path, arr.shape[1])
-    check_values(arr, path)
+    check_values(arr, path, meta.get("channel_names") or ())
     return arr, meta
 
 
@@ -456,7 +456,7 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     else:
         arr, meta = loader(path)
     _record_calibration(meta, "yx", path)
-    check_values(arr, path)
+    check_values(arr, path, meta.get("channel_names") or ())
     return arr, meta
 
 

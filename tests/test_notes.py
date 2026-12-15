@@ -15,7 +15,7 @@ import tifffile
 from click.testing import CliRunner
 from PIL import Image
 
-from fluorostats import cli_measure, cli_paths, depth, depth_batch, domains_batch, io, notes
+from fluorostats import cli_measure, cli_paths, depth, depth_batch, domains_batch, io, notes, qc
 from fluorostats import preprocess, report
 from fluorostats.cli import cli
 from fluorostats.depth_contrasts import print_lambda_summary
@@ -146,6 +146,39 @@ def test_value_checks_say_saturated_nan_negative_and_flat(tmp_path):
     assert any("2.08% of the pixels are at 255" in t for c, t in said if c == "saturated")
     assert any("values go down to -3.5" in t for c, t in said if c == "negative")
     assert any("every voxel holds 9" in t for c, t in said if c == "no_contrast")
+
+
+def test_a_green_only_picture_is_said_once_for_the_file_not_once_per_empty_channel(tmp_path):
+    # red and blue are all 0, green varies: one note of the channel that holds signal, with it as a field
+    rgb = np.zeros((8, 8, 3), np.uint8)
+    rgb[..., 1] = np.arange(64, dtype=np.uint8).reshape(8, 8)
+    Image.fromarray(rgb).save(tmp_path / "green.png")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        io.load_image(tmp_path / "green.png")
+    said = [
+        w.message
+        for w in caught
+        if isinstance(w.message, DataNote) and w.message.code != "uncalibrated"
+    ]
+    assert [(m.code, m.fields) for m in said] == [
+        ("signal_channels", {"signal": [1], "empty": [0, 2]})
+    ]
+    assert str(said[0]).endswith(
+        "green.png: only the green channel holds signal; the other channels hold one value at "
+        "every pixel, so this says nothing of a measure of them."
+    )
+    # unnamed channels are said by number, and several that vary by their names together
+    arr = np.zeros((4, 8, 8), np.uint8)
+    arr[0] = arr[3] = np.arange(64, dtype=np.uint8).reshape(8, 8)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        qc.check_values(arr, tmp_path / "four.tif", ["Ch1", "Ch2", "Ch3", "Ch4"])
+        qc.check_values(arr, tmp_path / "named.tif", ["Red", "Green", "Blue", "Alpha"])
+    assert [str(w.message).split(": ", 1)[1].split(";")[0] for w in caught] == [
+        "only channels 1 and 4 hold signal",
+        "only the red and alpha channels hold signal",
+    ]
 
 
 def test_an_empty_channel_beside_channels_that_vary_is_no_file_without_contrast(tmp_path):

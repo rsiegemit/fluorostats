@@ -4,6 +4,8 @@ describe("depthUnit", () => {
   it("says depth in the scale bar's unit: pixels when the file records no size, nm below a micrometre, mm from 10 mm", () => {
     expect(depthUnit(110, false)).toEqual({ unit: "µm", per: 1 });
     expect(depthUnit(110, true)).toEqual({ unit: "px", per: 1 });
+    // along z with only the z-step missing: its planes, never pixels
+    expect(depthUnit(110, true, true)).toEqual({ unit: "slices", per: 1 });
     expect(depthUnit(0.6, false)).toEqual({ unit: "nm", per: 1000 });
     expect(depthUnit(25_000, false)).toEqual({ unit: "mm", per: 0.001 });
     expect(depthUnit(0, false)).toEqual({ unit: "µm", per: 1 });
