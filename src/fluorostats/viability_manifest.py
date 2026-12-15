@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import segment
+from . import notes, segment
 from . import viability as viab
 from .colors import GROUP_COLOR_FIELDS, color_problems
 from .manifest import (
@@ -56,7 +56,7 @@ _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 
 
 SEG_FIELDS = (
-    "method", "min_size", "min_diameter_um", "threshold_scale", "opening", "channel_is_labels"
+    "method", "min_size", "min_diameter_um", "threshold_scale", "opening", *viab.LABEL_SWITCHES.values()
 )  # fmt: skip
 
 
@@ -78,12 +78,26 @@ def load_manifest(path: Path) -> dict:
     m.setdefault("live_channel", None)  # None: resolved from channel names
     m.setdefault("dead_channel", None)
     m.setdefault("seg", dict(DEFAULT_SEG))
+    if isinstance(m["seg"], dict) and "channel_is_labels" in m["seg"]:
+        m["seg"] = _per_channel_labels(m["seg"])
     m.setdefault("count_method", DEFAULT_COUNT_METHOD)
     m.setdefault("output_dir", "viability_out")
     m = resolve_paths(m, path)
     note_repeated_samples(m)
     _validate(m)
     return expand_series(m)
+
+
+def _per_channel_labels(seg: dict) -> dict:
+    """``seg`` with the old single ``channel_is_labels`` as each channel's own switch, which is
+    what it meant, and a note (the manifest's own ``live_is_labels`` / ``dead_is_labels`` win)."""
+    notes.warn(
+        "seg.channel_is_labels is read as both live_is_labels and dead_is_labels, as it was one "
+        "switch for both channels; give each channel's own, so a label channel beside a "
+        "photograph is measured as each is."
+    )
+    rest = {k: v for k, v in seg.items() if k != "channel_is_labels"}
+    return {**dict.fromkeys(viab.LABEL_SWITCHES.values(), seg["channel_is_labels"]), **rest}
 
 
 def _validate(m: dict) -> None:
@@ -146,8 +160,7 @@ def _check_seg(seg) -> list[str]:
     ts = seg.get("threshold_scale", 1.0)
     if not BOUNDS["threshold_scale"].accepts(ts):
         problems.append(f"seg.threshold_scale must be a positive number, got {ts!r}")
-    if not isinstance(seg.get("channel_is_labels", False), bool):
-        problems.append(
-            f"seg.channel_is_labels must be true or false, got {seg['channel_is_labels']!r}"
-        )
+    for key in viab.LABEL_SWITCHES.values():
+        if not isinstance(seg.get(key, False), bool):
+            problems.append(f"seg.{key} must be true or false, got {seg[key]!r}")
     return problems

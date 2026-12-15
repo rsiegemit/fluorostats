@@ -431,17 +431,22 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   };
   const mask = MASK_3D[opening ?? ""];
   const openingKind = planes === "all" || !mask ? ` (${disk})` : ` (${disk} on the projections; ${mask})`;
-  // the user said the channels are label images: every value above 0 is signal, nothing is thresholded (`qc.read_as_mask`)
-  const segmented =
-    seg.channel_is_labels === true
-      ? " as label images (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening"
-      : [
+  // each channel the user said is a label image (`viability.LABEL_SWITCHES`): every value above 0 is signal, nothing thresholded
+  const labelled = (["live", "dead"] as const).filter((side) => seg[`${side}_is_labels`] === true);
+  const thresholding = [
           method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
           scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
           opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
           minSize !== null ? `, removing objects below ${minSize} pixels` : "",
           minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
         ].join("");
+  const asLabels = "a label image (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening";
+  const segmented =
+    labelled.length === 2
+      ? " as label images (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening"
+      : labelled.length === 1
+        ? `${thresholding}, except the ${labelled[0]} channel, which was ${asLabels}`
+        : thresholding;
   const counting = count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : "";
   const measured =
     planes === "all"

@@ -47,8 +47,11 @@ Manifest schema (all fields except groups/stacks optional)::
       "seg": {"method": "otsu", "min_diameter_um": 6.8},  # segment.binarize kwargs:
                                   # method, min_diameter_um (µm) or min_size
                                   # (pixels), threshold_scale, opening (see
-                                  # "Segmentation"), channel_is_labels (true: a label
-                                  # or class image, every value above 0 is a cell).
+                                  # "Segmentation"), live_is_labels and dead_is_labels
+                                  # (true: that channel is a label or class image, every
+                                  # value above 0 is a cell and each id is one cell
+                                  # counted; the old single channel_is_labels is read as
+                                  # both, with a note).
       "count_method": "all",      # live_dead_by_count method: all | cc | watershed | maxima | auto
       "depth_profile": false,     # true: also write the per-depth viability tables (below)
       "attenuation_correction": null,  # "max" | "first" | "mean": scale every z slice of
@@ -303,7 +306,9 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
         sampling=(py, px),
         **seg_count,
     )
-    regime = viab.choose_count_method(live_mip, (py, px), **seg)  # transparent regime
+    regime = viab.choose_count_method(
+        live_mip, (py, px), **viab.channel_seg(seg, "live")
+    )  # transparent regime
     three_d = _three_d_readouts(live, dead, seg, cfg.get("shortcuts_2d", False))
     if cfg.get("figure"):  # the projections, drawn once every stack's are known
         calibrated = axis_sources(meta).get("x") != "default"
