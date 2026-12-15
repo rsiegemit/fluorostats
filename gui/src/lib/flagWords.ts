@@ -16,6 +16,15 @@ const WHERE: Record<string, string> = {
   "--channel-is-labels": "the switch “The channel is a label image”",
 };
 
+// The settings an engine message names by their manifest key ("seg.live_is_labels"), each by the label the catalog gives
+// its setting (`takeSettingLabels`): Live/Dead has one label switch per channel, and a hint says which one.
+let settings = new Map<string, string>();
+
+/** Take the label of each boolean setting the catalog serves, by the key a note names it by ("<group>.<name>"). */
+export function takeSettingLabels(analyses: readonly { params: readonly { name: string; label: string; kind: string; group?: string | null }[] }[]): void {
+  settings = new Map(analyses.flatMap((a) => a.params.flatMap((p) => (p.group && p.kind === "boolean" ? [[`${p.group}.${p.name}`, p.label] as const] : []))));
+}
+
 /** `text` with every option said as where the interface sets it, and each of `columns` (raw column names a note lists) by its label.
     Each phrase opens with its article ("the", "its"); after one of the text's own ("a smaller --min-size", "the --x") it is dropped,
     so the text reads "a smaller minimum object size", never "a smaller the minimum object size". */
@@ -24,5 +33,6 @@ export function inInterfaceWords(text: string, columns: readonly string[] = []):
     const where = WHERE[flag] ?? "its setting";
     return lead + (lead ? where.replace(/^(?:the|its) /, "") : where);
   });
-  return columns.reduce((out, column) => out.split(column).join(metricInfo(column).label), said);
+  const named = [...settings].reduce((out, [key, label]) => out.split(key).join(`the switch “${label}”`), said);
+  return columns.reduce((out, column) => out.split(column).join(metricInfo(column).label), named);
 }

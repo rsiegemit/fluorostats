@@ -35,6 +35,7 @@ import type {
 } from "./types";
 import { takeTrendMin } from "@/lib/trendMin";
 import { takeTestLimits } from "@/lib/omnibusMin";
+import { takeSettingLabels } from "@/lib/flagWords";
 import { takeVocabulary, type Vocabulary } from "@/lib/vocabulary";
 import { applyConditionTokens } from "@/lib/conditionTokens";
 
@@ -226,6 +227,7 @@ export const api = {
     Promise.all([get<Analysis[]>("/analyses"), get<Vocabulary>("/vocabulary").catch(() => null)]).then(([all, vocabulary]) => {
       takeTrendMin(all);
       takeTestLimits(all);
+      takeSettingLabels(all);
       if (vocabulary?.dyes && vocabulary.blank_words && vocabulary.units && vocabulary.measures) {
         takeVocabulary(vocabulary);
         // the palette the engine's figures draw from now, on the board too

@@ -282,11 +282,11 @@ def read_as_mask(
         ]
         if not has_zero:
             clauses.append(f"no pixel is 0: the lowest value, {lo:g}, was taken as background")
-        if foreground > LABEL_NEARLY_ALL * max(measured, 1):
+        nearly_all = foreground > LABEL_NEARLY_ALL * max(measured, 1)
+        not_numbered = not nearly_all and label_ids(np.where(mask, channel - floor, 0)) is None
+        if nearly_all:
             clauses.append("nearly every pixel is a labelled object: is this the right channel?")
-        elif (
-            label_ids(np.where(mask, channel - floor, 0)) is None
-        ):  # a picture, not numbered objects
+        elif not_numbered:  # a picture, not numbered objects
             clauses.append(
                 "its values do not look like numbered objects (whole numbers, about one region "
                 "to each): is this the right channel?"
@@ -299,6 +299,9 @@ def read_as_mask(
             stacklevel=3,
             ids=int(np.nan_to_num(hi)),
             background=float(floor),
+            right_channel=bool(
+                nearly_all or not_numbered
+            ),  # the note asks if it is the right channel
         )
     else:
         hint_labels(channel, stacklevel=4, switch=switch)
@@ -317,6 +320,7 @@ def hint_labels(channel: np.ndarray, stacklevel: int = 3, switch: str = LABEL_SW
             "looks_like_labels",
             stacklevel=stacklevel,
             ids=ids,
+            switch=switch,
         )
 
 
