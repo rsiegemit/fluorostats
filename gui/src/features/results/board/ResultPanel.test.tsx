@@ -18,7 +18,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", table: { columns: [], rows: [] }, stacks: new Map(), all: [{ column: "m" }, { column: "other" }], shown: [], tests: [], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", table: { columns: [], rows: [] }, stacks: new Map(), spec: { labelColumn: "m" }, all: [{ column: "m" }, { column: "other" }], shown: [], tests: [], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 /** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */
@@ -114,6 +114,12 @@ describe("a board panel", () => {
     render(<ResultPanel board={tested} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Compare conditions on Objects counted" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Test the conditions on/ })).toBeNull();
+  });
+
+  it("does not repeat on each card that every condition has one sample: the list's note says it once (r31 real-data F5)", () => {
+    const single = [group("A", 0, [1]), group("B", 1, [4])].map((g) => ({ ...g, nPrimary: 1 }));
+    render(<ResultPanel board={{ ...board(), control: null, groupsOf: () => single } as unknown as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.queryByText(/every condition has one sample/)).toBeNull();
   });
 
   it("says the Kruskal–Wallis test across three or more conditions read with no control, in one line (r10 aesthetic 3)", () => {
