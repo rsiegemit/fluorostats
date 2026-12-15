@@ -434,6 +434,16 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     expect(draft.leftOut ?? []).toEqual([]); // the run records it itself, never twice
   });
 
+  it("names a preview two conditions share with its folder (r33 app-real N2)", () => {
+    const folder = (name: string): Listing => {
+      const dir = `${ROOT}/${name}`;
+      return { path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), { ...e(dir, "s1 MIP.png", "image"), derived: true }, { ...e(dir, "s2 MIP.png", "image"), derived: true }] };
+    };
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
+    const { notes } = conditionsFromFolders(top, [folder("Gel A"), folder("Gel B")]);
+    expect(notes).toContain("4 pictures (Gel A/s1 MIP.png, Gel A/s2 MIP.png, Gel B/s1 MIP.png and Gel B/s2 MIP.png) are previews or copies of files beside them: left out of the run.");
+  });
+
   it("says a picture beside conditions made from names comes from none of them (r15 walk R15-2)", () => {
     const top: Listing = { path: ROOT, parent: null, entries: [...["g1_1.tif", "g1_2.tif", "g2_1.tif", "g2_2.tif"].map((n) => e(ROOT, n)), e(ROOT, "pic.bmp", "image")] };
     const { draft } = conditionsFromFolders(top, []);
