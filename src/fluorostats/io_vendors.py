@@ -117,8 +117,13 @@ _OLYMPUS_INDEX_AXES = {"T": "time point", "L": "lambda step"}
 
 def _open_oif(path: Path):
     """The Olympus file at ``path`` opened, its refusals in words that say what to do."""
+    oiffile = _reader("oiffile")
     try:
-        return _reader("oiffile").OifFile(str(path))
+        return oiffile.OifFile(str(path))
+    except (struct.error, NotImplementedError, getattr(oiffile, "OifFileError", struct.error)) as e:
+        # a file cut short or damaged (a copy that stopped, a corrupt stream): the reader runs
+        # out of bytes, meets a record it has no reader for, or refuses the file's structure
+        raise ValueError(f"{path.name}: the file is truncated or damaged") from e
     except OSError as e:
         # an .oif keeps its planes in a folder beside it: copied without it, it has none
         if "storage path not found" not in str(e):
@@ -132,9 +137,6 @@ def _open_oif(path: Path):
         if "not a compound document file" not in str(e):
             raise
         raise ValueError(f"{path.name}: not a valid {path.suffix.lower()} file") from e
-    except struct.error as e:
-        # a file cut short (a copy that stopped): the reader runs out of bytes mid-record
-        raise ValueError(f"{path.name}: the file is truncated or damaged") from e
 
 
 def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
