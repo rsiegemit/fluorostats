@@ -238,6 +238,26 @@ def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
 _MICRON_TWINS = ("mean_cluster_area_um2", "median_cluster_area_um2")
 
 
+def micron_columns(df: pd.DataFrame) -> list[str]:
+    """The µm² twins (`_MICRON_TWINS`) a table holds with a value: a calibrated run's, the
+    columns its per-condition table and its plots take beside or in place of the px² ones."""
+    return [c for c in _MICRON_TWINS if c in df.columns and df[c].notna().any()]
+
+
+def in_microns(df: pd.DataFrame, metrics: Sequence[str]) -> dict[str, str]:
+    """``{px² column: its µm² twin}`` for the ``metrics`` that a calibrated run's table holds
+    in µm² (`micron_columns`; the twin of ``x_px`` is ``x_um2``)."""
+    twins = {c.removesuffix("_um2") + "_px": c for c in micron_columns(df)}
+    return {px: um2 for px, um2 in twins.items() if px in metrics}
+
+
+def one_pixel_size(df: pd.DataFrame, px: str, um2: str) -> bool:
+    """Whether every file's ``um2`` is its ``px`` times one factor (one pixel size), so a rank
+    test of the one is the other's."""
+    ratio = (df[um2] / df[px]).dropna()
+    return len(ratio) > 0 and bool(np.allclose(ratio, ratio.iloc[0], rtol=1e-9, atol=0))
+
+
 def has_pixel_axis(source: object) -> bool:
     """Whether a row's ``voxel_size_source`` ("z:file,y:default,x:default") has an axis the file
     gave no size for, so its lengths along it are pixels (1 µm per pixel assumed)."""
@@ -342,7 +362,7 @@ def write_per_condition_csv(
     _, metrics, _ = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
     # a calibrated 2D run's areas in µm², as its per-file table has them beside the px² ones
-    microns = [c for c in _MICRON_TWINS if c in df.columns and df[c].notna().any()]
+    microns = micron_columns(df)
     available = [c for c in metrics + optional + microns if c in df.columns]
 
     by_condition = df.groupby("condition")
