@@ -170,7 +170,7 @@ def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
     cfg = {
         "live_channel": 0,
         "dead_channel": 1,
-        "seg": {"method": "otsu", "min_size": 5},
+        "seg": {"method": "otsu", "min_size": 5, "channel_is_labels": True},  # labels are asked
         "count_method": "cc",
     }
     with notes.collecting() as caught:
