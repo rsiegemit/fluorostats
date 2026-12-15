@@ -389,19 +389,81 @@ def test_ome_physical_size_units_converted_to_um(tmp_path):
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"
 
 
-def test_ome_unknown_unit_kept_flagged_and_warned(tmp_path):
+def test_ome_unknown_unit_is_uncalibrated_and_named_never_taken_as_um(tmp_path):
     p = _ome_with_units(
-        tmp_path, PhysicalSizeX=0.5, PhysicalSizeY=0.5, PhysicalSizeZ=3.0, PhysicalSizeZUnit="pixel"
+        tmp_path,
+        PhysicalSizeX=0.5,
+        PhysicalSizeY=0.5,
+        PhysicalSizeZ=3.0,
+        PhysicalSizeZUnit="furlong",
     )
-    with pytest.warns(RuntimeWarning, match="length unit 'pixel', which is not recognised"):
+    with pytest.warns(DataNote, match="no z calibration found.*length unit 'furlong'") as caught:
         _, meta = load_volume(p)
-    assert meta["voxel_size_um"] == (3.0, 0.5, 0.5)
-    assert meta["voxel_size_source"] == "z:file-unit-unknown,y:file,x:file"
+    assert [w.message.code for w in caught if isinstance(w.message, DataNote)] == [
+        "uncalibrated",
+        "no_contrast",
+    ]
+    assert meta["voxel_size_um"] == (1.0, 0.5, 0.5)
+    assert meta["voxel_size_source"] == "z:default,y:file,x:file"
+
+
+def test_imagej_unknown_unit_leaves_every_axis_uncalibrated_and_named(tmp_path):
+    p = tmp_path / "ij.tif"
+    tifffile.imwrite(
+        p,
+        np.zeros((3, 1, 8, 8), np.uint16),
+        imagej=True,
+        resolution=(2.0, 2.0),
+        metadata={"spacing": 2.0, "unit": "ell", "axes": "ZCYX"},
+    )
+    with pytest.warns(DataNote, match="no z/y/x calibration found.*length unit 'ell'"):
+        _, meta = load_volume(p)
+    assert meta["voxel_size_um"] == (1.0, 1.0, 1.0)
+    assert meta["voxel_size_source"] == "z:default,y:default,x:default"
+
+
+@pytest.mark.parametrize(
+    "unit, um",
+    [
+        *[
+            (f"{stem}{end}", um)
+            for stem, um in (
+                ("angstrom", 1e-4),
+                ("nanometer", 1e-3),
+                ("nanometre", 1e-3),
+                ("micrometer", 1.0),
+                ("micrometre", 1.0),
+                ("millimeter", 1e3),
+                ("millimetre", 1e3),
+            )
+            for end in ("", "s")
+        ],
+        ("\u00e5ngstr\u00f6m", 1e-4),
+        ("\u00e5ngstr\u00f6ms", 1e-4),
+        ("\u212b", 1e-4),
+    ],
+)
+def test_common_spellings_of_a_length_unit_are_read(unit, um):
+    from fluorostats import io_tiff
+
+    assert io_tiff._length_um(1.0, unit, "z") == (pytest.approx(um), "file")
+
+
+def test_channel_first_of_several_says_both_for_two_and_all_for_more():
+    from fluorostats import preprocess
+
+    for names, said in (
+        (["Alexa 488", "GFP", "DAPI"], "both name a green dye"),
+        (["Alexa 488", "GFP", "FITC"], "all name a green dye"),
+    ):
+        with pytest.warns(DataNote, match=said):
+            preprocess.green_channel_index(names, len(names), None)
 
 
 # ImageJ descriptions are ASCII: Fiji writes µm as the escape "\\u00B5m" or as "micron".
 @pytest.mark.parametrize(
-    "unit, z_um", [("nm", 2.0), ("micron", 2000.0), ("\\u00B5m", 2000.0), ("mm", 2e6)]
+    "unit, z_um",
+    [("nm", 2.0), ("micron", 2000.0), ("\\u00B5m", 2000.0), ("mm", 2e6), ("nanometer", 2.0)],
 )
 def test_imagej_spacing_unit_converted_to_um(tmp_path, unit, z_um):
     p = tmp_path / "ij.tif"
@@ -416,7 +478,7 @@ def test_imagej_spacing_unit_converted_to_um(tmp_path, unit, z_um):
     assert meta["voxel_size_source"].startswith("z:file,")
 
 
-@pytest.mark.parametrize("extra, said", [({}, "no length unit"), ({"unit": "ell"}, "'ell'")])
+@pytest.mark.parametrize("extra, said", [({}, "no length unit")])
 def test_imagej_spacing_without_known_unit_is_flagged(tmp_path, extra, said):
     p = tmp_path / "ij.tif"
     tifffile.imwrite(

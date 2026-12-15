@@ -279,7 +279,7 @@ def test_2d_read_does_not_warn_about_the_z_spacing(tmp_path, kwargs):
         warnings.simplefilter("always")
         io.load_image(p)  # refused as a z-stack (r15 hardcoded G9), and silent on its z spacing
     assert not [w for w in rec if "z voxel size" in str(w.message) or "spacing" in str(w.message)]
-    with pytest.warns(RuntimeWarning, match="z voxel size|spacing"):
+    with pytest.warns(RuntimeWarning, match="z voxel size|spacing|length unit .ell."):
         io.load_volume(p)  # the volume read still says it
 
 
