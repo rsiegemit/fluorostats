@@ -17,6 +17,7 @@ import { TestSetup } from "./ResultPanel";
 import { sameAsEarlier, testedAs } from "../SummaryTab";
 import type { Board, PanelTool } from "./useBoard";
 import { TOOLS } from "@/lib/tools";
+import { columnMetric } from "@/lib/metrics";
 import s from "./ResultList.module.css";
 import { MeasureName, measureText, NoBreakRanges } from "./MeasureName";
 import { panelId } from "./WidePanel";
@@ -79,7 +80,9 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   const ordered = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very value of one above it in every sample (objects counted = separate pieces) takes that one's verdict
   // by column: the board's usual measures are other objects than the same measures in `all`
-  const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
+  // never a check of the image or the fit (depth imaged, fit quality), as the catalog says (`check`, `bookkeeping`): those are no measure of the sample
+  const measure = (column: string) => { const { check, bookkeeping } = columnMetric(column, board.tool).info; return !check && !bookkeeping; };
+  const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column) && measure(m.column));
   // those below the board too, so a measure folded under "N more measures" says it is the same as one above (r15 correctness N4)
   const same = sameAsEarlier(primaryOnly(board.table), [...ordered, ...rest], testedAs(board));
   const go = (column: string) => {
