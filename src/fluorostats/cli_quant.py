@@ -240,12 +240,16 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, look=_PLAIN_LOOK) -> None:
     # unmeasured metrics (e.g. skeleton columns under --no-skeleton) are neither
     # plotted nor listed as untestable pairs in pvalues.csv
     metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
+    # the measures the run switched on, measured: charted on the board, so plotted here like
+    # the usual ones, and tested in a family of their own
+    switched_on = [m for m in report.SWITCHED_ON_TESTED if m in df.columns and df[m].notna().any()]
     order = _plot_order(df, look["plot_order"])
     given = cli_options.parse_colors(look["plot_colors"], "--plot-colors")
     palette = {**look.get("group_colors", {}), **given} or None
-    shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
+    plotted = [*metrics, *(m for m in switched_on if m not in metrics)]
+    shown, labels = plots.as_percent(df, plotted) if look["plot_percent"] else (df, {})
     look_of = {"order": order, "palette": palette, "control": look.get("control")}
-    for metric in metrics:
+    for metric in plotted:
         label = labels.get(metric)
         if has_replicates:
             plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **look_of)
@@ -254,8 +258,6 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, look=_PLAIN_LOOK) -> None:
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv;
     # none drawn on time points counted as samples, whose tests are flagged instead
-    # the measures the run switched on, measured: tested in a family of their own
-    switched_on = [m for m in report.SWITCHED_ON_TESTED if m in df.columns and df[m].notna().any()]
     pvals = stats.compute_pvalues(df, metrics, switched_on) if has_replicates else None
     pvals = None if pvals is None else stats.flag_pseudo_replication(pvals)
     plots.summary_panel(

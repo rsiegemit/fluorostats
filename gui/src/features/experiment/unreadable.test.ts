@@ -25,6 +25,21 @@ describe("unreadable stacks", () => {
     expect(clean!.text).toBe("cut.tif cannot be read: the file is truncated or damaged. Leave it out to run the rest.");
   });
 
+  it("say a picture beside a raw file that cannot be read is measured in its place (r29 real-data R2)", () => {
+    const beside: Draft = {
+      folder: "/d",
+      control: null,
+      conditions: [{ id: "a", name: "Plain", color: 0, blanks: [], stacks: [stack("s1", "/d/Plain/lumen no flow.oif"), stack("s2", "/d/Plain/lumen no flow monolayer.png"), stack("s3", "/d/Plain/other.tif")] }],
+    };
+    const raw = new Map([["/d/Plain/lumen no flow.oif", "its data folder is missing"]]);
+    expect(unreadableProblems(beside, raw)[0]!.text).toBe("lumen no flow.oif cannot be read: its data folder is missing. Leave it out to run the rest. Its picture, lumen no flow monolayer.png, is measured in its place.");
+    // a picture of another folder or of another name is no picture of it; a picture that cannot be read is not measured
+    const elsewhere = { ...beside, conditions: [{ ...beside.conditions[0]!, stacks: [stack("s1", "/d/Plain/lumen no flow.oif"), stack("s2", "/d/Other/lumen no flow.png"), stack("s3", "/d/Plain/flow.png")] }] };
+    expect(unreadableProblems(elsewhere, raw)[0]!.text).not.toMatch(/picture/);
+    const broken = new Map([...raw, ["/d/Plain/lumen no flow monolayer.png", "the file is damaged"]]);
+    expect(unreadableProblems(beside, broken)[0]!.text).not.toMatch(/is measured in its place/);
+  });
+
   it("are none when every stack reads", () => {
     expect(unreadableProblems(draft, new Map())).toEqual([]);
   });

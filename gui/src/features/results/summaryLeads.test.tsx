@@ -95,6 +95,28 @@ describe("D2: a folder scored in several conditions leads with each condition's 
   });
 });
 
+describe("N7: a chart's key names the interval only when one is drawn (r29 real-data N7)", () => {
+  const PER_IMAGE = table(["pred", "truth", "iou_threshold", "dice", "f1"], [["a.tif", "a_t.tif", 0.5, 0.9, 0.883]]);
+  const PAIRED = (low: number | null, high: number | null) =>
+    table("measure n_images mean_difference ci_low ci_high p_value ci_note".split(" "), [["f1", 3, 0.05, low, high, 0.25, low === null ? "no interval: fewer than 5 images" : ""]]);
+  const paired = { tool: "validate", config: { iou: 0.5, against: "/runs/other" }, files: [file("scores.csv"), file("paired.csv")] };
+  const keyOf = (title: string) => within(screen.getAllByRole("figure").find((f) => within(f).queryByText(title) !== null)!).getByRole("list", { name: "Key" });
+
+  it("leaves the interval out of the key of a paired difference that has none", () => {
+    TABLES["/run/scores.csv"] = PER_IMAGE;
+    TABLES["/run/paired.csv"] = PAIRED(null, null);
+    summary(paired, "validate");
+    expect(keyOf("Difference from the other segmentation")).toHaveTextContent(/^Mean difference$/i);
+  });
+
+  it("names the interval in the key of a paired difference that draws one", () => {
+    TABLES["/run/scores.csv"] = PER_IMAGE;
+    TABLES["/run/paired.csv"] = PAIRED(-0.1, 0.2);
+    summary(paired, "validate");
+    expect(keyOf("Difference from the other segmentation")).toHaveTextContent("95% confidence interval");
+  });
+});
+
 describe("D6: the Summary of Compare groups on a table leads with the test across all groups when it says more", () => {
   const PAIRS = table(
     ["metric", "group_a", "group_b", "n_a", "n_b", "cliffs_delta", "p", "q", "test", "correction", "reason"],
