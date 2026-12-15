@@ -165,11 +165,13 @@ def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx", image: int = 0)
         stk = tif.stk_metadata
         unit = stk.get("CalibrationUnits")
         sizes = {
-            a: _length_um(float(stk[key]), unit, a)
+            a: got
             for a in "yx"
-            if unit not in _NO_LENGTH and valid_size(stk.get(key := f"{a.upper()}Calibration"))
+            if unit not in _NO_LENGTH
+            and valid_size(stk.get(key := f"{a.upper()}Calibration"))
+            and (got := _length_um(float(stk[key]), unit, a))
         }
-        return {**_with_sizes(meta, sizes), "format": "stk"}
+        return {**_with_sizes(meta, sizes), "format": "stk", "_unread_units": _unread_unit(unit)}
     sizes = _resolution_xy_um(tif)
     if not sizes and _has_inch_resolution(tif):  # said by the uncalibrated note (`io`)
         meta = {**meta, "_resolution_in_inches": True}
@@ -280,25 +282,51 @@ _UM_PER_UNIT: dict[str | None, float] = {
     "microns": 1.0,
     "\\u00B5m": 1.0,
     "\\u00b5m": 1.0,
+    "\u212b": 1e-4,  # the angstrom sign, as against the letter A with a ring above (Å)
+    "angstrom": 1e-4,
+    "angstroms": 1e-4,
+    "\u00e5ngstr\u00f6m": 1e-4,
+    "\u00e5ngstr\u00f6ms": 1e-4,
+    "nanometer": 1e-3,
+    "nanometers": 1e-3,
+    "nanometre": 1e-3,
+    "nanometres": 1e-3,
+    "micrometer": 1.0,
+    "micrometers": 1.0,
+    "micrometre": 1.0,
+    "micrometres": 1.0,
     "mm": 1e3,
+    "millimeter": 1e3,
+    "millimeters": 1e3,
+    "millimetre": 1e3,
+    "millimetres": 1e3,
     "cm": 1e4,
     "m": 1e6,
     "inch": 25400.0,
 }
 
 
-def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str]:
+def _unread_unit(unit: str | None) -> set[str]:
+    """``{unit}`` when it names a length no table here reads (and is not one that says the
+    numbers are no length, `_NO_LENGTH`), so an axis in it is left uncalibrated: the loaders
+    carry it as ``_unread_units`` for the note that says so (`io`); else empty."""
+    return set() if unit in _NO_LENGTH or unit in _UM_PER_UNIT else {unit}
+
+
+def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str] | None:
     """``value`` in ``unit`` converted to µm, with its ``voxel_size_source``.
 
-    An unknown or missing unit keeps the value as if it were µm, records the
-    source ``"file-unit-unknown"`` and warns.
+    A unit no table here reads gives None: the axis is left uncalibrated, never taken as µm
+    (a size in angstroms or nanometres kept as µm is 1000 to 10000 times too large). A missing
+    unit keeps the value as if it were µm, records the source ``"file-unit-unknown"`` and warns.
     """
     factor = _UM_PER_UNIT.get(unit)
     if factor is not None:
         return value * factor, "file"
-    said = "no length unit" if unit is None else f"length unit {unit!r}, which is not recognised"
+    if unit is not None:
+        return None
     notes.warn(
-        f"the file gives the {axis} voxel size {value} with {said}; keeping it as µm. "
+        f"the file gives the {axis} voxel size {value} with no length unit; keeping it as µm. "
         "Check the pixel size the microscope saved with the file.",
         RuntimeWarning,
         stacklevel=3,
@@ -319,13 +347,16 @@ def _parse_ome_metadata(ome_xml: str, meta: dict, axes: str = "zyx", image: int 
     pixels = (images[image] if image < len(images) else root).find(".//{*}Pixels")
     if pixels is None:
         return meta
-    size, noted = {"z": 1.0, "y": 1.0, "x": 1.0}, {}
-    read = [a for a in axes if valid_size(pixels.get(f"PhysicalSize{a.upper()}"))]
-    for a in read:
+    size, read, unread = {"z": 1.0, "y": 1.0, "x": 1.0}, [], set()
+    for a in axes:
         key = f"PhysicalSize{a.upper()}"
-        size[a], source = _length_um(float(pixels.attrib[key]), pixels.get(f"{key}Unit", "µm"), a)
-        if source != "file":  # the OME default unit is µm
-            noted[a] = source
+        if not valid_size(pixels.get(key)):
+            continue
+        unit = pixels.get(f"{key}Unit", "µm")  # the OME default unit is µm
+        unread |= _unread_unit(unit)
+        if (got := _length_um(float(pixels.attrib[key]), unit, a)) is not None:
+            size[a] = got[0]
+            read.append(a)
     names = positional_names(
         [ch.get("Name") or ch.get("Fluor") for ch in pixels.findall("{*}Channel")]
     )
@@ -333,7 +364,7 @@ def _parse_ome_metadata(ome_xml: str, meta: dict, axes: str = "zyx", image: int 
         **meta,
         "voxel_size_um": (size["z"], size["y"], size["x"]),
         "_read_axes": set(read),
-        "_axis_source": noted,
+        "_unread_units": unread,
         "channel_names": meta["channel_names"] + names,
     }
 
@@ -354,7 +385,9 @@ def _imagej_xy_um(tif: tifffile.TiffFile, ij_meta: dict) -> dict | None:
         num, den = tag.value if tag is not None else (0, 0)
         if not num or not den:
             return None
-        out[axis] = _length_um(den / num, unit, axis)
+        if (got := _length_um(den / num, unit, axis)) is None:  # a unit no table reads
+            return None
+        out[axis] = got
     return out
 
 
@@ -372,7 +405,7 @@ def _parse_imagej_metadata(
     """``meta`` plus the ImageJ voxel size converted to µm, as a new dict: z from
     ``spacing`` (unless not ``read_z``), y/x from ``xy`` (see `_imagej_xy_um`)."""
     size = dict(zip("zyx", meta["voxel_size_um"]))
-    read, noted = set(), {}
+    read, noted, unread = set(), {}, _unread_unit(ij_meta.get("unit")) if xy is None else set()
     spacing = _magnitude(ij_meta.get("spacing"))  # negative: a stack acquired top-down
     has_spacing = read_z and "spacing" in ij_meta
     if has_spacing and not valid_size(spacing):
@@ -383,18 +416,22 @@ def _parse_imagej_metadata(
             stacklevel=3,
         )
     elif has_spacing:
-        size["z"], source = _length_um(spacing, ij_meta.get("zunit", ij_meta.get("unit")), "z")
-        read.add("z")
-        noted.update({} if source == "file" else {"z": source})
+        unit = ij_meta.get("zunit", ij_meta.get("unit"))
+        unread |= _unread_unit(unit)
+        if (z := _length_um(spacing, unit, "z")) is not None:
+            size["z"], source = z
+            read.add("z")
+            noted.update({} if source == "file" else {"z": source})
     for axis, (value, source) in (xy or {}).items():
         size[axis] = value
         read.add(axis)
         noted.update({} if source == "file" else {axis: source})
-    if not read:
+    if not (read or unread):
         return meta
     return {
         **meta,
         "voxel_size_um": (size["z"], size["y"], size["x"]),
         "_read_axes": read,
         "_axis_source": noted,
+        "_unread_units": unread,
     }
