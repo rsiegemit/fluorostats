@@ -1,9 +1,7 @@
 import { useEffect, useMemo } from "react";
-import { useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { defaultValues } from "@/components";
-import { defaultAnalysis } from "@/lib/defaultAnalysis";
 import { useDefaultAnalysis } from "./useDefaultAnalysis";
 import { isGroupedAnalysis, isManifestAnalysis } from "./manifest";
 import type { ExperimentSetup } from "./useExperimentSetup";
@@ -11,9 +9,9 @@ import type { ExperimentSetup } from "./useExperimentSetup";
 /**
  * The analysis Experiment opens on before one is chosen, decided once by Explore's rule (`defaultAnalysis`) from the
  * stack at hand (the one tuned on, or open in Explore) and then kept: stacks read later never switch the analysis shown.
- * With neither, the experiment's first stack once it is filled decides by its planes and channel names (a folder of
- * single 2D images opens on the general analysis of 2D images, one named for a live and a dead dye on Live/Dead); until
- * then the general default is shown but not kept.
+ * With neither, the experiment's first stack once it is filled decides by the same rule (a folder of single 2D images
+ * opens on the general analysis of 2D images, one named for a live and a dead dye on Live/Dead, a one-channel z-stack
+ * with a no-dye stack in its folder on Dye penetration with depth); until then the general default is shown but not kept.
  */
 function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn, draft, elsewhere }: ExperimentSetup) {
   const openStack = useApp((st) => st.stackPath);
@@ -24,8 +22,9 @@ function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnal
   // Explore's rule and reads, the same hook: planes, channels, and no-dye stacks beside it
   const found = useDefaultAnalysis(analyses, analysisId ? null : atHand).analysis;
   const filled = !atHand && !analysisId ? (draft.conditions.flatMap((c) => c.stacks)[0]?.path ?? null) : null;
-  const meta = useMeta(filled);
-  const byPlanes = filled && (meta.data || meta.isError) ? defaultAnalysis(analyses, meta.data?.shape[1] ?? null, meta.data?.channels.map((c) => c.name)) : undefined;
+  // the same rule and reads as Explore's for that stack, its folder's blank-named stacks included (r31 real-data G1)
+  const forFilled = useDefaultAnalysis(analyses, filled).analysis;
+  const byPlanes = filled ? forFilled : undefined;
   const opening = !pending ? (byPlanes ?? found) : undefined;
   const id = analysisId || !(atHand || byPlanes) ? null : (opening?.id ?? null);
   useEffect(() => {
