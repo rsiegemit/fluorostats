@@ -66,6 +66,34 @@ def test_live_dead_fractions_basic():
     assert r["viability"] == pytest.approx(0.5, abs=0.05)
 
 
+def _planted_masks():
+    """Live and dead blobs, each channel only 0 and 255 (a mask exported from another tool)."""
+    yy, xx = np.mgrid[:64, :64]
+    live = np.zeros((64, 64), bool)
+    dead = np.zeros((64, 64), bool)
+    for (cy, cx), r in (((16, 16), 7), ((40, 20), 6), ((48, 48), 8)):
+        live |= (yy - cy) ** 2 + (xx - cx) ** 2 < r**2
+    for cy, cx in ((14, 46), (30, 34)):
+        dead |= (yy - cy) ** 2 + (xx - cx) ** 2 < 3**2
+    return live, dead
+
+
+def test_live_dead_fractions_read_two_valued_channels_as_the_masks_they_are():
+    # Regression (r25 N20): a mask exported from another tool was blurred and thresholded
+    # again, so the viability came out 1.0, NaN and 0.0 for 0.87, 0.25 and 0.18
+    live_mask, dead_mask = _planted_masks()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        r = live_dead_fractions(live_mask * np.uint8(255), dead_mask * np.uint8(255))
+    assert r["live_fraction"] == pytest.approx(live_mask.mean(), abs=1e-12)
+    assert r["dead_fraction"] == pytest.approx(dead_mask.mean(), abs=1e-12)
+    assert r["viability"] == pytest.approx(
+        live_mask.sum() / (live_mask.sum() + dead_mask.sum()), abs=1e-12
+    )
+    said = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
+    assert said and "read as a mask" in said[0]
+
+
 def test_depth_profile_reveals_gradient():
     live = _stack_with_depth_gradient()
     prof = viability_depth_profile(live)["live_by_z"]

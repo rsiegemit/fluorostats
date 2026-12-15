@@ -262,7 +262,8 @@ def segment_with_options(
     registered field) are left out: the threshold is found from the others, they are
     never foreground, and the run's notes say so (the fractions that count only the
     measured voxels take the same region from `segment.finite_region`). A channel of two
-    values is a mask already: the higher value is foreground, as given (`qc.two_values`)."""
+    values is a mask already: the higher value is foreground, as given, and so is a label
+    image's every id (`qc.read_as_mask`)."""
     if (valid := segment.finite_region(img)) is not None:
         if not (measured := int(np.count_nonzero(valid))):
             raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
@@ -284,17 +285,8 @@ def segment_with_options(
         raise ValueError(
             f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
         )
-    if (pair := qc.two_values(img)) is not None:  # already a segmentation: as given
-        low, high = pair
-        notes.note(
-            f"this channel holds only two values ({low:g} and {high:g}): it was read as a mask "
-            f"({high:g} is foreground) and measured as given, with no smoothing, background "
-            "subtraction, threshold, opening or --min-size.",
-            "read_as_mask",
-            low=low,
-            high=high,
-        )
-        return img.astype(np.float64), (img == high) & (True if valid is None else valid)
+    if (given := qc.read_as_mask(img, valid)) is not None:  # already a segmentation: as given
+        return img.astype(np.float64), given
     img, whole = segment.segment_channel(
         img,
         method=threshold,
@@ -351,7 +343,9 @@ def measure_volume(
     ``downsample_xy`` (`pooled_volume`; 1 = as loaded). With ``labels_dir``, its
     objects are saved there too (`save_labels`), on the measured grid."""
     analyses = analyses or {}
-    arr, meta = pooled_volume(*iq_io.load_volume(fpath), downsample_xy)
+    with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
+        loaded = iq_io.load_volume(fpath)
+    arr, meta = pooled_volume(*loaded, downsample_xy)
     metrics, vol, mask, valid = measure_loaded_volume(
         arr,
         meta,
@@ -466,7 +460,8 @@ def measure_image(
     options). With ``labels_dir``, its objects are saved there too, at the image's
     size before any auto-crop (`save_labels`)."""
     analyses = analyses or {}
-    arr, meta = iq_io.load_image(fpath)
+    with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
+        arr, meta = iq_io.load_image(fpath)
     full_shape = arr.shape[1:]
     crop_box = ""
     window: tuple[slice, ...] = (slice(None), slice(None))

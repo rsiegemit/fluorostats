@@ -181,6 +181,8 @@ def _cells_at(px_um, monkeypatch, cell_um=10.0, size=128):
     for ch, centres in enumerate(([(30, 30), (30, 90), (90, 30)], [(90, 90)])):
         for cy, cx in centres:
             vol[ch, :, (yy - cy) ** 2 + (xx - cx) ** 2 <= r**2] = 2000.0
+    # noise: two clean values would be a mask, read as given (`qc.read_as_mask`), not segmented
+    vol += np.random.default_rng(0).normal(0, 5, vol.shape).astype(np.float32)
     meta = {
         "voxel_size_um": (5.0, px_um, px_um),
         "voxel_size_source": "z:file,y:file,x:file",
