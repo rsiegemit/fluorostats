@@ -252,12 +252,16 @@ const SWITCH_PHRASES: Record<string, [string, string]> = {
   parametric: ["Also run", "Not run"],
 };
 
+/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices", r35 real-data D1). */
+const GIVEN_SIZES = new Set(["pixel_size_um", "z_step_um"]);
+const unitShown = (leaf: string, unit: string) => (GIVEN_SIZES.has(leaf) ? unit : shownUnits(unit));
+
 /** A setting value in words: windows as ranges, switches as phrases, lists joined. */
 export function settingValue(key: string, v: Json): string {
   const leaf = key.split(".").pop() ?? key;
   const unit = UNITS[leaf] ?? (leaf.endsWith("_um") ? "µm" : "");
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
-  const withUnit = (s: string) => (unit ? `${s} ${shownUnits(unit)}` : s);
+  const withUnit = (s: string) => (unit ? `${s} ${unitShown(leaf, unit)}` : s);
   if (v === null) return NONE_WHEN_EMPTY.has(leaf) ? "None" : "Automatic";
   if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
   if (typeof v === "boolean") {
@@ -310,7 +314,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
   else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
-  else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${shownUnits(param.unit)}`;
+  else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${unitShown(key.split(".").pop() ?? key, param.unit)}`;
   else value = settingValue(key, v);
   return { key, label: param.label, value };
 }

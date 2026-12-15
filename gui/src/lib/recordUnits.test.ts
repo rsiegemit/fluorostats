@@ -13,4 +13,17 @@ describe("a recorded setting's unit", () => {
     }
     expect(describeSetting("large_diameter_um", 10, params).value).toBe("10 µm");
   });
+
+  it("keeps the sizes given for files without one in µm, whatever the run measured in (r35 real-data D1)", () => {
+    const params = new Map([["pixel_size_um", { name: "pixel_size_um", label: "Pixel size, for files without one", kind: "number", unit: "µm" } as Param]]);
+    for (const units of ["slices", true] as const) {
+      setPixelUnits(units);
+      try {
+        expect(describeSetting("pixel_size_um", 0.5, params).value).toBe("0.5 µm");
+        expect(describeSetting("z_step_um", 2, new Map()).value).toBe("2 µm");
+      } finally {
+        setPixelUnits(false);
+      }
+    }
+  });
 });
