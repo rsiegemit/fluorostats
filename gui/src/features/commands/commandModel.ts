@@ -156,6 +156,15 @@ export function listedMeasures(params: readonly Param[], values: SettingValues, 
   return { ...values, metrics: columnOptions(p, table, values) };
 }
 
+/**
+ * `values` with "Measures corrected apart" cut to the measures the run tests: one that is not ticked is no part of the test, so
+ * the job (and its record) never names a measure it did not test (r29 app-real N2).
+ */
+export function secondaryTested(values: SettingValues): SettingValues {
+  const { secondary, metrics } = values;
+  return Array.isArray(secondary) ? { ...values, secondary: secondary.filter((m) => Array.isArray(metrics) && metrics.includes(m)) } : values;
+}
+
 /** The measures a form's values choose: its metrics (a figure's metric), and Agreement's two methods. */
 const chosenMeasures = (values: SettingValues): string[] =>
   [...(Array.isArray(values.metrics) ? values.metrics : []), ...(Array.isArray(values.metric) ? values.metric : []), values.method_a, values.method_b].filter(

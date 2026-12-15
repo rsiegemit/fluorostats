@@ -2,10 +2,10 @@
 // dataset (`useDatasetOf`) and each condition folder in it, or the folder the
 // library shows. Listings are the library's own (cached) queries.
 
-import { useQueries } from "@tanstack/react-query";
-import { api } from "@/api/client";
-import { keys, useDataset, useFiles, useRoots } from "@/api/hooks";
+import { useQuery } from "@tanstack/react-query";
+import { keys, useDataset, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
+import { listTree } from "@/features/experiment/fillFromFolder";
 import { within } from "@/lib/format";
 import { openedHolding } from "@/lib/dataset";
 import { safeLocalStorage } from "@/lib/storage";
@@ -33,18 +33,15 @@ export function useTreeStacks(): { root: string | null; paths: string[]; readabl
   return useStacksUnder(root);
 }
 
-/** The stacks of one dataset folder: its own, and those of each condition folder in it, however many (never a count cut
-    at some number of folders); `readable`, those a reader is installed for and that hold bytes (what the palette offers to open); `pending`
-    while a listing is read; `deeper` when a condition folder holds folders of its own (stacks may lie further down). */
+/** The stacks of one dataset folder, counted as a fill counts them (`listTree`: its own, and those of the folders under it
+    `NEST_LEVELS` deep, from the fill's own cached listing), so Explore and Experiment give one total for one folder (r29
+    app-real N7); `readable`, those a reader is installed for and that hold bytes (what the palette offers to open);
+    `pending` while the listing is read; `deeper` when folders lie below the levels read (stacks may lie further down). */
 export function useStacksUnder(asked: string | null): { root: string | null; paths: string[]; readable: string[]; pending: boolean; deeper: boolean } {
   // only a folder FluoroStats may read (a recent stack's dataset may lie above every allowed folder)
   const allowed = useRoots().data?.roots ?? [];
   const root = asked && allowed.some((r) => within(asked, r)) ? asked : null;
-  const top = useFiles(root);
-  const subs = (top.data?.entries ?? []).filter((e) => e.kind === "folder").map((e) => e.path);
-  const lists = useQueries({ queries: subs.map((p) => ({ queryKey: keys.files(p), queryFn: () => api.files(p) })) });
-  const stacks = [top.data?.entries ?? [], ...lists.map((q) => q.data?.entries ?? [])].flatMap((entries) => folderStacks(entries));
-  const pending = top.isLoading || lists.some((q) => q.isLoading);
-  const deeper = lists.some((q) => (q.data?.entries ?? []).some((e) => e.kind === "folder"));
-  return { root, paths: stacks.map((e) => e.path), readable: stacks.filter((e) => !e.reader_missing && e.size !== 0).map((e) => e.path), pending, deeper };
+  const tree = useQuery({ queryKey: keys.fillTree(root ?? ""), queryFn: () => listTree(root as string), enabled: root !== null });
+  const stacks = (tree.data ? [tree.data.root, ...tree.data.subs] : []).flatMap((l) => folderStacks(l.entries));
+  return { root, paths: stacks.map((e) => e.path), readable: stacks.filter((e) => !e.reader_missing && e.size !== 0).map((e) => e.path), pending: root !== null && tree.isLoading, deeper: tree.data?.truncated ?? false };
 }

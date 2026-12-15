@@ -104,6 +104,17 @@ def run_status(nested: dict | None) -> str:
     return STATUS_INCOMPLETE if missed else STATUS_COMPLETE
 
 
+def _said_once(record: dict, files: Iterable[str]) -> dict:
+    """``record`` without the files of ``files`` under ``left_out_auto`` (what the run left
+    out by itself: an empty file): a file the experiment says it left out is said once, as
+    the experiment says it (r29 app-real N1). A path is the file it resolves to."""
+    auto = record.get("left_out_auto")
+    gone = {Path(f).resolve() for f in files}
+    kept = [e for e in auto or [] if Path(e["file"]).resolve() not in gone]
+    rest = {k: v for k, v in record.items() if k != "left_out_auto"}
+    return {**rest, "left_out_auto": kept} if kept else rest
+
+
 def record_skipped(output_dir: Path, skipped: list[str]) -> bool:
     """Add ``skipped`` (stacks left out because an earlier run could not measure them)
     to the finished run's record in ``output_dir`` and mark it incomplete; whether a
@@ -112,7 +123,7 @@ def record_skipped(output_dir: Path, skipped: list[str]) -> bool:
     record = _read_record(path) if path.is_file() else None
     if record is None or not skipped:
         return False
-    record = {**record, "status": STATUS_INCOMPLETE, "skipped": [*skipped]}
+    record = {**_said_once(record, skipped), "status": STATUS_INCOMPLETE, "skipped": [*skipped]}
     path.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return True
 
@@ -140,7 +151,7 @@ def record_left_out_why(output_dir: Path, why: dict[str, str]) -> bool:
     record = _read_record(path) if path.is_file() else None
     if record is None or not why:
         return False
-    record = {**record, "left_out_why": dict(why)}
+    record = {**_said_once(record, why), "left_out_why": dict(why)}
     path.write_text(json.dumps(record, indent=2), encoding="utf-8")
     return True
 

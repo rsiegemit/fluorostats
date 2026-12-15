@@ -1,5 +1,6 @@
 import type { PreviewEstimate } from "@/api/types";
 import { Tooltip } from "@/components";
+import { NEST_LEVELS } from "@/features/experiment/fill";
 import { estimateText } from "@/features/experiment/runEstimate";
 import { useHeaders } from "@/features/experiment/headers";
 import { useTreeStacks } from "@/features/jobs/useTreeStacks";
@@ -26,7 +27,8 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? noun : `${noun}s`}`;
   const cannot = unreadable > 0 ? ` (${unreadable} more ${unreadable === 1 ? "file" : "files"} cannot be read)` : "";
-  const dataset = count && `${count} in this dataset${cannot}${time ? `, ${time} here` : ""}`;
+  // the depth the count reads, as a fill reads it: one total for one folder in Explore and in Experiment
+  const dataset = count && `${count} in this dataset, counting its first ${NEST_LEVELS} levels of sub-folders${cannot}${time ? `, ${time} here` : ""}`;
   const memory = estimate ? `this ${noun} needs ${memoryText(estimate)}` : null;
   if (!dataset && !memory) return null;
   const full = [dataset, memory].filter(Boolean).join("; ");
