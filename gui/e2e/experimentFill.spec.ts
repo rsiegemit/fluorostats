@@ -51,19 +51,17 @@ test("a file named like a blank beside the condition folders is left out until p
   await expect(page.getByText("4 stacks from loose, in two conditions. One stack is left out, listed below.")).toBeVisible();
 });
 
-test("fields saved one file per channel are said beside their conditions at fill, and Run waits until a channel is left out (r19 N5)", async ({ page }) => {
+test("fields saved one file per channel are said at fill, and one button per channel leaves that channel out of every condition (r19 N5, r21 N14)", async ({ page }) => {
   await login(page, folder("chfiles"));
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
   const run = side(page).getByRole("button", { name: "Run the experiment" });
-  await expect(page.getByText(/3 fields are saved as one file per channel \(like Ctrl1_C0\.tif and Ctrl1_C1\.tif\)/)).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/3 fields are saved as one file per channel \(like Drug1_C0\.tif and Drug1_C1\.tif\)/)).toBeVisible();
+  // the six fields of both conditions are one problem, said once, with a button per channel
+  await expect(page.getByText(/6 fields are saved as one file per channel \(like Ctrl1_C0\.tif and Ctrl1_C1\.tif\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: /^Leave out files like / })).toHaveCount(2);
   await expect(run).toBeDisabled();
-  // one condition settled leaves the other's problem, and Run held
+  // one click leaves channel 0 out of both conditions, which settles every field
   await page.getByRole("button", { name: "Leave out files like Ctrl1_C0.tif" }).click();
-  await expect(page.getByText(/saved as one file per channel/)).toHaveCount(1);
-  await expect(run).toBeDisabled();
-  await page.getByRole("button", { name: "Leave out files like Drug1_C0.tif" }).click();
   await expect(page.getByText(/saved as one file per channel/)).toHaveCount(0);
   await expect(run).toBeEnabled();
 });
