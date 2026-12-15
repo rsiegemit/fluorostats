@@ -367,3 +367,18 @@ def test_a_quant2d_run_of_three_conditions_finishes_and_writes_its_omnibus_table
     assert result.exit_code == 0, result.output
     omnibus = pd.read_csv(out / "plots" / "omnibus.csv")
     assert omnibus["n_groups"].eq(3).all() and omnibus["q"].notna().any()
+
+
+def test_a_sampled_p_does_not_depend_on_the_order_of_the_values_or_the_conditions():
+    rng = np.random.default_rng(2)
+    groups = [rng.normal(0.4 * i, 1, 4) for i in range(7)]
+    want = stats_omnibus.kruskal_wallis(groups)
+    assert want["p_method"] == stats_omnibus.PERMUTATION
+    for other in (
+        [g[::-1] for g in groups],
+        [rng.permutation(g) for g in groups],
+        groups[::-1],
+        [groups[i] for i in rng.permutation(len(groups))],
+    ):
+        got = stats_omnibus.kruskal_wallis(other)
+        assert (got["H"], got["p"], got["p_bound"]) == (want["H"], want["p"], want["p_bound"])
