@@ -7,9 +7,9 @@ import { naturalCompare } from "./names";
 import { fromVocabulary } from "./vocabulary";
 
 /** A folder name that says when or which batch, never what was done: a date, a bare number, or a label word's number
-    ("batch 2", "Rep_3", "n1"), or a level word's letter ("Plate A"). The package's rule (`sample_names.names_a_session`): the words are units.json's, as the
+    ("batch 2", "Rep_3", "n1"), or a level word's letter ("Plate A") or number and letter ("Plate 1A"). The package's rule (`sample_names.names_a_session`): the words are units.json's, as the
     server serves them (`vocabulary.ts`). */
-const sessionName = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${[...words.label, "r", "n"].join("|")})[\\s_-]*\\p{Nd}+|(?:${words.level.join("|")})[\\s_-]*\\p{L}|\\p{Nd}+)$`, "iu"));
+const sessionName = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${[...words.label, "r", "n"].join("|")})[\\s_-]*\\p{Nd}+|(?:${words.level.join("|")})[\\s_-]*\\p{L}|(?:${words.level.filter((w) => w.length > 1).join("|")})[\\s_-]*\\p{Nd}+[\\s_-]*\\p{L}|\\p{Nd}+)$`, "iu"));
 export const namesASession = (folder: string) => sessionName().test(folder.trim());
 
 /**
