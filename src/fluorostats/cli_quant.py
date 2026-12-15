@@ -246,7 +246,12 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, look=_PLAIN_LOOK) -> None:
     order = _plot_order(df, look["plot_order"])
     given = cli_options.parse_colors(look["plot_colors"], "--plot-colors")
     palette = {**look.get("group_colors", {}), **given} or None
+    # a calibrated run's areas are drawn in µm² (the tables' choice, `report.micron_columns`),
+    # in place of their px² twins, which stay the tested columns: one family, so a twin would
+    # move every q
+    in_um2 = report.in_microns(df, metrics)
     plotted = [*metrics, *(m for m in switched_on if m not in metrics)]
+    plotted = [in_um2.get(m, m) for m in plotted]
     shown, labels = plots.as_percent(df, plotted) if look["plot_percent"] else (df, {})
     look_of = {"order": order, "palette": palette, "control": look.get("control")}
     for metric in plotted:
@@ -260,12 +265,14 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, look=_PLAIN_LOOK) -> None:
     # none drawn on time points counted as samples, whose tests are flagged instead
     pvals = stats.compute_pvalues(df, metrics, switched_on) if has_replicates else None
     pvals = None if pvals is None else stats.flag_pseudo_replication(pvals)
+    # a µm² panel takes its px² twin's stars when the files share one pixel size (same ranks)
+    stars = {px: um2 for px, um2 in in_um2.items() if report.one_pixel_size(df, px, um2)}
     plots.summary_panel(
         shown,
-        metrics,
+        [in_um2.get(m, m) for m in metrics],
         plot_dir / report.SUMMARY_PANEL,
         show_pvalues=has_replicates and not stats.pseudo_replicated(),
-        pvalues=pvals,
+        pvalues=None if pvals is None else pvals.assign(metric=pvals["metric"].replace(stars)),
         labels=labels,
         **look_of,
     )

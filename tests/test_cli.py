@@ -633,6 +633,31 @@ def test_cli_plots_are_drawn_in_the_house_theme(tmp_path, monkeypatch):
     assert themes == ["house"]
 
 
+def test_a_calibrated_runs_cluster_areas_are_plotted_in_um2_as_the_tables_hold_them(tmp_path):
+    # Regression (r31 newlab): the plots of a calibrated run drew px² only
+    from fluorostats import cli_quant
+
+    px = [10.0, 12.0, 14.0, 20.0, 22.0, 24.0]
+    df = pd.DataFrame(
+        {
+            "condition": ["a", "a", "a", "b", "b", "b"],
+            "area_fraction": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "mean_cluster_area_px": px,
+            "median_cluster_area_px": px,
+            "mean_cluster_area_um2": [0.25 * v for v in px],
+            "median_cluster_area_um2": [float("nan")] * 6,  # no file has a µm² value: px² stays
+        }
+    )
+    metrics = ["area_fraction", "mean_cluster_area_px", "median_cluster_area_px"]
+    cli_quant.draw_plots_and_pvalues(df, metrics, tmp_path)
+    assert (tmp_path / "mean_cluster_area_um2_box.png").exists()
+    assert not list(tmp_path.glob("mean_cluster_area_px*"))
+    assert (tmp_path / "median_cluster_area_px_box.png").exists()
+    assert not list(tmp_path.glob("median_cluster_area_um2*"))
+    # the tests stay the pixel columns' (one family: a twin would move every q)
+    assert set(pd.read_csv(tmp_path / "pvalues.csv")["metric"]) == set(metrics)
+
+
 def test_plots_are_saved_for_the_measures_the_run_switched_on(tmp_path):
     # the board charts the measures a run switched on, so the run folder holds their plots
     # like the usual measures' (r29 real-data N8)
