@@ -310,7 +310,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
   else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
-  else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
+  else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${shownUnits(param.unit)}`;
   else value = settingValue(key, v);
   return { key, label: param.label, value };
 }
