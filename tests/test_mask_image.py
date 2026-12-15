@@ -268,6 +268,22 @@ def test_a_channel_that_is_nearly_all_foreground_asks_whether_it_is_the_right_ch
     assert "nearly every pixel is a labelled object: is this the right channel?" in said
 
 
+def test_a_picture_given_as_labels_asks_whether_it_is_the_right_channel(tmp_path):
+    # Regression (r33 newlab NL-T): a sparse picture read 0.72 / a float picture 0.015 as labels,
+    # with only the "as asked" note
+    rng = np.random.default_rng(5)
+    sparse = rng.poisson(0.9, (128, 128)).astype(np.uint16)  # many zeros, small counts: no objects
+    tifffile.imwrite(tmp_path / "sparse.tif", sparse)
+    said = _label_note(tmp_path / "sparse.tif")
+    assert "do not look like numbered objects" in said and "nearly every pixel" not in said
+    floats = (rng.random((128, 128)) * (rng.random((128, 128)) > 0.98)).astype(np.float32)
+    tifffile.imwrite(tmp_path / "floats.tif", floats)
+    assert "do not look like numbered objects" in _label_note(tmp_path / "floats.tif")
+    # numbered objects, and classes from 1, are what the switch is for: no question
+    tifffile.imwrite(tmp_path / "cells.tif", _cells(64).astype(np.uint16))
+    assert "right channel" not in _label_note(tmp_path / "cells.tif")
+
+
 def test_a_void_below_zero_is_not_foreground_when_the_background_is_zero(tmp_path):
     # Regression (r31 newlab NL-S): a -1 void moved the floor to -1 and the 0 background counted
     labels = _cells(64).astype(np.int32)

@@ -284,6 +284,13 @@ def read_as_mask(
             clauses.append(f"no pixel is 0: the lowest value, {lo:g}, was taken as background")
         if foreground > LABEL_NEARLY_ALL * max(measured, 1):
             clauses.append("nearly every pixel is a labelled object: is this the right channel?")
+        elif (
+            label_ids(np.where(mask, channel - floor, 0)) is None
+        ):  # a picture, not numbered objects
+            clauses.append(
+                "its values do not look like numbered objects (whole numbers, about one region "
+                "to each): is this the right channel?"
+            )
         notes.note(
             "this channel was read as a label image, as asked (each object numbered): "
             + "; ".join(clauses)
