@@ -820,3 +820,8 @@ def test_a_length_is_in_pixels_only_when_no_file_gave_its_axis_a_size():
     assert io.length_unit([given, plain], "y") == "px"  # while its pixel size is none
     assert io.length_unit([], "z") == "µm"  # no file, nothing to call pixels
     assert io.length_unit([{}], "x") == "µm"  # a file that says nothing of its sources
+    # no z-step but the in-plane size known (read, or given for the run): a depth is a slice count
+    in_plane = {"voxel_size_source": "z:default,y:user,x:user"}
+    assert io.length_unit([in_plane, in_plane], "z") == "slices"
+    assert io.length_unit([in_plane, plain], "z") == "px"  # one file's in-plane size is none
+    assert io.length_unit([in_plane], "y") == "µm"

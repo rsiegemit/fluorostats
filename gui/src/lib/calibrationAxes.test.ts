@@ -30,6 +30,15 @@ describe("what a file lacks of its voxel size, said by axis (r31 real-data F1)",
     expect(methods).not.toContain("no pixel size");
   });
 
+  it("says the in-plane size was given when the user gave it for the run, never read (r35 real-data N1)", () => {
+    const given = (size: number) =>
+      note("a/s1.tif: no z calibration found in the file", { axes: ["z"], read_um: {}, given_um: { y: size, x: size } });
+    expect(dataNoteWarnings({ notes: [given(0.5)] })[0]!.summary).toContain("(the in-plane size, 0.5 µm, was given)");
+    expect(dataNoteSentences({ notes: [given(0.5)] })[0]).toContain("recorded no z-step (the in-plane size, 0.5 µm, was given)");
+    const both = { notes: [...zOnly.notes, given(0.5)] };
+    expect(dataNoteWarnings(both)[0]!.summary).toContain("(the in-plane size, 0.124 and 0.5 µm, was read or given)");
+  });
+
   it("keeps the pixel-size wording for a file lacking y and x, with or without the z-step", () => {
     const bare = {
       notes: [
