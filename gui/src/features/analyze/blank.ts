@@ -1,7 +1,7 @@
 // Choosing the blank (no-dye) stack that sits beside the open stack.
 
 import type { Entry } from "@/api/types";
-import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, nameOf, rankBlanks } from "@/lib/blankMatch";
+import { blanksNamedFor, chooseBlanks, type Imaging, nameOf, rankBlanks } from "@/lib/blankMatch";
 import { basename, dirname } from "@/lib/format";
 import { isBlankName, isLabelName, looksLikeBlank, naturalCompare } from "@/lib/names";
 import { splitByName } from "@/lib/sampleNames";
@@ -44,7 +44,7 @@ export function conditionOf(entries: Entry[], stackPath: string): Condition {
  * The blanks a run would subtract from the stack at `stackPath`, as the Experiment gives them to its `condition`
  * (`conditionOf`; the stack alone by default): the files whose names say blank (`isBlankName`), those naming the
  * condition's material when some do, then, once all are read, those that reach its deepest stack or are imaged like
- * most of its stacks (`keepBlanksImagedLike`, the same functions on the same inputs). A run averages several slice by slice.
+ * most of its stacks (`chooseBlanks`, the one function a fill's `keepBlanksImagedLike` calls, on the same inputs). A run averages several slice by slice.
  */
 export function sharedBlanks(
   candidates: Entry[],
@@ -53,11 +53,8 @@ export function sharedBlanks(
   condition: Condition = { name: nameOf(stackPath), stacks: [stackPath] },
 ): string[] {
   const named = blanksNamedFor([condition.name, ...condition.stacks.map(nameOf)], candidates.filter((e) => isBlankName(e.path) && !isLabelName(e.path)).map((e) => e.path));
-  const stacks = condition.stacks.map((p) => imaging.get(p));
-  // a condition with a file not read is left as it is, as a fill leaves it
-  if (stacks.some((st) => !st) || named.some((p) => !imaging.has(p))) return named;
-  const read = named.map((path) => ({ ...imaging.get(path)!, path }));
-  return (blanksReaching(stacks as Imaging[], read) ?? blanksImagedLike(stacks as Imaging[], read) ?? read).map((b) => b.path);
+  // a condition with a file not read, or none set aside, is left as it is, as a fill leaves it
+  return chooseBlanks(condition.stacks, named, imaging)?.kept.map((b) => b.path) ?? named;
 }
 
 /**
