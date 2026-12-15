@@ -46,13 +46,14 @@ function filesMeasured(config: unknown): number {
   return files.length - (isObj(config) && Array.isArray(config.failures) ? config.failures.length : 0);
 }
 
-/** Whether every file the run read records its in-plane size and no z-step, and none was given for the run: what runs
-    along z (depths) is then in slices, and lengths in the image plane are in µm. Read from the `uncalibrated` notes'
-    `axes`, never from their text. */
+/** Whether every file the run read has its in-plane size (read from the file, or given for the run) and no z-step: what
+    runs along z (depths) is then in slices, and lengths in the image plane are in µm. Read from the `uncalibrated` notes'
+    `axes`, never from their text: a z-step given for the run leaves no z note on the files it covers, so those files
+    count short. */
 export function measuredInSlices(config: unknown): boolean {
   const notes = runDataNotes(config);
   const bare = notes.filter((n) => n.code === "uncalibrated");
-  return lacksOnlyZ(bare) && new Set(bare.map((n) => noteFile(n.text))).size >= filesMeasured(config) && !notes.some((n) => n.code === "pixel_size_given");
+  return lacksOnlyZ(bare) && new Set(bare.map((n) => noteFile(n.text))).size >= filesMeasured(config);
 }
 
 /** How a run's units show: pixels for files with no pixel size, slices for a depth analysis (`depthwise`: its lengths
