@@ -33,6 +33,13 @@ describe("a flat folder split by name", () => {
     expect(split(files).map(([n]) => n)).toEqual(conditions);
   });
 
+  it("keeps a name held by one stack a condition of its own, said, beside the names of two (r35 real-data N5)", () => {
+    const files = ["4h_1.tif", "4h_2.tif", "72 h (1).tif", "72 h (2).tif", "12 h (2).tif"];
+    const filled = conditionsFromFolders(listing("/d/Flat", files), [], "split", false, true);
+    expect(filled.draft.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["4h", 2], ["12 h", 1], ["72 h", 2]]);
+    expect(filled.notes.join("\n")).toContain("“12 h” holds one stack, so it is a condition of its own");
+  });
+
   it("finds the condition at any place of the names, never a date or replicate", () => {
     const files = ["2024-03-01_KO_rep1_ch-Hoechst.tif", "2024-03-01_WT_rep1_ch-Hoechst.tif", "2024-03-02_KO_rep2_ch-Hoechst.tif", "2024-03-02_WT_rep2_ch-Hoechst.tif"];
     expect(split(files).map(([n]) => n)).toEqual(["WT", "KO"]);

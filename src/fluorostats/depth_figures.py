@@ -61,8 +61,9 @@ def group_colours(groups: list[dict]) -> dict[str, str]:
 
 
 def depth_unit(rows: list[dict]) -> str:
-    """The unit of the run's depths: "px" when no stack's file gave a z-step (each slice
-    was taken as 1 µm, so a depth is a slice count), else "µm"."""
+    """The unit of the run's depths (`io.length_unit`): "px" when no stack's file gave a z-step
+    (each slice was taken as 1 µm, so a depth is a slice count), "slices" when the in-plane
+    size is known, else "µm"."""
     return length_unit((r["result"] for r in rows), "z")
 
 

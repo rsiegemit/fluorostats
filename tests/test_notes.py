@@ -289,6 +289,16 @@ def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monke
     assert not any(w.message.code == "uncalibrated" for w in rec)
 
 
+def test_the_uncalibrated_note_says_the_in_plane_size_it_was_given_not_read(tmp_path):
+    # r35 real-data N1: a stack with no sizes at all, run with a pixel size, lacks only its z-step;
+    # its in-plane size was given, and the note's fields said neither read nor given
+    tifffile.imwrite(tmp_path / "bare.tif", _blobs((6, 16, 16)), metadata={"axes": "ZYX"})
+    with io.reading(pixel_size_um=0.25), pytest.warns(DataNote) as rec:
+        io.load_volume(tmp_path / "bare.tif")
+    said = [w.message.fields for w in rec if w.message.code == "uncalibrated"]
+    assert said == [{"axes": ["z"], "read_um": {}, "given_um": {"y": 0.25, "x": 0.25}}]
+
+
 def test_given_size_fills_only_uncalibrated_axes():
     flat = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "y:default,x:default"}
     meta, note = io.given_size(flat, 0.5, None)
@@ -513,3 +523,39 @@ def test_counting_time_points_leaves_the_warning_filters_alone(tmp_path):
     with _no_global_filters():
         assert io.time_point_count(tmp_path / "s.tif") == 1
     assert list(warnings.filters) == filters
+
+
+def test_a_note_is_printed_once_per_file_however_often_the_analysis_raises_it(tmp_path):
+    """r35 real-data R35-1 / r35 app-real F5: the label hint was raised by each count method
+    and each caller, from places of their own, so the console and the job log printed it 4 to
+    6 times a file."""
+    live = np.zeros((96, 96), np.uint16)
+    yy, xx = np.mgrid[:96, :96]
+    for i, (cy, cx) in enumerate([(16, 16), (16, 48), (16, 80), (48, 16), (48, 48), (48, 80)], 1):
+        live[(yy - cy) ** 2 + (xx - cx) ** 2 < 81] = i
+    stacks = []
+    for i in range(8):
+        path = tmp_path / f"s{i}.npy"
+        np.save(path, np.stack([live, np.where(live > 0, 400, 20).astype(np.uint16)])[:, None])
+        stacks.append({"label": f"s{i}", "path": str(path)})
+    manifest = {
+        "live_channel": 0,
+        "dead_channel": 1,
+        "seg": {"method": "otsu", "min_size": 5},
+        "count_method": "all",
+        "output_dir": str(tmp_path / "out"),
+        "groups": [{"name": "ctrl", "stacks": stacks}],
+    }
+    (tmp_path / "m.json").write_text(json.dumps(manifest))
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "PYTHONPATH": str(Path(notes.__file__).parents[1]), "MPLBACKEND": "Agg"}
+    cmd = [sys.executable, "-m", "fluorostats", "viability", str(tmp_path / "m.json")]
+    r = subprocess.run([*cmd, "--workers", "1"], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    lines = r.stderr.splitlines()
+    assert len([ln for ln in lines if "looks like a label image" in ln]) == 8
+    said = [ln for ln in lines if ln.startswith("note: ")]
+    assert len(set(said)) == len(said)  # no note, of any kind, is said twice for a file

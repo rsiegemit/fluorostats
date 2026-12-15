@@ -71,15 +71,21 @@ function axesOf(note: DataNote): string[] {
     image plane are in µm and only what runs along z (depths, volumes) is in slices (r31 real-data F1). */
 const lacksOnlyZ = (notes: readonly DataNote[]) => notes.length > 0 && notes.every((n) => axesOf(n).every((a) => a === "z"));
 
-/** "the in-plane size, 0.124 µm, was read": the sizes (y, x) the files gave, each once; "the in-plane size was read" when none is known. */
-export function inPlaneRead(sizes: readonly (readonly [number, number])[]): string {
-  const said = [...new Set(sizes.map(([y, x]) => (y === x ? pyG(sig3(y)) : `${pyG(sig3(y))} × ${pyG(sig3(x))}`)))];
-  return said.length ? `the in-plane size, ${listed(said)} µm, was read` : "the in-plane size was read";
+/** "the in-plane size, 0.124 µm, was read": the sizes (y, x) the files gave, each once; "was given" for the size the user
+    gave for the run (`given`), "read or given" for both; "the in-plane size was read" when none is known. */
+export function inPlaneRead(read: readonly (readonly [number, number])[], given: readonly (readonly [number, number])[] = []): string {
+  const said = [...new Set([...read, ...given].map(([y, x]) => (y === x ? pyG(sig3(y)) : `${pyG(sig3(y))} × ${pyG(sig3(x))}`)))];
+  const how = given.length ? (read.length ? "read or given" : "given") : "read";
+  return said.length ? `the in-plane size, ${listed(said)} µm, was ${how}` : "the in-plane size was read";
 }
 
-/** The in-plane sizes (y, x) the `uncalibrated` notes say were read (`read_um`). */
-const readSizes = (notes: readonly DataNote[]): [number, number][] =>
-  notes.flatMap((n) => (isObj(n.read_um) && typeof n.read_um.y === "number" && typeof n.read_um.x === "number" ? [[n.read_um.y, n.read_um.x] as [number, number]] : []));
+/** The in-plane sizes (y, x) the `uncalibrated` notes say were read from the file (`read_um`) or given for the run (`given_um`). */
+const inPlaneSizes = (notes: readonly DataNote[], field: "read_um" | "given_um"): [number, number][] =>
+  notes.flatMap((n) => {
+    const sizes = n[field];
+    return isObj(sizes) && typeof sizes.y === "number" && typeof sizes.x === "number" ? [[sizes.y, sizes.x] as [number, number]] : [];
+  });
+const inPlaneOf = (notes: readonly DataNote[]) => inPlaneRead(inPlaneSizes(notes, "read_um"), inPlaneSizes(notes, "given_um"));
 
 /** The file a note is about: its leading "folder/name.ext: " (`notes.about`), else the whole note. */
 const noteFile = (text: string) => /^([^:]+\.[A-Za-z0-9]+): /.exec(text)?.[1] ?? text;
@@ -187,7 +193,7 @@ const labelSwitches = (notes: readonly DataNote[]) =>
 const SUMMARY: Record<string, Words> = {
   uncalibrated: (n, _texts, blanks, notes) =>
     lacksOnlyZ(notes)
-      ? `${filesAndBlanks(n, blanks)} with no z-step${unreadUnitsSaid(notes)} (${inPlaneRead(readSizes(notes))}): depths, volumes and lengths along z are in slices`
+      ? `${filesAndBlanks(n, blanks)} with no z-step${unreadUnitsSaid(notes)} (${inPlaneOf(notes)}): depths, volumes and lengths along z are in slices`
       : `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(notes)}: lengths, areas and densities are in pixels`,
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
@@ -257,7 +263,7 @@ const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(
 const SENTENCE: Record<string, Words> = {
   uncalibrated: (n, texts, blanks, notes) =>
     lacksOnlyZ(notes)
-      ? `${FilesAndBlanks(n, blanks)} recorded no z-step (${inPlaneRead(readSizes(notes))}); ${n === 1 ? "its" : "their"} depths, volumes and lengths along z are in slices (1 µm per slice was assumed), not micrometres, and lengths and areas in the image plane are in µm.`
+      ? `${FilesAndBlanks(n, blanks)} recorded no z-step (${inPlaneOf(notes)}); ${n === 1 ? "its" : "their"} depths, volumes and lengths along z are in slices (1 µm per slice was assumed), not micrometres, and lengths and areas in the image plane are in µm.`
       : // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
         texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
       ? `${FilesAndBlanks(n, blanks)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
