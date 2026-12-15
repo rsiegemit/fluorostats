@@ -145,6 +145,32 @@ def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(mo
     assert np.array_equal((found & 2) > 0, dead > 0)
 
 
+def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
+    # Regression (r29 N36): the note named no file, so six files with one text counted as one
+    from pathlib import Path
+
+    from fluorostats import notes
+
+    vol = np.stack([_label_channel(LIVE_CELLS), _label_channel(DEAD_CELLS)])[:, None]
+    meta = {
+        "voxel_size_um": (1.0, 0.5, 0.5),
+        "voxel_size_source": "z:file,y:file,x:file",
+        "channel_names": ["Calcein", "PI"],
+    }
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
+    cfg = {
+        "live_channel": 0,
+        "dead_channel": 1,
+        "seg": {"method": "otsu", "min_size": 5},
+        "count_method": "cc",
+    }
+    with notes.collecting() as caught:
+        for name in ("Ctrl/a.tif", "Ctrl/b.tif"):
+            viability_batch.analyse_stack(Path(name), cfg)
+    said = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
+    assert {s.split(": ")[0] for s in said} == {"Ctrl/a.tif", "Ctrl/b.tif"}
+
+
 def test_depth_profile_reveals_gradient():
     live = _stack_with_depth_gradient()
     prof = viability_depth_profile(live)["live_by_z"]
