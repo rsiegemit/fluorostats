@@ -96,3 +96,33 @@ def test_too_few_centres_for_a_pattern_give_nan():
     assert all(
         np.isfinite(v) for v in point_patterns.pattern_statistics(enough, (100, 100)).values()
     )
+
+
+def test_a_masked_field_tiles_only_the_quadrats_its_measured_pixels_cover():
+    # the left half is not measured (NaN): its points and its quadrats are no part of the statistics
+    valid = np.zeros((40, 40), bool)
+    valid[:, 20:] = True
+    # six in the top-right quadrat, two below (MIN_POINTS needs ten in all)
+    right = [(2, 22), (4, 26), (6, 30), (8, 34), (10, 38), (12, 24), (30, 30), (35, 25)]
+    left = [(5, 5), (25, 5), (30, 10), (12, 12)]
+    stats = point_patterns.pattern_statistics(
+        np.array(right + left, float), (40, 40), quadrats=2, valid=valid
+    )
+    assert stats["morisita_index"] == pytest.approx(2 * (6 * 5 + 2 * 1) / (8 * 7))
+    assert stats["quadrat_vmr"] == pytest.approx(np.var([6, 2]) / 4)
+    assert np.isfinite(stats["lacunarity"])
+    whole = point_patterns.pattern_statistics(np.array(right + left, float), (40, 40), quadrats=2)
+    assert point_patterns.pattern_statistics(
+        np.array(right + left, float), (40, 40), quadrats=2, valid=np.ones((40, 40), bool)
+    ) == pytest.approx(whole)
+
+
+def test_a_field_measured_in_less_than_two_quadrats_has_no_tile_statistics():
+    valid = np.zeros((40, 40), bool)
+    valid[:20, :20] = True
+    points = np.array([(2 + i, 3 * i % 19) for i in range(12)], float)
+    stats = point_patterns.pattern_statistics(points, (40, 40), quadrats=2, valid=valid)
+    assert np.isnan(stats["morisita_index"]) and np.isnan(stats["quadrat_vmr"])
+    # no point in the boxes the measured pixels cover: no lacunarity
+    elsewhere = point_patterns.pattern_statistics(points + 20, (40, 40), quadrats=2, valid=valid)
+    assert np.isnan(elsewhere["lacunarity"])
