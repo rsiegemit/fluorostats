@@ -102,12 +102,13 @@ DEFAULTS: dict[str, Any] = {
     "downsample_xy": 2,
     "params": {},
     "large_diameter_um": 50.0,
+    "channel_is_labels": False,
     "figures": True,
     "output_dir": "domains_out",
 }
 FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
-    "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
+    "channel_is_labels", "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
 )  # fmt: skip
 GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
@@ -170,8 +171,9 @@ def _validate(m: dict) -> None:
         problems.append(
             f"large_diameter_um must be a positive number, got {m['large_diameter_um']!r}"
         )
-    if not isinstance(m["figures"], bool):
-        problems.append(f"figures must be true or false, got {m['figures']!r}")
+    for key in ("figures", "channel_is_labels"):
+        if not isinstance(m[key], bool):
+            problems.append(f"{key} must be true or false, got {m[key]!r}")
     problems += param_problems(m["params"]) + color_problems(m["groups"])
     problems += check_groups(
         m["groups"], roles=ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
@@ -210,11 +212,12 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
     plane_sequence.refuse_single_plane(vol, name, "domain finding")
     names = list(meta.get("channel_names") or [])
     ch = _channel(cfg["channel"], vol.shape[0], names, name)
-    if qc.two_values(vol[ch]) is not None or qc.label_ids(vol[ch]) is not None:
+    if cfg.get("channel_is_labels", False) or qc.two_values(vol[ch]) is not None:
         raise ValueError(
-            f"{name}: this stack is a mask, not a picture of the material: measure a mask with "
-            "3D network and coverage, or give the original image"
+            f"{name}: this stack is a mask or a label image, not a picture of the material: "
+            "measure a mask with 3D network and coverage, or give the original image"
         )
+    qc.hint_labels(vol[ch])
     plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place
     if vol.dtype.kind == "f" and not (finite := np.isfinite(plane)).all():
         raise ValueError(
@@ -436,7 +439,17 @@ def _fitted_sizes(m: dict, manifest_path: Path) -> dict:
 def _measure(m: dict, out: Path, workers: int | str) -> tuple[list, list[str], list[dict], int]:
     """Every stack's `report.measure_or_failure` of `_analyse_for_run`, ``workers`` at
     once: the ``(group, stack, blank)`` jobs, their figure stems, results and worker count."""
-    cfg = {k: m[k] for k in ("channel", "surface", "downsample_xy", "params", "large_diameter_um")}
+    cfg = {
+        k: m[k]
+        for k in (
+            "channel",
+            "surface",
+            "downsample_xy",
+            "params",
+            "large_diameter_um",
+            "channel_is_labels",
+        )
+    }
     blanks = [blank_level(grp.get("background"), cfg["channel"]) for grp in m["groups"]]
     jobs = [(grp, st, blank) for grp, blank in zip(m["groups"], blanks) for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st, _ in jobs])

@@ -1,5 +1,7 @@
 """A channel that holds exactly two values is a segmentation already (a mask exported from
-another tool): it is measured as given, not thresholded again, and never called saturated."""
+another tool): it is measured as given, not thresholded again, and never called saturated.
+A label or class image is measured as the mask of its ids only when the user says so
+(``channel_is_labels``, ``--channel-is-labels``); otherwise it is thresholded, with a hint."""
 
 import warnings
 
@@ -163,12 +165,80 @@ def test_a_label_image_is_measured_as_the_mask_of_its_ids(tmp_path, labels, dtyp
     tifffile.imwrite(tmp_path / "labels.tif", labels)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        got = cli_measure.measure_image(tmp_path / "labels.tif", **ARGS_2D, **SEG)
+        got = cli_measure.measure_image(
+            tmp_path / "labels.tif", **ARGS_2D, **SEG, channel_is_labels=True
+        )
     assert got["area_fraction"] == pytest.approx((labels > 0).mean(), abs=1e-12)
     said = [str(w.message) for w in caught if isinstance(w.message, DataNote)]
-    assert any("label image" in s and "read as a mask" in s for s in said)
+    assert any("read as a label image" in s for s in said)
     assert "read_as_mask" in _codes(caught)
-    assert "size_limit" not in _codes(caught)
+    assert {"size_limit", "looks_like_labels"}.isdisjoint(_codes(caught))
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [_labels(), _labels(classes=True), _cells(64), _cells(300), _cells(40, size=96), _tiles()],
+    ids=["five_discs", "two_classes", "cells_64", "cells_300", "cells_40_tight", "touching_tiles"],
+)
+def test_without_the_option_a_label_image_is_thresholded_and_hinted(tmp_path, labels):
+    # Owner decision (2026-12-15): label images are asked, not guessed. The look of one is a
+    # hint (a false hint is harmless), never a reading
+    tifffile.imwrite(tmp_path / "labels.tif", labels)
+    got, codes = _measure(tmp_path / "labels.tif")
+    assert "read_as_mask" not in codes and "looks_like_labels" in codes
+    assert got["area_fraction"] != pytest.approx((labels > 0).mean(), abs=1e-3)  # smoothed, cut
+
+
+def test_a_class_image_of_many_objects_per_class_is_the_mask_with_the_option(tmp_path):
+    # Regression (r29 NL-P, R1): classes 0/1/2 with several blobs each were measured as a picture
+    classes = np.zeros((128, 128), np.uint8)
+    yy, xx = np.mgrid[:128, :128]
+    for i, (cy, cx) in enumerate(((20, 20), (20, 70), (60, 30), (70, 90), (100, 40), (105, 100))):
+        classes[(yy - cy) ** 2 + (xx - cx) ** 2 < 11**2] = 1 + i % 2
+    tifffile.imwrite(tmp_path / "classes.tif", classes)
+    truth = (classes > 0).mean()
+    got, codes = _measure(tmp_path / "classes.tif", channel_is_labels=True)
+    assert got["area_fraction"] == pytest.approx(truth, abs=1e-12) and "read_as_mask" in codes
+    got, codes = _measure(tmp_path / "classes.tif")
+    assert got["area_fraction"] != pytest.approx(truth, abs=1e-3)
+    assert "read_as_mask" not in codes and "looks_like_labels" in codes
+
+
+def test_a_sparse_16_bit_intensity_image_is_thresholded_not_read_as_labels(tmp_path):
+    # Regression (r29 NL-Q): a raw image times a mask (clear outside) was read as labels
+    rng = np.random.default_rng(3)
+    yy, xx = np.mgrid[:256, :256]
+    mask = np.zeros((256, 256), bool)
+    for cy, cx in rng.integers(20, 236, (5, 2)):
+        mask |= (yy - cy) ** 2 + (xx - cx) ** 2 < 7**2
+    raw = rng.integers(20000, 60000, (256, 256))
+    tifffile.imwrite(tmp_path / "masked.tif", (raw * mask).astype(np.uint16))
+    _, codes = _measure(tmp_path / "masked.tif")
+    assert "read_as_mask" not in codes  # a hint is allowed, a reading is not
+    got, codes = _measure(tmp_path / "masked.tif", channel_is_labels=True)
+    assert got["area_fraction"] == pytest.approx(mask.mean(), abs=1e-12)
+
+
+def test_a_few_touching_cells_numbered_in_a_row_still_look_like_labels():
+    # Regression (r29 N33): ids one apart over one or two touching pairs read as a photograph's bands
+    assert qc.label_ids(_tiles(per_side=3)) == 9
+    assert qc.label_ids(_tiles(per_side=6)) == 36
+
+
+def test_a_label_image_with_a_negative_background_is_the_mask_of_what_is_above_it(tmp_path):
+    # Regression (r29 N35): background -1 was thresholded as a photograph
+    labels = _cells(64).astype(np.int32)
+    labels[labels == 0] = -1
+    tifffile.imwrite(tmp_path / "negative.tif", labels)
+    got, codes = _measure(tmp_path / "negative.tif", channel_is_labels=True)
+    assert got["area_fraction"] == pytest.approx((labels > -1).mean(), abs=1e-12)
+    assert "read_as_mask" in codes
+
+
+def test_the_hint_names_the_option(tmp_path):
+    tifffile.imwrite(tmp_path / "labels.tif", _cells(64))
+    with pytest.warns(DataNote, match="--channel-is-labels"):
+        cli_measure.measure_image(tmp_path / "labels.tif", **ARGS_2D, **SEG)
 
 
 def test_labels_of_objects_under_16_px_are_a_mask_too(tmp_path):
@@ -178,7 +248,7 @@ def test_labels_of_objects_under_16_px_are_a_mask_too(tmp_path):
     for i, (y, x) in enumerate(np.ndindex(7, 7), start=1):
         labels[10 + 16 * y : 13 + 16 * y, 10 + 16 * x : 13 + 16 * x] = i
     tifffile.imwrite(tmp_path / "puncta.tif", labels)
-    got, codes = _measure(tmp_path / "puncta.tif")
+    got, codes = _measure(tmp_path / "puncta.tif", channel_is_labels=True)
     assert got["area_fraction"] == pytest.approx((labels > 0).mean(), abs=1e-12)
     assert "read_as_mask" in codes and "size_limit" not in codes
 
@@ -187,7 +257,7 @@ def test_a_float_label_image_with_a_masked_border_is_a_mask(tmp_path):
     labels = _cells(64).astype(np.float32)
     labels[:, :30] = np.nan  # outside a registered field: neither foreground nor counted
     tifffile.imwrite(tmp_path / "masked.tif", labels)
-    got, codes = _measure(tmp_path / "masked.tif")
+    got, codes = _measure(tmp_path / "masked.tif", channel_is_labels=True)
     assert got["area_fraction"] == pytest.approx(np.nansum(labels > 0) / (256 * 226), abs=1e-12)
     assert "read_as_mask" in codes
 
@@ -196,9 +266,9 @@ def test_a_label_stack_is_measured_as_the_mask_of_its_ids_in_3d():
     labels = np.repeat(_labels()[None], 4, axis=0)
     meta = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": ["GFP"]}
     args = {"ch_override": None, "no_skeleton": True, "prune": False, "min_branch_length": 5.0}
-    with pytest.warns(DataNote, match="label image"):
+    with pytest.warns(DataNote, match="read as a label image"):
         got, *_ = cli_measure.measure_loaded_volume(
-            labels[None], meta, **args, **SEG, opening="ball"
+            labels[None], meta, **args, **SEG, opening="ball", channel_is_labels=True
         )
     assert got["volume_fraction"] == pytest.approx((labels > 0).mean(), abs=1e-12)
 
@@ -270,20 +340,29 @@ PHOTOGRAPHS = {
     "twelve_bit_smoothed": lambda: _micrograph(6, 30, 2.0, dtype=np.uint16),
     "twelve_bit_dim": lambda: _micrograph(7, 60, 1.0, dtype=np.uint16),
     "smoothed_and_quantised": lambda: _one_blob(20),
-    "few_levels_quantised": lambda: _one_blob(4),
     "vignetting_only": lambda: np.tile(np.linspace(0, 40, 256).round(), (256, 1)).astype(np.uint8),
 }
 
 
 @pytest.mark.parametrize("name", PHOTOGRAPHS)
-def test_an_intensity_image_is_never_read_as_a_label_image(tmp_path, name):
+def test_an_intensity_image_is_never_read_as_a_mask_of_ids(tmp_path, name):
     # Regression (r27 NL-M): dim smoothed 8-bit images were read as masks (area 0.14 -> 0.63)
     picture = PHOTOGRAPHS[name]()
-    assert qc.label_ids(picture) is None
+    if picture.max() > qc.LABEL_CLASSES:  # fewer levels are a class image's as well: a hint
+        assert qc.label_ids(picture) is None
     tifffile.imwrite(tmp_path / "photo.tif", picture)
     got, codes = _measure(tmp_path / "photo.tif")
     assert "read_as_mask" not in codes
     assert 0 < got["area_fraction"] < 1
+
+
+def test_a_posterised_picture_gets_the_hint_and_is_thresholded(tmp_path):
+    # four levels in large regions are a class image as well as a picture: the hint says both
+    picture = _one_blob(4)
+    assert qc.label_ids(picture) == 4
+    tifffile.imwrite(tmp_path / "posterised.tif", picture)
+    got, codes = _measure(tmp_path / "posterised.tif")
+    assert "read_as_mask" not in codes and "looks_like_labels" in codes
 
 
 JPEG_SOURCES = {

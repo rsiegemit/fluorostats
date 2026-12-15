@@ -47,7 +47,8 @@ Manifest schema (all fields except groups/stacks optional)::
       "seg": {"method": "otsu", "min_diameter_um": 6.8},  # segment.binarize kwargs:
                                   # method, min_diameter_um (µm) or min_size
                                   # (pixels), threshold_scale, opening (see
-                                  # "Segmentation").
+                                  # "Segmentation"), channel_is_labels (true: a label
+                                  # or class image, every value above 0 is a cell).
       "count_method": "all",      # live_dead_by_count method: all | cc | watershed | maxima | auto
       "depth_profile": false,     # true: also write the per-depth viability tables (below)
       "attenuation_correction": null,  # "max" | "first" | "mean": scale every z slice of

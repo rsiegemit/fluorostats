@@ -430,13 +430,17 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   };
   const mask = MASK_3D[opening ?? ""];
   const openingKind = planes === "all" || !mask ? ` (${disk})` : ` (${disk} on the projections; ${mask})`;
-  const segmented = [
-    method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
-    scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
-    opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
-    minSize !== null ? `, removing objects below ${minSize} pixels` : "",
-    minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
-  ].join("");
+  // the user said the channels are label images: every value above 0 is signal, nothing is thresholded (`qc.read_as_mask`)
+  const segmented =
+    seg.channel_is_labels === true
+      ? " as label images (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening"
+      : [
+          method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
+          scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
+          opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
+          minSize !== null ? `, removing objects below ${minSize} pixels` : "",
+          minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
+        ].join("");
   const counting = count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : "";
   const measured =
     planes === "all"
@@ -479,6 +483,8 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
     minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : "",
   ];
   const pooled = pool !== null && pool > 1 ? `Every ${pool} × ${pool} pixels were first averaged into one, in-plane. ` : "";
+  // the user said the channel is a label image: every value above 0 is signal, nothing is thresholded (`qc.read_as_mask`)
+  if (m.channel_is_labels === true) return `${pooled}The measured channel of each ${is3d ? "stack" : "image"} was a label image (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening.`;
   return `${pooled}${is3d ? "Stacks" : "Images"} were${steps.join("")}.`;
 }
 

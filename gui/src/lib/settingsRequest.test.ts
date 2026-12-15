@@ -41,7 +41,15 @@ describe("a manifest's settings, from the fields the catalog says it takes", () 
 
   it("writes the domains run's own switches beside its nested parameters", () => {
     expect(manifestPart(domains, { channel: 0, figures: false, smooth_sigma_um: [1, 2, 2], workers: 3 })).toEqual({ channel: 0, figures: false, params: { smooth_sigma_um: [1, 2, 2] } });
-    expect(manifestKeys(domains).sort()).toEqual(["channel", "downsample_xy", "figures", "large_diameter_um", "params", "surface"]);
+    expect(manifestKeys(domains).sort()).toEqual(["channel", "channel_is_labels", "downsample_xy", "figures", "large_diameter_um", "params", "surface"]);
+  });
+
+  // owner decision 2026-12-15: a label image is asked for, so the switch reaches every request and manifest the catalog serves
+  it("carries the label-image switch to a preview, a manifest's seg block and a domains manifest", () => {
+    expect(previewBody(viability, { method: "li", channel_is_labels: true })).toEqual({ method: "li", channel_is_labels: true });
+    expect(manifestPart(viability, { method: "li", channel_is_labels: true })).toEqual({ seg: { method: "li", channel_is_labels: true } });
+    expect(manifestPart(domains, { channel: 0, channel_is_labels: true })).toEqual({ channel: 0, channel_is_labels: true, params: {} });
+    expect(previewBody(catalogEntry("quant2d"), { channel_is_labels: true })).toEqual({ channel_is_labels: true });
   });
 
   it("loads each manifest analysis's settings back as the form names them", () => {

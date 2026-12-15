@@ -128,6 +128,7 @@
    "sigma",
    "bg_radius",
    "opening",
+   "channel_is_labels",
    "measure_skeleton",
    "prune",
    "min_branch_length",
@@ -177,6 +178,11 @@
    },
    {
     "name": "opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
     "group": null,
     "invert": false
    },
@@ -427,6 +433,7 @@
    "min_size",
    "sigma",
    "bg_radius",
+   "channel_is_labels",
    "auto_crop",
    "count_objects",
    "split_min_distance_um"
@@ -464,6 +471,11 @@
    },
    {
     "name": "bg_radius",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
     "group": null,
     "invert": false
    },
@@ -660,6 +672,7 @@
    "min_diameter_um",
    "threshold_scale",
    "opening",
+   "channel_is_labels",
    "attenuation_correction"
   ],
   "params": [
@@ -690,6 +703,11 @@
    },
    {
     "name": "threshold_scale",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
     "group": "seg",
     "invert": false
    },
@@ -914,6 +932,7 @@
    "downsample_xy",
    "params",
    "large_diameter_um",
+   "channel_is_labels",
    "figures",
    "output_dir",
    "groups",
@@ -988,6 +1007,7 @@
    "surface",
    "downsample_xy",
    "large_diameter_um",
+   "channel_is_labels",
    "params"
   ],
   "params": [
@@ -998,6 +1018,11 @@
    },
    {
     "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
     "group": null,
     "invert": false
    },

@@ -153,6 +153,13 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         True,
         labels=OPENING_LABELS,
     ),
+    "channel_is_labels": Text(
+        "The channel is a label image (each object numbered)",
+        "For a segmenter's label image or a class image (0 is background, 1, 2 ... the "
+        "objects or classes): every value above 0 is measured as signal, with no smoothing "
+        "or threshold. Leave off for a picture. A channel of exactly two values is read as "
+        "a mask either way.",
+    ),
 }
 
 

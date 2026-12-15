@@ -22,6 +22,7 @@ from .catalog_model import Analysis, form_fields, workers_param
 from .forms import (
     MANN_WHITNEY,
     OPENING_LABELS,
+    SEGMENTATION_TEXT,
     THRESHOLD_LABELS,
     Param,
 )
@@ -202,6 +203,10 @@ def domains_analysis() -> Analysis:
                 default=domains_batch.DEFAULTS["surface"],
                 choices=list(SURFACE_MODES),
                 choice_labels=SURFACE_LABELS,
+            ),
+            _labels_param(
+                "Domains are found in a picture of the material, so a label image is refused, "
+                "as a mask is."
             ),
             *_domain_params(),
             *_domains_run_params(),
@@ -497,6 +502,10 @@ def _cell_finding_params() -> list[Param]:
             step=0.05,
             advanced=True,
         ),
+        _labels_param(
+            "For a segmenter's label image or a class image (0 is background, 1, 2 ...): every "
+            "value above 0 is a cell, with no smoothing or threshold."
+        ),
         Param(
             name="opening",
             label="Speck removal on the 3D masks",
@@ -510,6 +519,19 @@ def _cell_finding_params() -> list[Param]:
             advanced=True,
         ),
     ]
+
+
+def _labels_param(effect: str) -> Param:
+    """The switch that says the measured channel is a label image (`cli_options`); ``effect`` is
+    what the analysis does with it."""
+    text = SEGMENTATION_TEXT["channel_is_labels"]
+    return Param(
+        name="channel_is_labels",
+        label=text.label,
+        help=f"{effect} A channel of exactly two values is read as a mask either way.",
+        kind="boolean",
+        default=False,
+    )
 
 
 def _viability_params() -> list[Param]:

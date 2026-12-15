@@ -109,7 +109,8 @@ def _label_channel(centres, radius=9, size=96) -> np.ndarray:
 
 def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(monkeypatch):
     # Regression (r27 N26): the batch cast every channel to float32 first, and a float was never
-    # a label image: live 0.0 for a true 0.18, no note, the preview the same
+    # a label image: live 0.0 for a true 0.18, no note, the preview the same. Asked for now
+    # (seg.channel_is_labels), never guessed (owner decision 2026-12-15)
     from fluorostats.notes import DataNote
 
     live, dead = _label_channel(LIVE_CELLS), _label_channel(DEAD_CELLS)
@@ -121,6 +122,14 @@ def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(mo
     }
     monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
     seg = {"method": "otsu", "min_size": 5}
+    with warnings.catch_warnings(record=True) as caught:  # without the option: a picture, hinted
+        warnings.simplefilter("always")
+        viability_batch.analyse_stack(
+            "labels.tif", {"live_channel": 0, "dead_channel": 1, "seg": seg, "count_method": "cc"}
+        )
+    codes = [w.message.code for w in caught if isinstance(w.message, DataNote)]
+    assert "looks_like_labels" in codes and "read_as_mask" not in codes
+    seg = {**seg, "channel_is_labels": True}
     cfg = {"live_channel": 0, "dead_channel": 1, "seg": seg, "count_method": "cc"}
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

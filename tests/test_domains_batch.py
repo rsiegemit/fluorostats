@@ -463,9 +463,13 @@ def _spheres_mask(ids) -> np.ndarray:
 
 
 @pytest.mark.parametrize(
-    "ids", [[1] * 5, [255] * 5, [1, 2, 3, 4, 5]], ids=["zero_one", "zero_255", "label_stack"]
+    ("ids", "labels"),
+    [([1] * 5, False), ([255] * 5, False), ([1, 2, 3, 4, 5], True)],
+    ids=["zero_one", "zero_255", "label_stack_declared"],
 )
-def test_a_stack_that_is_a_mask_is_refused_with_the_fix_by_the_run_and_the_preview(tmp_path, ids):
+def test_a_stack_that_is_a_mask_is_refused_with_the_fix_by_the_run_and_the_preview(
+    tmp_path, ids, labels
+):
     # Regression (r27 N27): a mask was segmented as a picture of the material (wrong volume
     # fractions, no note)
     from fluorostats.io import load_volume
@@ -473,9 +477,9 @@ def test_a_stack_that_is_a_mask_is_refused_with_the_fix_by_the_run_and_the_previ
     path = _write(tmp_path / "mask.tif", _spheres_mask(ids))
     cfg = {
         "channel": None, "surface": "detect", "downsample_xy": 2,
-        "params": PARAMS, "large_diameter_um": 50.0,
+        "params": PARAMS, "large_diameter_um": 50.0, "channel_is_labels": labels,
     }  # fmt: skip
-    why = "mask.tif: this stack is a mask, not a picture of the material: measure a mask with"
+    why = "mask.tif: this stack is a mask or a label image, not a picture of the material: measure"
     with pytest.raises(ValueError, match=why) as run:
         domains_batch.analyse_stack(path, 0.0, cfg)
     assert "or give the original image" in str(run.value)

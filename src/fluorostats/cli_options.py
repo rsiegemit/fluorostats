@@ -26,8 +26,20 @@ overwrite_option = click.option(
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
 
+# A label or class image is never recognised on a guess: the user says the channel is one
+# (quant2d, quant3d, render, project; the Live/Dead manifest's ``seg.channel_is_labels``).
+channel_is_labels_option = click.option(
+    "--channel-is-labels",
+    is_flag=True,
+    help="The measured channel is a label or class image (each object, or each class, "
+    "numbered): every value above 0 is foreground, as given, with no smoothing, background "
+    "subtraction, threshold, opening or --min-size. Without it a channel of exactly two "
+    "values is a mask and anything else is thresholded, with a note when it looks like labels "
+    f"{report.CHANGES_RESULTS}",
+)
+
 # quant3d's segmentation, in its option order: --channel, --threshold,
-# --threshold-scale, --min-size, --sigma, --bg-radius, --opening.
+# --threshold-scale, --min-size, --sigma, --bg-radius, --opening, --channel-is-labels.
 _SEGMENTATION = (
     click.option(
         "--channel",
@@ -82,6 +94,7 @@ _SEGMENTATION = (
         help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
         f"than 3 z-slices), disk (per z-slice), none {report.CHANGES_RESULTS}",
     ),
+    channel_is_labels_option,
 )
 
 # The keywords of `cli_measure.segment_with_options` among the options above.
@@ -92,6 +105,7 @@ SEGMENTATION_KEYWORDS = (
     "sigma",
     "bg_radius",
     "opening",
+    "channel_is_labels",
 )
 
 # The figure theme of the figure commands (pubfig.apply_style).

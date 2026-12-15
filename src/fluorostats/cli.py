@@ -297,6 +297,7 @@ def quant3d(
     sigma,
     bg_radius,
     opening,
+    channel_is_labels,
     downsample_xy,
     no_overlays,
     no_plots,
@@ -361,6 +362,7 @@ def quant3d(
         sigma=sigma,
         bg_radius=bg_radius,
         opening=opening,
+        channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
         min_size=min_size,
@@ -439,6 +441,7 @@ def quant3d(
     "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
     f"{report.CHANGES_RESULTS}",
 )
+@cli_options.channel_is_labels_option
 @click.option(
     "--auto-crop/--no-auto-crop",
     default=True,
@@ -471,6 +474,7 @@ def quant2d(
     min_size,
     sigma,
     bg_radius,
+    channel_is_labels,
     auto_crop,
     no_overlays,
     no_plots,
@@ -526,6 +530,7 @@ def quant2d(
         ch_override=ch_override,
         sigma=sigma,
         bg_radius=bg_radius,
+        channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
         min_size=min_size,

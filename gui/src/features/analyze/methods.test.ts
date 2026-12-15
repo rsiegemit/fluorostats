@@ -85,6 +85,15 @@ describe("the Analyze panel's methods", () => {
     expect(on).toContain("skeleton length and branching (spurs shorter than 5 µm pruned)");
   });
 
+  it("says a channel the user declared a label image was not thresholded, in a folder run and a viability one", () => {
+    const params = [param({ name: "threshold", kind: "choice", choice_labels: { otsu: "Otsu (most images)" } }), param({ name: "channel_is_labels", kind: "boolean" })];
+    const folder = methods(analysis("quant3d", params, "folder"), { channel: null, sigma: 1, bg_radius: 0, threshold: "otsu", threshold_scale: 0.9, opening: "ball", min_size: 64, channel_is_labels: true, no_skeleton: true, prune: false, min_branch_length: 5 });
+    expect(folder).toContain("The measured channel of each stack was a label image (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening.");
+    expect(folder).not.toContain("Otsu thresholding");
+    const viability = methods(analysis("viability", [param({ name: "channel_is_labels", kind: "boolean", group: "seg" })]), { channel_is_labels: true });
+    expect(viability).toContain("segmented as label images (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening");
+  });
+
   it("describes viability from the catalog's defaults", () => {
     const params = [
       param({ name: "live_channel", kind: "channel" }),
