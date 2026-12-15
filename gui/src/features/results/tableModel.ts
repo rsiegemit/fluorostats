@@ -274,7 +274,8 @@ export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string
 
 /** A correction cell short enough for its column ("BH, 3 tests", "None, single test"), its words in full on hover (aes A7, r13 aes A7). */
 export function shortCorrection(text: string): string {
-  const bh = /^Benjamini–Hochberg(?: FDR)?(?: across (\d+) (\w+))?/.exec(text);
+  // the counted noun whole ("3 condition pairs", not "3 condition"), up to an aside or the end (r33 real-data N-3)
+  const bh = /^Benjamini–Hochberg(?: FDR)?(?: across (\d+) ([^(,;]+?))?\s*(?:[(,;]|$)/.exec(text);
   if (bh) return bh[1] ? `BH, ${bh[1]} ${bh[2]}` : "BH";
   if (/^none \(single test/i.test(text)) return "None, single test";
   return /^none\b/i.test(text) ? "None" : text;
