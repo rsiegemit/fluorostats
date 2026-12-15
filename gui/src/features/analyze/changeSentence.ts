@@ -58,8 +58,9 @@ function settingClause(prev: PreviewRequest, next: PreviewRequest, params: Param
   const { name, before, after } = changed[0]!;
   const param = params.find((p) => p.name === name);
   const label = name === "blank" ? "the blank" : lower(param?.label ?? name);
-  // a switch is turned on or off (as the form shows it: an inverted switch the other way), never "at on instead of off"
-  if (typeof after === "boolean") return `Turning ${after !== !!param?.invert ? "on" : "off"} ${label}`;
+  // a switch is turned on or off (as the form shows it: an inverted switch the other way), named by its label in quotes as the
+  // form shows it: a label is often a sentence ("The channel is a label image"), which no sentence of ours can carry bare
+  if (typeof after === "boolean") return `Turning ${after !== !!param?.invert ? "on" : "off"} “${param?.label ?? name}”`;
   // a choice is named as the menu names it, in quotes: "set to “Detect automatically” instead of “First slice”"
   if (param?.kind === "choice" || param?.kind === "channel") {
     const shown = (v: unknown) => param.choice_labels?.[String(v ?? "")] ?? settingText(param, v);
@@ -78,7 +79,8 @@ function rowClause(before: StatRow, after: StatRow): string {
   const a = asNumber(before.value);
   const b = asNumber(after.value);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return `${label} changed from ${withUnit(before.value, before.unit)} to ${withUnit(after.value, after.unit)}`;
-  if (Number.isInteger(a) && Number.isInteger(b) && !after.unit && !/\./.test(after.value + before.value))
+  // one more of a plural label ("1 more separate pieces") is no sentence: a step of one is said from and to
+  if (Number.isInteger(a) && Number.isInteger(b) && !after.unit && !/\./.test(after.value + before.value) && Math.abs(b - a) !== 1)
     return `${Math.abs(b - a)} ${b > a ? "more" : "fewer"} ${label}`;
   return `${label} ${b > a ? "rose" : "fell"} from ${withUnit(before.value, before.unit)} to ${withUnit(after.value, after.unit)}`;
 }
