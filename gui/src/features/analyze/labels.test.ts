@@ -194,6 +194,13 @@ describe("depth labels", () => {
     expect(rows[1]!.caveat).toBeUndefined();
   });
 
+  it("shows an AUC at the digits of the readout over it, one precision for one number (r31 real-data E5)", () => {
+    const out = { ...depthOut, auc: { ...depthOut.auc, "0_100um": { absolute: 1, normalized: 89.98, covered_um: 100, width_um: 100 }, full: { absolute: 1, normalized: 294.958, covered_um: 30, width_um: 30 } } };
+    const rows = aucRows(out);
+    expect(rows.map((r) => r.value)).toEqual(["90.0", "295"]);
+    expect(rows[0]!.value).toBe(liveReadout("depth", out).find((r) => r.key === "auc_normalized")!.value);
+  });
+
   it("explains λ or why it is missing", () => {
     expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
     // at the precision of the readout over it: "179", never "179.1" under "179 µm" (r15 walk-6 L5)
