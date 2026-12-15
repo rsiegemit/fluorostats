@@ -85,6 +85,12 @@ describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, w
     const many = [grp("A", [2105, 2106]), grp("B", [996, 997])];
     expect(many.map((g) => meanText(g, "number", chartNumbers(many, "number")))).toEqual(["2,110", "997"]);
     expect(meanText(grp("A", [2105, 2106]), "number")).toBe("2,110");
+    // a mean that lands on a whole number is rounded as the others, never "17,212" beside "12,400" (r29 real-data N2)
+    const lands = [grp("A", [12_401, 12_402]), grp("B", [17_211, 17_213]), grp("C", [11_700, 11_701])];
+    expect(lands.map((g) => meanText(g, "number", chartNumbers(lands, "number")))).toEqual(["12,400", "17,200", "11,700"]);
+    expect(meanText(grp("B", [17_211, 17_213]), "number")).toBe("17,200");
+    const wholes = [grp("A", [12_400, 12_400]), grp("B", [17_211, 17_213])];
+    expect(wholes.map((g) => meanText(g, "number", chartNumbers(wholes, "number")))).toEqual(["12,400", "17,200"]);
   });
 
   it("writes a chart of large values in one compact notation, its ticks and means alike", () => {

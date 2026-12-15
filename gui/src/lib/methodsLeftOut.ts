@@ -18,8 +18,9 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
     return r && !/^left out\b/i.test(r) ? r : null;
   };
   const counts = new Map<string, number>();
-  // one colon to a sentence: a reason's own ("could not be measured: a single picture") reads as a comma (r15 quant walk N-L2)
-  const reasons = (r: string, k: number) => (k > 1 ? r.replace(/\bby its name\b/, "by their names") : r).replace(/: /g, ", ");
+  // one colon to a sentence: a reason's own ("could not be measured: a single picture") reads as a comma (r15 quant walk N-L2),
+  // a second one ("…, and this analysis measures single 2D images: choose…") as a semicolon, never a comma joining two clauses (r29 real-data N5)
+  const reasons = (r: string, k: number) => (k > 1 ? r.replace(/\bby its name\b/, "by their names") : r).replace(/: /, ", ").replace(/: /g, "; ");
   for (const p of paths) {
     const r = reasonOf(p) ?? BY_CHOICE;
     counts.set(r, (counts.get(r) ?? 0) + 1);

@@ -157,9 +157,11 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   if (order.length === 1) {
     // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
     const beyond = censoredGroups(groups).filter((g) => g.n === 0);
-    const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : "Nothing to compare it with.";
+    // one condition in all: the list's note says there is nothing to compare, so no card does (r29 real-data N6)
+    const alone = groups.filter((g) => g.nPrimary > 0).length < 2;
+    const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : alone ? "" : "Nothing to compare it with.";
     // a count's one whole value whole: "Mean 31", never "31.0" (r15 quant walk S12)
-    return [`Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
+    return [`Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}.`, rest, censored].filter(Boolean).join(" ");
   }
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say

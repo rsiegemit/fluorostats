@@ -32,6 +32,9 @@ describe("Methods on the stacks left out before a run", () => {
   it("says each reason with one colon to the sentence, in words for the count (r15 quant walk N-L2)", () => {
     const why = { "/a/p.png": "could not be measured: a single picture, not a z-stack", "/a/q.png": "taken by its name for a preview of s.oib", "/a/r.png": "taken by its name for a preview of s.oib" };
     expect(leftOutSentence(["/a/p.png"], why)).toBe("One file (p.png) was left out of the analysis before it ran: could not be measured, a single picture, not a z-stack.");
+    // a reason with a second clause after a colon takes a semicolon there, never a comma splice (r29 real-data N5)
+    const stack = { "/a/s.oib": "could not be measured: it is a z-stack of 10 planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane first" };
+    expect(leftOutSentence(["/a/s.oib"], stack)).toContain("could not be measured, it is a z-stack of 10 planes, and this analysis measures single 2D images; choose an analysis of z-stacks, or save one plane first.");
     expect(leftOutSentence(["/a/p.png", "/a/q.png", "/a/r.png"], why)).toContain("; 2 taken by their names for a preview of s.oib.");
   });
   it("never says a file left out is measured in place of its copy (r15 quant walk RG1)", () => {
