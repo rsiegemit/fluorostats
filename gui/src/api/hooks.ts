@@ -44,8 +44,10 @@ export const useDataset = (path: string | null) =>
 export const useDataFolder = (path: string | null) =>
   useQuery({ queryKey: keys.dataFolder(path ?? ""), queryFn: () => api.dataFolder(path!), enabled: !!path, retry: false });
 
-export const useMeta = (path: string | null) =>
-  useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity });
+/** `recheck`: asked again each time the view mounts, so a stack that went while the view was away (its folder moved or
+    renamed) is found missing on return, never drawn from what was read before (r35 prep L-q). */
+export const useMeta = (path: string | null, recheck = false) =>
+  useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity, ...(recheck ? { refetchOnMount: "always" as const } : {}) });
 
 /** `values` with the defaults that suit one scale of stack fitted to `stacks` by the engine (`api.fit`), the settings
     in `given` kept as set; nothing is asked while `stacks` is null. */
