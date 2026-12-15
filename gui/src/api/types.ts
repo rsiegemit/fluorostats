@@ -556,7 +556,7 @@ export interface ManifestGroup {
   color?: string;
   color_chosen?: boolean; // the user chose `color` (`colors.COLOR_CHOSEN`): the figures draw it, a palette colour too
   background?: string | string[];
-  control?: boolean; // the control: the condition the others are read against (at most one group)
+  control?: boolean; named_by?: "filename"; // control: the condition the others are read against (at most one group); named_by: read from the file names, as --condition-from filename does (`cli_paths.NAMED_BY`)
   stacks: ManifestStack[];
 }
 

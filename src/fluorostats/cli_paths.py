@@ -156,14 +156,19 @@ def _at(f: Path) -> Key:
     return str(f), getattr(f, "frame", None), getattr(f, "series", None)
 
 
+# A group's ``named_by``: its conditions were read from the file names, as --condition-from
+# filename does (the experiment's "Split by file name"); the run's record says so.
+NAMED_BY = "filename"
+
+
 def condition_groups(
     source: Path, files: list[Path]
 ) -> tuple[list[Path], dict[Key, str], list[dict]]:
     """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path", "role"?,
     "time_point"?}],
-    "control"?, "color"?}]}`` (a manifest's groups) naming each condition's files, a relative
+    "control"?, "color"?, "named_by"?}]}`` (a manifest's groups) naming each condition's files, a relative
     path from the file's own folder. Returns the files to measure in the groups' order, each
-    file's condition, and the groups as recorded (name, control, colour, absolute paths, and
+    file's condition, and the groups as recorded (name, control, colour, ``named_by``, absolute paths, and
     ``role: "aux"`` for an extra field, which is recorded and named on the console, never
     measured). A stack's ``time_point`` (counted from 0) measures that time point of a
     time-lapse (`io.Frame`), so one file's time points may be the conditions; its ``series``
@@ -239,7 +244,9 @@ def condition_groups(
                 tags.update({} if t is None else {"time_point": t})
                 tags.update({} if one is None else {"series": one})
                 recorded_stacks.append({"path": str(image.resolve()), **tags})
-        kept = {k: g[k] for k in ("control", *GROUP_COLOR_FIELDS) if k in g}
+        if g.get("named_by", NAMED_BY) != NAMED_BY:
+            raise refuse(f"named_by {g['named_by']} of {name} is not one it knows ({NAMED_BY})")
+        kept = {k: g[k] for k in ("control", "named_by", *GROUP_COLOR_FIELDS) if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
     _say_unmeasured(files, [f for f, _ in of], [f for f, _ in extras])
     return [f for f, _ in of], {_at(f): c for f, c in of}, recorded

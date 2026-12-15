@@ -16,7 +16,7 @@ import { looseNote } from "./looseFiles";
 import { planeFilesNote } from "./planeFiles";
 import { picturesHere, picturesIn, picturesOnlyOf, savedPicturesNote } from "./pictures";
 import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
-import type { Condition, Draft } from "./draft";
+import type { Condition, Draft, DraftStack } from "./draft";
 import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, naturalCompare } from "@/lib/names";
 import { orderedSeries, seriesNumbers } from "@/lib/series";
 
@@ -200,18 +200,42 @@ function withAside(split: [string, string[]][], aside: readonly string[]): [stri
     more stacks each across them (the CLI's hint, `cli_quant._hint_name_split`): the run would compare the days, not what was done.
     Empty when they do not, or the folders name what was done. */
 function sessionFoldersNote(conditions: readonly Condition[]): string[] {
-  if (!conditions.length || !conditions.every((c) => namesASession(c.name))) return [];
-  const read = new Map<string, { name: string; n: number }>();
+  const groups = nameSplitOfSessions(conditions);
+  if (!groups) return [];
+  const folders = listed(conditions.map((c) => `“${c.name}”`));
+  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, "stack")})`))}. If those are the conditions, make a condition of each and move its stacks into it.`];
+}
+
+/** How a note on session folders says what they are read as; `noteHolds` finds it by these words. */
+const SESSION_NOTE_WORDS = "read as dates or batches, not what was done";
+
+/** The conditions that are folders named like dates or batches, each folder's stacks split by their file names
+    (`splitByName`, the rule the CLI's `--condition-from filename` reads), a name's stacks of every folder together, in
+    the order the names first appear: two or more of them, each of at least two stacks. Null otherwise. */
+function nameSplitOfSessions(conditions: readonly Condition[]): { name: string; stacks: DraftStack[]; from: Condition[] }[] | null {
+  if (!conditions.length || !conditions.every((c) => namesASession(c.name))) return null;
+  const read = new Map<string, { name: string; stacks: DraftStack[]; from: Condition[] }>();
   for (const c of conditions) {
     for (const [name, paths] of splitByName(c.stacks.map((st) => st.path)) ?? []) {
       const had = read.get(wordBag(name));
-      read.set(wordBag(name), { name: had?.name ?? name, n: (had?.n ?? 0) + paths.length });
+      read.set(wordBag(name), { name: had?.name ?? name, stacks: [...(had?.stacks ?? []), ...c.stacks.filter((st) => paths.includes(st.path))], from: [...(had?.from ?? []), c] });
     }
   }
-  const groups = [...read.values()].filter((g) => g.n >= 2);
-  if (groups.length < 2) return [];
-  const folders = listed(conditions.map((c) => `“${c.name}”`));
-  return [`${folders} read as dates or batches, not what was done, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.n, "stack")})`))}. If those are the conditions, make a condition of each and move its stacks into it.`];
+  const groups = [...read.values()].filter((g) => g.stacks.length >= 2);
+  return groups.length < 2 ? null : groups;
+}
+
+/**
+ * The draft with its conditions read from the file names, for folders named like dates or batches (`sessionFoldersNote`):
+ * a condition for each name the files read as, with every stack kept as it is, the blanks of the folders it came from, and
+ * recorded as named by file name (`--condition-from filename`, `Draft.namedBy`). Null when the names do not split every
+ * stack, so none would be lost.
+ */
+export function splitByFileName(draft: Draft): Draft | null {
+  const groups = nameSplitOfSessions(draft.conditions);
+  if (!groups || groups.reduce((n, g) => n + g.stacks.length, 0) !== draft.conditions.reduce((n, c) => n + c.stacks.length, 0)) return null;
+  const conditions = groups.map((g, i) => ({ id: newId("c"), name: g.name, color: colorAt(i), blanks: [...new Set(g.from.flatMap((c) => c.blanks))], stacks: g.stacks }));
+  return { ...draft, ...withControl(conditions, draft.folder ?? ""), namedBy: "filename" };
 }
 
 /** The note on folders that hold their stacks in sub-folders, saying how they were read. */
@@ -457,6 +481,8 @@ const NESTED_NOTE = /^(.+) (?:holds its|hold their) stacks in sub-folders/;
 /** Whether a fill's note still says what `draft` is: a split note naming the conditions it has now, the control question
     while no condition is the control (a rename, or a control chosen, makes them stale); any other note holds. */
 export function noteHolds(note: string, draft: Draft): boolean {
+  // the session folders read as dates or batches: while the conditions are still those folders
+  if (note.includes(SESSION_NOTE_WORDS)) return sessionFoldersNote(draft.conditions).length > 0;
   if (note.startsWith(SPLIT_NOTE)) {
     const listed = note.slice(SPLIT_NOTE.length, -1);
     const names = draft.conditions.map((c) => c.name);

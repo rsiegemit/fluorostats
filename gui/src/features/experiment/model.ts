@@ -323,7 +323,14 @@ export function inRunOrder(d: Draft): Draft {
   return conditions.every((c, i) => c === d.conditions[i]) ? d : { ...d, conditions };
 }
 
-export const reducer = (d: Draft, a: Action): Draft => inRunOrder(isStackAction(a) ? editStacks(d, a) : conditionEdit(d, a));
+export const reducer = (d: Draft, a: Action): Draft => {
+  const next = inRunOrder(isStackAction(a) ? editStacks(d, a) : conditionEdit(d, a));
+  // an edit of the conditions after a split by file name: they are no longer the names' own
+  if (a.type === "load" || !next.namedBy || next.conditions === d.conditions) return next;
+  const rest = { ...next };
+  delete rest.namedBy;
+  return rest;
+};
 
 export interface Counts {
   conditions: number;

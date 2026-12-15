@@ -9,7 +9,7 @@ import { SECONDARY } from "./families";
 import { SINGLE_TEST } from "./copy";
 import { asFinite, countWord, fileNames, listed, testText, withoutAside, upperFirst } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
+import { byFileName, describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
 import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { measuredInPixels } from "./dataNotes";
@@ -543,7 +543,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const BY: Record<string, string> = { parent: "the folder each file is in", grandparent: "the folder above each file's folder", filename: "each file's name" };
     // the recorded grouping, else the analysis's own default (the catalog's); unknown when neither is read
     const from = str(m.condition_from) ?? str(analysis?.params.find((p) => p.name === "condition_from")?.default);
-    const by = sheet ? "as the experiment assigned them" : from ? `by ${BY[from] ?? from}` : "";
+    const by = sheet ? (byFileName(r.conditions) ? `by ${BY.filename}` : "as the experiment assigned them") : from ? `by ${BY[from] ?? from}` : "";
     // a folder run's record does not list its conditions (a linked folder's files are recorded at their targets): its
     // per-sample table counts them, when the caller read it
     const conditions = withTimePoints(sheet ? r.conditions : (r.counted ?? []).map(([name, n]) => ({ name, primary: n, aux: 0, background: [] })), r);
