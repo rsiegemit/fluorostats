@@ -11,9 +11,16 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from .natural_order import natural_key
+from .natural_order import WORDS, natural_key
 
-__all__ = ["dates_of", "group_of_stem", "sample_groups", "split_by_name", "stem_of"]
+__all__ = [
+    "dates_of",
+    "group_of_stem",
+    "names_a_session",
+    "sample_groups",
+    "split_by_name",
+    "stem_of",
+]
 
 # A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3").
 _REPLICATE = re.compile(r"[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$", re.IGNORECASE)
@@ -21,11 +28,24 @@ _REPLICATE = re.compile(r"[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\d+$", re.IGNORECA
 _BRACKETED = re.compile(r"\s*\(\d+\)\s*$")
 # A word after a name's replicate number ("1_3 deep2"): the name before it ("1_3").
 _AFTER_NUMBER = re.compile(r"^(.*\d)[\s_-]+[^\W\d_]+\d*$")
-# A word that says when: a date.
-_DATE = r"\d{4}-\d{2}-\d{2}|\d{8}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}"
+# A word that says when: a date (units.json words.date, which the interface reads too).
+_DATE = "|".join(WORDS["date"]).replace(r"\p{Nd}", r"\d")
 # A word that says when, or which replicate, never what was done: a date, a replicate
 # token, a bare number.
 _NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:rep(?:licate)?|r|n)?\d+)$", re.IGNORECASE)
+
+
+# A folder name that says when or which batch, never what was done: a date, a bare number, or
+# a label word with its number ("batch 2", "Rep_3", "n1", "plate 4": units.json words.label).
+_SESSION = re.compile(
+    rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'])}|r|n)[\s_-]*\d+|\d+)$", re.IGNORECASE
+)
+
+
+def names_a_session(folder: str) -> bool:
+    """Whether a folder's name says when or which batch it is ("2026-03-01", "batch 2", "7"),
+    never what was done to the sample: its files are not that condition's."""
+    return bool(_SESSION.match(folder.strip()))
 
 
 def stem_of(path: str | Path) -> str:

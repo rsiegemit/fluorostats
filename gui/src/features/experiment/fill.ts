@@ -9,7 +9,7 @@ import { basename, dirname, fileStem, listed, namesApart, count } from "@/lib/fo
 import { leftOutCopies } from "@/features/library/libraryModel";
 import { makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
-import { groupOfStem, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
+import { groupOfStem, namesASession, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
 import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
 import { looseNote } from "./looseFiles";
@@ -196,6 +196,24 @@ function withAside(split: [string, string[]][], aside: readonly string[]): [stri
   }, split);
 }
 
+/** The note on conditions that are folders named like dates or batches, when the file names split into conditions of two or
+    more stacks each across them (the CLI's hint, `cli_quant._hint_name_split`): the run would compare the days, not what was done.
+    Empty when they do not, or the folders name what was done. */
+function sessionFoldersNote(conditions: readonly Condition[]): string[] {
+  if (!conditions.length || !conditions.every((c) => namesASession(c.name))) return [];
+  const read = new Map<string, { name: string; n: number }>();
+  for (const c of conditions) {
+    for (const [name, paths] of splitByName(c.stacks.map((st) => st.path)) ?? []) {
+      const had = read.get(wordBag(name));
+      read.set(wordBag(name), { name: had?.name ?? name, n: (had?.n ?? 0) + paths.length });
+    }
+  }
+  const groups = [...read.values()].filter((g) => g.n >= 2);
+  if (groups.length < 2) return [];
+  const folders = listed(conditions.map((c) => `“${c.name}”`));
+  return [`${folders} read as dates or batches, not what was done, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.n, "stack")})`))}. If those are the conditions, make a condition of each and move its stacks into it.`];
+}
+
 /** The note on folders that hold their stacks in sub-folders, saying how they were read. */
 function nestedNote(names: string[], mode: NestMode): string {
   const one = names.length === 1;
@@ -252,7 +270,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
     else empty.push(f.name);
   }
 
-  if (nested.length) notes.push(nestedNote(nested, read));
+  notes.push(...(nested.length ? [nestedNote(nested, read)] : sessionFoldersNote(conditions)));
   notes.push(...trimClashes(foldersOf(root).map((f) => f.name)));
   if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
   // files that may be blanks yet are samples here ("control", or "blank" for an analysis without blanks) never stop a split: each name is its own condition
