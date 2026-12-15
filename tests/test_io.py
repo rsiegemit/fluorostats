@@ -303,6 +303,24 @@ def test_imagej_zcyx_hyperstack_channels_by_name(tmp_path, n_z):
     assert len(meta["channel_names"]) == 2
 
 
+def test_imagej_slice_labels_name_the_channels_only_of_one_plane_each(tmp_path):
+    # r33 app-real N3: a two-channel picture's ImageJ Labels ("Live", "Dead") are its channel names
+    two = _two_channel("CZYX", 1)[:, 0]
+    p = tmp_path / "pair.tif"
+    tifffile.imwrite(p, two, imagej=True, metadata={"axes": "CYX", "Labels": ["Live", "Dead"]})
+    assert io.load_image(p)[1]["channel_names"] == ["Live", "Dead"]
+    # a z-stack's labels name its planes, and a repeated label names nothing
+    stack = tmp_path / "zc.tif"
+    labels = [f"p{i}" for i in range(6)]
+    tifffile.imwrite(
+        stack, _two_channel("ZCYX", 3), imagej=True, metadata={"axes": "ZCYX", "Labels": labels}
+    )
+    assert load_volume(stack)[1]["channel_names"] == ["Ch1", "Ch2"]
+    same = tmp_path / "same.tif"
+    tifffile.imwrite(same, two, imagej=True, metadata={"axes": "CYX", "Labels": ["x", "x"]})
+    assert io.load_image(same)[1]["channel_names"] == ["Ch1", "Ch2"]
+
+
 @pytest.mark.parametrize("order", ["CZYX", "ZCYX"])
 def test_ome_stack_channels_by_name(tmp_path, order):
     p = tmp_path / "s.ome.tif"
@@ -398,7 +416,10 @@ def test_ome_unknown_unit_is_uncalibrated_and_named_never_taken_as_um(tmp_path):
         PhysicalSizeZ=3.0,
         PhysicalSizeZUnit="furlong",
     )
-    with pytest.warns(DataNote, match="no z calibration found.*length unit 'furlong'") as caught:
+    with pytest.warns(
+        DataNote,
+        match="no z calibration found.*length unit 'furlong'.*along z are in slices, not µm",
+    ) as caught:
         _, meta = load_volume(p)
     assert [w.message.code for w in caught if isinstance(w.message, DataNote)] == [
         "uncalibrated",

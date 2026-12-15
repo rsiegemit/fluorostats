@@ -152,7 +152,8 @@ def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx", image: int = 0)
     if tif.imagej_metadata:
         xy = _imagej_xy_um(tif, tif.imagej_metadata)
         parsed = _parse_imagej_metadata(tif.imagej_metadata, meta, xy, read_z="z" in axes)
-        return {**parsed, "format": "imagej_tiff"}
+        names = _imagej_channel_names(tif.imagej_metadata)
+        return {**parsed, "format": "imagej_tiff", **({"channel_names": names} if names else {})}
     if tif.lsm_metadata:  # Zeiss LSM 510/710: VoxelSizeX/Y/Z in metres
         lsm = tif.lsm_metadata
         sizes = {
@@ -409,6 +410,16 @@ def _magnitude(value):
         return abs(float(value))
     except (TypeError, ValueError):
         return value
+
+
+def _imagej_channel_names(ij_meta: dict) -> list[str]:
+    """ImageJ's slice ``Labels`` as the channel names of a file with one plane per channel (so
+    each label is a channel's own, as an ImageJ user names a channel); none for a stack, whose
+    labels name its planes, or when a label is empty or repeated."""
+    channels = ij_meta.get("channels", 1)
+    names = [str(x).strip() for x in ij_meta.get("Labels") or ()]
+    one_each = channels > 1 and ij_meta.get("images", channels) == channels == len(names)
+    return names if one_each and all(names) and len(set(names)) == channels else []
 
 
 def _parse_imagej_metadata(
