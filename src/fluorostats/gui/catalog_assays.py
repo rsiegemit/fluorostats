@@ -502,10 +502,7 @@ def _cell_finding_params() -> list[Param]:
             step=0.05,
             advanced=True,
         ),
-        _labels_param(
-            "For a segmenter's label image or a class image (0 is background, 1, 2 ...): every "
-            "value above 0 is a cell, with no smoothing or threshold."
-        ),
+        *_viability_label_params(),
         Param(
             name="opening",
             label="Speck removal on the 3D masks",
@@ -532,6 +529,25 @@ def _labels_param(effect: str) -> Param:
         kind="boolean",
         default=False,
     )
+
+
+def _viability_label_params() -> list[Param]:
+    """One switch per Live/Dead channel that says it is a label image: a label channel beside a
+    photograph is measured as each is (`viability.LABEL_SWITCHES`)."""
+    return [
+        Param(
+            name=name,
+            label=f"The {side} channel is a label image",
+            help="For a segmenter's label image or a class image (0 is background, 1, 2 ... the "
+            "cells or classes): every value above 0 is a cell, with no smoothing or threshold, "
+            "and each number is counted as one cell, touching or not. Leave off for a picture, "
+            "and turn on only the channel that is one. A channel of exactly two values is read "
+            "as a mask either way.",
+            kind="boolean",
+            default=False,
+        )
+        for side, name in viab.LABEL_SWITCHES.items()
+    ]
 
 
 def _viability_params() -> list[Param]:
