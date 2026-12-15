@@ -203,11 +203,23 @@ function sessionFoldersNote(conditions: readonly Condition[]): string[] {
   const groups = nameSplitOfSessions(conditions);
   if (!groups) return [];
   const folders = listed(conditions.map((c) => `“${c.name}”`));
-  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, "stack")})`))}. If those are the conditions, make a condition of each and move its stacks into it.`];
+  // a stack whose name stands alone ("IMG_0007") is in no group: said, so the groups' counts are the whole of what the names read as
+  const placed = new Set(groups.flatMap((g) => g.stacks.map((st) => st.id)));
+  const strays = [...new Set(conditions.flatMap((c) => c.stacks.filter((st) => !placed.has(st.id)).map((st) => `“${fileStem(basename(st.path))}”`)))];
+  const stray = strays.length ? ` ${listed(strays)} ${strays.length === 1 ? "names" : "name"} no condition.` : "";
+  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, "stack")})`))}. If those are the conditions, make a condition of each and move its stacks into it.${stray}`];
 }
 
 /** How a note on session folders says what they are read as; `noteHolds` finds it by these words. */
 const SESSION_NOTE_WORDS = "read as dates or batches, not what was done";
+
+/** A folder's stacks split by name (`splitByName`); where a stack whose name stands alone (no other stack of its name) stops
+    the split, the split of the others (r33 synthetic N45: one stray file left its whole folder out of the count). */
+function splitLeavingStrays(paths: string[]): [string, string[]][] | null {
+  const groups = sampleGroups(paths);
+  const size = (p: string) => paths.filter((q) => wordBag(groups.get(q)!) === wordBag(groups.get(p)!)).length;
+  return splitByName(paths) ?? splitByName(paths.filter((p) => size(p) > 1));
+}
 
 /** The conditions that are folders named like dates or batches, each folder's stacks split by their file names
     (`splitByName`, the rule the CLI's `--condition-from filename` reads), a name's stacks of every folder together, in
@@ -216,7 +228,7 @@ function nameSplitOfSessions(conditions: readonly Condition[]): { name: string; 
   if (!conditions.length || !conditions.every((c) => namesASession(c.name))) return null;
   const read = new Map<string, { name: string; stacks: DraftStack[]; from: Condition[] }>();
   for (const c of conditions) {
-    for (const [name, paths] of splitByName(c.stacks.map((st) => st.path)) ?? []) {
+    for (const [name, paths] of splitLeavingStrays(c.stacks.map((st) => st.path)) ?? []) {
       const had = read.get(wordBag(name));
       read.set(wordBag(name), { name: had?.name ?? name, stacks: [...(had?.stacks ?? []), ...c.stacks.filter((st) => paths.includes(st.path))], from: [...(had?.from ?? []), c] });
     }

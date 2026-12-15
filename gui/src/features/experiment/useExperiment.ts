@@ -119,11 +119,11 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // it; single planes cannot (`unavailable`: shown off, with why)
   // a time-lapse answer only while a stack has time points: never carried to another dataset (r15 Live/Dead R15-8)
   const { settings, unavailable } = useShortcutSettings(withTimeAnswer(saved.settings, imaging), choice.params, overrides, samples, imaging);
-  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
+  const effectiveInput = inputDir ?? draft.folder;
+  const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras, folder: effectiveInput });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
   const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, !!analysis?.surface_check);
-  const effectiveInput = inputDir ?? draft.folder;
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, !!analysis?.checks_live_dead);
@@ -136,7 +136,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     analysis, sheetKind, draft: draftByImage(readableDraft(draft, unreadable), images), validation: check.validation, mapped, firstStack,
     // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
     settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, reference) : null].filter((x): x is string => !!x),
-    firstPlanes: analysis?.planes === "2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
+    folderProblem: check.folderProblem, firstPlanes: analysis?.planes === "2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // the channel check, of every stack known to be readable
   const explicit = Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel);

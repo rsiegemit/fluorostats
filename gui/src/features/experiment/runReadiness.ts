@@ -29,6 +29,8 @@ export interface RunState {
   /** The first stack the run reads, and its z planes once read (null until then). */
   firstStack?: string | null;
   firstPlanes: number | null;
+  /** Why a folder analysis's data folder cannot be read now (moved or renamed since it was chosen), or null (`useFolderMissing`). */
+  folderProblem?: string | null;
 }
 
 /** The stacks the server cannot read, by draft id. */
@@ -80,7 +82,7 @@ function nameProblem(draft: Draft): string | null {
 }
 
 /** Why the run cannot start yet (null when it can). */
-function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingProblems }: RunState, counts: Counts) {
+function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingProblems, folderProblem }: RunState, counts: Counts) {
   let blocked: string | null = null;
   if (!analysis || !sheetKind) blocked = "Loading the analyses…";
   else {
@@ -88,7 +90,8 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
     // every stack refused (one value throughout, unreadable): why, never "add stacks" (r13 ood L9)
     else if (!counts.samples && !counts.extras) blocked = mapped.length && mapped.every((p) => p.unreadable) ? nothingMeasurable(mapped, draft) : "Add stacks to a condition first.";
     else if (!usesExtras(sheetKind) && !counts.samples) blocked = "Every stack is marked extra: mark at least one as a sample to run.";
-    // a folder analysis is not checked by the server before it runs: names it cannot tell apart are refused here
+    // a folder analysis is not checked by the server before it runs: a folder gone and names it cannot tell apart are refused here
+    else if (!isManifestAnalysis(analysis) && folderProblem) blocked = folderProblem;
     else if (!isManifestAnalysis(analysis) && nameProblem(draft)) blocked = nameProblem(draft);
     else if (validation.state === "problems")
       // as many as the conditions show: missing files of one condition are one problem there

@@ -130,3 +130,14 @@ describe("a depth range inside the slices each profile is normalised to", () => 
     expect(windowInReference([[0, 1]], [])).toBeNull();
   });
 });
+
+// Regression (r33 synthetic N46): a folder analysis stayed "Ready to run" after its data folder moved, and only Run refused
+describe("a folder analysis whose data folder cannot be found", () => {
+  const gone = "data cannot be found: it may have been moved or renamed. Open the dataset again to run.";
+  it("holds Run and says why", () => expect(describeRun(experimentRun({ folderProblem: gone })).blocked).toBe(gone));
+  it("is no hold for an analysis the server checks as a manifest, which says it as its own problems", () => {
+    const manifest = { ...analysis("depth", "Dye penetration with depth"), input: "manifest" } as Analysis;
+    expect(describeRun(experimentRun({ analysis: manifest, sheetKind: "depth", folderProblem: gone })).blocked).toBeNull();
+  });
+  it("does not hold a run whose folder is there", () => expect(describeRun(experimentRun({ folderProblem: null })).blocked).toBeNull());
+});

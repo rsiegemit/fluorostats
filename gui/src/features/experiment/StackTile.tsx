@@ -131,7 +131,7 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
           </Tag>
         </span>
       )}
-      <TileName name={name} caption={shortName ?? name} file={file} onLabel={onLabel} />
+      <TileName name={name} caption={shortName ?? name} file={stack.path.split(/[\\/]/).slice(-2).join("/")} onLabel={onLabel} />
     </div>
   );
 }
