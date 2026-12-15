@@ -9,7 +9,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, listedMeasures, referenceStart, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups, type ParentRun } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, listedMeasures, referenceStart, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, secondaryTested, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups, type ParentRun } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -184,7 +184,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName, files),
       input_file: input,
       variant: variantId,
-      params: valuesToSend(params, listedMeasures(params, groupAxis(cmd, sent, columnLabels), context.table)),
+      params: valuesToSend(params, secondaryTested(listedMeasures(params, groupAxis(cmd, sent, columnLabels), context.table))),
       output_dir: output.trim() || null,
     });
   // a refusal is said beside Run, where it is seen, never scrolled away under the settings (ud R6)

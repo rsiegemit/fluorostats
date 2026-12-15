@@ -209,6 +209,26 @@ def test_a_run_records_why_each_stack_was_left_out(tmp_path):
     assert not report.record_left_out_why(tmp_path / "none", why)
 
 
+def test_a_file_left_out_by_the_run_and_by_the_user_is_recorded_once(tmp_path):
+    """r29 app-real N1: an empty file the run left out by itself and the experiment left out
+    (``left_out_why``, ``skipped``) is in the record once, as the experiment says it."""
+    gone, other = tmp_path / "A" / "zero.tif", tmp_path / "B" / "preview.png"
+    auto = [{"file": str(gone), "why": "empty"}, {"file": str(other), "why": "preview"}]
+    report.write_run_config(tmp_path, {}, {"left_out_auto": auto}, "quant3d")
+    assert report.record_skipped(tmp_path, [str(gone)])
+    assert report.record_left_out_why(
+        tmp_path, {str(gone): "could not be read: the file is empty (0 bytes)"}
+    )
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["left_out_auto"] == [
+        {"file": str(other), "why": "preview"}
+    ]  # the preview is still the run's
+    assert cfg["skipped"] == [str(gone)] and list(cfg["left_out_why"]) == [str(gone)]
+    # nothing left for the run to say by itself: no empty list
+    report.record_left_out_why(tmp_path, {str(other): "left out by you"})
+    assert "left_out_auto" not in json.loads((tmp_path / "run_config.json").read_text())
+
+
 def _record(folder, **cfg):
     (folder / "run_config.json").write_text(json.dumps(cfg))
 
