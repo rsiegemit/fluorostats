@@ -301,6 +301,9 @@ describe("a depth fit's cells read with their row", () => {
     const ok = col("lambda_fit_ok", "number", true);
     expect(cellText(1, ok, "depth", undefined, row({}))).toBe("Yes");
     expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: 0.8149 }))).toBe("No: R² 0.81");
+    // a fit of no use is 0.00, never -0.00 (r33 real-data W-1); a real negative R² keeps its minus
+    expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: -8.4e-7 }))).toBe("No: R² 0.00");
+    expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: -0.31 }))).toBe("No: R² −0.31");
     expect(cellText(0, ok, "depth", undefined, row({ lambda_censored: "above", lambda_bound_um: 475.2 }))).toBe("Beyond the stack (> 475 µm)");
     expect(cellText(0, ok, "depth", undefined, row({}))).toBe("No");
   });

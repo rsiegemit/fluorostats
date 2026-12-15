@@ -502,6 +502,16 @@ def test_every_fit_without_an_accepted_lambda_says_why():
     assert "no single exponential could be fitted" in lambda_reason(failed)
 
 
+def test_a_fit_of_no_use_says_its_r_squared_is_zero_not_minus_zero():
+    # r33 real-data W-1: "The fit's R² -0.00 is below the 0.85 required" for a fit of -8.4e-07
+    from fluorostats.depth import lambda_reason
+
+    z = np.arange(20.0)
+    noisy = fit_penetration_depth(z, np.random.default_rng(0).random(20))
+    assert "R² 0.00 is below" in lambda_reason(dataclasses.replace(noisy, r_squared=-8.4e-07))
+    assert "R² -0.31 is below" in lambda_reason(dataclasses.replace(noisy, r_squared=-0.31))
+
+
 def test_the_full_window_keyword_is_one_constant():
     """`FULL_WINDOW` is the keyword every reader takes, the interface's, and the one the
     settings form's example and the GUI's default windows name."""
