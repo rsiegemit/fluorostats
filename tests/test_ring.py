@@ -15,6 +15,12 @@ def _annulus(n=200, cy=100, cx=100, r_in=30, r_out=60):
     return (r <= r_out) & (r >= r_in)
 
 
+def test_ring_morphometry_refuses_a_tube_the_image_border_cuts():
+    with pytest.raises(ValueError, match="tube.*image border"):
+        ring.ring_morphometry(_annulus(cx=30))  # the tube's left wall is past x = 0
+    assert ring.ring_morphometry(np.pad(_annulus(), 3))["lumen_present"]  # clear of every border
+
+
 def test_ring_annulus_geometry():
     m = _annulus()
     r = ring.ring_morphometry(m, voxel_size_um=(1.0, 1.0))
@@ -56,7 +62,8 @@ def test_ring_solid_disk_has_no_lumen():
 
 
 def test_ring_tiny_hole_below_floor_is_not_lumen():
-    m = np.ones((60, 60), bool)
+    m = np.zeros((66, 66), bool)
+    m[3:63, 3:63] = True  # clear of the image border, which would cut it
     m[30:32, 30:32] = False  # 4 px enclosed speck
     r = ring.ring_morphometry(m, min_lumen_frac=0.05)
     assert not r["lumen_present"]

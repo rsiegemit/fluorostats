@@ -61,17 +61,20 @@ def pattern_statistics(
     pixel_um: tuple[float, ...] = (1.0, 1.0),
     quadrats: int = QUADRATS,
     ripley_fraction: float = RIPLEY_FRACTION,
+    valid: np.ndarray | None = None,
 ) -> dict:
     """The `COLUMNS` statistics of ``points`` ((N, 2) as (y, x) pixels) in a field of
     ``shape`` pixels, with ``pixel_um`` the (y, x) pixel size for the distances; all NaN
-    below `MIN_POINTS` points."""
+    below `MIN_POINTS` points. With ``valid`` (the measured pixels of a field masked with
+    NaN: `segment.finite_region`) the area of the Clark–Evans ratio and of Ripley's L is
+    theirs; the quadrat statistics and the lacunarity still tile the whole field."""
     points = np.asarray(points, float).reshape(-1, 2)
     n = len(points)
     if n < MIN_POINTS:
         return dict.fromkeys(COLUMNS, float("nan"))
     um = points * np.asarray(pixel_um, float)
     side = np.asarray(shape, float) * np.asarray(pixel_um, float)
-    area = float(side[0] * side[1])
+    area = float(side[0] * side[1]) * (1.0 if valid is None else float(valid.mean()))
     counts = _quadrat_counts(points, shape, quadrats)
     r = ripley_fraction * float(side.min())
     tree = cKDTree(um)

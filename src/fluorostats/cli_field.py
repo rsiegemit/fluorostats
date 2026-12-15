@@ -71,7 +71,7 @@ def field_metrics(
     the measured region of a field masked with NaN (`segment.finite_region`), else None:
     --texture and --intensity-morphometry read every voxel, the unmeasured ones filled,
     so they refuse such a field; --ring reads the mask alone, and refuses a tube the
-    region cuts (`ring.ring_morphometry`)."""
+    region, or the image border, cuts (`ring.ring_morphometry`)."""
     if valid is not None:
         for name in ("texture", "intensity_morphometry"):
             if opts.get(name):

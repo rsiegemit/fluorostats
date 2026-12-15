@@ -937,7 +937,7 @@
    "label": "Imaged volume",
    "unit": "mm³",
    "format": "number",
-   "help": "Volume of the imaged field; the densities are per this volume.",
+   "help": "Volume of the measured field (the voxels that hold a number); the densities are per this volume.",
    "bookkeeping": true
   },
   "length_density_um_per_mm3": {

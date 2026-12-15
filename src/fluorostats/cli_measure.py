@@ -554,7 +554,7 @@ def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
         assoc = segment_with_options(arr[c], **seg)[1]
     return {
         **object_metrics(mask, meta, labels, n, valid),
-        **cli_objects.object_analyses(labels, meta, assoc, analyses),
+        **cli_objects.object_analyses(labels, meta, assoc, analyses, valid),
     }
 
 
