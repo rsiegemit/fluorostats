@@ -8,7 +8,8 @@ import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
 import { usePixelUnits } from "@/lib/usePixelUnits";
-import { uncalibratedAxes } from "@/features/viewer/maths";
+import { missingAxesOf } from "@/features/viewer/maths";
+import { depthUnitsOf } from "@/lib/metrics";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -65,11 +66,12 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
   );
 }
 
-/** Units in pixels (slices along z) while the stacks record no z-step and none is given: the depth windows' help says "px",
-    as the run measures them and as Explore says them (r15 ood L4). */
+/** Depth in slices while the stacks record their in-plane size and no z-step and none is given (in pixels when the
+    in-plane size is missing too): the depth windows' help says so, as the run measures them and as Explore says them
+    (r15 ood L4, r33 real-data N-1). */
 function useDepthInSlices(ex: Experiment) {
-  const source = ex.meta?.data?.voxel_size_source;
-  usePixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
+  const meta = ex.meta?.data;
+  usePixelUnits(!!ex.analysis?.fits_windows && !!meta && !ex.settings?.z_step_um ? depthUnitsOf(missingAxesOf(meta)) : false);
 }
 
 /** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */

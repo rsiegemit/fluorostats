@@ -247,6 +247,8 @@ class StackMeta(BaseModel):
     dtype: str
     voxel_size_um: tuple[float, float, float]
     voxel_size_source: str
+    # the axes the file gives no size for (as `imaging` says them): the interface reads units from it
+    missing_axes: list[str] = []
     channels: list[ChannelInfo]
     warnings: list[str]
     # `viability.channel_note` of the channel names: why a Live/Dead run would take
@@ -378,6 +380,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         dtype=str(st.data.dtype),
         voxel_size_um=(vz, vy, vx),
         voxel_size_source=st.meta.get("voxel_size_source", ""),
+        missing_axes=_missing_axes(st.data.shape, st.meta),
         channels=[
             ChannelInfo(
                 index=c,

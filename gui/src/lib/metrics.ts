@@ -112,7 +112,7 @@ export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, wi
 
 /** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
-  return inPixels ? pixelUnits(metricInfoAsMeasured(column, analysis)) : metricInfoAsMeasured(column, analysis);
+  return inPixels || inSlices ? pixelUnits(metricInfoAsMeasured(column, analysis)) : metricInfoAsMeasured(column, analysis);
 }
 
 function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): MetricInfo {
@@ -124,17 +124,30 @@ function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): Met
   return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
 }
 
+/** How the units show: `true` in pixels (the files record no pixel size: 1 µm per pixel assumed, so lengths, areas and
+    densities are in pixels), `"slices"` for a depth analysis of files that record their in-plane size and no z-step
+    (every length along z is in slices, never "px"), `false` as measured (µm). */
+export type PixelUnits = boolean | "slices";
+
+/** The unit depth is shown in for a stack lacking a size on the axes `missing` (its `missing_axes`, or a run's
+    `uncalibrated` note's `axes`): µm while its z-step is known; slices when only the z-step is missing; pixels when the
+    in-plane size is missing too. */
+export const depthUnitsOf = (missing: ReadonlySet<string>): PixelUnits => (!missing.has("z") ? false : missing.has("y") || missing.has("x") ? true : "slices");
+
 /** Whether the run shown measured files that record no pixel size (1 µm per pixel assumed): its lengths, areas and
     densities are then in pixels, and every unit says so. Each view that shows units holds its own answer
     (`usePixelUnits`); the one mounted last decides, so a view leaving after the next one drew never resets it. */
 let inPixels = false;
-const held = new Map<string, boolean>();
+let inSlices = false;
+const held = new Map<string, PixelUnits>();
 const settle = () => {
-  inPixels = [...held.values()].pop() ?? false;
+  const now = [...held.values()].pop() ?? false;
+  inPixels = now === true;
+  inSlices = now === "slices";
 };
 
 /** A view's answer, held until it lets go (`releasePixelUnits`): the newest view's answer is every unit's. */
-export function holdPixelUnits(view: string, on: boolean): void {
+export function holdPixelUnits(view: string, on: PixelUnits): void {
   held.set(view, on);
   settle();
 }
@@ -146,7 +159,7 @@ export function releasePixelUnits(view: string): void {
 }
 
 /** Show every unit in pixels or as measured, whatever views held (a test's or a script's one switch). */
-export function setPixelUnits(on: boolean): void {
+export function setPixelUnits(on: PixelUnits): void {
   held.clear();
   holdPixelUnits("set", on);
 }
@@ -169,12 +182,16 @@ const PIXEL_UNITS: [RegExp, string][] = [
 ];
 export const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
 
-/** Words that name a unit ("Depth (µm)"), in pixels while a run of uncalibrated files shows (`setPixelUnits`). */
-export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : text);
+/** A length as measured along z in slices (1 µm per slice was assumed): "0–200 µm" → "0–200 slices", "1 µm" → "1 slice".
+    The in-plane units (µm², µm³) are untouched: their size was read. */
+export const inSliceWords = (text: string) => text.replace(/(?<![\d.–-])1 µm(?![²³^])/g, "1 slice").replace(/µm(?![²³^])/g, "slices");
 
-/** A measure's words with its units in pixels. */
+/** Words that name a unit ("Depth (µm)"), in pixels while a run of uncalibrated files shows (`setPixelUnits`), in slices while a depth analysis of files with no z-step does. */
+export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : inSlices ? inSliceWords(text) : text);
+
+/** A measure's words with its units as shown (pixels or slices). */
 function pixelUnits(info: MetricInfo): MetricInfo {
-  return { ...info, label: inPixelWords(info.label), ...(info.unit ? { unit: inPixelWords(info.unit) } : {}) };
+  return { ...info, label: shownUnits(info.label), ...(info.unit ? { unit: shownUnits(info.unit) } : {}) };
 }
 
 /** Whether the dictionary names `column` a measure under any analysis ("domains:density_per_mm3" too): a table
@@ -193,7 +210,7 @@ export function columnMetric(column: string, analysis?: AnalysisId | null): { in
   if ((analysis && table().metrics[`${analysis}:${column}`]) || table().metrics[column]) return { info: metricInfo(column, analysis), window: null };
   const base = windowBase(column);
   // in pixels as `metricInfo` reads a column (r15 desktop M1)
-  return base ? { info: inPixels ? pixelUnits(table().metrics[base]!) : table().metrics[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
+  return base ? { info: inPixels || inSlices ? pixelUnits(table().metrics[base]!) : table().metrics[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 
 /**
@@ -212,7 +229,7 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
   });
 
 /** A depth window's label: the measure, then the window ("Normalised AUC, 0–200 µm", "…, full depth", "Signal left at 240 µm"). */
-const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px)|\d[\d.]* (?:µm|px)|full depth)$/;
+const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px|slices)|\d[\d.]* (?:µm|px|slices?)|full depth)$/;
 
 /** A depth window's label split into its measure and the window with its joint; null for any other label. */
 const windowedParts = (label: string): { head: string; tail: string } | null => {
