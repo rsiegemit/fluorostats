@@ -281,3 +281,13 @@ def test_more_assignments_than_62_bits_are_counted_in_floats():
     sampled = stats_trend._permutation_spearman_p(groups)[0]
     assert p == pytest.approx(sampled, abs=0.01)
     assert p == pytest.approx(sps.spearmanr(position, np.concatenate(groups)).pvalue, abs=0.02)
+
+
+def test_a_sampled_trend_p_does_not_depend_on_the_order_of_the_values_within_a_condition():
+    rng = np.random.default_rng(5)
+    wide = [rng.normal(0.3 * i, 1, 4) for i in range(7)]
+    want = stats_trend.spearman_trend(wide)
+    assert want["p_method"] == stats_trend.SPEARMAN_PERMUTATION
+    for other in ([g[::-1] for g in wide], [rng.permutation(g) for g in wide]):
+        got = stats_trend.spearman_trend(other)
+        assert (got["rho"], got["p"]) == (want["rho"], want["p"])
