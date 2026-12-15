@@ -68,8 +68,8 @@ describe("what the stacks' thumbnails say a run must ask", () => {
       ["c", im({})],
     ]);
     // r27 N24: the unit a file's size is in that the program does not read goes with the question
-    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, paths: ["b"], others: 2, units: ["furlong"] } });
-    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [], others: 0, units: [] } });
+    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, xy: true, inPlane: [], paths: ["b"], others: 2, units: ["furlong"] } });
+    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, xy: false, inPlane: [], paths: [], others: 0, units: [] } });
   });
 });
 

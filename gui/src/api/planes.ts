@@ -24,4 +24,6 @@ export interface PictureInfo {
     uncalibrated note's `unit` field (`stacks.unread_unit`); null or absent when none. */
 export interface UnitInfo {
   unit?: string | null;
+  /** The axes ("z", "y", "x") the file gives no size for (`stacks.imaging`); absent from an older engine. */
+  missing_axes?: string[];
 }

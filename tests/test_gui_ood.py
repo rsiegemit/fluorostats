@@ -113,3 +113,29 @@ def test_a_calibrated_picture_needs_no_z_step_to_count_as_calibrated(env):
         ]
         is False
     )
+    # which axes lack a size is said per axis: the picture's y and x, the stack's z too
+    assert calibrated["missing_axes"] == []
+    assert _imaging(c.get("/api/stack/thumb", params={"path": str(root / "bare.tif")}))[
+        "missing_axes"
+    ] == ["z", "y", "x"]
+    assert _imaging(c.get("/api/stack/thumb", params={"path": str(root / "pics" / "p.png")}))[
+        "missing_axes"
+    ] == ["y", "x"]
+
+
+def test_a_green_only_colour_picture_has_a_thumbnail_of_its_green(env):
+    import io
+
+    import imageio.v3 as iio
+
+    c, root = env["client"], env["root"]
+    rgb = np.full((32, 32, 3), 10, np.uint8)  # near-empty red and blue
+    rgb[..., 1] = np.indices((32, 32)).sum(0) * 4  # the signal
+    iio.imwrite(root / "green_only.png", rgb)
+
+    def shown(**query):
+        r = c.get("/api/stack/thumb", params={"path": str(root / "green_only.png"), **query})
+        return iio.imread(io.BytesIO(r.content))
+
+    assert shown(brightest=True).std() > 0
+    assert (shown(brightest=True) == shown(channel=1)).all()

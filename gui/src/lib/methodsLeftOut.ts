@@ -5,16 +5,23 @@ import { leftOutNoun } from "./leftOutNoun";
 import type { AutoLeftOut, AutoLeftOutWhy } from "./record";
 import { countWord, fileNames } from "./format";
 
+/** A stack's reason for being left out, said among the stacks left out (`left`, by file name): "taken by its name for a
+    preview of x.oib, which is measured instead" says "measured instead" only of a stack in a condition, so when x.oib is
+    left out too it stops at the preview (r31 real-data F2). */
+export function reasonAmong(why: string | undefined, left: ReadonlySet<string>): string | undefined {
+  const named = / (?:of|as) (.+?)(?: in another format)?, which is measured instead$/.exec(why?.trim() ?? "");
+  return named && left.has(named[1]!) ? why!.trim().replace(/, which is measured instead$/, "") : why?.trim();
+}
+
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
 export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}, sample = "stack"): string {
   const n = paths?.length ?? 0;
   if (!paths || n === 0) return "";
   // each reason the run recorded (`left_out_why`); a stack left out by choice adds none ("left out by you")
   // a file another was left out for, measured in its place, is said so only when it was not itself left out (r15 quant walk RG1)
-  const out = new Set(paths.map((p) => p.split(/[\\/]/).pop()));
+  const out = new Set(paths.map((p) => p.split(/[\\/]/).pop()!));
   const reasonOf = (p: string) => {
-    const named = / (?:of|as) (.+?)(?: in another format)?, which is measured instead$/.exec(why[p]?.trim() ?? "");
-    const r = named && out.has(named[1]) ? why[p]!.trim().replace(/, which is measured instead$/, "") : why[p]?.trim();
+    const r = reasonAmong(why[p], out);
     return r && !/^left out\b/i.test(r) ? r : null;
   };
   const counts = new Map<string, number>();
@@ -26,7 +33,10 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
     counts.set(r, (counts.get(r) ?? 0) + 1);
   }
   const given = [...counts.keys()].filter((r) => r !== BY_CHOICE);
-  const said = given.length === 0 ? "" : counts.size === 1 ? `: ${reasons(given[0]!, n)}` : `: ${[...counts].map(([r, k]) => `${k} ${reasons(r, k)}`).join("; ")}`;
+  // reasons that hold a ";" of their own are lettered, so that none is read as the boundary between two (r31 real-data F4)
+  const items = [...counts].map(([r, k]) => `${k} ${reasons(r, k)}`);
+  const lettered = items.some((t) => t.includes(";")) ? items.map((t, i) => `(${String.fromCharCode(97 + i)}) ${t}`) : items;
+  const said = given.length === 0 ? "" : counts.size === 1 ? `: ${reasons(given[0]!, n)}` : `: ${lettered.join("; ")}`;
   const noun = leftOutNoun(paths, why, sample); // "images" for an analysis of single 2D images (r15 walk G-2)
   return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${said}.`;
 }

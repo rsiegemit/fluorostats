@@ -341,6 +341,12 @@ def channel_index(stack: Stack, c: int) -> int:
     return c
 
 
+def brightest_channel(stack: Stack) -> int:
+    """The channel of the highest mean: the signal of a colour picture whose other colour
+    planes are near-empty, which a thumbnail of its first plane draws black."""
+    return int(np.argmax([float(stack.data[c].mean()) for c in range(stack.data.shape[0])]))
+
+
 def channel_label(names: list[str], c: int) -> str:
     """Channel ``c`` by its dye when the file names one, else "Channel 1", "Channel 2"…
 
@@ -459,6 +465,7 @@ def get_thumb(
     channel: int = 0,
     max_dim: int = Query(192, ge=8, le=1024),
     all_channels: bool = False,
+    brightest: bool = False,
 ):
     """A stack's small picture (lists, rails, experiment tiles): its z-plane with the
     most contrast, at the display range Explore draws planes with, strided so neither
@@ -469,7 +476,9 @@ def get_thumb(
     bytes)", "it is no longer there"). A picture
     carries how the stack was imaged in its ``X-Imaging`` header (`imaging`), so a list
     of stacks is checked before a run without reading each again. With ``all_channels``,
-    every channel side by side (``_all_channels_thumb``)."""
+    every channel side by side (``_all_channels_thumb``). With ``brightest``, the channel
+    of the highest mean, not ``channel``: a colour picture whose red and blue planes are
+    near-empty shows its green (`brightest_channel`)."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
@@ -482,7 +491,7 @@ def get_thumb(
         out = _all_channels_thumb(st, max_dim)
         out.headers[IMAGING_HEADER] = quote(json.dumps(imaging(st)))
         return out
-    c = channel_index(st, channel)
+    c = brightest_channel(st) if brightest else channel_index(st, channel)
     vol = st.channel8(c)
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]
@@ -495,14 +504,14 @@ def get_thumb(
 IMAGING_HEADER = "X-Imaging"
 
 
-def _calibrated(shape: tuple[int, ...], meta: dict) -> bool:
-    """Whether the file gives the pixel size of every axis the stack has: y and x for a
+def _missing_axes(shape: tuple[int, ...], meta: dict) -> list[str]:
+    """The axes the file gives no pixel size for, among those the stack has: y and x for a
     single plane (a 2D image has no z step to give), z too for a z-stack. The source reads
     per axis (``"z:default,y:file,x:file"``) or as one word (``"default"``)."""
     source = str(meta.get("voxel_size_source", "default"))
     axes = dict(part.split(":", 1) for part in source.split(",") if ":" in part)
     needed = ("y", "x") if shape[-3] == 1 else ("z", "y", "x")
-    return all("default" not in axes.get(axis, source) for axis in needed)
+    return [axis for axis in needed if "default" in axes.get(axis, source)]
 
 
 # How many voxels of a channel `snr` reads at most (whole rows, every few slices and rows).
@@ -536,7 +545,8 @@ def imaging_of(
     return {
         "shape": list(shape),
         "voxel_um": [vz, vy, vx],
-        "calibrated": _calibrated(shape, meta),
+        "calibrated": not (missing := _missing_axes(shape, meta)),
+        "missing_axes": missing,
         "channels": [str(n) for n in meta.get("channel_names") or []],
         "constant": constant,
         "time_points": int(meta.get("time_points", 1)),
