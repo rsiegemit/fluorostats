@@ -1,5 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "FluoroStats Dev",
-  "identifier": "org.fluorostats.app.dev"
+  "identifier": "org.fluorostats.app.dev",
+  "bundle": {
+    "createUpdaterArtifacts": false
+  }
 }

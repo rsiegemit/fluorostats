@@ -270,6 +270,30 @@ def test_snapshot_hook_is_never_in_a_release_build():
     assert "\ndefault =" not in cargo
 
 
+def test_self_update_is_never_in_a_release_build():
+    shell = REPO / "desktop" / "src-tauri"
+    module = (shell / "src" / "self_update.rs").read_text()
+    main = (shell / "src" / "main.rs").read_text()
+    assert "#[cfg(not(debug_assertions))]\ncompile_error!(" in module
+    gate = "#[cfg(debug_assertions)]"
+    assert f"{gate}\nmod self_update;" in main
+    assert f"{gate}\n            self_update::run_if_asked(" in main
+    assert main.count("self_update::") == 1
+    assert 'env!("SELF_UPDATE_ENV")' in module
+    # the release config points at the public releases only, over TLS
+    updater = json.loads((shell / "tauri.conf.json").read_text())["plugins"]["updater"]
+    assert updater["endpoints"] == [
+        "https://github.com/rsiegemit/fluorostats/releases/latest/download/latest.json"
+    ]
+    assert "dangerousInsecureTransportProtocol" not in updater
+
+
+def test_the_windows_installer_ends_the_engine_it_names():
+    hooks = (REPO / "desktop" / "src-tauri" / "windows" / "hooks.nsh").read_text()
+    name = _shell_env()["ENGINE_NAME"]
+    assert hooks.count(f"taskkill /F /T /IM {name}.exe") == 2
+
+
 def test_app_data_dir_honours_its_override(tmp_path):
     env = {desktop.DATA_DIR_ENV: str(tmp_path / "dev")}
     assert desktop.app_data_dir("darwin", env, tmp_path) == tmp_path / "dev"

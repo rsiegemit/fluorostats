@@ -9,6 +9,7 @@ import { useJobs } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { openHelp } from "@/app/HelpSheet";
 import { openSettings } from "@/app/SettingsSheet";
+import { checkForUpdates } from "@/app/UpdateSheet";
 import { resultsHref, sortJobs } from "@/features/jobs/jobModel";
 import { topRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { menuDatasets, recentCards } from "@/features/library/recentModel";
@@ -93,6 +94,7 @@ export function useHostShell(documentName: string): void {
         open: (path) => void openPaths([path]),
         openRun: (id) => navigate(resultsHref(id)),
         clearRecent: clear,
+        checkUpdates: host.updates ? () => void checkForUpdates(true) : undefined,
       }),
     [navigate, pickFolder, pickStack, folderPath, recent, clear, openPaths, runBlocked, hasRunnable, canSave, canExport],
   );

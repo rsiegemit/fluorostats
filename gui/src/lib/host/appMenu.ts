@@ -59,6 +59,8 @@ interface MenuActions {
   openRun: (id: string) => void;
   /** Empty Open Recent (its stacks, datasets and runs as listed now). */
   clearRecent: () => void;
+  /** Check for Updates…, where the app can update itself (the desktop app). */
+  checkUpdates?: () => void;
 }
 
 /** A folder in Open Recent, named as the start screen names it. */
@@ -94,10 +96,12 @@ function recentGroups(a: MenuActions): RecentGroup[] {
 /** Help's keys in the menu bar: ⌘? (Ctrl+? elsewhere), "?" being Shift with "/". */
 const HELP_ACCELERATOR = "CmdOrCtrl+Shift+/";
 
-/** File, View and Help, and the app menu's Settings…; the rest of App, Edit and Window are the platform's own (lib/host/tauri.ts). */
-export function appMenu(a: MenuActions): AppMenu {
+/** File, View and Help, and the app menu's Settings…; the rest of App, Edit and Window are the platform's own (lib/host/tauri.ts).
+    Check for Updates… is in the app menu on a Mac, in Help elsewhere. */
+export function appMenu(a: MenuActions, mac: boolean = isMac()): AppMenu {
+  const updates: MenuEntry[] = a.checkUpdates ? [{ id: "checkUpdates", label: "Check for Updates…", run: a.checkUpdates }] : [];
   return {
-    app: [{ id: "settings", label: "Settings…", accelerator: accelerator("settings"), run: a.settings }],
+    app: [{ id: "settings", label: "Settings…", accelerator: accelerator("settings"), run: a.settings }, ...(mac ? updates : [])],
     file: [
       { id: "openFolder", label: "Open Folder…", accelerator: accelerator("openFolder"), run: a.pickFolder },
       { id: "openStack", label: "Open Stack…", accelerator: "CmdOrCtrl+Shift+O", run: a.pickStack },
@@ -118,7 +122,11 @@ export function appMenu(a: MenuActions): AppMenu {
       { id: "library", label: "Show Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
     ],
     // ⌘? as every Mac app's Help, written as the keys that type "?" (a menu accelerator names keys, not characters)
-    help: [{ id: "help", label: `${APP_NAME} Help`, accelerator: HELP_ACCELERATOR, run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
+    help: [
+      { id: "help", label: `${APP_NAME} Help`, accelerator: HELP_ACCELERATOR, run: a.help },
+      shortcut("shortcuts", "Keyboard Shortcuts", a.press),
+      ...(mac || !updates.length ? [] : ["separator" as const, ...updates]),
+    ],
   };
 }
 

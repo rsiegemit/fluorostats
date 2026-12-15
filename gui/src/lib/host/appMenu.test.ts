@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useModKey } from "../useModKey";
 import { accelerator, appMenu, menuShortcuts, pressShortcut, RECENT_SHOWN, runCommand, OPEN_TABLE_ROUTE } from "./appMenu";
-import type { MenuCommand } from "./types";
+import type { MenuCommand, MenuEntry } from "./types";
 
 describe("accelerator", () => {
   it("carries ⌘/Ctrl shortcuts into the menu, and not sequences or single keys", () => {
@@ -96,6 +96,23 @@ describe("appMenu", () => {
     // nothing set up to run: Run would only show Experiment, so it is dimmed wherever the window is
     const empty = appMenu({ ...actions, hasRunnable: false }).file.filter((e): e is MenuCommand => e !== "separator");
     expect(empty.find((c) => c.id === "run")!.enabled).toBe(false);
+  });
+
+  it("puts Check for Updates… in the app menu on a Mac and in Help elsewhere, only where the app updates itself", () => {
+    const checkUpdates = vi.fn();
+    const ids = (entries: readonly MenuEntry[]) => entries.map((e) => (e === "separator" ? e : e.id));
+    const mac = appMenu({ ...actions, checkUpdates }, true);
+    expect(ids(mac.app)).toEqual(["settings", "checkUpdates"]);
+    expect(ids(mac.help)).toEqual(["help", "shortcuts"]);
+    const windows = appMenu({ ...actions, checkUpdates }, false);
+    expect(ids(windows.app)).toEqual(["settings"]);
+    expect(ids(windows.help)).toEqual(["help", "shortcuts", "separator", "checkUpdates"]);
+    const item = windows.help.find((e): e is MenuCommand => e !== "separator" && e.id === "checkUpdates")!;
+    expect(item.label).toBe("Check for Updates…");
+    item.run();
+    expect(checkUpdates).toHaveBeenCalledOnce();
+    // a browser tab has no updates: no item anywhere
+    expect([...ids(appMenu(actions, false).help), ...ids(appMenu(actions, true).app)]).not.toContain("checkUpdates");
   });
 
   it("dims Export Tables… while no run is shown to export", () => {

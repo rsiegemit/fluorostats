@@ -10,6 +10,8 @@ mod engine;
 mod finished;
 mod opened;
 mod save;
+#[cfg(debug_assertions)]
+mod self_update;
 #[cfg(all(feature = "snapshot", target_os = "macos"))]
 mod snapshot;
 mod zoom;
@@ -76,6 +78,8 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(
             // a window sent to the background must not reopen hidden
             tauri_plugin_window_state::Builder::default()
@@ -104,6 +108,8 @@ fn main() {
             #[cfg(target_os = "macos")]
             close::route_quit(app.handle());
             engine::start(app.handle());
+            #[cfg(debug_assertions)]
+            self_update::run_if_asked(app.handle());
             #[cfg(all(feature = "snapshot", target_os = "macos"))]
             snapshot::watch(app.handle());
             Ok(())
