@@ -175,6 +175,24 @@ describe("putting a left-out stack back", () => {
     expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
   });
 
+  it("keeps the extension of left-out files whose names would otherwise read alike (r29 real-data N-1)", () => {
+    const same = {
+      conditions: [{ id: "c", name: "A", stacks: [], blanks: [] }],
+      leftOutStacks: [
+        { stack: { id: "s1", path: "/d/pic.jpg" }, from: null },
+        { stack: { id: "s2", path: "/d/pic.png" }, from: null },
+        { stack: { id: "s3", path: "/d/other.png" }, from: null },
+      ],
+    } as unknown as Draft;
+    const dispatch = vi.fn();
+    render(<LeftOutList draft={same} onPutBack={vi.fn()} />);
+    expect(screen.getAllByText(/^(pic\.jpg|pic\.png|other)$/).map((e) => e.textContent)).toEqual(["pic.jpg", "pic.png", "other"]);
+    expect(screen.getByRole("button", { name: "Put pic.png in a condition" })).toBeInTheDocument();
+    const { result } = renderHook(() => useLeaveOut(same, dispatch));
+    act(() => result.current.putBack("/d/pic.png", "c"));
+    expect(result.current.undo).toBe("pic.png put back in A");
+  });
+
   it("says why the fill or a check left a stack out, as the run's record will", () => {
     render(<LeftOutList draft={{ ...out, leftOutWhy: { "/d/blank.tif": "a copy of sample 1.tif, which is measured instead" } }} onPutBack={vi.fn()} />);
     expect(screen.getByText("not in any condition · a copy of sample 1.tif, which is measured instead")).toBeInTheDocument();
