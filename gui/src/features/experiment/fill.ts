@@ -15,7 +15,7 @@ import { colorAt } from "./stackEdits";
 import { looseNote } from "./looseFiles";
 import { planeFilesNote } from "./planeFiles";
 import { picturesHere, picturesIn, picturesOnlyOf, savedPicturesNote } from "./pictures";
-import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf, nearSlices } from "@/lib/blankMatch";
+import { blanksNamedFor, chooseBlanks, type Imaging, imagingWords, nameOf, nearSlices } from "@/lib/blankMatch";
 import type { Condition, Draft, DraftStack } from "./draft";
 import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, naturalCompare } from "@/lib/names";
 import { orderedSeries, seriesNumbers } from "@/lib/series";
@@ -439,25 +439,22 @@ export const labelsNote = (n: number) =>
   `${n === 1 ? "One file is" : `${n} files are`} named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave ${n === 1 ? "it" : "them"} out.`;
 
 /**
- * Each condition holding several blanks keeps those imaged like most of its stacks (`blanksImagedLike`: a 30-slice
+ * Each condition holding several blanks keeps those imaged like most of its stacks (`chooseBlanks`: a 30-slice
  * blank for 30-slice stacks, not a 100-slice one of another field), the others set aside with a note. `imaging`
  * holds what was read of each file; a condition with a file not read is left as it is.
  */
 export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string, Imaging>): Filled {
   const notes: string[] = [];
   const conditions = filled.draft.conditions.map((c) => {
-    const stacks = c.stacks.filter((st) => st.role === ROLE.primary).map((st) => imaging.get(st.path));
-    const blanks = c.blanks.map((path) => ({ path, im: imaging.get(path) }));
-    if (stacks.some((st) => !st) || blanks.some((b) => !b.im)) return c;
-    const read = blanks.map((b) => ({ ...b.im!, path: b.path }));
+    const stackPaths = c.stacks.filter((st) => st.role === ROLE.primary).map((st) => st.path);
     // the blanks that reach its deepest stack first (blanks of several depths are averaged over the shortest)
-    const deep = blanksReaching(stacks as Imaging[], read);
-    const kept = deep ?? blanksImagedLike(stacks as Imaging[], read);
-    if (!kept) return c;
+    const chosen = chooseBlanks(stackPaths, c.blanks, imaging);
+    if (!chosen) return c;
+    const { kept, deep } = chosen;
     const aside = c.blanks.filter((b) => !kept.some((k) => k.path === b)).map(nameOf);
     const was = aside.length === 1 ? "was" : "were";
     // when no blank reaches the deepest stack the deepest blank is kept, and is said to be only that (r33 real-data E-3)
-    const deepest = Math.max(...stacks.map((st) => st!.slices));
+    const deepest = Math.max(...stackPaths.map((p) => imaging.get(p)!.slices));
     const reaches = kept.some((k) => k.slices >= deepest || nearSlices(k.slices, deepest));
     const why = deep
       ? reaches
