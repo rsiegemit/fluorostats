@@ -39,10 +39,13 @@ _DATE = "|".join(WORDS["date"]).replace(r"\p{Nd}", r"\d")
 _NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:{_REPLICATE_WORDS})?\d+)$", re.IGNORECASE)
 
 
-# A folder name that says when or which batch, never what was done: a date, a bare number, or
-# a label word with its number ("batch 2", "Rep_3", "n1", "plate 4": units.json words.label).
+# A folder name that says when or which batch, never what was done: a date, a bare number, a
+# label word with its number ("batch 2", "Rep_3", "n1", "plate 4": units.json words.label), or
+# a level word with a letter ("Plate A": units.json words.level).
 _SESSION = re.compile(
-    rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'])}|r|n)[\s_-]*\d+|\d+)$", re.IGNORECASE
+    rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'])}|r|n)[\s_-]*\d+"
+    rf"|(?:{'|'.join(WORDS['level'])})[\s_-]*[^\W\d_]|\d+)$",
+    re.IGNORECASE,
 )
 
 

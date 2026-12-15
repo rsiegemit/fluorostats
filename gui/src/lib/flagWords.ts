@@ -13,6 +13,7 @@ const WHERE: Record<string, string> = {
   "--planes": "the answer about the planes",
   "--time-points": "the time-points setting",
   "--min-size": "the minimum object size",
+  "--channel-is-labels": "the switch “The channel is a label image”",
 };
 
 /** `text` with every option said as where the interface sets it, and each of `columns` (raw column names a note lists) by its label.

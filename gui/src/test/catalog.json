@@ -673,7 +673,8 @@
    "min_diameter_um",
    "threshold_scale",
    "opening",
-   "channel_is_labels",
+   "live_is_labels",
+   "dead_is_labels",
    "attenuation_correction"
   ],
   "params": [
@@ -708,7 +709,12 @@
     "invert": false
    },
    {
-    "name": "channel_is_labels",
+    "name": "live_is_labels",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "dead_is_labels",
     "group": "seg",
     "invert": false
    },

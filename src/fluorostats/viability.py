@@ -90,6 +90,27 @@ def _mask(
     )
 
 
+# Each channel says for itself that it is a label image (never guessed); `_mask` reads the one it is given.
+LABEL_SWITCHES = {"live": "live_is_labels", "dead": "dead_is_labels"}
+
+
+def channel_seg(seg: dict, side: str) -> dict:
+    """``seg`` as the ``side`` ("live" or "dead") channel is segmented: that side's own
+    switch (`LABEL_SWITCHES`) as the ``channel_is_labels`` `_mask` reads, the other's dropped."""
+    if "channel_is_labels" in seg:
+        raise ValueError(
+            "channel_is_labels is now one switch per channel: give live_is_labels and dead_is_labels"
+        )
+    rest = {k: v for k, v in seg.items() if k not in LABEL_SWITCHES.values()}
+    return {**rest, "channel_is_labels": bool(seg.get(LABEL_SWITCHES[side], False))}
+
+
+def _numbered(channel: np.ndarray, seg: dict) -> bool:
+    """True when ``channel`` is asked to be read as a label image (``seg``, one `channel_seg`) and
+    holds more than two values: its objects are its ids. Two values are a mask (`qc.read_as_mask`)."""
+    return seg["channel_is_labels"] and qc.two_values(channel) is None
+
+
 def _count_cc(ch, sig, cseg, min_distance, threshold_rel, scale) -> int:
     return label_3d(_mask(ch, **cseg), min_size=COUNT_MIN_SIZE)[1]
 
@@ -149,11 +170,11 @@ def live_dead_fractions(
     viability = live / (live + dead) area (NaN if no cells detected). Without a
     dead channel or mask, dead_fraction and viability are NaN.
     """
-    lm = _mask(live, live_mask, **seg)
+    lm = _mask(live, live_mask, **channel_seg(seg, "live"))
     lf = float(lm.mean())
     out = {"live_fraction": lf, "dead_fraction": float("nan"), "viability": float("nan")}
     if dead is not None or dead_mask is not None:
-        dm = _mask(dead, dead_mask, **seg)
+        dm = _mask(dead, dead_mask, **channel_seg(seg, "dead"))
         df = float(dm.mean())
         out["dead_fraction"] = df
         out["viability"] = live_ratio(lm.sum(), dm.sum())
@@ -278,7 +299,7 @@ def _count_record() -> dict:
 
 
 def _count_every_method(
-    live: np.ndarray, dead: np.ndarray, count_one, rseg: dict, sampling
+    live: np.ndarray, dead: np.ndarray, count_one, rseg: dict[str, dict], sampling
 ) -> dict:
     """``method="all"`` of `live_dead_by_count`: every count method on both channels,
     their median consensus and spread."""
@@ -286,13 +307,14 @@ def _count_every_method(
     # auto-smooth the smoothed methods from each channel's estimated radius
     # (no cells -> radius NaN -> no smoothing)
     sig_l, sig_d = (
-        float(np.nan_to_num(choose_count_method(ch, sampling, **rseg)["radius"])) / RADIUS_PER_SIGMA
-        for ch in (live, dead)
+        float(np.nan_to_num(choose_count_method(ch, sampling, **rseg[side])["radius"]))
+        / RADIUS_PER_SIGMA
+        for side, ch in (("live", live), ("dead", dead))
     )
     for m in COUNT_METHODS:
         smoothed = _COUNTERS[m].smoothed
-        nl = count_one(live, m, sig_l if smoothed else 0.0)
-        nd = count_one(dead, m, sig_d if smoothed else 0.0)
+        nl = count_one(live, m, sig_l if smoothed else 0.0, "live")
+        nd = count_one(dead, m, sig_d if smoothed else 0.0, "dead")
         out.update({f"n_live_{m}": nl, f"n_dead_{m}": nd, f"viability_{m}": live_ratio(nl, nd)})
     vals = [
         out[f"viability_{m}"]
@@ -366,31 +388,38 @@ def live_dead_by_count(
     methods = ("auto", "all", *COUNT_METHODS)
     if method not in methods:
         raise ValueError(f"unknown method {method!r}; use one of {methods}")
-    cseg = {"min_size": COUNT_MIN_SIZE, **seg, "method": threshold}
-    rseg = {**seg, "method": threshold}  # regime estimate, same segmentation
+    sides = {side: channel_seg(seg, side) for side in LABEL_SWITCHES}
+    cseg = {s: {"min_size": COUNT_MIN_SIZE, **v, "method": threshold} for s, v in sides.items()}
+    rseg = {
+        s: {**v, "method": threshold} for s, v in sides.items()
+    }  # regime estimate, same segmentation
     scale = relative_sampling(sampling)
 
-    def _count_one(ch, m, sig):
+    def _count_one(ch, m, sig, side):
+        if _numbered(ch, cseg[side]):  # a label image numbers its objects: touching ones stay apart
+            return int(np.unique(ch[_mask(ch, **cseg[side])]).size)
         # a channel where counting segments nothing (no blob to count) holds no cell: its peaks are noise
-        if m == "maxima" and not _mask(ch, **cseg).any():
+        if m == "maxima" and not _mask(ch, **cseg[side]).any():
             return 0
-        return _COUNTERS[m].count(ch, sig, cseg, min_distance, threshold_rel, scale)
+        return _COUNTERS[m].count(ch, sig, cseg[side], min_distance, threshold_rel, scale)
 
     if method == "all":
         return _count_every_method(live, dead, _count_one, rseg, sampling)
 
     out = _count_record()
 
-    def _count(ch):
-        if method == "auto":
-            info = choose_count_method(ch, sampling, **rseg)
+    def _count(ch, side):
+        if _numbered(ch, cseg[side]):
+            m, sig, reason = "cc", 0.0, "a label image: each numbered object counted once, as asked"
+        elif method == "auto":
+            info = choose_count_method(ch, sampling, **rseg[side])
             m, sig, reason = info["method"], info["smooth_sigma"], info["reason"]
         else:
             m, sig, reason = method, smooth_sigma, f"{COUNT_METHOD_WORDS[method]}, as the run asked"
-        return _count_one(ch, m, sig), m, reason
+        return _count_one(ch, m, sig, side), m, reason
 
-    n_live, ml, rl = _count(live)
-    n_dead, md, rd = _count(dead)
+    n_live, ml, rl = _count(live, "live")
+    n_dead, md, rd = _count(dead, "dead")
     v = live_ratio(n_live, n_dead)
     out.update(
         {
@@ -425,13 +454,13 @@ def viability_depth_profile(
     Returns dict of 1D arrays (length = n z slices): live_by_z, dead_by_z and
     viability_by_z (the last two all NaN without a dead channel or mask).
     """
-    lm = _mask(live, live_mask, **seg)
+    lm = _mask(live, live_mask, **channel_seg(seg, "live"))
     axes = tuple(a for a in range(lm.ndim) if a != z_axis)
     live_by_z = lm.mean(axis=axes)
     no_dead = np.full(live_by_z.shape, np.nan)
     out = {"live_by_z": live_by_z, "dead_by_z": no_dead, "viability_by_z": no_dead.copy()}
     if dead is not None or dead_mask is not None:
-        dm = _mask(dead, dead_mask, **seg)
+        dm = _mask(dead, dead_mask, **channel_seg(seg, "dead"))
         dead_by_z = dm.mean(axis=axes)
         la = lm.sum(axis=axes).astype(float)
         da = dm.sum(axis=axes).astype(float)
@@ -468,6 +497,7 @@ def viability_2d_vs_3d(
     ``live_cov_frac`` does) thresholds the projected intensities and generally
     gives a different fraction.
     """
+    seg = channel_seg(seg, "live")
     lm = _mask(live, live_mask, **seg)
     if not lm.any() and live_mask is None and seg.get("opening", "ball") == "ball":
         if _mask(live, **{**seg, "opening": "disk"}).any():
@@ -502,7 +532,7 @@ def shortcut_fractions(
     (``live_fraction_brightest``, the plane one would focus on). Compare them with
     `viability_2d_vs_3d`'s MIP and 3D fractions. The mask is ``live_mask``, else
     ``live`` segmented with ``seg``."""
-    lm = _mask(live, live_mask, **seg)
+    lm = _mask(live, live_mask, **channel_seg(seg, "live"))
     nz = lm.shape[z_axis]
     sums = np.asarray(live, float).sum(axis=tuple(a for a in range(live.ndim) if a != z_axis))
     return {
@@ -531,8 +561,8 @@ def shortcut_viability(
     ``dead_mask``."""
     if dead is None and dead_mask is None:
         raise ValueError("shortcut_viability needs the dead channel or dead_mask")
-    lm = _mask(live, live_mask, **seg)
-    dm = _mask(dead, dead_mask, **seg)
+    lm = _mask(live, live_mask, **channel_seg(seg, "live"))
+    dm = _mask(dead, dead_mask, **channel_seg(seg, "dead"))
     nz = lm.shape[z_axis]
     sums = np.asarray(live, float).sum(axis=tuple(a for a in range(live.ndim) if a != z_axis))
 

@@ -19,5 +19,8 @@ describe("the command line's options in the interface's text", () => {
     expect(inInterfaceWords("lower the --min-size, or its --foo, or a smaller --unknown")).toBe("lower the minimum object size, or its setting, or a smaller setting");
     expect(inInterfaceWords("a different condition, name each with --conditions (or try --condition-from)")).toBe("a different condition, name each with the conditions in Experiment (or try the condition rule in Experiment)");
   });
+  // Regression (r31 synthetic N40): Explore's hint said "say so (its setting)", not which switch
+  it("names the label-image switch as the interface does", () =>
+    expect(inInterfaceWords("if it is one, say so (--channel-is-labels).")).toBe("if it is one, say so (the switch “The channel is a label image”)."));
   it("leaves a text with no option as it is", () => expect(inInterfaceWords("Nothing to say.")).toBe("Nothing to say."));
 });
