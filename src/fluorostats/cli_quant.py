@@ -93,6 +93,7 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
         return files, of, []
     if conditions is None:
         cli_paths.say_pooled_conditions(files, condition_from)
+        _hint_name_split(files, condition_from)
         return files, condition_from, []
     source = click.get_current_context().get_parameter_source("condition_from")
     if source == click.core.ParameterSource.COMMANDLINE:
@@ -100,6 +101,22 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
             "--condition-from and --conditions both name the conditions; give one"
         )
     return cli_paths.condition_groups(conditions, files)
+
+
+def _hint_name_split(files: list[Path], condition_from: str) -> None:
+    """Say, as `grouped` says what --condition-from filename read, when the folders make one
+    condition of ``files`` but their names make two or more of at least two files each
+    ("Ctrl_A" .. "Drug_C" in one folder): nothing is tested, and the split is one option away."""
+    if len({cli_paths.get_condition(f, condition_from) for f in files}) != 1:
+        return
+    counts = Counter(cli_paths.name_conditions(files).values())
+    if sum(n >= 2 for n in counts.values()) >= 2:
+        said = ", ".join(f"{c} ({n} files)" for c, n in counts.items() if n >= 2)
+        click.echo(
+            f"All {len(files)} files are one condition, so none can be tested, but their names "
+            f"read as {said}. If those are the conditions, use --condition-from filename (or "
+            "name each with --conditions)."
+        )
 
 
 def plot_look(config: dict, groups: list[dict] | None = None) -> dict:

@@ -29,7 +29,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import notes
+from . import notes, qc
 from .objects import count_local_maxima, label_3d, relative_sampling, watershed_split
 from .segment import binarize, label_sizes
 from .viability_channels import (
@@ -81,6 +81,8 @@ def _mask(
         return mask > 0
     if channel is None:
         raise ValueError("nothing to segment: pass the channel or its mask")
+    if (given := qc.read_as_mask(channel)) is not None:  # already a segmentation: as given
+        return given
     return binarize(
         channel, method=method, threshold_scale=threshold_scale, min_size=min_size, opening=opening
     )

@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import tifffile
 
+from fluorostats import notes
 from fluorostats.notes import DataNote
 
 from fluorostats import io, io_vendors
@@ -407,6 +408,31 @@ def test_ome_unknown_unit_is_uncalibrated_and_named_never_taken_as_um(tmp_path):
     assert meta["voxel_size_source"] == "z:default,y:file,x:file"
 
 
+def test_the_uncalibrated_note_carries_the_unread_unit_as_a_field_in_the_run_record(tmp_path):
+    # the app reads the unit from the record, never out of the note's text
+    p = _ome_with_units(
+        tmp_path,
+        PhysicalSizeX=0.5,
+        PhysicalSizeY=0.5,
+        PhysicalSizeZ=3.0,
+        PhysicalSizeZUnit="furlong",
+    )
+    with notes.recording():
+        load_volume(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert said["unit"] == "furlong"
+    assert "furlong" in said["text"]
+
+
+def test_an_uncalibrated_note_with_no_unit_to_name_carries_none(tmp_path):
+    p = tmp_path / "plain.tif"
+    tifffile.imwrite(p, np.arange(64, dtype=np.uint16).reshape(8, 8))
+    with notes.recording():
+        io.load_image(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert "unit" not in said
+
+
 def test_imagej_unknown_unit_leaves_every_axis_uncalibrated_and_named(tmp_path):
     p = tmp_path / "ij.tif"
     tifffile.imwrite(
@@ -447,6 +473,41 @@ def test_common_spellings_of_a_length_unit_are_read(unit, um):
     from fluorostats import io_tiff
 
     assert io_tiff._length_um(1.0, unit, "z") == (pytest.approx(um), "file")
+
+
+@pytest.mark.parametrize(
+    "unit, um",
+    [
+        ("Micron", 1.0),
+        ("Microns", 1.0),
+        ("Micrometer", 1.0),
+        ("MICROMETRES", 1.0),
+        ("Nanometer", 1e-3),
+        ("Nanometers", 1e-3),
+        ("Angstrom", 1e-4),
+        ("Angstroms", 1e-4),
+        ("\u00c5ngstr\u00f6m", 1e-4),  # Å (A with a ring) first
+        ("\u212bngstr\u00f6m", 1e-4),  # the angstrom sign first
+        ("\u00c5", 1e-4),
+        ("\u212b", 1e-4),
+        ("\u00b5m", 1.0),  # the micro sign
+        ("\u03bcm", 1.0),  # the Greek letter mu
+    ],
+)
+def test_a_length_unit_is_read_whatever_its_case(unit, um):
+    from fluorostats import io_tiff
+
+    assert io_tiff._length_um(1.0, unit, "z") == (pytest.approx(um), "file")
+    assert io_tiff._unread_unit(unit) == set()
+
+
+@pytest.mark.parametrize("unit", ["Mm", "M", "PM", "Furlong"])
+def test_a_short_symbol_in_another_case_is_not_taken_as_a_unit_it_is_not(unit):
+    # "Mm" is the megametre (10^9 times "mm"): only the spelled-out names fold case
+    from fluorostats import io_tiff
+
+    assert io_tiff._length_um(1.0, unit, "z") is None
+    assert io_tiff._unread_unit(unit) == {unit}
 
 
 def test_channel_first_of_several_says_both_for_two_and_all_for_more():

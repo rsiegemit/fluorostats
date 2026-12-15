@@ -291,7 +291,8 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
     noise = np.concatenate([np.median(np.abs(np.diff(work, axis=a)), axis=a) for a in (1, 0)]) * (
         1.4826 / math.sqrt(2)
     )
-    tol = AUTO_CROP_FLAT_FRACTION * float(np.median(noise[noise > 0])) if noise.any() else 0.0
+    noisy = noise[noise > 0]  # NaN (a masked line) is neither: a mask's lines may all be flat
+    tol = AUTO_CROP_FLAT_FRACTION * float(np.median(noisy)) if noisy.size else 0.0
     top, bottom = _leading(work.std(axis=1) <= tol), _leading(work.std(axis=1)[::-1] <= tol)
     left, right = _leading(work.std(axis=0) <= tol), _leading(work.std(axis=0)[::-1] <= tol)
     if top + bottom >= h or left + right >= w:  # flat throughout: nothing to keep apart
