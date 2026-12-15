@@ -550,6 +550,24 @@ def test_an_oib_that_is_empty_or_not_an_oib_says_so_in_words(
 
 
 @pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
+def test_a_truncated_oib_is_a_read_failure_said_in_words(monkeypatch, tmp_path, read):
+    # Regression (r33 real-data R33-1): a cut-short .oib raised struct.error, a server error
+    import struct
+
+    fake = _make_fake_oiffile({})
+
+    def cut(self, path):
+        raise struct.error("unpack requires a buffer of 4 bytes")
+
+    monkeypatch.setattr(fake.OifFile, "__init__", cut)
+    monkeypatch.setitem(sys.modules, "oiffile", fake)
+    path = tmp_path / "sample.oib"
+    path.write_bytes(b"\x00" * 64)
+    with pytest.raises(ValueError, match=r"sample\.oib: the file is truncated or damaged$"):
+        read(path)
+
+
+@pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
 def test_an_oib_failing_in_another_way_is_said_as_the_reader_says_it(monkeypatch, tmp_path, read):
     _refusing_oiffile(monkeypatch, "bad stream")
     path = tmp_path / "sample.oib"
