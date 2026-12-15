@@ -209,6 +209,19 @@ def test_names_sharing_their_start_say_it_once_under_the_plot(tmp_path, monkeypa
     )
 
 
+def test_the_ellipsis_after_the_shared_start_never_stands_alone_on_a_line():
+    # r33 real-data N2: two conditions in a narrow box plot put the "…" on a line of its own
+    from fluorostats import plots
+
+    names = ["Endothelial inside lumen flow", "Endothelial inside lumen no flow monolayer"]
+    df = pd.DataFrame({"condition": np.repeat(names, 1), "area": [14360.0, 3500.0]})
+    fig = plots.boxplot_by_condition(df, "area", ylabel="Mean cluster area (µm²)")
+    lines = fig.axes[0].get_xlabel().split("\n")
+    plt.close(fig)
+    assert " ".join(lines) == "Endothelial inside lumen …"
+    assert all(line.strip("… ") for line in lines)
+
+
 def test_angled_names_too_close_widen_the_figure():
     from fluorostats.figure_fit import fit_names
 
