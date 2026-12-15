@@ -35,7 +35,7 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Callable, TypeVar, cast
+from typing import Any, Callable, TypeVar, cast
 
 import imageio.v3 as iio
 import numpy as np
@@ -112,13 +112,18 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             else "lengths, areas and densities"
         )
         why = ""
-        fields: dict[str, str] = {}
+        # per axis, for the interface: which axes lack a size, and the size read on the others
+        size = dict(zip(axes, meta["voxel_size_um"][-len(axes) :]))
+        fields: dict[str, Any] = {
+            "axes": list(missing),
+            "read_um": {a: float(size[a]) for a in axes if a in read},
+        }
         if inches and {"y", "x"} & set(missing):
             why = " (its resolution is in inches, a print setting that is not read as a pixel size)"
         elif unread:
             said = ", ".join(repr(u) for u in sorted(unread))
             why = f" (its length unit {said} is not one this program reads, so it was not taken as µm)"
-            fields = {"unit": ", ".join(sorted(unread))}  # for the record, not the text
+            fields["unit"] = ", ".join(sorted(unread))  # for the record, not the text
         notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file{why}; "
             "assuming "

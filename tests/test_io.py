@@ -422,6 +422,9 @@ def test_the_uncalibrated_note_carries_the_unread_unit_as_a_field_in_the_run_rec
         (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
     assert said["unit"] == "furlong"
     assert "furlong" in said["text"]
+    # the axes it lacks and the size read on the others, so the app says "no z-step", never "no pixel size"
+    assert said["axes"] == ["z"]
+    assert said["read_um"] == {"y": 0.5, "x": 0.5}
 
 
 def test_an_uncalibrated_note_with_no_unit_to_name_carries_none(tmp_path):
@@ -431,6 +434,7 @@ def test_an_uncalibrated_note_with_no_unit_to_name_carries_none(tmp_path):
         io.load_image(p)
         (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
     assert "unit" not in said
+    assert said["axes"] == ["y", "x"] and said["read_um"] == {}
 
 
 def test_imagej_unknown_unit_leaves_every_axis_uncalibrated_and_named(tmp_path):

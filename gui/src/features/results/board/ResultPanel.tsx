@@ -26,6 +26,7 @@ import { PANEL_CHART_H, TOOLS } from "@/lib/tools";
 import { parentRunOf, stackKey } from "./runFacts";
 import { isSecondary } from "./words";
 import { listedAs } from "./conditionNames";
+import { oneSampleEach } from "./oneSample";
 import { inRun, useRunSaveName } from "../runSaveName";
 import s from "./Board.module.css";
 
@@ -209,9 +210,9 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   // the sentences name the conditions as the results list does, without the start they all share (r14 desktop L3), and cut
   // a long name (whole on hover), so panels side by side keep one height; the dots and the samples keep every name whole
   const listed = listedAs(groups, tests, board.control);
-  // one condition: the list's note ("One condition: no tests") says why for every card, so none repeats it (r29 real-data N6)
-  const oneCondition = groups.filter((g) => g.nPrimary > 0).length < 2;
-  const line = oneCondition ? "" : captionLine(listed.tests, listed.groups, board.testedNames, metric.label, board.testedUnits, listed.control);
+  // one condition, or one sample in each: the list's note ("One condition: no tests") says why for every card, so none repeats it (r29 real-data N6, r31 real-data F5)
+  const noTests = groups.filter((g) => g.nPrimary > 0).length < 2 || oneSampleEach(board.groupsOf(board.spec.labelColumn));
+  const line = noTests ? "" : captionLine(listed.tests, listed.groups, board.testedNames, metric.label, board.testedUnits, listed.control);
   // a full-depth window over stacks of different depths: only its pairs of one depth were tested, said on its pairs line (X16, paper L24)
   const caption = tested && mixedDepthNote(board.table, metric.column) && !line.startsWith("Not tested") ? `${line} · ${EQUAL_DEPTH_PAIRS}` : line;
   const o = board.omnibusOf(metric.column);

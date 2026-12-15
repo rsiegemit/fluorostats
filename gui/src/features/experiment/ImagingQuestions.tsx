@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
 import type { Planes, StackHeader } from "@/api/types";
-import { filesAndBlanks, unitsSaid } from "@/lib/dataNotes";
+import { filesAndBlanks, inPlaneRead, unitsSaid } from "@/lib/dataNotes";
 import { PLANES_WORDS, useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
 import type { Imaging } from "./thumbs";
 import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
@@ -15,7 +15,7 @@ interface ImagingAsks {
   /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths;
       `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15); `others`: how many
       stacks do record one, which the run cannot compare with the others in pixels (r19 N8). */
-  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number; others?: number; units?: string[] };
+  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number; others?: number; units?: string[]; xy?: boolean; inPlane?: [number, number][] };
   /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
       paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). `paths` are those still
       to answer, `all` every such file (an answer is the run's, so it goes for each), and `said` the answer every one of
@@ -41,9 +41,12 @@ export const uncalibratedBlanks = (paths: readonly string[], headers: ReadonlyMa
 export function imagingAsks(imaging: ReadonlyMap<string, Imaging>): ImagingAsks {
   const lapses = [...imaging].filter(([, im]) => (im.time_points ?? 1) > 1);
   const bare = [...imaging].filter(([, im]) => !im.calibrated);
+  // the axes each lacks (an older engine does not say: the pixel size, and the z-step of a stack)
+  const lacks = (im: Imaging) => im.missing_axes ?? (im.shape[1] > 1 ? ["z", "y", "x"] : ["y", "x"]);
+  const zOnly = bare.filter(([, im]) => lacks(im).every((a) => a === "z"));
   return {
     timeLapse: { n: lapses.length, points: Math.max(0, ...lapses.map(([, im]) => im.time_points ?? 1)), byPath: Object.fromEntries(lapses.map(([p, im]) => [p, im.time_points ?? 1])) },
-    uncalibrated: { n: bare.length, z: bare.some(([, im]) => im.shape[1] > 1), paths: bare.map(([p]) => p), others: imaging.size - bare.length, units: bare.flatMap(([, im]) => (im.unit ? [im.unit] : [])) },
+    uncalibrated: { n: bare.length, z: bare.some(([, im]) => lacks(im).includes("z")), xy: zOnly.length < bare.length, inPlane: zOnly.map(([, im]) => [im.voxel_um[1], im.voxel_um[2]] as [number, number]), paths: bare.map(([p]) => p), others: imaging.size - bare.length, units: bare.flatMap(([, im]) => (im.unit ? [im.unit] : [])) },
   };
 }
 
@@ -231,22 +234,24 @@ const size = (text: string) => {
  * Run's question when files record no pixel size: their lengths, areas and densities would be in pixels.
  * The size can be given here (used only for files without one), or the run measures in pixels, as it says.
  */
-export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0, units = [] }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number; units?: readonly string[] }) {
+export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0, units = [], xy = true, inPlane = [] }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number; units?: readonly string[]; xy?: boolean; inPlane?: readonly (readonly [number, number])[] }) {
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
-  const given = size(pixel) ?? (z ? size(step) : null);
+  const given = (xy ? size(pixel) : null) ?? (z ? size(step) : null);
+  // every file has its in-plane size and lacks only the z-step: said by axis, and only the z-step asked for (r31 real-data F1)
+  const lacked = xy ? "a pixel size" : `a z-step (${inPlaneRead(inPlane)})`;
   // the question answers the Run press: the keyboard goes to its first answer, the size
-  useEffect(() => document.getElementById("run-pixel-size")?.focus(), []);
+  useEffect(() => document.getElementById(xy ? "run-pixel-size" : "run-z-step")?.focus(), [xy]);
   return (
     <Notice>
-      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without a pixel size${unitsSaid(units)}${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: lengths in µm cannot be compared with lengths in pixels. Give the size, or leave ${n + blanks === 1 ? "it" : "them"} out.` : ": lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels."}`}</span>
+      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without ${lacked}${unitsSaid(units)}${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: ${xy ? "lengths in µm cannot be compared with lengths in pixels" : "depths in µm cannot be compared with depths in slices"}. Give the ${xy ? "size" : "z-step"}, or leave ${n + blanks === 1 ? "it" : "them"} out.` : xy ? ": lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels." : ": depths, volumes and lengths along z would be in slices, not µm. Give the z-step, or measure in slices."}`}</span>
       <span className={s.answers}>
-        <TextInput id="run-pixel-size" aria-label="Pixel size (µm)" placeholder="Pixel size, µm" value={pixel} onChange={setPixel} />
+        {xy && <TextInput id="run-pixel-size" aria-label="Pixel size (µm)" placeholder="Pixel size, µm" value={pixel} onChange={setPixel} />}
         {z && <TextInput id="run-z-step" aria-label="Z-step (µm)" placeholder="Z-step, µm" value={step} onChange={setStep} />}
       </span>
       <NoticeActions>
-        <Button size="sm" disabled={given === null} onClick={() => onGive(size(pixel), z ? size(step) : null)} aria-describedby="run-calibration">
-          Use this size
+        <Button size="sm" disabled={given === null} onClick={() => onGive(xy ? size(pixel) : null, z ? size(step) : null)} aria-describedby="run-calibration">
+          {xy ? "Use this size" : "Use this z-step"}
         </Button>
         {others > 0 ? (
           onLeaveOut && (
@@ -256,7 +261,7 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks
           )
         ) : (
           <Button size="sm" onClick={onPixels} aria-describedby="run-calibration">
-            Measure in pixels
+            {xy ? "Measure in pixels" : "Measure in slices"}
           </Button>
         )}
       </NoticeActions>
