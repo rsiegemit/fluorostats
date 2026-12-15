@@ -18,12 +18,14 @@ from .refusals import RefusalRoute
 from .security import confine
 from .stacks import (
     PLANES_SAID,
+    UNREAD_UNIT,
     channel_index,
     channel_label,
     imaging_of,
     live_dead_note,
     refusal_of,
     request_stack,
+    unread_unit,
     unreadable_reason,
 )
 
@@ -59,7 +61,7 @@ def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Head
     if not p.exists():
         return Header(path=path, state="unreadable", reason="it is no longer there")
     try:
-        with collecting(), planes_read(said.get(str(p))):  # its notes are said when read
+        with collecting() as caught, planes_read(said.get(str(p))):  # its notes are said when read
             shape, meta = fio.read_volume_layout(p)
     except NotImplementedError:  # read with its pixels only, yet it may hold several images
         return Header(path=path, state="unknown", series=len(fio.series_names(p)))
@@ -69,7 +71,9 @@ def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Head
     return Header(
         path=path,
         state="read",
-        imaging=imaging_of(shape, {**meta, PLANES_SAID: said.get(str(p))}, None),
+        imaging=imaging_of(
+            shape, {**meta, PLANES_SAID: said.get(str(p)), UNREAD_UNIT: unread_unit(caught)}, None
+        ),
         channel_labels=[channel_label(names, c) for c in range(int(shape[0]))],
         live_dead_note=live_dead_note(names, int(shape[0])),
         series=len(fio.series_names(p)),
