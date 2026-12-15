@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Entry, FileFormat, Listing } from "@/api/types";
+import type { Entry, FileFormat, Imaging, Listing, StackHeader } from "@/api/types";
 import { ApiError } from "@/api/client";
 import { chooseTarget, deniedHelp, firstStackOf, GrantUnanswered, refusal, rootsFor, stackExtensions, targetOf } from "./openPaths";
 import { chooserFor } from "./NativePicker";
@@ -120,15 +120,39 @@ describe("firstStackOf", () => {
     "/e": [entry("/e/notes.pdf", "other")],
   };
   const list = async (folder: string) => listing(lists[folder] ?? []);
+  const noHeaders = async () => [];
 
   it("opens a dataset at its first condition's first stack, passing over the blank", async () => {
-    expect(await firstStackOf("/d", list)).toBe("/d/Agar 1%/s2.tif");
-    expect(await firstStackOf("/d/Agar 1%", list)).toBe("/d/Agar 1%/s2.tif");
+    expect(await firstStackOf("/d", list, noHeaders)).toBe("/d/Agar 1%/s2.tif");
+    expect(await firstStackOf("/d/Agar 1%", list, noHeaders)).toBe("/d/Agar 1%/s2.tif");
   });
 
   it("takes a blank when it is all there is, and nothing from a folder without stacks", async () => {
-    expect(await firstStackOf("/c", list)).toBe("/c/blank.tif");
-    expect(await firstStackOf("/e", list)).toBeNull();
+    expect(await firstStackOf("/c", list, noHeaders)).toBe("/c/blank.tif");
+    expect(await firstStackOf("/e", list, noHeaders)).toBeNull();
+  });
+
+  it("opens past a folder of blanks to the first condition holding samples, so the analysis never follows the folders' names (r35 real-data D2)", async () => {
+    const folders: Record<string, Entry[]> = {
+      "/b": [entry("/b/blanks", "folder"), entry("/b/Gel A", "folder")],
+      "/b/blanks": [entry("/b/blanks/blank 1.tif", "volume"), entry("/b/blanks/blank 2.tif", "volume")],
+      "/b/Gel A": [entry("/b/Gel A/s1.tif", "volume")],
+      "/o": [entry("/o/blanks", "folder")],
+      "/o/blanks": [entry("/o/blanks/blank 1.tif", "volume")],
+    };
+    const among = async (f: string) => listing(folders[f] ?? []);
+    expect(await firstStackOf("/b", among, noHeaders)).toBe("/b/Gel A/s1.tif");
+    expect(await firstStackOf("/o", among, noHeaders)).toBe("/o/blanks/blank 1.tif");
+  });
+
+  it("passes over a stack imaged with other dyes than its neighbours: opened first, its preview would fail where theirs do not", async () => {
+    const stacks = ["/o/add.oib", "/o/new 5.oib", "/o/new 6.oib", "/o/new 7.oib"].map((p) => entry(p, "volume"));
+    const headers = async (paths: string[]): Promise<StackHeader[]> =>
+      paths.map((path) => ({ path, state: "read", reason: "", imaging: { channels: path.endsWith("/add.oib") ? ["Alexa Fluor 488", "Alexa Fluor 568"] : ["Alexa Fluor 488", "PI"] } as Imaging }));
+    expect(await firstStackOf("/o", async () => listing(stacks), headers)).toBe("/o/new 5.oib");
+    // a tie, or headers that cannot be read, leaves the first by name
+    expect(await firstStackOf("/o", async () => listing(stacks.slice(0, 2)), headers)).toBe("/o/add.oib");
+    expect(await firstStackOf("/o", async () => listing(stacks), () => Promise.reject(new Error("no answer")))).toBe("/o/add.oib");
   });
 });
 

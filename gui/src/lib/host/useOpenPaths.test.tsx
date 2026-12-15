@@ -6,7 +6,7 @@ import { useApp } from "@/app/store";
 import { useOpenPaths } from "./openPaths";
 import { RECENT_DATASETS_KEY } from "@/lib/recent";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), grantRoots: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), grantRoots: vi.fn(), stackHeaders: vi.fn().mockResolvedValue([]) } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
@@ -57,9 +57,9 @@ describe("opening a path the system handed over", () => {
     expect(useApp.getState().folderPath).toBe("/data/Set B/Gel");
   });
 
-  it("shows a folder with no stack in the library, keeping the stack open", async () => {
+  it("shows a folder with no stack in the library, and leaves no stack of the dataset before open behind it (r35 desktop-window F2)", async () => {
     await open("/data/Tables");
-    expect(useApp.getState().stackPath).toBe("/data/Set A/Control/a1.tif");
+    expect(useApp.getState().stackPath).toBeNull();
     expect(useApp.getState().folderPath).toBe("/data/Tables");
   });
 });
