@@ -68,7 +68,7 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, fit_defaults, notes, objects, parallel, plane_sequence, preprocess
+from . import domains, fit_defaults, notes, objects, parallel, plane_sequence, preprocess, qc
 from . import report
 from . import stats_omnibus, surface
 from .colors import GROUP_COLOR_FIELDS, color_problems
@@ -210,6 +210,11 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
     plane_sequence.refuse_single_plane(vol, name, "domain finding")
     names = list(meta.get("channel_names") or [])
     ch = _channel(cfg["channel"], vol.shape[0], names, name)
+    if qc.two_values(vol[ch]) is not None or qc.label_ids(vol[ch]) is not None:
+        raise ValueError(
+            f"{name}: this stack is a mask, not a picture of the material: measure a mask with "
+            "3D network and coverage, or give the original image"
+        )
     plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place
     if vol.dtype.kind == "f" and not (finite := np.isfinite(plane)).all():
         raise ValueError(

@@ -448,3 +448,37 @@ def test_a_run_leaves_a_single_plane_out_of_the_group(data, tmp_path):
     assert "C plane" not in set(pd.read_csv(out / "domains_per_stack.csv")["stack"])
     failed = pd.read_csv(out / "failures.csv")
     assert "a single 2D plane, not a z-stack" in failed["error"].iloc[0]
+
+
+MASK_CENTRES = [(50, 80, 80), (50, 230, 230), (50, 80, 230), (50, 230, 80), (50, 150, 150)]
+
+
+def _spheres_mask(ids) -> np.ndarray:
+    """The spheres of ``_stack`` as a mask: sphere i holds ``ids[i]``, the rest 0."""
+    z, y, x = (a * s for a, s in zip(np.indices(SHAPE), (Z_UM, XY_UM, XY_UM)))
+    out = np.zeros(SHAPE, np.uint8)
+    for c, value in zip(MASK_CENTRES, ids):
+        out[(z - c[0]) ** 2 + (y - c[1]) ** 2 + (x - c[2]) ** 2 <= 30.0**2] = value
+    return out
+
+
+@pytest.mark.parametrize(
+    "ids", [[1] * 5, [255] * 5, [1, 2, 3, 4, 5]], ids=["zero_one", "zero_255", "label_stack"]
+)
+def test_a_stack_that_is_a_mask_is_refused_with_the_fix_by_the_run_and_the_preview(tmp_path, ids):
+    # Regression (r27 N27): a mask was segmented as a picture of the material (wrong volume
+    # fractions, no note)
+    from fluorostats.io import load_volume
+
+    path = _write(tmp_path / "mask.tif", _spheres_mask(ids))
+    cfg = {
+        "channel": None, "surface": "detect", "downsample_xy": 2,
+        "params": PARAMS, "large_diameter_um": 50.0,
+    }  # fmt: skip
+    why = "mask.tif: this stack is a mask, not a picture of the material: measure a mask with"
+    with pytest.raises(ValueError, match=why) as run:
+        domains_batch.analyse_stack(path, 0.0, cfg)
+    assert "or give the original image" in str(run.value)
+    vol, meta = load_volume(path)  # the preview's call
+    with pytest.raises(ValueError, match=why):
+        domains_batch.analyse_volume(vol, meta, 0.0, cfg, "mask.tif")
