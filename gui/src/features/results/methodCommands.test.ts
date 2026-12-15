@@ -335,12 +335,15 @@ describe("trend", () => {
     expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
     // a measure named mid-sentence reads in sentence case, never in Title Case (r12 S14)
     const titled = (m: string) => ({ cv: "Nucleus Volume CV", frac: "Condensed Nucleus Fraction" })[m] ?? m;
-    expect(trendHeadline([t("cv", 0.9, 0.001), t("frac", 0.2, 0.4)], titled)).toBe("Clear rising trend in nucleus volume CV (Jonckheere–Terpstra q = 0.001; ρ +0.90, q = 0.001); not clear in condensed nucleus fraction (q = 0.4).");
+    expect(trendHeadline([t("cv", 0.9, 0.001), t("frac", 0.2, 0.4)], titled)).toBe("Clear rising trend in nucleus volume CV (Jonckheere–Terpstra q = 0.001; ρ +0.90, q = 0.001); not clear in Condensed nucleus fraction (q = 0.4).");
     // a name of a person, or a sentence-case label, as written
     expect(trendHeadline([t("ce", 0.9, 0.001), t("x", 0.2, 0.4)], (m) => (m === "ce" ? "Clark–Evans ratio" : "AUC 0–200"))).toMatch(/^Clear rising trend in Clark–Evans ratio .*; not clear in AUC 0–200/);
     // a name that ends in its own parenthesis takes its statistics inside it, never "(…) (q …)" (r15 quant walk S9)
     const named = (m: string) => (m === "ce" ? "Spacing pattern (Clark–Evans R)" : "NN distance");
-    expect(trendHeadline([t("nn", 0.9, 0.001), t("ce", 0.2, 0.029)], named)).toContain("also clear in spacing pattern (Clark–Evans R; q = 0.029).");
+    expect(trendHeadline([t("nn", 0.9, 0.001), t("ce", 0.2, 0.029)], named)).toContain("also clear in Spacing pattern (Clark–Evans R; q = 0.029).");
+    // the measures of a list begin alike: a user's own column as written beside a catalogue name in prose (r29 real-data N3)
+    const mixed = (m: string) => ({ a: "Nucleus volume CV", b: "spacing pattern (Clark–Evans R)", c: "Nucleus volume median" })[m] ?? m;
+    expect(trendHeadline([t("x", 0.9, 0.001), t("a", 0.5, 0.002), t("b", 0.4, 0.029), t("c", 0.3, 0.029)], mixed)).toContain("also clear in Nucleus volume CV (q = 0.002), Spacing pattern (Clark–Evans R; q = 0.029), Nucleus volume median (q = 0.029).");
     expect(trendHeadline([t("ce", 0.9, 0.001), t("nn", 0.2, 0.4)], named)).toMatch(/^Clear rising trend in spacing pattern \(Clark–Evans R; Jonckheere–Terpstra q = 0.001; ρ \+0.90, q = 0.001\); /);
   });
 

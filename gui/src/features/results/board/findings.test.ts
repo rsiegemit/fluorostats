@@ -154,8 +154,8 @@ describe("finding sentences", () => {
     expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in Gel B 1.5% (309), lowest in Gel A (18.0).");
     const one = group("Gel A", 6, [18]);
     expect(findingSentence(metric, [one, high], [test("Gel A", "Gel B 1.5%", null, null)])).toBe("Higher mean in Gel B 1.5% (309) than in Gel A (18.0).");
-    expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in Gel A, from 3 samples. Nothing to compare it with.");
-    expect(findingSentence(metric, [group("Empty", 0, [])], [])).toBe("No sample has a value for this measure.");
+    // one condition in all: the list's note says there is nothing to compare, so no card repeats it (r29 real-data N6)
+    expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in Gel A, from 3 samples.");    expect(findingSentence(metric, [group("Empty", 0, [])], [])).toBe("No sample has a value for this measure.");
   });
 
   it("leaves extra fields out of 'every sample'", () => {
