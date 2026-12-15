@@ -30,6 +30,26 @@ describe("the Running screen of a run set up elsewhere", () => {
     expect(rows.slice(2).map((r) => r.textContent)).toEqual(["Ctrl1.tifCtrlMeasured", "Drug1.tifDrugMeasured"]);
   });
 
+  // Regression (r29 N37): a run refused before any stack was measured listed every stack the log named as Measured, "6 of 6 measured"
+  it("shows every stack of a refused run as one that could not be measured, with the refusal, and none counted", () => {
+    const error = "Ctrl1.tif: this stack is a mask, not a picture of the material. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.";
+    const log = "Processing\n  [Ctrl/primary] Ctrl1\n  [Drug/primary] Drug1\n";
+    const refused = run({ job: job({ status: "failed", error, done: 2, total: 2 }), log, progress: { done: 2, total: 2, fraction: 1 } });
+    const { unmount } = render(<RunningView run={refused} onBack={() => {}} onResults={() => {}} />);
+    const rows = within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row");
+    expect(rows.slice(1).map((r) => r.textContent)).toEqual([
+      "Ctrl1CtrlCould not be measuredthis stack is a mask, not a picture of the material",
+      "Drug1DrugCould not be measuredthis stack is a mask, not a picture of the material",
+    ]);
+    unmount();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RunningNotebook run={refused} analysisTitle="Bright regions in a material" />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("group", { name: "0 of 2 stacks measured" })).toBeInTheDocument();
+  });
+
   it("says the same in a run's planned table: failed with why, the rest measured", () => {
     const error = "1 of 2 file(s) could not be measured (failures.csv):\nCtrl/Ctrl3.tif: the measured region is too small";
     const planned = ["Ctrl3.tif", "Ctrl1.tif"].map((label, i) => ({ group: "Ctrl", label, name: label, path: `/d/Ctrl/${label}`, color: i }));

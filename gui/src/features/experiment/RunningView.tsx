@@ -6,7 +6,7 @@ import { ICON_STRONG } from "@/components/icon";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { seriesVar } from "@/lib/color";
 import { failureAdvice } from "@/features/jobs/jobModel";
-import { announced, failedReasons, partialRun, readableLog, runTitle, stackFailures, stackStates, type PartialRun, type StackState, whyFailed } from "./runProgress";
+import { announced, failedReasons, partialRun, readableLog, refusal, runTitle, stackFailures, stackStates, type PartialRun, type StackState, whyFailed } from "./runProgress";
 import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
@@ -78,6 +78,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
 function LoggedStacks({ log, error, active }: { log: string; error: string | null; active: boolean }) {
   const seen = announced(log);
   const failed = failedReasons(error);
+  const refused = refusal(error);
   if (!seen.length && !active) return null;
   return (
     <table className={s.table} aria-label="Stacks">
@@ -101,7 +102,7 @@ function LoggedStacks({ log, error, active }: { log: string; error: string | nul
             </td>
             <td>{st.tag.split("/")[0]}</td>
             <td>
-              <LoggedState why={whyFailed(failed, st.tag.split("/")[0]!, [st.label])} />
+              <LoggedState why={refused ?? whyFailed(failed, st.tag.split("/")[0]!, [st.label])} />
             </td>
           </tr>
         ))}
