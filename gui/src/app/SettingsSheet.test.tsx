@@ -3,7 +3,10 @@ import { act, fireEvent, render, renderHook, screen } from "@testing-library/rea
 import { singleKeysOn } from "@/lib/shortcuts";
 import { useMenuFlag, useMenuState } from "@/lib/host/menuState";
 import { middlePath } from "@/lib/format";
+import { host } from "@/lib/host";
+import type { Updates } from "@/lib/host/types";
 import { openSettings, SettingsHost, useSettingsSheet } from "./SettingsSheet";
+import { useUpdateSheet } from "./UpdateSheet";
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
@@ -54,6 +57,33 @@ describe("the settings sheet", () => {
     expect(singleKeysOn()).toBe(false);
     fireEvent.click(toggle);
     expect(singleKeysOn()).toBe(true);
+  });
+});
+
+describe("the settings sheet's updates", () => {
+  const mutable = host as { updates: Updates | null };
+  afterEach(() => {
+    mutable.updates = null;
+    useUpdateSheet.setState({ shown: null });
+  });
+
+  it("has no Updates where the app cannot update itself (a browser tab)", () => {
+    wrap();
+    act(() => openSettings());
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check for Updates…" })).toBeNull();
+  });
+
+  it("names the version running and checks for a newer one when asked", async () => {
+    const check = vi.fn(async () => null);
+    mutable.updates = { check, relaunch: vi.fn() };
+    vi.spyOn(host, "version").mockResolvedValue("1.1.0");
+    wrap();
+    act(() => openSettings());
+    expect(await screen.findByText("Version 1.1.0")).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check for Updates…" })));
+    expect(check).toHaveBeenCalledOnce();
+    expect(useUpdateSheet.getState().shown).toEqual({ step: "current", version: "1.1.0" });
   });
 });
 

@@ -52,9 +52,29 @@ export interface Question {
   cancel: string;
 }
 
+/** A newer version of the app than the one running, as its release published it. */
+export interface AvailableUpdate {
+  version: string;
+  /** Its release notes ("" when it has none). */
+  notes: string;
+  /** Download it, check its signature and install it; `progress` hears the bytes so far and the total when known.
+      On Windows the installer takes over and the app quits. */
+  install(progress: (done: number, total: number | null) => void): Promise<void>;
+}
+
+/** The app's own updates, from its GitHub releases. */
+export interface Updates {
+  /** The newer version published, or null when this one is the newest; throws when it cannot be asked (offline). */
+  check(): Promise<AvailableUpdate | null>;
+  /** Quit and open again, as the version installed. */
+  relaunch(): Promise<void>;
+}
+
 export interface Host {
   /** The desktop app's window, not a browser tab. */
   readonly desktop: boolean;
+  /** The app's updates; null where it cannot update itself (a browser tab). */
+  readonly updates: Updates | null;
   readonly platform: Platform;
   /** "Show in Finder" / "Show in Explorer" / "Show in Files"; null where a path cannot be shown. */
   readonly revealLabel: string | null;

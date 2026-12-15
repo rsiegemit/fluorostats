@@ -22,6 +22,8 @@ const calls = vi.hoisted(() => ({
   windowClose: vi.fn(),
   webviewFocus: vi.fn(),
   listen: vi.fn(),
+  check: vi.fn(),
+  relaunch: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: calls.invoke, isTauri: () => false }));
@@ -31,6 +33,8 @@ vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDr
 vi.mock("@tauri-apps/api/event", () => ({ listen: calls.listen }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: calls.open, message: calls.message, ask: calls.ask }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openPath: calls.openPath, openUrl: calls.openUrl, revealItemInDir: calls.reveal }));
+vi.mock("@tauri-apps/plugin-updater", () => ({ check: calls.check }));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: calls.relaunch }));
 vi.mock("@tauri-apps/api/menu", () => ({
   Menu: { new: calls.menuNew },
   Submenu: { new: calls.submenuNew },
@@ -361,5 +365,40 @@ describe("the menu bar", () => {
     expect(isHelpKey(key({ key: "?", shiftKey: true }), true)).toBe(false);
     expect(isHelpKey(key({ key: "?", shiftKey: true, ctrlKey: true }), false)).toBe(true);
     expect(isHelpKey(key({ key: "?", shiftKey: true, metaKey: true, altKey: true }), true)).toBe(false);
+  });
+});
+
+describe("the app's updates", () => {
+  it("are the updater plugin's: a newer version with its notes, its download's progress in bytes, and the relaunch", async () => {
+    const updates = tauriHost().updates!;
+    calls.check.mockResolvedValueOnce(null);
+    expect(await updates.check()).toBeNull();
+    type Event = { event: "Started"; data: { contentLength?: number } } | { event: "Progress"; data: { chunkLength: number } } | { event: "Finished" };
+    const downloadAndInstall = vi.fn(async (on: (e: Event) => void) => {
+      on({ event: "Started", data: { contentLength: 30 } });
+      on({ event: "Progress", data: { chunkLength: 10 } });
+      on({ event: "Progress", data: { chunkLength: 20 } });
+      on({ event: "Finished" });
+    });
+    calls.check.mockResolvedValueOnce({ version: "1.2.0", body: "Faster runs.", downloadAndInstall });
+    const update = (await updates.check())!;
+    expect([update.version, update.notes]).toEqual(["1.2.0", "Faster runs."]);
+    const progress = vi.fn();
+    await update.install(progress);
+    expect(progress.mock.calls).toEqual([
+      [0, 30],
+      [10, 30],
+      [30, 30],
+      [30, 30],
+    ]);
+    // no notes published: none said, and a download of unknown size has no total
+    calls.check.mockResolvedValueOnce({ version: "1.3.0", downloadAndInstall: async (on: (e: Event) => void) => on({ event: "Started", data: {} }) });
+    const bare = (await updates.check())!;
+    expect(bare.notes).toBe("");
+    const unknown = vi.fn();
+    await bare.install(unknown);
+    expect(unknown).toHaveBeenCalledWith(0, null);
+    await updates.relaunch();
+    expect(calls.relaunch).toHaveBeenCalledOnce();
   });
 });

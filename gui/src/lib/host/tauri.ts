@@ -11,12 +11,14 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, message, open } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
 import { CLOSE_WINDOW, ZOOM_KEYS, type ZoomStep } from "./menuKeys";
 import { platformOf } from "./browser";
 import { APP_NAME } from "@/lib/appName";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
 import { DATA_HEADER, dataFoldersHeader } from "./dataFolders";
-import type { AppMenu, Host, MenuCommand, MenuEntry, Platform } from "./types";
+import type { AppMenu, AvailableUpdate, Host, MenuCommand, MenuEntry, Platform } from "./types";
 
 /** Said once when the engine refuses or cannot take a change of the remembered settings. */
 const PREFS_UNSAVED = "Your settings could not be saved. They are kept while the app is open and saved again with your next change; if the app closes first, they are lost.";
@@ -163,14 +165,35 @@ async function pickFolder(platform: Platform, options: Parameters<Host["pickFold
   return picked(await thenRefocus(open({ directory: true, title: options?.title, defaultPath: options?.start ?? undefined })));
 }
 
+/** The update the app's release endpoint offers (tauri.conf.json plugins.updater), or null when this version is the newest. */
+export async function checkUpdate(): Promise<AvailableUpdate | null> {
+  const update = await check();
+  if (!update) return null;
+  return {
+    version: update.version,
+    notes: update.body ?? "",
+    install: (progress) => {
+      let done = 0;
+      let total: number | null = null;
+      return update.downloadAndInstall((e) => {
+        if (e.event === "Started") total = e.data.contentLength ?? null;
+        else if (e.event === "Progress") done += e.data.chunkLength;
+        progress(done, total);
+      });
+    },
+  };
+}
+
+// the data folders go with it: a save into one is asked about first, and never remembered as the next start
+const saveFile = async (data: Blob, name: string) =>
+  thenRefocus(invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name), [DATA_HEADER]: dataFoldersHeader() } }));
+
 export function tauriHost(): Host {
   const platform = platformOf();
   let storage: PrefsStorage | undefined;
-  // the data folders go with it: a save into one is asked about first, and never remembered as the next start
-  const saveFile = async (data: Blob, name: string) =>
-    thenRefocus(invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name), [DATA_HEADER]: dataFoldersHeader() } }));
   return {
     desktop: true,
+    updates: { check: checkUpdate, relaunch },
     platform,
     revealLabel: REVEAL[platform],
     ready: async () => {

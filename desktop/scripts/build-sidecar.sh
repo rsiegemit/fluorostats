@@ -12,10 +12,12 @@
 # unpacks ~400 MB to a new temporary folder on every launch, which macOS scans afresh
 # and matplotlib re-indexes fonts for, so it took ~40 s to start against ~2 s here.
 #
-# Needs: uv (uvx), Node/npm. Python 3.13 is fetched by uv.
+# Needs: uv (uvx), Node/npm; on Windows, Git Bash. Python 3.13 is fetched by uv.
 set -euo pipefail
 
-desktop="$(cd "$(dirname "$0")/.." && pwd)"
+# (Git Bash on Windows: as C:/… with pwd -W, which every Windows program reads as it is,
+# where /c/… would be rewritten in some arguments and not in others)
+desktop="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
 repo="$(dirname "$desktop")"
 work="$desktop/sidecar"
 # ENGINE_DIR and ENGINE_NAME, shared with engine.rs and tauri.conf.json

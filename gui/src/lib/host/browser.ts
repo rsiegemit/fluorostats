@@ -35,6 +35,7 @@ function download(url: string, name: string): void {
 export function browserHost(): Host {
   return {
     desktop: false,
+    updates: null,
     platform: platformOf(),
     revealLabel: null,
     ready: async () => {},
