@@ -235,6 +235,77 @@ def test_a_label_image_with_a_negative_background_is_the_mask_of_what_is_above_i
     assert "read_as_mask" in codes
 
 
+def _label_note(path) -> str:
+    """The text of the note a label-image reading (``--channel-is-labels``) makes of a file."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        cli_measure.measure_image(path, **{**ARGS_2D, **SEG, "channel_is_labels": True})
+    (said,) = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
+    return said
+
+
+def test_a_class_image_with_no_zero_takes_its_lowest_value_as_the_background(tmp_path):
+    # Regression (r31 newlab NL-S): classes 1..3 (min 1) were all foreground, 100 %
+    classes = np.ones((128, 128), np.uint8)
+    classes[20:60, 20:100] = 2
+    classes[70:120, 30:70] = 3
+    tifffile.imwrite(tmp_path / "classes.tif", classes)
+    got, _ = _measure(tmp_path / "classes.tif", channel_is_labels=True)
+    assert got["area_fraction"] == pytest.approx((classes > 1).mean(), abs=1e-12)
+    said = _label_note(tmp_path / "classes.tif")
+    assert "no pixel is 0: the lowest value, 1, was taken as background" in said
+    assert "nearly every pixel" not in said  # 32 % foreground
+
+
+def test_a_channel_that_is_nearly_all_foreground_asks_whether_it_is_the_right_channel(tmp_path):
+    # Regression (r31 newlab NL-S): a picture given as labels (a wrong --channel) read 0.9997
+    picture = np.random.default_rng(2).integers(100, 4000, (128, 128)).astype(np.uint16)
+    tifffile.imwrite(tmp_path / "picture.tif", picture)
+    got, _ = _measure(tmp_path / "picture.tif", channel_is_labels=True)
+    assert got["area_fraction"] == pytest.approx((picture > picture.min()).mean(), abs=1e-12)
+    said = _label_note(tmp_path / "picture.tif")
+    assert f"the lowest value, {picture.min()}, was taken as background" in said
+    assert "nearly every pixel is a labelled object: is this the right channel?" in said
+
+
+def test_a_void_below_zero_is_not_foreground_when_the_background_is_zero(tmp_path):
+    # Regression (r31 newlab NL-S): a -1 void moved the floor to -1 and the 0 background counted
+    labels = _cells(64).astype(np.int32)
+    labels[:6] = -1  # a registration's void border
+    tifffile.imwrite(tmp_path / "void.tif", labels)
+    got, _ = _measure(tmp_path / "void.tif", channel_is_labels=True)
+    assert got["area_fraction"] == pytest.approx((labels > 0).mean(), abs=1e-12)
+    said = _label_note(tmp_path / "void.tif")
+    assert "every pixel above 0 is foreground" in said
+    assert "no pixel is 0" not in said and "nearly every pixel" not in said
+
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_a_two_valued_channel_is_a_mask_of_its_higher_value_with_or_without_the_switch(
+    tmp_path, switch
+):
+    # Regression (r31 synthetic N39): a {5, 9} mask read as area 1.0 with the switch, every
+    # value above 0 being foreground
+    mask = _mask()
+    tifffile.imwrite(tmp_path / "mask.tif", np.where(mask, 9, 5).astype(np.uint8))
+    got, codes = _measure(tmp_path / "mask.tif", channel_is_labels=switch)
+    assert got["area_fraction"] == pytest.approx(mask.mean(), abs=1e-12)
+    assert "read_as_mask" in codes
+    pair = np.array([[5, 9], [9, 5]])
+    assert qc.read_as_mask(pair, channel_is_labels=switch).tolist() == [
+        [False, True],
+        [True, False],
+    ]
+
+
+def test_the_lowest_value_is_named_when_the_background_is_below_zero(tmp_path):
+    labels = _cells(64).astype(np.int32)
+    labels[labels == 0] = -1
+    tifffile.imwrite(tmp_path / "negative.tif", labels)
+    said = _label_note(tmp_path / "negative.tif")
+    assert "no pixel is 0: the lowest value, -1, was taken as background" in said
+
+
 def test_the_hint_names_the_option(tmp_path):
     tifffile.imwrite(tmp_path / "labels.tif", _cells(64))
     with pytest.warns(DataNote, match="--channel-is-labels"):
