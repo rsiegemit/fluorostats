@@ -104,7 +104,7 @@ const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
 
 /** The files a run could not measure, from its error ("  Gelatin/a.oib: why"), as "condition/file" with why. */
 export function failedReasons(error: string | null | undefined): ReadonlyMap<string, string> {
-  if (!error || !PARTIAL_ERROR.test(error)) return new Map();
+  if (!error || !(PARTIAL_ERROR.test(error) || refusal(error) !== null)) return new Map();
   return new Map(error.split("\n").slice(1).flatMap((line) => {
     const at = line.trim().indexOf(": ");
     return at > 0 ? [[line.trim().slice(0, at), line.trim().slice(at + 2)] as const] : [];
@@ -122,12 +122,13 @@ export function whyFailed(failed: ReadonlyMap<string, string>, group: string, na
 export const refusal = (error: string | null | undefined): string | null => /^(?:[^:\n]+\.\w+: )?(.+?)\. No stack could be measured:/s.exec(error ?? "")?.[1] ?? null;
 
 /** Why each planned stack could not be measured, by its condition and its file name or label; undefined for one that could.
-    In a run in which none could be, every stack, though the log named them all, with that run's refusal. */
+    In a run in which none could be, every stack, though the log named them all: each with its own cause where the error lists
+    it per file (`report.all_failed` does when they differ), else with none (""), the run's one cause being said once above
+    the table, never the first stack's on every row. */
 export const stackFailures = (stacks: readonly PlannedStack[], error: string | null | undefined) => {
-  const refused = refusal(error);
-  if (refused) return stacks.map(() => refused);
   const failed = failedReasons(error);
-  return stacks.map((st) => whyFailed(failed, st.group, [basename(st.path), st.label]));
+  const none = refusal(error) !== null;
+  return stacks.map((st) => whyFailed(failed, st.group, [basename(st.path), st.label]) ?? (none ? "" : undefined));
 };
 
 /** Every planned stack's state: named in the log is measured, unless the run's error (`error`) lists

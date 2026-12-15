@@ -503,10 +503,15 @@ def failures_error(failures: list[dict], total: int) -> str:
     return f"{len(failures)} of {total} file(s) could not be measured ({FAILURES_FILE}):{listed}"
 
 
-def all_failed(first: Exception) -> ValueError:
+def all_failed(first: Exception, failures: list[dict] | tuple[()] = ()) -> ValueError:
     """The error of a run in which no stack could be measured, so nothing is written: the
-    first stack's own words (``first``), and what to do about the files that fail."""
+    first stack's own words (``first``), and what to do about the files that fail. When the
+    ``failures`` have different causes each is listed after it, as `failures_error` lists
+    them, so the first stack's words are never read as every stack's; with one cause, the
+    sentence says it once for all."""
+    differ = len({f["error"] for f in failures}) > 1
+    listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
     return ValueError(
         f"{str(first).rstrip('.')}. No stack could be measured: fix the files that fail "
-        "(re-export a damaged one), or remove them from the manifest."
+        f"(re-export a damaged one), or remove them from the manifest.{listed if differ else ''}"
     )

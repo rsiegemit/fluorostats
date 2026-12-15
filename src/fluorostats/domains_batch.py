@@ -359,7 +359,7 @@ def run(
     ]  # fmt: skip
     if len(failures) == len(jobs):
         # nothing to write: the run fails on the first stack's own error, with the way out
-        raise report.all_failed(results[0]["exception"])
+        raise report.all_failed(results[0]["exception"], failures)
     # the stacks measured, and only theirs: a skipped stack has no row or figure
     kept = [i for i, r in enumerate(results) if "error" not in r]
     jobs, stems, results = (
