@@ -95,9 +95,9 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   await preview;
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
 
-  // 24 slices, 4.8 µm apart: the last is at 110.4 µm.
+  // 24 slices, 4.8 µm apart: the last is at 110.4 µm, named as the panel names a depth (three figures: the "0–110 µm" window below)
   // a slider over the slices: its value, and the readout there from the start, say the values in words
-  const chart = panel.getByRole("slider", { name: /^Intensity against depth, 24 slices to 110\.4 µm/ });
+  const chart = panel.getByRole("slider", { name: /^Intensity against depth, 24 slices to 110 µm\./ });
   await expect(chart).toBeVisible();
   await expect(chart).toHaveAttribute("aria-valuetext", "No slice read yet");
   await chart.focus();

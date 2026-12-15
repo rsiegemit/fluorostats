@@ -13,15 +13,17 @@ const condition = (page: Page, name: string) => page.getByRole("region", { name:
 const tile = (page: Page, cond: string, name: string) => condition(page, cond).getByRole("button", { name: new RegExp(`^${name}(, extra field)?$`) });
 const analysisOf = (page: Page) => page.getByRole("region", { name: "Analysis" }).getByRole("heading", { level: 2 });
 const experimentFolder = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
+// a folder with no blank beside its stacks opens on the general analysis; `experiment`, with one beside its stacks, opens on Dye penetration, as in Explore
+const quantFolder = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "quant"))}`;
 const EXPERIMENT_ANALYSIS = "3D network and coverage";
 const documentName =(page: Page) => page.getByRole("banner").locator("[class*=docName]");
 
 test.describe("Experiment follows the dataset opened in the desktop app", () => {
-  /** An experiment of the `experiment` folder in its analysis (the general one: a new desktop profile has chosen none), then
+  /** An experiment of the `quant` folder in its analysis (the general one, none chosen: a new desktop profile has chosen none), then
       File > Open of the time course (a flat dataset of a dye's penetration, which Explore opens on its own analysis). */
   async function openAnotherDataset(page: Page) {
     await asDesktopApp(page);
-    await login(page, experimentFolder());
+    await login(page, quantFolder());
     await expect(condition(page, "Control")).toBeVisible();
     await expect(analysisOf(page)).toHaveText(EXPERIMENT_ANALYSIS);
     await workspace(page, "Explore").click();
@@ -34,7 +36,7 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
     const picker = page.getByRole("complementary", { name: "Inspector" }).getByRole("combobox", { name: "Change analysis" });
     await expect(picker).toHaveValue("depth", { timeout: 30_000 });
     await workspace(page, "Experiment").click();
-    await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
+    await expect(page.getByText("This experiment is from quant.")).toBeVisible();
   }
 
   test("the old experiment keeps its analysis and its stacks until the dataset question is answered, and Keep this one keeps them", async ({ page }) => {
@@ -46,7 +48,7 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
     await expect(condition(page, "48 h")).toHaveCount(0);
     // keeping it keeps its analysis too, and the question is not asked again
     await page.getByRole("button", { name: "Keep this one" }).click();
-    await expect(page.getByText("This experiment is from experiment.")).toHaveCount(0);
+    await expect(page.getByText("This experiment is from quant.")).toHaveCount(0);
     await expect(analysisOf(page)).toHaveText(EXPERIMENT_ANALYSIS);
     await expect(condition(page, "Control")).toBeVisible();
   });
