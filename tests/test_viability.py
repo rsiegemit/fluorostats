@@ -110,7 +110,7 @@ def _label_channel(centres, radius=9, size=96) -> np.ndarray:
 def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(monkeypatch):
     # Regression (r27 N26): the batch cast every channel to float32 first, and a float was never
     # a label image: live 0.0 for a true 0.18, no note, the preview the same. Asked for now
-    # (seg.channel_is_labels), never guessed (owner decision 2026-12-15)
+    # (seg.live_is_labels, seg.dead_is_labels), never guessed (owner decision 2026-12-15)
     from fluorostats.notes import DataNote
 
     live, dead = _label_channel(LIVE_CELLS), _label_channel(DEAD_CELLS)
@@ -129,7 +129,7 @@ def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(mo
         )
     codes = [w.message.code for w in caught if isinstance(w.message, DataNote)]
     assert "looks_like_labels" in codes and "read_as_mask" not in codes
-    seg = {**seg, "channel_is_labels": True}
+    seg = {**seg, "live_is_labels": True, "dead_is_labels": True}
     cfg = {"live_channel": 0, "dead_channel": 1, "seg": seg, "count_method": "cc"}
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -154,6 +154,72 @@ def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(mo
     assert np.array_equal((found & 2) > 0, dead > 0)
 
 
+def _photograph(centres) -> np.ndarray:
+    """A raw dye channel (uint16): discs at 1100 on a noise floor of 100 to 130."""
+    noise = np.random.default_rng(7).integers(0, 30, (96, 96))
+    return (np.where(_label_channel(centres) > 0, 1000, 0) + 100 + noise).astype(np.uint16)
+
+
+def _measured(monkeypatch, live, dead, seg):
+    """`analyse_stack` of a stack of ``live`` and ``dead`` with the label switches ``seg`` sets."""
+    vol = np.stack([live, dead])[:, None]
+    meta = {
+        "voxel_size_um": (1.0, 0.5, 0.5),
+        "voxel_size_source": "z:file,y:file,x:file",
+        "channel_names": ["Calcein", "PI"],
+    }
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
+    cfg = {"live_channel": 0, "dead_channel": 1, "count_method": "cc"}
+    return viability_batch.analyse_stack(
+        "a.tif", {**cfg, "seg": {"method": "otsu", "min_size": 5, **seg}}
+    )
+
+
+@pytest.mark.parametrize("label_side", ["live", "dead"])
+def test_a_label_channel_beside_a_photograph_is_measured_as_each_is(monkeypatch, label_side):
+    # Regression (r31 synthetic N38): one switch read both channels as labels, so a label Live beside a
+    # raw Dead photograph gave dead coverage 1.0 (its noise floor is above 0) and viability 0.097 for a true 0.84
+    labels, photo = _label_channel(LIVE_CELLS), _photograph(DEAD_CELLS)
+    live, dead = (
+        (labels, photo)
+        if label_side == "live"
+        else (_photograph(LIVE_CELLS), _label_channel(DEAD_CELLS))
+    )
+    row = _measured(monkeypatch, live, dead, {f"{label_side}_is_labels": True})
+    n_live, n_dead = (np.count_nonzero(_label_channel(c)) for c in (LIVE_CELLS, DEAD_CELLS))
+    assert row["live_cov_frac"] == pytest.approx(n_live / live.size, rel=0.06)
+    assert row["dead_cov_frac"] == pytest.approx(n_dead / dead.size, rel=0.06)
+    assert row["viability_area"] == pytest.approx(n_live / (n_live + n_dead), abs=0.03)
+
+
+def test_a_label_channel_counts_its_ids_and_a_mask_its_pieces():
+    # Regression (r31 R31-2): touching labels are one connected piece, so 43 labels were counted as 30
+    yy, xx = np.mgrid[:80, :80]
+    touching = ((yy // 20) * 4 + xx // 20 + 1).astype(np.uint16)  # 16 squares, ids 1..16, no gap
+    some = np.where(touching <= 5, touching, 0).astype(np.uint16)  # ids 1..5: one piece
+    mask = np.where(some > 0, 255, 0).astype(np.uint16)
+    for method in ("cc", "watershed", "maxima", "auto"):
+        got = live_dead_by_count(
+            touching, some, method=method, live_is_labels=True, dead_is_labels=True
+        )
+        assert (got["n_live"], got["n_dead"]) == (16, 5)
+        assert got["viability"] == pytest.approx(16 / 21)
+    every = live_dead_by_count(
+        touching, some, method="all", live_is_labels=True, dead_is_labels=True
+    )
+    assert [every[f"n_live_{m}"] for m in viability.COUNT_METHODS] == [16] * 3
+    assert [every[f"n_dead_{m}"] for m in viability.COUNT_METHODS] == [5] * 3
+    pieces = live_dead_by_count(
+        touching, mask, method="cc", live_is_labels=True
+    )  # Dead: a mask, a photograph
+    assert pieces["n_live"] == 16 and pieces["n_dead"] == 1
+
+
+def test_the_one_label_switch_of_the_library_is_refused():
+    with pytest.raises(ValueError, match="live_is_labels and dead_is_labels"):
+        live_dead_fractions(np.ones((8, 8)), np.ones((8, 8)), channel_is_labels=True)
+
+
 def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
     # Regression (r29 N36): the note named no file, so six files with one text counted as one
     from pathlib import Path
@@ -170,7 +236,7 @@ def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
     cfg = {
         "live_channel": 0,
         "dead_channel": 1,
-        "seg": {"method": "otsu", "min_size": 5, "channel_is_labels": True},  # labels are asked
+        "seg": {"method": "otsu", "min_size": 5, "live_is_labels": True, "dead_is_labels": True},
         "count_method": "cc",
     }
     with notes.collecting() as caught:

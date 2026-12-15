@@ -492,7 +492,8 @@ class ViabilityIn(Reading):
         _BIN["threshold_scale"].default, _VIAB_BOUNDS["threshold_scale"]
     )
     opening: str = _BIN["opening"].default
-    channel_is_labels: bool = False
+    live_is_labels: bool = False
+    dead_is_labels: bool = False
     attenuation_correction: str | None = None
 
 
@@ -515,19 +516,21 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         ch = data[c].astype(np.float32)
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
-    labels = cfg["seg"].get("channel_is_labels", False)
     seg = {
         k: v
         for k, v in viability_batch.resolved_seg(cfg["seg"], meta).items()
-        if k != "channel_is_labels"
+        if k not in viab.LABEL_SWITCHES.values()
     }
 
-    def found(c: int) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
+    def found(
+        c: int, side: str
+    ) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
         p = projected(c)
+        labels = cfg["seg"].get(viab.LABEL_SWITCHES[side], False)
         mask = qc.read_as_mask(p, channel_is_labels=labels)
         return segment.binarize(p, **seg) if mask is None else mask
 
-    live, dead = (found(c) for c in (li, di))
+    live, dead = found(li, "live"), found(di, "dead")
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
     return labels, li, di
 
@@ -567,7 +570,13 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
         raise HTTPException(422, "; ".join(problems))
     st = read_stack(request, body)
     seg = body.model_dump(
-        include={"method", "min_diameter_um", "threshold_scale", "opening", "channel_is_labels"}
+        include={
+            "method",
+            "min_diameter_um",
+            "threshold_scale",
+            "opening",
+            *viab.LABEL_SWITCHES.values(),
+        }
     )
     top = {"live_channel", "dead_channel", "count_method", "attenuation_correction"}
     cfg = {**body.model_dump(include=top), "seg": seg}

@@ -896,9 +896,27 @@ def test_stacks_that_mix_units_are_not_compared_in_um(tmp_path):
     assert [w for w in seen if getattr(w.message, "code", "") == "mixed_units"]
 
 
-def test_manifest_seg_channel_is_labels_must_be_true_or_false():
+def test_manifest_seg_label_switches_must_be_true_or_false():
     from fluorostats import viability_manifest
 
-    assert viability_manifest._check_seg({"channel_is_labels": True}) == []
-    (problem,) = viability_manifest._check_seg({"channel_is_labels": "yes"})
-    assert "seg.channel_is_labels must be true or false" in problem
+    assert viability_manifest._check_seg({"live_is_labels": True, "dead_is_labels": False}) == []
+    problems = viability_manifest._check_seg({"live_is_labels": "yes", "dead_is_labels": 1})
+    assert "seg.live_is_labels must be true or false" in problems[0]
+    assert "seg.dead_is_labels must be true or false" in problems[1]
+
+
+def test_a_manifest_with_the_old_single_label_switch_reads_it_for_both_channels(tmp_path):
+    # Regression (r31 synthetic N38): the one switch is now one per channel; an old manifest keeps its meaning
+    import json
+
+    from fluorostats import notes, viability_manifest
+
+    (tmp_path / "a.tif").write_bytes(b"")
+    path = tmp_path / "m.json"
+    stack = {"label": "a", "path": "a.tif"}
+    seg = {"method": "otsu", "channel_is_labels": True}
+    path.write_text(json.dumps({"seg": seg, "groups": [{"name": "A", "stacks": [stack]}]}))
+    with notes.collecting() as said:
+        m = viability_manifest.load_manifest(path)
+    assert m["seg"] == {"live_is_labels": True, "dead_is_labels": True, "method": "otsu"}
+    assert any("both live_is_labels and dead_is_labels" in str(w.message) for w in said)

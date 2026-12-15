@@ -418,8 +418,14 @@
     "invert": false
    },
    {
-    "name": "channel_is_labels",
-    "label": "The channel is a label image (each object numbered)",
+    "name": "live_is_labels",
+    "label": "The live channel is a label image",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
+    "name": "dead_is_labels",
+    "label": "The dead channel is a label image",
     "kind": "boolean",
     "invert": false
    },
