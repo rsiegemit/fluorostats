@@ -246,6 +246,9 @@ def test_a_label_looking_channel_is_hinted_with_its_own_switch(monkeypatch):
     assert any("(seg.live_is_labels)" in s for s in said)
     assert any("(seg.dead_is_labels)" in s for s in said)
     assert not any("--channel-is-labels" in s for s in said)
+    # Regression (r33 synthetic N44): the board names the switch from the note's field, never its text
+    switches = {w.message.fields["switch"] for w in caught if w.message.code == "looks_like_labels"}
+    assert switches == {"seg.live_is_labels", "seg.dead_is_labels"}
 
 
 def test_a_mask_note_names_the_file_it_is_about(monkeypatch):

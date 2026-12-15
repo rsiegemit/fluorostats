@@ -72,10 +72,18 @@ function blankFiles(config: unknown): Set<string> {
   return new Set(paths.map((p) => p.split(/[\\/]/).slice(-2).join("/")));
 }
 
+/** The kind a note is said under: its code, except a `read_as_mask` note that asks whether the channel is the right one
+    (its `right_channel` field, `qc.read_as_mask`), a caution of its own. */
+const ASKS_RIGHT_CHANNEL = "read_as_mask:right_channel";
+const kindOf = (n: DataNote) => (n.code === "read_as_mask" && n.right_channel === true ? ASKS_RIGHT_CHANNEL : n.code);
+
+/** The most files a note names one by one; more are only counted. */
+const MAX_FILES_NAMED = 8;
+
 /** The notes by kind, each kind with how many files it names (`blanks` of them the run's blanks), its notes and their texts, in the order first noted. */
 function byKind(config: unknown): { code: string; n: number; blanks: number; texts: string[]; notes: DataNote[] }[] {
   const kinds = new Map<string, DataNote[]>();
-  for (const note of runDataNotes(config)) kinds.set(note.code, [...(kinds.get(note.code) ?? []), note]);
+  for (const note of runDataNotes(config)) kinds.set(kindOf(note), [...(kinds.get(kindOf(note)) ?? []), note]);
   const blanks = blankFiles(config);
   return [...kinds].map(([code, notes]) => {
     const texts = notes.map((note) => inInterfaceWords(note.text, Array.isArray(note.left_out) ? note.left_out.filter((c): c is string => typeof c === "string") : []));
@@ -144,6 +152,12 @@ function maskKinds(notes: readonly DataNote[]): string {
   return labels === notes.length ? "a channel that is a label image" : "a channel of only two values or a label image";
 }
 
+/** The switches a `looks_like_labels` hint sends the reader to, each as the interface says it: the option or setting the
+    engine named, in the note's `switch` field (a Live/Dead run has one per channel). */
+const labelSwitches = (notes: readonly DataNote[]) =>
+  // exception SIN-2: runs written before the note carried `switch` named the one switch a single-channel analysis has
+  [...new Set(notes.map((n) => (typeof n.switch === "string" ? n.switch : "--channel-is-labels")))].map((k) => inInterfaceWords(k)).join(" or ");
+
 const SUMMARY: Record<string, Words> = {
   uncalibrated: (n, _texts, blanks, notes) =>
     lacksOnlyZ(notes)
@@ -157,7 +171,11 @@ const SUMMARY: Record<string, Words> = {
   channel_by_elimination: (n) => `${files(n)} measured on the one channel that is no nuclear stain or transmitted light, not named for a dye`,
   channel_first_of_several: (n) => `${files(n)} with several channels named for a green dye: the first was measured`,
   read_as_mask: (n, _texts, _blanks, notes) => `${files(n)} with ${maskKinds(notes)}: read as a mask, measured as given and not thresholded`,
-  looks_like_labels: (n) => `${files(n)} with a channel that looks like a label image, measured as a picture: if it is one, turn on "The channel is a label image"`,
+  [ASKS_RIGHT_CHANNEL]: (n, texts) => {
+    const named = [...new Set(texts.map(noteFile))];
+    return `${files(n)}${named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : ""} read as a label image, as asked, but nearly every pixel is foreground or the values do not look like numbered objects: is this the right channel?`;
+  },
+  looks_like_labels: (n, _texts, _blanks, notes) => `${files(n)} with a channel that looks like a label image, measured as a picture: if it is one, turn on ${labelSwitches(notes)}`,
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,
   size_limit: (n) => `${files(n)} where the size limit (in pixels) dropped most of the signal`,
   saturated: (n) => `${files(n)} with saturated pixels`,
@@ -178,18 +196,16 @@ export function dataNoteWarnings(config: unknown): { summary: string; detail: st
   return byKind(config).map(({ code, n, blanks, texts, notes }) => ({ summary: SUMMARY[code]?.(n, texts, blanks, notes) ?? texts[0]!, detail: texts.join(" ") }));
 }
 
-/** The most files a Record note names one by one; more are only counted. */
-const MAX_FILES_NAMED = 8;
-
 /** The Record's notes on the data: each kind once, with the files it names ("2 files with no pixel size: … (A/s1.tif and
     B/s1.tif)."), never the per-file sentence repeated; a kind this interface does not know, as written. */
 export function recordNoteLines(config: unknown): string[] {
   return byKind(config).map(({ code, n, blanks, texts, notes }) => {
     const summary = SUMMARY[code];
     if (!summary) return texts.join(" ");
-    const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f));
+    const line = summary(n, texts, blanks, notes);
+    const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f) && !line.includes(f));
     const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : "";
-    return `${summary(n, texts, blanks, notes)}${said}.`;
+    return line.endsWith("?") && !said ? line : `${line}${said}.`;
   });
 }
 

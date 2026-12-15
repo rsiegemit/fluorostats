@@ -187,6 +187,11 @@ def test_without_the_option_a_label_image_is_thresholded_and_hinted(tmp_path, la
     got, codes = _measure(tmp_path / "labels.tif")
     assert "read_as_mask" not in codes and "looks_like_labels" in codes
     assert got["area_fraction"] != pytest.approx((labels > 0).mean(), abs=1e-3)  # smoothed, cut
+    with warnings.catch_warnings(record=True) as caught:  # the note says which switch, as a field
+        warnings.simplefilter("always")
+        cli_measure.measure_image(tmp_path / "labels.tif", **{**ARGS_2D, **SEG})
+    (hint,) = [w.message for w in caught if getattr(w.message, "code", "") == "looks_like_labels"]
+    assert hint.fields["switch"] == "--channel-is-labels"
 
 
 def test_a_class_image_of_many_objects_per_class_is_the_mask_with_the_option(tmp_path):
@@ -235,13 +240,23 @@ def test_a_label_image_with_a_negative_background_is_the_mask_of_what_is_above_i
     assert "read_as_mask" in codes
 
 
-def _label_note(path) -> str:
-    """The text of the note a label-image reading (``--channel-is-labels``) makes of a file."""
+def _label_notes(path) -> list:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         cli_measure.measure_image(path, **{**ARGS_2D, **SEG, "channel_is_labels": True})
-    (said,) = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
-    return said
+    return [w.message for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
+
+
+def _label_note(path) -> str:
+    """The text of the note a label-image reading (``--channel-is-labels``) makes of a file."""
+    (said,) = _label_notes(path)
+    return str(said)
+
+
+def _asks_right_channel(path) -> bool:
+    """The note's ``right_channel`` field: a reader takes it, never parses the question out of the text."""
+    (said,) = _label_notes(path)
+    return said.fields["right_channel"]
 
 
 def test_a_class_image_with_no_zero_takes_its_lowest_value_as_the_background(tmp_path):
@@ -266,6 +281,7 @@ def test_a_channel_that_is_nearly_all_foreground_asks_whether_it_is_the_right_ch
     said = _label_note(tmp_path / "picture.tif")
     assert f"the lowest value, {picture.min()}, was taken as background" in said
     assert "nearly every pixel is a labelled object: is this the right channel?" in said
+    assert _asks_right_channel(tmp_path / "picture.tif") is True
 
 
 def test_a_picture_given_as_labels_asks_whether_it_is_the_right_channel(tmp_path):
@@ -276,12 +292,14 @@ def test_a_picture_given_as_labels_asks_whether_it_is_the_right_channel(tmp_path
     tifffile.imwrite(tmp_path / "sparse.tif", sparse)
     said = _label_note(tmp_path / "sparse.tif")
     assert "do not look like numbered objects" in said and "nearly every pixel" not in said
+    assert _asks_right_channel(tmp_path / "sparse.tif") is True
     floats = (rng.random((128, 128)) * (rng.random((128, 128)) > 0.98)).astype(np.float32)
     tifffile.imwrite(tmp_path / "floats.tif", floats)
     assert "do not look like numbered objects" in _label_note(tmp_path / "floats.tif")
     # numbered objects, and classes from 1, are what the switch is for: no question
     tifffile.imwrite(tmp_path / "cells.tif", _cells(64).astype(np.uint16))
     assert "right channel" not in _label_note(tmp_path / "cells.tif")
+    assert _asks_right_channel(tmp_path / "cells.tif") is False
 
 
 def test_a_void_below_zero_is_not_foreground_when_the_background_is_zero(tmp_path):
