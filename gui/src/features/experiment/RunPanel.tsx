@@ -77,10 +77,12 @@ const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!e
 
 /** The analysis name with a quiet "Change" menu, and one sentence on what it measures. */
 function AnalysisHead({ ex }: { ex: Experiment }) {
+  // the analysis the stacks will open on is not known while they are read: nothing is named that would then change (r33 real-data F1)
+  const held = !ex.analysisId && !!ex.loading;
   return (
-    <section className={s.head} aria-label="Analysis">
+    <section className={s.head} aria-label="Analysis" aria-busy={held || undefined}>
       <div className={s.titleLine}>
-        <h2 className={s.title}>{ex.analysis?.title ?? "Analysis"}</h2>
+        <h2 className={s.title}>{held ? "Analysis" : (ex.analysis?.title ?? "Analysis")}</h2>
         <Menu
           label="Analysis"
           value={ex.analysis?.id ?? ""}
@@ -99,7 +101,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           Change
         </Menu>
       </div>
-      {ex.analysis && <p className={s.summary}>{ex.analysis.summary}</p>}
+      {ex.analysis && !held && <p className={s.summary}>{ex.analysis.summary}</p>}
       {/* first in the column, under what the run measures: never below the fold of a short window (r13 walk-3 L-a) */}
       <RunNameField ex={ex} />
     </section>

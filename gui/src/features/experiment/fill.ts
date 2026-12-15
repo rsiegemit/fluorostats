@@ -213,14 +213,6 @@ function sessionFoldersNote(conditions: readonly Condition[]): string[] {
 /** How a note on session folders says what they are read as; `noteHolds` finds it by these words. */
 const SESSION_NOTE_WORDS = "read as dates or batches, not what was done";
 
-/** A folder's stacks split by name (`splitByName`); where a stack whose name stands alone (no other stack of its name) stops
-    the split, the split of the others (r33 synthetic N45: one stray file left its whole folder out of the count). */
-function splitLeavingStrays(paths: string[]): [string, string[]][] | null {
-  const groups = sampleGroups(paths);
-  const size = (p: string) => paths.filter((q) => wordBag(groups.get(q)!) === wordBag(groups.get(p)!)).length;
-  return splitByName(paths) ?? splitByName(paths.filter((p) => size(p) > 1));
-}
-
 /** The conditions that are folders named like dates or batches, each folder's stacks split by their file names
     (`splitByName`, the rule the CLI's `--condition-from filename` reads), a name's stacks of every folder together, in
     the order the names first appear: two or more of them, each of at least two stacks. Null otherwise. */
@@ -228,7 +220,7 @@ function nameSplitOfSessions(conditions: readonly Condition[]): { name: string; 
   if (!conditions.length || !conditions.every((c) => namesASession(c.name))) return null;
   const read = new Map<string, { name: string; stacks: DraftStack[]; from: Condition[] }>();
   for (const c of conditions) {
-    for (const [name, paths] of splitLeavingStrays(c.stacks.map((st) => st.path)) ?? []) {
+    for (const [name, paths] of splitByName(c.stacks.map((st) => st.path), 1) ?? []) {
       const had = read.get(wordBag(name));
       read.set(wordBag(name), { name: had?.name ?? name, stacks: [...(had?.stacks ?? []), ...c.stacks.filter((st) => paths.includes(st.path))], from: [...(had?.from ?? []), c] });
     }
@@ -270,6 +262,18 @@ function nestedNote(names: string[], mode: NestMode): string {
   return mode === "split" ? `${who}, so each sub-folder is a condition.` : `${who}: ${one ? "it takes" : "each condition takes"} the stacks of all its sub-folders.`;
 }
 
+/** A folder of only blank-named files beside folders of stacks is their blanks, shared by every condition as a blank file
+    beside the stacks is, never a condition of its own (r33 real-data N2): the folders that make conditions, those that
+    hold blanks, and the blanks every condition shares (`shared`, the top folder's own blank files first). */
+function withBlankFolders(folders: Entry[], byPath: ReadonlyMap<string, Listing>, shared: string[], blanksOf: BlanksOf) {
+  const holdsStacks = (f: Entry) => samplesAmong(volumesOf(byPath.get(f.path)), blanksOf).length > 0 || leavesUnder(byPath.get(f.path), byPath, blanksOf).length > 0;
+  const blankFolders = folders.some(holdsStacks) ? folders.filter((f) => !holdsStacks(f) && volumesOf(byPath.get(f.path)).length > 0) : [];
+  return { folders: folders.filter((f) => !blankFolders.includes(f)), blankFolders, sharedBlanks: [...shared, ...blankFolders.flatMap((f) => volumesOf(byPath.get(f.path)))] };
+}
+
+const blankFoldersNote = (blankFolders: readonly Entry[]) =>
+  blankFolders.length ? [`${listed(blankFolders.map((f) => f.name))} hold${blankFolders.length === 1 ? "s" : ""} only files named like blanks, so they are the blanks of every condition.`] : [];
+
 /**
  * Conditions from a folder listing and the listings of the folders under it (`NEST_LEVELS` deep).
  * Each sub-folder with stacks is one condition; stacks beside the sub-folders
@@ -289,9 +293,9 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const sorted = foldersOf(root);
   // a dose or time series (a base gel, Alginate 0.5 %, 1 %, 1.5 %) in its own order, the base first, as its trend and every board read it
   const series = orderedSeries(sorted.map((f) => f.name), null);
-  const folders = series ? series.map((name) => sorted.find((f) => f.name === name)!) : sorted;
+  const ordered = series ? series.map((name) => sorted.find((f) => f.name === name)!) : sorted;
   const topVolumes = volumesOf(root);
-  const sharedBlanks = blanksOf(topVolumes);
+  const { folders, blankFolders, sharedBlanks } = withBlankFolders(ordered, byPath, blanksOf(topVolumes), blanksOf);
   // stacks the same number of folders down, two or more: the folders at one level name the conditions, when chosen or plain from the names
   const leaves = allLeaves(root, byPath, blanksOf);
   const even = leaves.length > 0 && leaves.every((l) => l.rel.length === leaves[0]!.rel.length && l.rel.length >= 2);
@@ -320,7 +324,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   }
 
   notes.push(...(nested.length ? [nestedNote(nested, read)] : sessionFoldersNote(conditions)));
-  notes.push(...trimClashes(foldersOf(root).map((f) => f.name)));
+  notes.push(...trimClashes(foldersOf(root).map((f) => f.name)), ...blankFoldersNote(blankFolders));
   if (empty.length) notes.push(empty.length === 1 ? `${empty[0]} has no stacks, so it was left out.` : `${empty.length} folders have no stacks, so they were left out.`);
   // files that may be blanks yet are samples here ("control", or "blank" for an analysis without blanks) never stop a split: each name is its own condition
   const aside = topVolumes.filter((p) => !sharedBlanks.includes(p) && (isLoneControl(p) || isBlankName(p) || mayBeBlankName(p)));
