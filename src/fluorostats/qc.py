@@ -9,6 +9,7 @@ from pathlib import Path
 
 import imageio.v3 as iio
 import numpy as np
+from skimage import measure
 
 from . import notes
 from .colors import FOUND_RGB
@@ -117,6 +118,10 @@ def _save_overlay(
 # type holds is saturated: its brightest structures are clipped.
 SATURATED_FRACTION = 1e-3
 
+# The start of the NaN note a load makes (`check_values`), as `notes.quiet` matches it: a
+# segmentation says the share itself, with what it did about it (`cli_measure`).
+NAN_NOTE = r".*of the voxels are not a number \(NaN:"
+
 
 def check_values(arr: np.ndarray, path: Path) -> None:
     """Note what an analysis cannot see in a loaded array (`notes.DataNote`): channels
@@ -173,6 +178,60 @@ def two_values(channel: np.ndarray) -> tuple[float, float] | None:
     # `p != p` is true where a float is NaN, and false for every integer and bool
     held = sum(np.count_nonzero((p == lo) | (p == hi) | (p != p)) for p in planes)
     return (lo, hi) if held == channel.size else None
+
+
+# A label image's pixels of one value form regions this large (pixels) on average in its
+# fullest plane; the speckle of a photograph, whose equal values touch in twos and threes,
+# never does.
+LABEL_REGION_PX = 16
+
+
+def label_ids(channel: np.ndarray) -> int | None:
+    """The largest id of ``channel`` when it is a label image (a segmenter's export: whole
+    numbers from 0, the background, up, each id's pixels in regions of at least
+    `LABEL_REGION_PX` on average, counted on the plane holding the most of them); else None.
+    A float is never one. Two values alone make a mask (`two_values`)."""
+    if channel.dtype.kind not in "ui":
+        return None
+    lo, hi = value_range(channel)
+    if lo != 0 or hi < 1:
+        return None
+    plane = max(channel.reshape(-1, *channel.shape[-2:]), key=np.count_nonzero)
+    regions = measure.label(plane, background=0, return_num=True)[1]
+    return int(hi) if np.count_nonzero(plane) >= LABEL_REGION_PX * regions else None
+
+
+def read_as_mask(channel: np.ndarray, valid: np.ndarray | None = None) -> np.ndarray | None:
+    """The foreground of ``channel`` when it is a segmentation already (two values, the higher
+    foreground: `two_values`; or a label image, every id foreground: `label_ids`), as given,
+    with a note (``read_as_mask``) that says so; None for a picture. ``valid`` is the region
+    measured (`segment.finite_region`): nothing outside it is foreground."""
+    if (pair := two_values(channel)) is not None:
+        low, high = pair
+        notes.note(
+            f"this channel holds only two values ({low:g} and {high:g}): it was read as a mask "
+            f"({high:g} is foreground) and measured as given, with no smoothing, background "
+            "subtraction, threshold, opening or --min-size.",
+            "read_as_mask",
+            stacklevel=3,
+            low=low,
+            high=high,
+        )
+        mask = channel == high
+    elif (ids := label_ids(channel)) is not None:
+        notes.note(
+            f"this channel looks like a label image (whole numbers from 0 to {ids}, each in "
+            "regions of its own): it was read as a mask (every pixel above 0 is foreground) "
+            "and measured as given, with no smoothing, background subtraction, threshold, "
+            "opening or --min-size.",
+            "read_as_mask",
+            stacklevel=3,
+            ids=ids,
+        )
+        mask = channel > 0
+    else:
+        return None
+    return mask if valid is None else mask & valid
 
 
 def _check_channel(channel: np.ndarray, which: str) -> float | None:
