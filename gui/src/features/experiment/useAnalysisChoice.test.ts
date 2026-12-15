@@ -78,9 +78,19 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     const setAnalysisId = vi.fn();
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, { ...setupOf(draftOf(["/d/c1.tif"]), setAnalysisId), elsewhere: true }));
     expect(rule).toHaveBeenCalledWith(CATALOG, null);
+    // the open stack is not read at all, and the experiment's own first stack decides, a blank beside it counted (G1)
+    expect(rule).not.toHaveBeenCalledWith(CATALOG, "/e/open.tif");
+    expect(rule).toHaveBeenLastCalledWith(CATALOG, "/d/c1.tif");
     expect(result.current.kind).toBe("for-3d");
     const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
     expect(keep(null)).toBe("for-3d");
+  });
+
+  it("opens an experiment from elsewhere on its own first stack's blank-beside analysis, never on the open stack's", () => {
+    useApp.setState({ stackPath: "/e/open.tif" });
+    const { result } = renderHook(() => useAnalysisChoice(CATALOG, { ...setupOf(draftOf(["/d/with-blank/c1.tif"])), elsewhere: true }));
+    expect(rule).not.toHaveBeenCalledWith(CATALOG, "/e/open.tif");
+    expect(result.current.kind).toBe("depth-like");
   });
 
   it("reads the stack open in Explore by the full rule, the experiment's own stacks not at all", () => {
