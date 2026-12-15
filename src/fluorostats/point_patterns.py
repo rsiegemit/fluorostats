@@ -40,19 +40,34 @@ COLUMNS = (
 )
 
 
-def _quadrat_counts(points: np.ndarray, shape: tuple[int, ...], q: int) -> np.ndarray:
+def _quadrat_counts(
+    points: np.ndarray, shape: tuple[int, ...], q: int, valid: np.ndarray | None
+) -> np.ndarray:
+    """The points in each of ``q`` x ``q`` tiles, only the tiles ``valid`` covers wholly."""
     edges = [np.linspace(0, shape[0], q + 1), np.linspace(0, shape[1], q + 1)]
-    return np.histogram2d(points[:, 0], points[:, 1], bins=edges)[0]
+    counts = np.histogram2d(points[:, 0], points[:, 1], bins=edges)[0]
+    if valid is None:
+        return counts.ravel()
+    ys, xs = (np.round(e).astype(int) for e in edges)
+    whole = [
+        bool(valid[ys[i] : ys[i + 1], xs[j] : xs[j + 1]].all()) for i in range(q) for j in range(q)
+    ]
+    return counts.ravel()[np.array(whole)]
 
 
-def _lacunarity(points: np.ndarray, shape: tuple[int, ...], q: int) -> float:
+def _lacunarity(
+    points: np.ndarray, shape: tuple[int, ...], q: int, valid: np.ndarray | None
+) -> float:
+    """Gliding-box lacunarity over the boxes ``valid`` covers wholly."""
     img = np.zeros(shape)
     idx = np.clip(np.floor(points).astype(int), 0, np.array(shape) - 1)
     img[idx[:, 0], idx[:, 1]] = 1  # occupancy: two centres in one pixel count once
     box = (max(1, shape[0] // q), max(1, shape[1] // q))
     s = ndi.uniform_filter(img, box) * box[0] * box[1]
-    m = s.mean()
-    return float(1 + s.var() / m**2)
+    if valid is not None:
+        s = s[ndi.minimum_filter(valid.astype(np.uint8), box).astype(bool)]
+    m = s.mean() if s.size else 0.0
+    return float(1 + s.var() / m**2) if m > 0 else float("nan")
 
 
 def pattern_statistics(
@@ -67,7 +82,8 @@ def pattern_statistics(
     ``shape`` pixels, with ``pixel_um`` the (y, x) pixel size for the distances; all NaN
     below `MIN_POINTS` points. With ``valid`` (the measured pixels of a field masked with
     NaN: `segment.finite_region`) the area of the Clark–Evans ratio and of Ripley's L is
-    theirs; the quadrat statistics and the lacunarity still tile the whole field."""
+    theirs, and the quadrat statistics and the lacunarity use only the tiles and boxes the
+    measured pixels cover wholly (NaN with fewer than two such tiles)."""
     points = np.asarray(points, float).reshape(-1, 2)
     n = len(points)
     if n < MIN_POINTS:
@@ -75,15 +91,20 @@ def pattern_statistics(
     um = points * np.asarray(pixel_um, float)
     side = np.asarray(shape, float) * np.asarray(pixel_um, float)
     area = float(side[0] * side[1]) * (1.0 if valid is None else float(valid.mean()))
-    counts = _quadrat_counts(points, shape, quadrats)
+    counts = _quadrat_counts(points, shape, quadrats, valid)
+    tiled = len(counts) >= 2 and counts.sum() >= 2
     r = ripley_fraction * float(side.min())
     tree = cKDTree(um)
     k = area * 2 * len(tree.query_pairs(r)) / (n * (n - 1))
     nn = tree.query(um, k=2)[0][:, 1]
     return {
-        "morisita_index": float(quadrats**2 * np.sum(counts * (counts - 1)) / (n * (n - 1))),
-        "quadrat_vmr": float(counts.var() / counts.mean()),
-        "lacunarity": _lacunarity(points, shape, quadrats),
+        "morisita_index": float(
+            len(counts) * np.sum(counts * (counts - 1)) / (counts.sum() * (counts.sum() - 1))
+        )
+        if tiled
+        else float("nan"),
+        "quadrat_vmr": float(counts.var() / counts.mean()) if tiled else float("nan"),
+        "lacunarity": _lacunarity(points, shape, quadrats, valid),
         "ripley_l_minus_r_um": float(np.sqrt(k / np.pi) - r),
         "clark_evans_field": float(nn.mean() / (0.5 / np.sqrt(n / area))),
     }
