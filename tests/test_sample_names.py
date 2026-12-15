@@ -165,31 +165,15 @@ def test_no_hint_when_the_folders_name_what_was_done(tmp_path):
     assert "--condition-from filename" not in res.output
 
 
-@pytest.mark.parametrize(
-    "name, session",
-    [
-        ("2026-03-01", True),
-        ("20260301", True),
-        ("15.01.2026", True),
-        ("batch 2", True),
-        ("Rep_3", True),
-        ("Plate A", True),
-        ("plate_B", True),
-        ("7", True),
-        ("Ctrl", False),
-        ("Drug A", False),
-        ("Plate AB", False),
-        ("Day 1", False),
-        ("2026-03-01 Ctrl", False),
-    ],
-)
-def test_a_folder_name_that_says_when_or_which_batch_is_no_condition(name, session):
-    assert sample_names.names_a_session(name) is session
-
-
 REPLICATE_WORDS = json.loads(
     (Path(__file__).parent / "replicate_words_cases.json").read_text("utf-8")
 )
+
+
+@pytest.mark.parametrize(("name", "session"), REPLICATE_WORDS["session"])
+def test_a_folder_name_that_says_when_or_which_batch_is_no_condition(name, session):
+    # the interface's sampleNamesSession.test.ts holds namesASession to the same cases
+    assert sample_names.names_a_session(name) is session
 
 
 @pytest.mark.parametrize(("word", "is_replicate"), REPLICATE_WORDS["word"])
