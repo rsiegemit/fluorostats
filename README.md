@@ -366,13 +366,39 @@ It stays on your computer: the server listens only on `127.0.0.1`, every launch 
 new access token that is part of the address it opens, and it reads files only inside the
 `--root` folders (and its own work folder). Stop it with Ctrl+C in the terminal.
 
-### Desktop app (building from source)
+### Desktop app
 
 The same interface also runs as a desktop app: one window with the platform's menu bar,
 Open and Save dialogs, files and folders dropped onto the window, and Show in Finder.
+It needs no Python: download it from the
+[latest release](https://github.com/rsiegemit/fluorostats/releases/latest).
+
+- **macOS, Apple Silicon (M1 and later):** `FluoroStats_<version>_aarch64.dmg`.
+  **Intel Mac:** `FluoroStats_<version>_x64.dmg`. Open the `.dmg` and drag FluoroStats
+  into Applications.
+- **Windows 10 and 11 (64-bit):** `FluoroStats_<version>_x64-setup.exe`. Run it: it
+  installs for your user only, without asking for an administrator. Uninstall it from
+  Settings › Apps › Installed apps.
+
+The builds are not yet signed, so the first launch needs one more step:
+
+- **macOS:** opening it says *“Apple could not verify ‘FluoroStats’ is free of malware…”*.
+  Click **Done**, open **System Settings › Privacy & Security**, scroll to *“‘FluoroStats’
+  was blocked to protect your Mac”*, click **Open Anyway**, then **Open Anyway** again and
+  enter your password. Later launches open directly.
+- **Windows:** the installer may show *“Windows protected your PC”*. Click **More info**,
+  then **Run anyway**.
+
+The app checks for a newer version when it opens and once a day. When there is one it says
+*“FluoroStats X is available”* with what changed, and installs it only when you click
+**Update now** (**Later** asks again next time). **Check for Updates…** (in the FluoroStats
+menu on a Mac, in Help on Windows, and in Settings) asks at once.
+
+### Desktop app (building from source)
+
 It is a [Tauri](https://tauri.app) shell (`desktop/`) around a frozen copy of the GUI
-server, its engine. No release is published yet; to build it you need Node.js, Rust
-(`cargo`) and [uv](https://docs.astral.sh/uv/):
+server, its engine. To build it you need Node.js, Rust (`cargo`) and
+[uv](https://docs.astral.sh/uv/) (on Windows, run the scripts in Git Bash):
 
 ```bash
 desktop/scripts/build-sidecar.sh   # test, build the interface, freeze the engine into desktop/src-tauri/engine/
@@ -386,9 +412,12 @@ versions (`desktop/scripts/test-engine-deps.sh`, which also runs alone and takes
 arguments; `SKIP_ENGINE_TESTS=1` skips it). Both first check that the engine's environment
 imports this checkout's `fluorostats`, and stop if it holds another copy or none.
 
-On macOS this makes `FluoroStats.app` and a `.dmg` under
-`desktop/src-tauri/target/release/bundle/`. The builds are not signed, so the first launch
-needs right-click ▸ Open.
+This makes `FluoroStats.app` and a `.dmg` on macOS, and an installer `.exe` on Windows, under
+`desktop/src-tauri/target/release/bundle/`. A build without the updater's signing key needs
+`--config '{"bundle":{"createUpdaterArtifacts":false}}'` on `tauri build`. On macOS, run
+`desktop/scripts/sign-engine.sh` before `tauri build`: it signs the frozen engine, ad hoc
+unless `APPLE_SIGNING_IDENTITY` names a Developer ID, as Apple Silicon will not run unsigned
+code. Releases are built by `.github/workflows/desktop.yml` ([docs/RELEASING.md](docs/RELEASING.md)).
 
 The app starts its engine on `127.0.0.1` with a fresh token, as `fluorostats gui` does,
 and stops it when you quit. The engine may read your home folder and keeps its runs and

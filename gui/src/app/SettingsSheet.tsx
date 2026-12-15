@@ -1,9 +1,10 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import { useRoots } from "@/api/hooks";
 import { host } from "@/lib/host";
-import { Dialog, PathValue, Switch, useOneSheet } from "@/components";
+import { Button, Dialog, PathValue, Switch, useOneSheet } from "@/components";
+import { checkForUpdates } from "./UpdateSheet";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import s from "./SettingsSheet.module.css";
@@ -42,6 +43,23 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     the host's way to it, so a folder the screens call by name is found on disk; nothing for a folder in plain sight. */
 const hiddenWords = (path: string) =>
   path.split(/[\\/]/).some((part) => part.length > 1 && part.startsWith(".")) ? `, a hidden folder${host.revealLabel ? ` (${host.revealLabel} opens it)` : ""}` : "";
+
+/** The version running and Check for Updates…, where the app can update itself (the desktop app). */
+function UpdatesGroup() {
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    host.version().then(setVersion, () => undefined);
+  }, []);
+  return (
+    <Group title="Updates">
+      <Row
+        label={version ? `Version ${version}` : "Version"}
+        control={<Button onClick={() => void checkForUpdates(true)}>Check for Updates…</Button>}
+        hint="Checked when the app opens and once a day. A newer version is installed only when you choose Update now."
+      />
+    </Group>
+  );
+}
 
 function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
@@ -89,6 +107,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             )}
           </Group>
         )}
+        {host.updates && <UpdatesGroup />}
       </div>
     </Dialog>
   );
