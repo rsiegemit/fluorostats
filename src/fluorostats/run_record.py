@@ -163,7 +163,9 @@ def write_run_config(
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
     (`manifest.sweep_problems`) is also written at the top level, and one whose stacks
-    name their time point (`manifest.names_time_points`) is read as ``time_points`` "each".
+    name their time point (`manifest.names_time_points`) is read as ``time_points`` "each". A
+    resolved manifest's ``data_folder`` (the dataset folder the run was filled from) is also
+    written at the top level.
     """
     config: dict = {} if tool is None else {"tool": tool, "status": run_status(nested)}
     for k, v in params.items():
@@ -180,6 +182,10 @@ def write_run_config(
             config["sweep"] = resolved["sweep"]
         if names_time_points(resolved):  # each time point a sample of its own (R15-1)
             config["time_points"] = "each"
+        if isinstance(resolved, dict) and resolved.get(
+            "data_folder"
+        ):  # the dataset folder it was filled from
+            config["data_folder"] = resolved["data_folder"]
         wrote = (config.get("files_read") or {}).get("output_dir")
         if isinstance(resolved, dict) and wrote:  # the folder written, not the manifest's default
             resolved["output_dir"] = wrote

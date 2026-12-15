@@ -119,6 +119,7 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
   const color = groupColors(draft, draft.conditions.filter((c) => c.stacks.length > 0), colors, ramp);
   return {
     title,
+    ...(draft.folder ? { data_folder: draft.folder } : {}),
     ...keep,
     ...settingsPart(analysis, settings, extras),
     groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, color(c), c.id === draft.control, shared, colorChosen(draft, c))),
@@ -177,7 +178,8 @@ interface Loaded {
     default (`stackLabel`) stay default so renaming a condition updates them. */
 export function loadManifest(m: Manifest, folder: string | null, kind: ManifestKind, analysis: Analysis | undefined): Loaded {
   const settings: Settings = analysis ? loadSettings(analysis, m) : {};
-  const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title"));
+  // `data_folder` is the draft's folder, written again by `buildManifest`, never an extra that could outlive a change of folder
+  const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title" && k !== "data_folder"));
   const others = (m.groups ?? []).map((g) => g.control !== true);
   const read: Condition[] = (m.groups ?? []).map((g, i) => {
     // The control keeps the grey; the others count colours among themselves; a colour the user chose, one of the
