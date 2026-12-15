@@ -38,6 +38,30 @@ def test_per_file_csv_has_the_mode_columns_in_order(tmp_path):
     assert "volume_fraction" in df3.columns and "area_fraction" not in df3.columns
 
 
+def test_per_condition_csv_has_the_areas_in_um2_of_a_calibrated_run(tmp_path):
+    # r29 real-data N4: a calibrated 2D run's per-condition table had px² columns only, beside a per-file
+    # table (and a board) in µm²; a run with no pixel size has no µm² column anywhere
+    rows = [
+        {
+            **r,
+            "mean_cluster_area_px": 100.0 * i,
+            "mean_cluster_area_um2": 91.4 * i,
+            "voxel_size_source": "y:file,x:file",
+        }
+        for i, r in enumerate(_rows(), 1)
+    ]
+    df = report.write_per_file_csv(rows, tmp_path / "pf.csv", mode="2d")
+    out = report.write_per_condition_csv(df, tmp_path / "pc.csv", mode="2d")
+    summary = out.set_index("condition")
+    assert summary.loc["a", "mean_cluster_area_um2_mean"] == pytest.approx(91.4 * 2)
+    assert summary.loc["a", "mean_cluster_area_px_mean"] == pytest.approx(200.0)
+    bare = [{**r, "voxel_size_source": "y:default,x:default"} for r in rows]
+    df = report.write_per_file_csv(bare, tmp_path / "pf2.csv", mode="2d")
+    assert not any(
+        "um2" in c for c in report.write_per_condition_csv(df, tmp_path / "pc2.csv", "2d")
+    )
+
+
 def test_per_condition_csv_count_mean_std_median(tmp_path):
     df = report.write_per_file_csv(_rows(), tmp_path / "pf.csv", mode="2d")
     summary = report.write_per_condition_csv(df, tmp_path / "pc.csv", mode="2d")

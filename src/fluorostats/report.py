@@ -341,7 +341,9 @@ def write_per_condition_csv(
     circular mean, its SD the circular SD, in degrees, and it has no median."""
     _, metrics, _ = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
-    available = [c for c in metrics + optional if c in df.columns]
+    # a calibrated 2D run's areas in µm², as its per-file table has them beside the px² ones
+    microns = [c for c in _MICRON_TWINS if c in df.columns and df[c].notna().any()]
+    available = [c for c in metrics + optional + microns if c in df.columns]
 
     by_condition = df.groupby("condition")
     summary = by_condition[available].agg(["count", "mean", "std", "median"])
