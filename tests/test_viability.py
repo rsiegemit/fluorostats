@@ -686,3 +686,15 @@ def test_isotropic_sampling_counts_as_before():
         assert {k: v for k, v in plain.items() if v == v} == {
             k: v for k, v in same.items() if v == v
         }
+
+
+def test_a_mask_has_no_signal_to_noise_and_its_cells_are_counted_as_pieces():
+    # a channel saved as a mask has no background noise: a ratio over zero noise is no measurement
+    # (it was ~2.5e11 and could pick peak counting for a mask)
+    mask = np.zeros((40, 40), np.uint8)
+    for y in range(4, 36, 8):
+        for x in range(4, 36, 8):
+            mask[y : y + 5, x : x + 5] = 255
+    out = viability.choose_count_method(mask)
+    assert np.isnan(out["snr"])
+    assert out["method"] == "cc" and "no background noise" in out["reason"]
