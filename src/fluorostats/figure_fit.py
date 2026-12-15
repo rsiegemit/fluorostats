@@ -341,7 +341,10 @@ def name_axis(axis, said: str) -> None:
     )
     size = axis.label.get_fontsize()
     chars = max(_SAID_MIN_CHARS, int(length_in * pubfig.PT_PER_INCH / (size * _CHAR_EM)))
-    axis.set_label_text(textwrap.fill(f"{label}: {said}" if label else said, chars))
+    text = f"{label}: {said}" if label else said
+    # the "…" that ends the shared start stays with its last word, never alone on a line
+    wrapped = textwrap.fill(text.replace(" …", " …"), chars)
+    axis.set_label_text(wrapped.replace(" …", " …"))
 
 
 # ---------------------------------------------------------------------------

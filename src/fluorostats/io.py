@@ -122,6 +122,8 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             if "z" in axes
             else "lengths, areas and densities"
         )
+        if missing == ["z"]:  # the in-plane size was read: no area or density is in pixels
+            sizes = "depths, volumes and lengths"
         why = ""
         # per axis, for the interface: which axes lack a size, and the size read on the others
         size = dict(zip(axes, meta["voxel_size_um"][-len(axes) :]))

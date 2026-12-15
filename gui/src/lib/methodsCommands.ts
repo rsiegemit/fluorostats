@@ -8,6 +8,7 @@ import { str, type Obj, type RecordView } from "./record";
 import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";
+import { splitItems } from "./listItems";
 import { columnLabel } from "./columnLabel";
 import { chi2MinSize, exactMaxN, omnibusMinGroups } from "./omnibusMin";
 
@@ -125,6 +126,28 @@ export function refusedSentence(refused: readonly Refused[]): string {
   return `Not tested: ${listed(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }
 
+/** The figure kinds that draw a measure by a group column, in words, and what their marks are (`figure`'s `strip` and
+    `box`); the box's cut-off for "too few samples" is the library's, so it is not repeated here (r33 real-data N3). */
+const FIGURE_KINDS: Record<string, { name: string; marks: (center: string) => string }> = {
+  strip: { name: "dot plot", marks: (center) => `each sample is a dot, and a bar across each group marks its ${center}` },
+  box: { name: "box plot", marks: () => "each group is a box from the first to the third quartile with the median across, every sample is a dot, and a group with too few samples for a box shows its dots and mean alone" },
+};
+
+/** The Methods sentence of a figure run: what it drew, from which columns, and what its marks are. */
+function figureSentence(c: Obj, version: string): string {
+  const kind = str(c.kind);
+  const drawn = kind ? FIGURE_KINDS[kind] : undefined;
+  const opts = (c.options ?? {}) as Obj;
+  const from = `The figure${drawn || !kind ? "" : ` (${kind})`} was drawn with ${version} from the table ${fileWord(c.table)}`;
+  if (!drawn) return `${from}.`;
+  const measures = strs(opts.metric);
+  const group = str(opts.group);
+  const order = splitItems(opts.order);
+  const by = group ? `, by the column “${columnLabel(group, null)}”${order.length ? ` in the order ${listed(order.map(conditionName))}` : ""}` : "";
+  const of = measures.length ? ` of ${measureWords(measures)}${measures.length > 1 ? " (one figure each)" : ""}` : "";
+  return `${from}: a ${drawn.name}${of}${by}; ${drawn.marks(str(opts.center) ?? "median")}.`;
+}
+
 /**
  * The Methods sentences of a command run on a table or a stack (Compare groups, trend, agreement, scoring a segmentation,
  * sample size, joining tables, a figure, a projection): what its record states, never "images were analysed".
@@ -171,7 +194,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
       return [`The table ${fileWord(c.table)} was joined row by row with ${fileWord(c.other)} using ${v}${matched !== null ? `; ${matched} rows matched${unmatched !== null ? ` and ${unmatched} did not` : ""}` : ""}.`];
     }
     case "figure":
-      return [`The figure${str(c.kind) ? ` (${str(c.kind)})` : ""} was drawn with ${v} from the table ${fileWord(c.table)}.`];
+      return [figureSentence(c, v)];
     case "project":
     case "render":
       return [`The ${r.tool === "render" ? "3D rendering" : "projection"} of the stack ${fileWord(c.stack)} was drawn with ${v}.`];

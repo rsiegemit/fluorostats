@@ -25,8 +25,8 @@ interface SavedDraft<K extends { draft: Draft } = { draft: Draft }> {
 }
 type SavedDrafts = Record<string, SavedDraft>;
 
-/** The stacks of a draft, every condition's. */
-const stackCount = (draft: Draft) => draft.conditions.reduce((n, c) => n + c.stacks.length, 0);
+/** The stacks of a draft, every condition's, as the Experiment counts them: a label image is no stack (`stacksSentence`). */
+const stackCount = (draft: Draft) => draft.conditions.reduce((n, c) => n + c.stacks.filter((st) => !st.labels).length, 0);
 
 /** The saved drafts read from the engine's value; none for a missing or corrupt one. */
 export function parseDrafts(text: string | null | undefined): SavedDrafts {

@@ -18,6 +18,17 @@ describe("experiments saved per dataset", () => {
     expect(withDraft(saved, { draft: { conditions: [], folder: null, control: null } }, 4)).toBe(saved);
   });
 
+  it("counts a saved draft's stacks as the Experiment does: a label image beside a stack is no stack (r33 real-data N4)", () => {
+    // the shape a filled dataset of 8 volumes and their 8 label images saves: both kinds in `stacks`, the label ones marked
+    const d = draft("/d/labelled", 8);
+    const labels = d.conditions.flatMap((c) => c.stacks).map((st, i) => ({ ...st, id: `l${i}`, path: `${st.path}.labels.tif`, labels: true }));
+    const holding = (extra: typeof labels, keep = true): Draft => ({ ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: [...(keep ? c.stacks : []), ...extra] })) });
+    expect(draftSummary(holding(labels))).toBe("1 condition, 8 stacks");
+    expect(Object.keys(withDraft({}, { draft: holding(labels) }, 1))).toEqual(["/d/labelled"]);
+    // a draft holding label images alone has nothing to continue
+    expect(withDraft({}, { draft: holding(labels, false) }, 1)).toEqual({});
+  });
+
   it("keeps the newest few datasets only", () => {
     let saved = {};
     for (let i = 0; i < MAX_SAVED_DRAFTS + 3; i++) saved = withDraft(saved, { draft: draft(`/d/set ${i}`) }, i);
