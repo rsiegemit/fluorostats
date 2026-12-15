@@ -115,13 +115,16 @@ def euler_number_3d(mask: np.ndarray) -> int:
 def fov_volume_mm3(
     shape_zyx: tuple[int, int, int],
     voxel_size_um: tuple[float, float, float],
+    valid: np.ndarray | None = None,
 ) -> float:
     """Imaged volume in mm³ from voxel count and physical voxel size.
 
     Use to normalise count- or length-style metrics into densities that
-    are comparable across stacks with different digital zoom.
+    are comparable across stacks with different digital zoom. With ``valid``
+    (`segment.finite_region`), the volume of the measured voxels alone.
     """
-    return float(np.prod(shape_zyx)) * float(np.prod(voxel_size_um)) * 1e-9
+    n = np.prod(shape_zyx) if valid is None else np.count_nonzero(valid)
+    return float(n) * float(np.prod(voxel_size_um)) * 1e-9
 
 
 def _per_unit(count: float, volume: float, what: str = "volume", unit: str = "mm³") -> float:
@@ -137,40 +140,51 @@ def _per_unit(count: float, volume: float, what: str = "volume", unit: str = "mm
 
 
 def density_per_mm2(
-    count: float, shape_yx: tuple[int, ...], pixel_size_um: tuple[float, ...]
+    count: float,
+    shape_yx: tuple[int, ...],
+    pixel_size_um: tuple[float, ...],
+    valid: np.ndarray | None = None,
 ) -> float:
     """Convert a per-field count of a 2D image to per-mm² density, the area from the
-    pixel count and the last two (y, x) entries of ``pixel_size_um``.
+    pixel count and the last two (y, x) entries of ``pixel_size_um`` (with ``valid``,
+    the measured pixels alone: `segment.finite_region`).
 
     NaN, with a RuntimeWarning, when the imaged area is zero.
     """
-    area_mm2 = float(np.prod(shape_yx)) * float(np.prod(pixel_size_um[-2:])) * 1e-6
+    n = np.prod(shape_yx) if valid is None else np.count_nonzero(valid)
+    area_mm2 = float(n) * float(np.prod(pixel_size_um[-2:])) * 1e-6
     return _per_unit(count, area_mm2, "area", "mm²")
 
 
 def density_per_mm3(
-    count: float, shape_zyx: tuple[int, int, int], voxel_size_um: tuple[float, float, float]
+    count: float,
+    shape_zyx: tuple[int, int, int],
+    voxel_size_um: tuple[float, float, float],
+    valid: np.ndarray | None = None,
 ) -> float:
-    """Convert a per-FOV count (or length in µm) to per-mm³ density.
+    """Convert a per-FOV count (or length in µm) to per-mm³ density (with ``valid``, of
+    the measured voxels alone: `segment.finite_region`).
 
     NaN, with a RuntimeWarning, when the imaged volume is zero (an empty shape
     or a zero voxel size).
     """
-    return _per_unit(count, fov_volume_mm3(shape_zyx, voxel_size_um))
+    return _per_unit(count, fov_volume_mm3(shape_zyx, voxel_size_um, valid))
 
 
 def normalise_skeleton_metrics(
     metrics: dict,
     shape_zyx: tuple[int, int, int],
     voxel_size_um: tuple[float, float, float],
+    valid: np.ndarray | None = None,
 ) -> dict:
     """Append `length_density_um_per_mm3`, `junction_density_per_mm3`,
     `branch_density_per_mm3`, and `fov_volume_mm3`. A density whose count is
-    missing from ``metrics`` is NaN.
+    missing from ``metrics`` is NaN. With ``valid`` (`segment.finite_region`) the
+    volume is that of the measured voxels alone.
 
     Returns a new dict; the input is not mutated.
     """
-    v = fov_volume_mm3(shape_zyx, voxel_size_um)
+    v = fov_volume_mm3(shape_zyx, voxel_size_um, valid)
     nan = float("nan")  # a count missing from ``metrics`` was not measured
     out = dict(metrics)
     out["fov_volume_mm3"] = v

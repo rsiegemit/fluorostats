@@ -333,7 +333,7 @@ def measure_volume(
     objects are saved there too (`save_labels`), on the measured grid."""
     analyses = analyses or {}
     arr, meta = pooled_volume(*iq_io.load_volume(fpath), downsample_xy)
-    metrics, vol, mask = measure_loaded_volume(
+    metrics, vol, mask, valid = measure_loaded_volume(
         arr,
         meta,
         ch_override=ch_override,
@@ -353,8 +353,8 @@ def measure_volume(
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
         save_labels(found[0], mask.shape, whole, labels_path(fpath, input_root, labels_dir))
-    counted = counted_objects(arr, mask, meta, seg, analyses, found) if count_objects else {}
-    return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses)}
+    counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
+    return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses, valid)}
 
 
 def pooled_volume(arr: np.ndarray, meta: dict, factor: int) -> tuple[np.ndarray, dict]:
@@ -384,13 +384,14 @@ def measure_loaded_volume(
     tile_reducer="mean",
     densities=False,
     **seg,
-) -> tuple[dict, np.ndarray, np.ndarray]:
+) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
-    preprocessed channel and its mask: the code path both ``quant3d`` and the GUI
+    preprocessed channel, its mask and its measured region (`segment.finite_region`,
+    None when every voxel holds a number): the code path both ``quant3d`` and the GUI
     preview run, so a preview is exactly what the run measures. Coverage uniformity
     uses ``tile_grid`` tiles reduced by ``tile_reducer``
     (`spatial.coverage_heterogeneity`); ``densities`` appends
-    `metrics_3d.normalise_skeleton_metrics`'s densities over the imaged volume. A
+    `metrics_3d.normalise_skeleton_metrics`'s densities over the measured volume. A
     volume of one z-slice (a 2D image) is a ValueError."""
     if arr.shape[1] == 1:
         raise ValueError(
@@ -421,8 +422,8 @@ def measure_loaded_volume(
         **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer, valid),
     }
     if densities:
-        metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size)
-    return metrics, vol, mask
+        metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size, valid)
+    return metrics, vol, mask, valid
 
 
 def measure_image(
@@ -464,7 +465,7 @@ def measure_image(
     )
     if labels_dir is not None:
         save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
-    counted = counted_objects(arr, mask, meta, seg, analyses, found) if count_objects else {}
+    counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
     return {
         "shape": str(arr.shape),
         "voxel_size_um": str(meta["voxel_size_um"]),
@@ -474,7 +475,7 @@ def measure_image(
         **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"], valid=valid),
         **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer, valid),
         **counted,
-        **cli_field.field_metrics(img, mask, meta, analyses),
+        **cli_field.field_metrics(img, mask, meta, analyses, valid),
     }
 
 
@@ -540,9 +541,10 @@ def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses):
     return object_labels(mask, meta, split_min_distance_um, seg["min_size"], exclude)
 
 
-def counted_objects(arr, mask, meta, seg, analyses, found) -> dict:
-    """The object count (`object_metrics`) of ``mask``'s objects ``found`` (``(labels,
-    n)`` of `object_labels`), with the per-object analyses ``analyses`` asks for
+def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
+    """The object count (`object_metrics`, its density over the measured region
+    ``valid``: `segment.finite_region`) of ``mask``'s objects ``found`` (``(labels, n)``
+    of `object_labels`), with the per-object analyses ``analyses`` asks for
     (`cli_objects`): for --associate-channel, that channel of ``arr`` segmented with
     ``seg`` as the measured one."""
     labels, n = found
@@ -551,7 +553,7 @@ def counted_objects(arr, mask, meta, seg, analyses, found) -> dict:
         c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)
         assoc = segment_with_options(arr[c], **seg)[1]
     return {
-        **object_metrics(mask, meta, labels, n),
+        **object_metrics(mask, meta, labels, n, valid),
         **cli_objects.object_analyses(labels, meta, assoc, analyses),
     }
 
@@ -576,19 +578,20 @@ def object_labels(
     return labels, n
 
 
-def object_metrics(mask, meta, labels, n) -> dict:
+def object_metrics(mask, meta, labels, n, valid=None) -> dict:
     """The quant commands' object count (--count-objects) of ``mask``'s ``n``
     objects ``labels`` (`object_labels`): their number, density over the field (per
-    mm² for a 2D mask, mm³ for 3D) and median equivalent diameter
+    mm² for a 2D mask, mm³ for 3D; of the measured region ``valid``, `segment.finite_region`,
+    when the field has voxels that are not a number) and median equivalent diameter
     (`objects.equivalent_diameters_um`), plus every object's diameter under
     `report.OBJECT_DIAMETERS` for objects.csv."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     diameters = objects.equivalent_diameters_um(labels, vs)
     if mask.ndim == 3:
         zyx = (vs[0], vs[1], vs[2])
-        density = {"object_density_per_mm3": metrics_3d.density_per_mm3(n, mask.shape, zyx)}
+        density = {"object_density_per_mm3": metrics_3d.density_per_mm3(n, mask.shape, zyx, valid)}
     else:
-        density = {"object_density_per_mm2": metrics_3d.density_per_mm2(n, mask.shape, vs)}
+        density = {"object_density_per_mm2": metrics_3d.density_per_mm2(n, mask.shape, vs, valid)}
     return {
         "n_objects": n,
         **density,
