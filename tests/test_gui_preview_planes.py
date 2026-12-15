@@ -41,3 +41,26 @@ def test_a_viability_preview_after_channels_was_answered_counts_the_two_channels
     c.post("/api/stack/planes", json={"paths": [str(path)], "planes": "channels"})
     res = c.post("/api/preview/viability", json={"path": str(path)})
     assert res.status_code == 200, res.text
+
+
+def _masked_field(shape):
+    """A float field of noise and one bright block, NaN outside a disc (a masked, stitched or registered image)."""
+    img = (np.random.default_rng(0).random(shape) * 1000).astype("float32")
+    yy, xx = np.indices(shape[-2:])
+    img[
+        ..., (yy - shape[-2] // 2) ** 2 + (xx - shape[-1] // 2) ** 2 > (shape[-1] // 2 - 4) ** 2
+    ] = np.nan
+    img[..., 20:30, 20:30] += 3000
+    return img
+
+
+@pytest.mark.parametrize(("kind", "shape"), [("quant2d", (96, 96)), ("quant3d", (6, 96, 96))])
+def test_a_preview_says_nan_voxels_once_in_the_words_of_the_analysis(tmp_path, kind, shape):
+    # r23 N15: the reading's note and the analysis's own each said them, in two wordings
+    env = served(tmp_path)
+    c, path = env["client"], env["root"] / "masked.tif"
+    tifffile.imwrite(path, _masked_field(shape))
+    res = c.post(f"/api/preview/{kind}", json={"path": str(path)})
+    assert res.status_code == 200, res.text
+    said = [w for w in res.json()["warnings"] if "not a number" in w]
+    assert len(said) == 1 and "the threshold was found from the others" in said[0]

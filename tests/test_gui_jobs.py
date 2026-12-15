@@ -9,6 +9,7 @@ import stat
 import sys
 import time
 import zipfile
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -18,7 +19,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats.gui import create_app  # noqa: E402
-from fluorostats.gui.jobs import Job, JobManager, count_stacks, option_args  # noqa: E402
+from fluorostats.gui.jobs import Job, JobManager, _measured, count_stacks, option_args  # noqa: E402
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
 from fluorostats.gui.settings import GuiSettings  # noqa: E402
 from gui_data import domains_manifest, make_tree  # noqa: E402
@@ -463,6 +464,27 @@ def test_a_run_records_its_flagged_and_left_out_stacks(env):
     assert record["left_out_why"] == notes["left_out_why"]
     plain = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"])}).json()
     assert plain["flagged"] == [] and plain["left_out"] == [] and plain["left_out_why"] == {}
+
+
+def test_a_folder_run_counts_the_images_its_record_lists_not_the_files(env):
+    # r23 N16: the Runs list said "4 stacks" for a run of 4 containers that measured 12
+    c = env["client"]
+    job = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"] / "B")}).json()
+    c.app.state.jobs.wait(job["id"], timeout=300)
+    done = c.app.state.jobs.get(job["id"])
+    record = json.loads((Path(done.output_dir) / "run_config.json").read_text(encoding="utf-8"))
+    files = record["files_read"]["files"]
+    assert done.status == "succeeded" and done.measured == len(files) == done.total
+    # a container is listed once per image it holds
+    record["files_read"]["files"] = [*files, files[0], files[0]]
+    (Path(done.output_dir) / "run_config.json").write_text(json.dumps(record), encoding="utf-8")
+    assert _measured(Path(done.output_dir), done) == len(files) + 2
+    # a manifest run lists stacks, not files: its total stands
+    manifest = c.post(
+        "/api/jobs", json={"kind": "domains", "manifest": domains_manifest(env["paths"])}
+    ).json()
+    c.app.state.jobs.wait(manifest["id"], timeout=300)
+    assert c.app.state.jobs.get(manifest["id"]).measured is None
 
 
 def test_a_side_run_inside_a_run_folder_is_not_one_of_its_files(env):

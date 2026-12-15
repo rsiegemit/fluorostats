@@ -377,9 +377,9 @@ export interface Job {
   returncode: number | null;
   output_dir: string;
   total: number | null;
+  measured?: number | null; // the images the record lists as measured (a container once per image it holds); `total` counts files
   done: number;
-  /** Stacks analysed side by side (as the run chooses its workers), when known. */
-  workers?: number | null;
+  workers?: number | null; // stacks analysed side by side (as the run chooses its workers), when known
   error: string | null;
   /** The run recorded itself (run_config.json): a failed one may still have results. */
   record?: boolean;

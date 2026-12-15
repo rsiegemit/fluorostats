@@ -79,6 +79,13 @@ describe("runs and their side runs", () => {
     expect(runLabel(plan, "Plan sample size")).toEqual({ title: "Plan sample size", detail: "Density, A against B" });
   });
 
+  // Regression (r23 N16): 4 containers of 3 images each measured 12; the list said "4 stacks", the files it counts
+  it("counts the images a run measured, as its record lists them, not the files it read", () => {
+    expect(runLabel(job({ total: 4, measured: 12, label: "Series" }), "3D network and coverage").detail).toBe("Bright regions · 12 stacks");
+    expect(runLabel(job({ total: 4, measured: 1, label: "Series" }), "3D network and coverage").detail).toBe("Bright regions · 1 stack");
+    expect(runLabel(job({ total: 4, measured: null, label: "Series" }), "3D network and coverage").detail).toBe("Bright regions · 4 stacks");
+  });
+
   it("counts a 2D run's samples as images (r15 hardcoded G4)", () => {
     expect(runLabel(job({ total: 21, label: "Pictures" }), "2D coverage", "image").detail).toMatch(/ · 21 images$/);
     expect(runLabel(job({ total: 1, label: "One" }), "2D coverage", "image").detail).toMatch(/ · 1 image$/);

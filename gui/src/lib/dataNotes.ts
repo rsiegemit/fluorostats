@@ -112,6 +112,7 @@ const SUMMARY: Record<string, Words> = {
   read_as_2d: (n) => `${files(n)} that could not be read as a stack, read as one 2D image`,
   channel_position: (n) => `${files(n)} measured on a channel taken by position, not by name`,
   channel_by_elimination: (n) => `${files(n)} measured on the one channel that is no nuclear stain or transmitted light, not named for a dye`,
+  channel_first_of_several: (n) => `${files(n)} with several channels named for a green dye: the first was measured`,
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,
   size_limit: (n) => `${files(n)} where the size limit (in pixels) dropped most of the signal`,
   saturated: (n) => `${files(n)} with saturated pixels`,
