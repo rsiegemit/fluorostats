@@ -27,7 +27,8 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
     await workspace(page, "Explore").click();
     await choose(page, path.join(dataRoot(), "Series A"));
     await page.keyboard.press("ControlOrMeta+O");
-    await expect(documentName(page)).toHaveText("Series A");
+    // the engine lists the opened dataset before the title follows it: under load, longer than the default 5 s
+    await expect(documentName(page)).toHaveText("Series A", { timeout: 30_000 });
     // Explore settles the new dataset's own analysis, not the experiment's: it opens a stack of it and reads its planes, which
     // under load takes longer than an assertion's default 5 s (the picker is not there at all until the engine has answered)
     const picker = page.getByRole("complementary", { name: "Inspector" }).getByRole("combobox", { name: "Change analysis" });
