@@ -11,6 +11,8 @@ const stack = (id: string, suggestion: string | null = null) => ({ id, path: `/d
 const OK_DRAFT = { conditions: [{ id: "c1", name: "Gel", color: 0, blanks: [], stacks: [stack("a"), stack("b"), stack("c"), stack("a_2", "second field of a?")] }], folder: null, control: null };
 
 // only what the panel reads: a domains run with one stack suggested as an extra field
+const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
+const WINDOWS_UM = { ...WINDOWS, help: "Ranges below the surface in µm.", kind: "windows", advanced: undefined };
 const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
   ({
     draft,
@@ -62,7 +64,6 @@ describe("RunPanel settings carried from Explore", () => {
 
   it("says windows fitted to the stacks and a dye named from its channel are set from them, never changed", () => {
     const LABEL = { name: "signal_label", label: "Dye name on figures", help: "", kind: "text", default: "Signal", advanced: true };
-    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
     const settings = { signal_label: "Alexa Fluor 488", auc_windows_um: [[0, 100], "full"] };
     const given = { values: settings, from: "Explore", fromEach: { signal_label: "the channel's name", auc_windows_um: "the stacks' depth" } };
     const ex = { ...experiment(vi.fn()), params: [LABEL, WINDOWS], settings, given, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
@@ -94,7 +95,6 @@ describe("RunPanel settings carried from Explore", () => {
   });
 
   it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
-    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
     const depth = (samples: number) =>
       ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, params: [WINDOWS], settings: {}, counts: { conditions: 1, suggestions: 0, samples }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={depth(0)} onJump={() => {}} />);
@@ -105,9 +105,8 @@ describe("RunPanel settings carried from Explore", () => {
   });
 
   it("says the depth ranges in px while the stacks record no z-step and none is given (r15 ood L4)", () => {
-    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "Ranges below the surface in µm.", kind: "windows", default: [[0, 200], "full"] };
     const depth = (source: string, settings: Record<string, unknown> = {}) =>
-      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: source } }, params: [WINDOWS], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: source } }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={depth("z:default,y:default,x:default")} onJump={() => {}} />);
     expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
     unmount();
@@ -119,14 +118,25 @@ describe("RunPanel settings carried from Explore", () => {
   });
 
   it("says the depth ranges in slices, not px, when only the z-step is missing: from the stack's missing_axes, never its text (r33 real-data N-1)", () => {
-    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "Ranges below the surface in µm.", kind: "windows", default: [[0, 200], "full"] };
     const depth = (data: Record<string, unknown>) =>
-      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data }, params: [WINDOWS], settings: { auc_windows_um: [[0, 10], "full"] }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"] }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     // the source text would say every axis lacks a size; the field says only z
     const { unmount } = render(<RunPanel ex={depth({ voxel_size_source: "z:default,y:default,x:default", missing_axes: ["z"] })} onJump={() => {}} />);
     expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
     unmount();
     render(<RunPanel ex={depth({ voxel_size_source: "z:default,y:default,x:default", missing_axes: ["z", "y", "x"] })} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
+  });
+
+  it("says the depth ranges in slices once a pixel size is given and no z-step: the settings' own fields, not the file's text (r35 prep gaps)", () => {
+    const depth = (settings: Record<string, unknown>) => ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: "z:default,y:default,x:default", missing_axes: ["z", "y", "x"] } }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const pixel = render(<RunPanel ex={depth({ pixel_size_um: "0.5" })} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
+    pixel.unmount();
+    const both = render(<RunPanel ex={depth({ pixel_size_um: "0.5", z_step_um: "2" })} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
+    both.unmount();
+    render(<RunPanel ex={depth({})} onJump={() => {}} />);
     expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
   });
 });

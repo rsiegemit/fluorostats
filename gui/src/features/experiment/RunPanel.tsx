@@ -66,12 +66,15 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
   );
 }
 
-/** Depth in slices while the stacks record their in-plane size and no z-step and none is given (in pixels when the
-    in-plane size is missing too): the depth windows' help says so, as the run measures them and as Explore says them
-    (r15 ood L4, r33 real-data N-1). */
+/** Depth in slices while the stacks record their in-plane size (or one is given for the run) and no z-step is given (in
+    pixels when the in-plane size is missing too): the depth windows' help says so, as the run measures them and as
+    Explore says them (r15 ood L4, r33 real-data N-1, r35 prep gaps). */
 function useDepthInSlices(ex: Experiment) {
   const meta = ex.meta?.data;
-  usePixelUnits(!!ex.analysis?.fits_windows && !!meta && !ex.settings?.z_step_um ? depthUnitsOf(missingAxesOf(meta)) : false);
+  const given = ex.settings ?? {};
+  // a size given for the run stands for the axes the files lack: `pixel_size_um` for y and x, `z_step_um` for z
+  const lacking = meta ? new Set([...missingAxesOf(meta)].filter((a) => !(a === "z" ? given.z_step_um : given.pixel_size_um))) : null;
+  usePixelUnits(!!ex.analysis?.fits_windows && lacking ? depthUnitsOf(lacking) : false);
 }
 
 /** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
