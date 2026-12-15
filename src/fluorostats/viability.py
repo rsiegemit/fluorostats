@@ -175,7 +175,9 @@ def _estimate_regime(channel: np.ndarray, scale: tuple[float, ...] | None, **seg
         return {"radius": float("nan"), "snr": float("nan"), "crowding": float("nan"), "n_cc": 0}
     ch = np.asarray(channel, float)
     fg, bg = ch[mask], ch[~mask]
-    snr = float((fg.mean() - bg.mean()) / (bg.std() + 1e-9))
+    # no background noise (a mask, or no background at all): no signal-to-noise, never a huge one
+    noise = float(bg.std()) if bg.size else 0.0
+    snr = float((fg.mean() - bg.mean()) / noise) if noise > 0 else float("nan")
     labels, n_cc = label_3d(mask, min_size=COUNT_MIN_SIZE)
     sizes = label_sizes(labels, n_cc)[1:]
     med = float(np.median(sizes)) if sizes.size else 0.0
@@ -227,6 +229,8 @@ def choose_count_method(
     # so we bias toward the safe method and avoid firing maxima on noisy data.
     if r["n_cc"] == 0:
         method, reason = "cc", "no cells detected"
+    elif np.isnan(r["snr"]):
+        method, reason = "cc", "no background noise (a mask): connected pieces counted"
     elif r["snr"] >= CLEAN_SNR and r["crowding"] > CROWDED:
         method, reason = (
             "maxima",
