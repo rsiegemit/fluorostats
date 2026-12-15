@@ -105,6 +105,12 @@ def name_conditions(files: list[Path]) -> dict[Key, str]:
         samples = [n for n in names if not blank_names.names_a_blank(n)]  # a blank is no replicate
         for condition, members in sample_names.split_by_name(samples, each) or []:
             out.update({names[m]: condition for m in members})
+            if len(members) < each:  # a stray: said, not blocking the split (r35 real-data N5)
+                notes.warn(
+                    f"{Path(members[0]).name}: no other file is named {condition!r}, so it is "
+                    "a condition of its own beside the names of two or more.",
+                    RuntimeWarning,
+                )
     return out
 
 

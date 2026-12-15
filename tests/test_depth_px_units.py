@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import tifffile
 
-from fluorostats import depth_batch
+from fluorostats import depth_batch, io
 
 
 def _stack(path, lam, n_z=20, yx=8):
@@ -16,9 +16,15 @@ def _stack(path, lam, n_z=20, yx=8):
     tifffile.imwrite(path, np.ascontiguousarray(vol))
 
 
-def test_a_run_of_uncalibrated_stacks_says_its_depths_in_px(tmp_path, capsys):
+@pytest.mark.parametrize(("pixel_size", "unit"), [(None, "px"), ("0.5", "slices")])
+def test_a_run_of_uncalibrated_stacks_says_its_depths_in_px(
+    tmp_path, capsys, monkeypatch, pixel_size, unit
+):
     # r15 depth walk N3: the figures said "Depth (px)" but the summary "λ = 3.85 µm",
-    # "=== AUC 0–20 µm ===" and "reaches past the stack's 19 µm"
+    # "=== AUC 0–20 µm ===" and "reaches past the stack's 19 µm". r35 real-data N6: with the
+    # pixel size given and no z-step the notes say slices, and the console said px
+    if pixel_size:
+        monkeypatch.setenv(io.PIXEL_SIZE_ENV, pixel_size)
     groups = []
     for name, lam in [("fast", 4.0), ("slow", 9.0)]:
         stacks = []
@@ -33,12 +39,13 @@ def test_a_run_of_uncalibrated_stacks_says_its_depths_in_px(tmp_path, capsys):
     with pytest.warns(RuntimeWarning) as rec:
         depth_batch.run(mpath)
     reaches = [str(w.message) for w in rec if "reaches past" in str(w.message)]
-    assert reaches and all("0–30 px reaches past the stack's 19 px" in s for s in reaches)
+    assert reaches and all(f"0–30 {unit} reaches past the stack's 19 {unit}" in s for s in reaches)
     assert all("µm" not in s for s in reaches)
     out = capsys.readouterr().out
     summary = out[out.index("=== AUC") :]
-    assert "=== AUC 0–30 px (normalised) ===" in summary
-    assert re.search(r"λ=\s*[\d.]+ px", summary) and re.search(r"λ mean=\s*[\d.]+ px", summary)
+    assert f"=== AUC 0–30 {unit} (normalised) ===" in summary
+    assert re.search(rf"λ=\s*[\d.]+ {unit}", summary)
+    assert re.search(rf"λ mean=\s*[\d.]+ {unit}", summary)
     assert "µm" not in summary
 
 

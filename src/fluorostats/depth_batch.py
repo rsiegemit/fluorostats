@@ -223,7 +223,7 @@ def _window_aucs(
 ) -> dict:
     """Absolute and normalised AUC per depth window, with the depth each window
     actually covers; a window reaching past the stack is warned about, its depths in
-    ``unit`` (px for a stack with no z-step, whose depths are slice counts). A window ending
+    ``unit`` (`io.length_unit`: px or slices for a stack with no z-step). A window ending
     within the first ``n_reference`` slices (those the profile is normalised to) has
     no normalised AUC: it would measure the reference itself, the same for every stack."""
     max_depth = float(depth_um[-1])
@@ -303,7 +303,7 @@ def analyse_volume(
 
     max_depth = float(raw.depth_um[-1])
     n_reference = depth.reference_slices(raw.depth_um.size, cfg["n_surface"])
-    unit = "px" if axis_sources({"voxel_size_source": vz_source}).get("z") == "default" else "µm"
+    unit = length_unit([{"voxel_size_source": vz_source}], "z")
     auc = _window_aucs(
         raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference, unit
     )
