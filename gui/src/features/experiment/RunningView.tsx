@@ -6,7 +6,7 @@ import { ICON_STRONG } from "@/components/icon";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { seriesVar } from "@/lib/color";
 import { failureAdvice } from "@/features/jobs/jobModel";
-import { announced, partialRun, readableLog, runTitle, type PartialRun, type StackState, stackStates } from "./runProgress";
+import { announced, failedReasons, partialRun, readableLog, runTitle, stackFailures, stackStates, type PartialRun, type StackState, whyFailed } from "./runProgress";
 import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
@@ -57,11 +57,12 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
         </header>
         <FailureNotes job={job} partial={partial} />
         {/* a run not set up here (run again from its results) has no plan: the stacks its log has named so far */}
-        {stacks.length === 0 && <LoggedStacks log={log} active={job.status === "running" || job.status === "queued"} />}
+        {stacks.length === 0 && <LoggedStacks log={log} error={job.error} active={job.status === "running" || job.status === "queued"} />}
         {stacks.length > 0 && (
           <StackTable
             stacks={stacks}
             states={states}
+            whys={stackFailures(stacks, job.error)}
             started={job.started}
             now={run.now}
             perStack={run.progress.done ? (run.now - (job.started ?? run.now)) / run.progress.done : null}
@@ -73,9 +74,10 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
   );
 }
 
-/** Each stack the log has named as measured, with its condition, and the next under way while the run goes. */
-function LoggedStacks({ log, active }: { log: string; active: boolean }) {
+/** Each stack the log has named, with its condition (measured, unless the run's error says it could not be), and the next under way while the run goes. */
+function LoggedStacks({ log, error, active }: { log: string; error: string | null; active: boolean }) {
   const seen = announced(log);
+  const failed = failedReasons(error);
   if (!seen.length && !active) return null;
   return (
     <table className={s.table} aria-label="Stacks">
@@ -99,7 +101,7 @@ function LoggedStacks({ log, active }: { log: string; active: boolean }) {
             </td>
             <td>{st.tag.split("/")[0]}</td>
             <td>
-              <StateCell state="measured" />
+              <LoggedState why={whyFailed(failed, st.tag.split("/")[0]!, [st.label])} />
             </td>
           </tr>
         ))}
@@ -114,6 +116,10 @@ function LoggedStacks({ log, active }: { log: string; active: boolean }) {
       </tbody>
     </table>
   );
+}
+
+function LoggedState({ why }: { why: string | undefined }) {
+  return why === undefined ? <StateCell state="measured" /> : <StateCell state="failed" why={why} />;
 }
 
 /** The log, folded away: readable lines, and the raw log one click from the clipboard. */
@@ -174,7 +180,7 @@ const STATE_TEXT: Record<StackState, string> = {
   measured: "Measured",
   measuring: "Measuring",
   waiting: "Waiting",
-  failed: "Failed here",
+  failed: "Could not be measured",
   notMeasured: "Not measured",
 };
 
@@ -199,6 +205,8 @@ const clockText = (t: number) => `${Math.floor(t / 60)}:${String(Math.round(t % 
 interface StackTableProps {
   stacks: PlannedStack[];
   states: StackState[];
+  /** Why each stack could not be measured, for those that could not. */
+  whys: (string | undefined)[];
   /** When the run started and the time now (seconds), to time the stacks seen finishing. */
   started: number | null;
   now: number;
@@ -206,7 +214,7 @@ interface StackTableProps {
 }
 
 /** Fixed columns, so nothing moves as times appear. */
-function StackTable({ stacks, states, started, now, perStack }: StackTableProps) {
+function StackTable({ stacks, states, whys, started, now, perStack }: StackTableProps) {
   const doneAt = useDoneAt(stacks, states, started, now);
   return (
     <table className={s.table} aria-label="Stacks">
@@ -242,7 +250,7 @@ function StackTable({ stacks, states, started, now, perStack }: StackTableProps)
               </span>
             </td>
             <td>
-              <StateCell state={states[i]!} />
+              <StateCell state={states[i]!} why={whys[i]} />
             </td>
             <td className={s.num}>{timeText(states[i]!, doneAt[i] ?? null, perStack)}</td>
           </tr>
@@ -259,11 +267,12 @@ function timeText(state: StackState, doneAt: number | null, perStack: number | n
   return "";
 }
 
-function StateCell({ state }: { state: StackState }) {
+function StateCell({ state, why }: { state: StackState; why?: string }) {
   return (
-    <span className={clsx(s.state, s[state])}>
+    <span className={clsx(s.state, s[state], why && s.stateWhy)}>
       {state === "measured" && <Check {...ICON_STRONG} className={s.ok} aria-hidden="true" />}
       {STATE_TEXT[state]}
+      {why && <span className={s.why}>{runErrorWords(why)}</span>}
       {state === "measuring" && <ProgressLine fraction={null} className={s.rowBar} />}
     </span>
   );

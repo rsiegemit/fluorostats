@@ -20,6 +20,25 @@ describe("the Running screen of a run set up elsewhere", () => {
     expect(rows.map((r) => r.textContent)).toEqual(["StackConditionState", "a 1Gel AMeasured", "b 2Gel BMeasured", "The next stackMeasuring"]);
   });
 
+  // Regression (r25 N21): the log names a file it then could not measure; the table said "Measured" with a check
+  it("shows a file the run could not measure as failed, with why, never as measured", () => {
+    const error = "1 of 3 file(s) could not be measured (failures.csv):\nCtrl/Ctrl3.tif: the measured region is too small: 100 of the 9216 pixels hold a number";
+    const log = "Processing images\n  [Ctrl] Ctrl3.tif\n  [Ctrl] Ctrl1.tif\n  [Drug] Drug1.tif\n";
+    render(<RunningView run={run({ job: job({ status: "failed", record: true, error }), log })} onBack={() => {}} onResults={() => {}} />);
+    const rows = within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row");
+    expect(rows[1]!.textContent).toBe("Ctrl3.tifCtrlCould not be measuredthe measured region is too small: 100 of the 9216 pixels hold a number");
+    expect(rows.slice(2).map((r) => r.textContent)).toEqual(["Ctrl1.tifCtrlMeasured", "Drug1.tifDrugMeasured"]);
+  });
+
+  it("says the same in a run's planned table: failed with why, the rest measured", () => {
+    const error = "1 of 2 file(s) could not be measured (failures.csv):\nCtrl/Ctrl3.tif: the measured region is too small";
+    const planned = ["Ctrl3.tif", "Ctrl1.tif"].map((label, i) => ({ group: "Ctrl", label, name: label, path: `/d/Ctrl/${label}`, color: i }));
+    const log = "  [Ctrl] Ctrl3.tif\n  [Ctrl] Ctrl1.tif\n";
+    render(<RunningView run={run({ job: job({ status: "failed", record: true, error }), log, plan: { stacks: planned } as RunningJob["plan"] })} onBack={() => {}} onResults={() => {}} />);
+    const rows = within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row");
+    expect(rows.slice(1).map((r) => r.textContent)).toEqual(["Ctrl3.tifCtrlCould not be measuredthe measured region is too small", "Ctrl1.tifCtrlMeasured"]);
+  });
+
   it("lists nothing before a stopped run named any", () => {
     render(<RunningView run={run({ job: job({ status: "cancelled" }) })} onBack={() => {}} onResults={() => {}} />);
     expect(screen.queryByRole("table", { name: "Stacks" })).toBeNull();

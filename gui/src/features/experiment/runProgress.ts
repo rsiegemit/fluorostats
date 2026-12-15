@@ -102,17 +102,26 @@ const SCORE_LINE = /^(?:(.+?) )?vs (.+?): dice=/;
 const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
   lines.some((l) => l.label === st.label && (l.tag === st.group || l.tag.startsWith(`${st.group}/`)));
 
-/** The files a run could not measure, from its error ("  Gelatin/a.oib: why"), as "condition/file". */
-function failedFiles(error: string | null | undefined): Set<string> {
-  if (!error || !PARTIAL_ERROR.test(error)) return new Set();
-  return new Set(error.split("\n").slice(1).flatMap((line) => {
+/** The files a run could not measure, from its error ("  Gelatin/a.oib: why"), as "condition/file" with why. */
+export function failedReasons(error: string | null | undefined): ReadonlyMap<string, string> {
+  if (!error || !PARTIAL_ERROR.test(error)) return new Map();
+  return new Map(error.split("\n").slice(1).flatMap((line) => {
     const at = line.trim().indexOf(": ");
-    return at > 0 ? [line.trim().slice(0, at)] : [];
+    return at > 0 ? [[line.trim().slice(0, at), line.trim().slice(at + 2)] as const] : [];
   }));
 }
 
-/** Whether `st` is among the run's failed files (by its condition and its file name or label). */
-const failedOne = (failed: ReadonlySet<string>, st: PlannedStack) => [basename(st.path), st.label].some((n) => failed.has(`${st.group}/${n}`));
+/** Why the file of `group` that goes by any of `names` (its file name, or its label: the name without its extension) could not be measured; undefined if it could. */
+export function whyFailed(failed: ReadonlyMap<string, string>, group: string, names: readonly string[]): string | undefined {
+  for (const [file, why] of failed) if (names.some((n) => [file, file.replace(/\.\w+$/, "")].includes(`${group}/${n}`))) return why;
+  return undefined;
+}
+
+/** Why each planned stack could not be measured, by its condition and its file name or label; undefined for one that could. */
+export const stackFailures = (stacks: readonly PlannedStack[], error: string | null | undefined) => {
+  const failed = failedReasons(error);
+  return stacks.map((st) => whyFailed(failed, st.group, [basename(st.path), st.label]));
+};
 
 /** Every planned stack's state: named in the log is measured, unless the run's error (`error`) lists
     it as a file it could not measure; while it runs, the first one not named yet is being measured;
@@ -120,11 +129,11 @@ const failedOne = (failed: ReadonlySet<string>, st: PlannedStack) => [basename(s
 export function stackStates(stacks: readonly PlannedStack[], log: string, status: Job["status"], error?: string | null): StackState[] {
   if (status === "succeeded") return stacks.map(() => "measured");
   const lines = announced(log);
-  const failed = failedFiles(error);
+  const failed = stackFailures(stacks, error);
   const seen = stacks.map((st) => named(lines, st));
   const firstOpen = seen.indexOf(false);
-  return stacks.map((st, i) => {
-    if (failedOne(failed, st)) return "failed";
+  return stacks.map((_, i) => {
+    if (failed[i] !== undefined) return "failed";
     if (seen[i]) return "measured";
     if (status === "queued") return "waiting";
     if (status === "running") return i === firstOpen ? "measuring" : "waiting";

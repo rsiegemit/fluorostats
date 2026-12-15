@@ -83,6 +83,17 @@
 .failed {
   color: var(--err);
 }
+/* a file that could not be measured: why, under the state, in the quiet ink */
+.stateWhy {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: var(--space-2) 0;
+}
+.why {
+  color: var(--ink-2);
+  white-space: normal; /* the whole reason: the row grows to hold it */
+}
 .rowBar {
   width: var(--rail-w);
 }

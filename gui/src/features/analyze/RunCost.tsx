@@ -19,8 +19,10 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   const opened = tree.readable.filter((p) => !looksLikeBlank(p));
   // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack (r13 ood M6)
   const headers = useHeaders(opened);
-  const stacks = opened.filter((p) => headers.get(p)?.state !== "unreadable").length;
-  const unreadable = tree.paths.filter((p) => !looksLikeBlank(p)).length - stacks;
+  const readable = opened.filter((p) => headers.get(p)?.state !== "unreadable");
+  // each image a file holds is a stack the run measures (an OME-TIFF's series), as Experiment and the Runs list count them
+  const stacks = readable.reduce((n, p) => n + (headers.get(p)?.series ?? 1), 0);
+  const unreadable = tree.paths.filter((p) => !looksLikeBlank(p)).length - readable.length;
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? noun : `${noun}s`}`;
   const cannot = unreadable > 0 ? ` (${unreadable} more ${unreadable === 1 ? "file" : "files"} cannot be read)` : "";

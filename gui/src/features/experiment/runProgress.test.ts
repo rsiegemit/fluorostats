@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leftReadout, partialRun, readableLog, runTitle, stackStates } from "./runProgress";
+import { failedReasons, leftReadout, partialRun, readableLog, runTitle, stackStates, whyFailed } from "./runProgress";
 import type { PlannedStack } from "./runPlan";
 
 const stack = (group: string, label: string): PlannedStack => ({ group, label, name: label, path: `/${label}.oib`, color: 0 });
@@ -93,6 +93,21 @@ describe("each stack's state", () => {
     expect(stackStates(stacks, named, "failed", error)).toEqual(["measured", "failed", "failed", "measured"]);
     // a file of the same name in another condition is not the one that failed
     expect(stackStates([stack("Other", "Gelatin d2")], "  [Other] Gelatin d2\n", "failed", error)).toEqual(["measured"]);
+  });
+});
+
+describe("the files a run could not measure", () => {
+  const error = "2 of 4 file(s) could not be measured (failures.csv):\nGelatin/Gelatin d2.oib: it is a z-stack\nAlginate 1%/a.b.tif: x: y";
+  it("are read from its error with why, by condition and file", () => {
+    expect([...failedReasons(error)]).toEqual([["Gelatin/Gelatin d2.oib", "it is a z-stack"], ["Alginate 1%/a.b.tif", "x: y"]]);
+    expect([...failedReasons("No volume files found")]).toEqual([]);
+  });
+  it("match a stack by its file name, or its label (the file name without its extension)", () => {
+    const failed = failedReasons(error);
+    expect(whyFailed(failed, "Gelatin", ["Gelatin d2.oib"])).toBe("it is a z-stack");
+    expect(whyFailed(failed, "Gelatin", ["Gelatin d2"])).toBe("it is a z-stack");
+    expect(whyFailed(failed, "Alginate 1%", ["a.b"])).toBe("x: y");
+    expect(whyFailed(failed, "Other", ["Gelatin d2"])).toBeUndefined();
   });
 });
 
