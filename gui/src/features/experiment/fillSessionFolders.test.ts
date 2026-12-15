@@ -86,3 +86,16 @@ describe("Split by file name (r29 real-data N34)", () => {
     expect(reducer(split, { type: "load", draft: split }).namedBy).toBe("filename");
   });
 });
+
+// Regression (r33 synthetic N45): one stray file left its whole folder out of the note's count ("KO (2 stacks)" for 4)
+describe("session folders with a file whose name is no condition", () => {
+  const R = "/d/Imaging";
+  const named = ["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"];
+  const stray = () => conditionsFromFolders(folder(R, ["2026-03-01", "2026-03-08"]), [folder(`${R}/2026-03-01`, [], named), folder(`${R}/2026-03-08`, [], [...named, "IMG_0007.tif"])]);
+  it("counts every stack the names read as a condition, and names the stray", () => {
+    const note = stray().notes.join("\n");
+    expect(note).toContain("KO (4 stacks) and WT (4 stacks)");
+    expect(note).toContain("“IMG_0007” names no condition.");
+  });
+  it("offers no split, which would leave the stray without a condition", () => expect(splitByFileName(stray().draft)).toBeNull());
+});
