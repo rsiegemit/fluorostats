@@ -5,6 +5,7 @@ contrast), which `io` runs on every file it reads and re-exports."""
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from pathlib import Path
 
 import imageio.v3 as iio
@@ -123,17 +124,47 @@ SATURATED_FRACTION = 1e-3
 NAN_NOTE = r".*of the voxels are not a number \(NaN:"
 
 
-def check_values(arr: np.ndarray, path: Path) -> None:
+def _is_placeholder(name: str) -> bool:
+    """A name the reader made up for an unnamed channel ("Ch2"), not one the file gives."""
+    return name.lower().startswith("ch") and name[2:].isdigit()
+
+
+def _signal_words(signal: list[int], names: Sequence[str]) -> str:
+    """The channels holding signal, as a reader names them: "the green channel" for
+    colours the file names, else "channel 2" (counted from 1)."""
+    colours = [names[c].lower() for c in signal if c < len(names) and not _is_placeholder(names[c])]
+    if len(colours) == len(signal):
+        return f"the {' and '.join(colours)} {'channel' if len(signal) == 1 else 'channels'}"
+    return f"channel{'' if len(signal) == 1 else 's'} {' and '.join(str(c + 1) for c in signal)}"
+
+
+def check_values(arr: np.ndarray, path: Path, names: Sequence[str] = ()) -> None:
     """Note what an analysis cannot see in a loaded array (`notes.DataNote`): channels
     with saturated pixels (`SATURATED_FRACTION` at the data type's maximum), voxels that
     are not a number, values below zero, and one value everywhere: a file with no contrast
     when every channel holds one, else an empty channel beside channels that vary (an RGB
-    picture's unused blue), which says nothing of a measure of the others (r14 ood N3)."""
+    picture's unused blue), which says nothing of a measure of the others (r14 ood N3).
+    Several empty channels beside those that vary (a green-only picture's red and blue)
+    are said once for the file, of the channels that hold signal (`names`: the file's
+    channel names)."""
     named = [
         f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name for c in range(len(arr))
     ]
     flat = [_check_channel(channel, which) for channel, which in zip(arr, named)]
     site = "voxel" if arr.ndim > 3 else "pixel"
+    empty = [c for c, v in enumerate(flat) if v is not None]
+    if 1 < len(empty) < len(flat):
+        signal = [c for c in range(len(flat)) if c not in empty]
+        notes.note(
+            f"{path.name}: only {_signal_words(signal, names)} "
+            f"{'holds' if len(signal) == 1 else 'hold'} signal; the other channels hold one "
+            f"value at every {site}, so this says nothing of a measure of them.",
+            "signal_channels",
+            stacklevel=3,
+            signal=signal,  # counted from 0, as a run's record counts channels
+            empty=empty,
+        )
+        return
     for c, (which, value) in enumerate(zip(named, flat)):
         if value is None:
             continue

@@ -56,6 +56,7 @@ CODES = (
     "negative",  # values below zero (signed data)
     "no_contrast",  # every voxel of every channel holds one value
     "empty_channel",  # one channel holds one value everywhere while the others vary
+    "signal_channels",  # several channels hold one value everywhere while only some vary (a green-only picture)
     "lossy",  # a lossily compressed (JPEG) picture
     "cropped",  # an image's uniform border cropped before measuring (`preprocess.auto_crop`)
     "blanks_common_depth",  # replicate blanks of different depths averaged over their common depth
