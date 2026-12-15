@@ -478,7 +478,16 @@ def test_a_folder_run_counts_the_images_its_record_lists_not_the_files(env):
     # a container is listed once per image it holds
     record["files_read"]["files"] = [*files, files[0], files[0]]
     (Path(done.output_dir) / "run_config.json").write_text(json.dumps(record), encoding="utf-8")
-    assert _measured(Path(done.output_dir), done) == len(files) + 2
+    assert _measured(Path(done.output_dir)) == len(files) + 2
+    # files left out before the run were never read: they are not taken from those that were (r29 real-data R1)
+    gone = [str(env["root"] / "B" / "left-out.tif"), str(env["root"] / "B" / "empty.tif")]
+    left = c.post(
+        "/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"] / "B"), "skipped": gone}
+    ).json()
+    c.app.state.jobs.wait(left["id"], timeout=300)
+    after = c.app.state.jobs.get(left["id"])
+    assert after.status == "succeeded" and after.skipped == gone
+    assert after.measured == len(files)
     # a manifest run lists stacks, not files: its total stands
     manifest = c.post(
         "/api/jobs", json={"kind": "domains", "manifest": domains_manifest(env["paths"])}

@@ -190,6 +190,32 @@ def test_a_picture_named_after_a_raw_file_that_cannot_be_opened_is_measured(tmp_
     assert "lumen.png (lumen.oif)" in out and "gone MIP.png (gone.oif)" in out
 
 
+def test_a_picture_saying_more_before_the_stacks_words_is_another_sample(tmp_path, capsys):
+    # Regression (r29 real-data R2, r15 G-new-1): "Cells in channel no flow monolayer.png" was the
+    # preview of "Cells in channel flow.oib", a different sample, and was lost from the run.
+    for f in (
+        "Cells in channel flow.oib",
+        "Cells in channel flow.png",
+        "Cells in channel no flow monolayer.oif",  # its data folder is missing: cannot open
+        "Cells in channel no flow monolayer.png",
+    ):
+        (tmp_path / f).write_bytes(b"x")
+    stacks = raw_stacks(tmp_path)
+    assert stacks == [tmp_path / "Cells in channel flow.oib"]
+    other = tmp_path / "Cells in channel no flow monolayer.png"
+    assert preview_of(other, stacks) is None  # "no" comes before the words the stack ends in
+    assert preview_of(tmp_path / "Cells in channel flow.png", stacks) == stacks[0]
+    samples, _, auto = find_samples(tmp_path, volumes=False)
+    assert other in samples
+    assert [a["file"] for a in auto] == [str((tmp_path / "Cells in channel flow.png").resolve())]
+    assert "Cells in channel no flow monolayer.png (Cells in channel no flow monolayer.oif)" in (
+        capsys.readouterr().out
+    )
+    # with no raw file of its own beside it, it is still measured: it is not named after the stack
+    (tmp_path / "Cells in channel no flow monolayer.oif").unlink()
+    assert other in find_inputs(tmp_path, IMAGE_SUFFIXES)[0]
+
+
 def test_pictures_told_apart_by_a_replicate_letter_are_samples(tmp_path):
     # Regression (r15 walk N12): "gel a.png" and "gel b.png" beside "gel c.tif" were left
     # out as its previews, leaving one sample per condition.
