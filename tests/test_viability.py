@@ -195,7 +195,8 @@ def test_a_label_channel_beside_a_photograph_is_measured_as_each_is(monkeypatch,
 def test_a_label_channel_counts_its_ids_and_a_mask_its_pieces():
     # Regression (r31 R31-2): touching labels are one connected piece, so 43 labels were counted as 30
     yy, xx = np.mgrid[:80, :80]
-    touching = ((yy // 20) * 4 + xx // 20 + 1).astype(np.uint16)  # 16 squares, ids 1..16, no gap
+    squares = ((yy // 20) * 4 + xx // 20 + 1).astype(np.uint16)  # 16 squares, ids 1..16, no gap
+    touching = np.pad(squares, 4)  # a 0 border: the background (no 0, the lowest id is it)
     some = np.where(touching <= 5, touching, 0).astype(np.uint16)  # ids 1..5: one piece
     mask = np.where(some > 0, 255, 0).astype(np.uint16)
     for method in ("cc", "watershed", "maxima", "auto"):
@@ -233,6 +234,18 @@ def test_the_labels_switch_on_intensity_stacks_asks_whether_they_are_the_right_c
         _measured(monkeypatch, live, dead, {"live_is_labels": True, "dead_is_labels": True})
     said = [str(w.message) for w in caught if getattr(w.message, "code", "") == "read_as_mask"]
     assert said and all("nearly every pixel is a labelled object" in s for s in said)
+
+
+def test_a_label_looking_channel_is_hinted_with_its_own_switch(monkeypatch):
+    # Regression (r31 N40): the hint named --channel-is-labels, which a Live/Dead run has not
+    from fluorostats import notes
+
+    with notes.collecting() as caught:
+        _measured(monkeypatch, _label_channel(LIVE_CELLS), _label_channel(DEAD_CELLS), {})
+    said = [str(w.message) for w in caught if getattr(w.message, "code", "") == "looks_like_labels"]
+    assert any("(seg.live_is_labels)" in s for s in said)
+    assert any("(seg.dead_is_labels)" in s for s in said)
+    assert not any("--channel-is-labels" in s for s in said)
 
 
 def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
