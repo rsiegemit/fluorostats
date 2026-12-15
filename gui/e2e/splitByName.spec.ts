@@ -45,6 +45,27 @@ test("folders named as dates are read as the conditions the file names say, with
   ]);
 });
 
+// r31 real-data G-1: both days hold Ctrl_1 ... Drug_2, so a condition after the split held two stacks of each name, all
+// labelled alike, and six "Two samples are labelled" problems blocked Run with the tiles reading "1 2 1 2".
+test("stacks of one name from different date folders are labelled apart by their folder, and Run is not blocked", async ({ page }) => {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "sessions"))}`);
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
+  const checked = page.waitForResponse((r) => r.url().includes("/api/manifests/validate") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Split by file name" }).click();
+  const asked = (await checked).request().postDataJSON().manifest.groups as { name: string; stacks: { label: string; path: string }[] }[];
+  await expect(page.getByText(/Two samples are labelled/)).toHaveCount(0);
+  await expect(page.getByText(/Fix the \d+ problems?/)).toHaveCount(0);
+  await expect(side(page).getByRole("button", { name: "Run the experiment" })).toBeEnabled({ timeout: 15_000 });
+  // the manifest the run is checked with: each label keeps its folder, none repeats within a condition
+  expect(asked.map((g) => g.name)).toEqual(["Ctrl", "Drug"]);
+  for (const g of asked) {
+    expect(g.stacks).toHaveLength(4);
+    expect(new Set(g.stacks.map((st) => st.label)).size).toBe(4);
+    for (const st of g.stacks) expect(st.label).toContain(path.basename(path.dirname(st.path)));
+  }
+});
+
 test("a condition renamed after the split is no longer recorded as read from the file names", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "sessions"))}`);
   await page.getByRole("button", { name: /^Analysis: / }).click();

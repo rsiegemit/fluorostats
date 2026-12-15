@@ -7,7 +7,7 @@
 import { type Entry, type Listing, ROLE } from "@/api/types";
 import { basename, dirname, fileStem, listed, namesApart, count } from "@/lib/format";
 import { leftOutCopies } from "@/features/library/libraryModel";
-import { makeStack, newId } from "./model";
+import { makeStack, newId, sharedStems, stackLabel } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { groupOfStem, namesASession, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
 import { guessConditionLevel, levelNames } from "./fillLevels";
@@ -235,7 +235,20 @@ export function splitByFileName(draft: Draft): Draft | null {
   const groups = nameSplitOfSessions(draft.conditions);
   if (!groups || groups.reduce((n, g) => n + g.stacks.length, 0) !== draft.conditions.reduce((n, c) => n + c.stacks.length, 0)) return null;
   const conditions = groups.map((g, i) => ({ id: newId("c"), name: g.name, color: colorAt(i), blanks: [...new Set(g.from.flatMap((c) => c.blanks))], stacks: g.stacks }));
-  return { ...draft, ...withControl(conditions, draft.folder ?? ""), namedBy: "filename" };
+  return { ...draft, ...withControl(labelledApart(conditions, draft), draft.folder ?? ""), namedBy: "filename" };
+}
+
+/** The split's conditions with their stacks labelled apart: where two stacks of one would read alike ("Ctrl_1" of two folders,
+    which blocked Run, r31 real-data G-1), every stack of it keeps the label it had in its folder, the folder in it. */
+function labelledApart(split: Condition[], before: Draft): Condition[] {
+  const was = new Map(before.conditions.flatMap((c) => c.stacks.map((st) => [st.id, c] as const)));
+  const sharedBefore = sharedStems(before);
+  const sharedNow = sharedStems({ ...before, conditions: split });
+  return split.map((c) => {
+    const labels = c.stacks.map((st) => stackLabel(c, st, sharedNow).toLowerCase());
+    if (new Set(labels).size === labels.length) return c;
+    return { ...c, stacks: c.stacks.map((st) => ({ ...st, label: stackLabel(was.get(st.id)!, st, sharedBefore) })) };
+  });
 }
 
 /** The note on folders that hold their stacks in sub-folders, saying how they were read. */
