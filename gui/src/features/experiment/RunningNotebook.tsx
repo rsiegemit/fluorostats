@@ -5,7 +5,7 @@ import { fmtRemaining, OVERDUE_TEXT } from "@/lib/eta";
 import { landOnView } from "@/lib/focusRescue";
 import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
-import { leftReadout, partialRun } from "./runProgress";
+import { leftReadout, partialRun, refusal } from "./runProgress";
 import { countSentence, speakNow } from "@/lib/progressSpeech";
 import { fmtClock } from "@/lib/dates";
 import { upperFirst } from "@/lib/format";
@@ -68,7 +68,8 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   // a run that could not measure some files counts only those it measured, never the ones it tried
   const partial = job ? partialRun(job) : null;
   const total = partial ? partial.of : (p.total ?? plan?.stacks.length ?? null);
-  const measured = partial ? partial.of - partial.failed : p.done;
+  // a run refused before any stack was measured counts none, though it named them all
+  const measured = partial ? partial.of - partial.failed : job && refusal(job.error) ? 0 : p.done;
   const time = leftReadout(left);
   // before the first stack is done the stacks are all under way at once: say it is starting, and keep the line moving
   const starting = active && p.done === 0;

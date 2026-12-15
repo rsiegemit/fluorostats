@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { failedReasons, leftReadout, partialRun, readableLog, runTitle, stackStates, whyFailed } from "./runProgress";
+import { failedReasons, leftReadout, partialRun, readableLog, refusal, runTitle, stackFailures, stackStates, whyFailed } from "./runProgress";
 import type { PlannedStack } from "./runPlan";
 
 const stack = (group: string, label: string): PlannedStack => ({ group, label, name: label, path: `/${label}.oib`, color: 0 });
@@ -93,6 +93,20 @@ describe("each stack's state", () => {
     expect(stackStates(stacks, named, "failed", error)).toEqual(["measured", "failed", "failed", "measured"]);
     // a file of the same name in another condition is not the one that failed
     expect(stackStates([stack("Other", "Gelatin d2")], "  [Other] Gelatin d2\n", "failed", error)).toEqual(["measured"]);
+  });
+});
+
+describe("a run in which no stack could be measured", () => {
+  // Regression (r29 N37): a refused domains run listed every stack, which the log had named, as Measured
+  const error = "Ctrl1.tif: this stack is a mask, not a picture of the material. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.";
+  const refused = [stack("Ctrl", "Ctrl1"), stack("Drug", "Drug1")];
+  const named = "  [Ctrl/primary] Ctrl1\n  [Drug/primary] Drug1\n";
+  it("shows every stack as one that could not be measured, with the run's refusal", () => {
+    expect(stackStates(refused, named, "failed", error)).toEqual(["failed", "failed"]);
+    expect(stackFailures(refused, error)).toEqual(Array(2).fill("this stack is a mask, not a picture of the material"));
+    expect(refusal(error)).toBe("this stack is a mask, not a picture of the material");
+    expect(refusal("2 of 4 file(s) could not be measured (failures.csv):\n  A/b.oib: x")).toBeNull();
+    expect(refusal(null)).toBeNull();
   });
 });
 

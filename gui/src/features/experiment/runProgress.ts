@@ -117,8 +117,15 @@ export function whyFailed(failed: ReadonlyMap<string, string>, group: string, na
   return undefined;
 }
 
-/** Why each planned stack could not be measured, by its condition and its file name or label; undefined for one that could. */
+/** The refusal of a run in which no stack could be measured (`report.all_failed`): the first stack's own words, as the run
+    says them before "No stack could be measured". Null for any other error. */
+export const refusal = (error: string | null | undefined): string | null => /^(?:[^:\n]+\.\w+: )?(.+?)\. No stack could be measured:/s.exec(error ?? "")?.[1] ?? null;
+
+/** Why each planned stack could not be measured, by its condition and its file name or label; undefined for one that could.
+    In a run in which none could be, every stack, though the log named them all, with that run's refusal. */
 export const stackFailures = (stacks: readonly PlannedStack[], error: string | null | undefined) => {
+  const refused = refusal(error);
+  if (refused) return stacks.map(() => refused);
   const failed = failedReasons(error);
   return stacks.map((st) => whyFailed(failed, st.group, [basename(st.path), st.label]));
 };
