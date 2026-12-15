@@ -191,7 +191,7 @@ interface AucRow extends StatRow {
 
 /** Normalised AUC per window, full depth last, titled by the server, with a caveat for windows longer than the stack. */
 export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
-  const help = metricInfo("auc_normalized", "depth").help;
+  const info = metricInfo("auc_normalized", "depth");
   return [...out.windows]
     .sort((a, b) => (a.label === FULL_WINDOW ? 1 : b.label === FULL_WINDOW ? -1 : 0))
     .flatMap(({ label, title }) => {
@@ -202,9 +202,10 @@ export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
           key: label,
           // in pixels for a stack that records no pixel size (`shownUnits`), as every unit is
           label: shownUnits(title.charAt(0).toUpperCase() + title.slice(1)),
-          value: fmtNumber(w.normalized),
+          // the digits of the live readout over it and the tables, one rule (`metricValue`): "90.0" beside "161", never "90"
+          value: metricValue(info, w.normalized).value,
           unit: shownUnits("µm"),
-          hint: help,
+          hint: info.help,
           caveat:
             label !== FULL_WINDOW && w.covered_um < w.width_um - 1e-9
               ? `The stack covers only ${fmtNumber(w.covered_um)} of these ${fmtNumber(w.width_um)} ${shownUnits("µm")}, so this area is not comparable with deeper stacks.`
