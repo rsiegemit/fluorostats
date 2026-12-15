@@ -83,7 +83,8 @@ describe("each table tool asks only what it needs of the table", () => {
         </QueryClientProvider>,
       );
       expect(screen.getByRole("button", { name: "Test a trend…" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Test a trend…" })).toHaveAttribute("title", "A trend needs 3 or more groups");
+      expect(screen.getByRole("button", { name: "Test a trend…" })).toHaveAccessibleDescription("A trend needs 3 or more groups.");
+      expect(screen.getByText("A trend needs 3 or more groups.")).toBeVisible();
     });
 
     it("shows no notice on its page, and says why Agreement is off", () => {
@@ -96,7 +97,8 @@ describe("each table tool asks only what it needs of the table", () => {
       expect(screen.queryByText(/Nothing to analyse yet|No groups to compare|No column names/)).toBeNull();
       expect(screen.getByRole("button", { name: "Compare conditions…" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "Agree with another measure…" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Agree with another measure…" })).toHaveAttribute("title", "Needs two measures of the same rows");
+      expect(screen.getByRole("button", { name: "Agree with another measure…" })).toHaveAccessibleDescription("Agreement needs two measures of the same rows.");
+      expect(screen.getByRole("button", { name: "Compare conditions…" })).not.toHaveAccessibleDescription();
     });
   });
 

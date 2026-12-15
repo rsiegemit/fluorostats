@@ -123,10 +123,10 @@ test("a grouped table with one measure opens with no notice, the group tools on,
   for (const name of ["Compare conditions…", "Make a figure…", "Plan sample size…", "Add another table's columns…"]) await expect(opened.getByRole("button", { name })).toBeEnabled();
   // two groups (ctrl, treated) are no trend: greyed with its dialog's reason (r15 paper G7)
   await expect(opened.getByRole("button", { name: "Test a trend…" })).toBeDisabled();
-  await expect(opened.getByRole("button", { name: "Test a trend…" })).toHaveAttribute("title", "A trend needs 3 or more groups");
+  await expect(opened.getByRole("button", { name: "Test a trend…" })).toHaveAccessibleDescription("A trend needs 3 or more groups.");
   const agree = opened.getByRole("button", { name: "Agree with another measure…" });
   await expect(agree).toBeDisabled();
-  await expect(agree).toHaveAttribute("title", "Needs two measures of the same rows");
+  await expect(agree).toHaveAccessibleDescription("Agreement needs two measures of the same rows.");
   await opened.getByRole("button", { name: "Compare conditions…" }).click();
   await expect(page.getByRole("dialog", { name: "Compare conditions" })).toBeVisible();
 });
