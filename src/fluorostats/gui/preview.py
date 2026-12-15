@@ -27,6 +27,7 @@ from .. import (
     depth_batch,
     domains_batch,
     preprocess,
+    qc,
     segment,
     surface,
     viability_batch,
@@ -503,7 +504,13 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
     seg = viability_batch.resolved_seg(cfg["seg"], meta)
-    live, dead = (segment.binarize(projected(c), **seg) for c in (li, di))
+
+    def found(c: int) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
+        p = projected(c)
+        given = qc.read_as_mask(p)
+        return segment.binarize(p, **seg) if given is None else given
+
+    live, dead = (found(c) for c in (li, di))
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
     return labels, li, di
 
