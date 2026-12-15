@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { fmtNumber } from "@/lib/format";
+import { fmtSig } from "@/lib/format";
 import { frame } from "@/features/results/chartMargins";
 import { DepthChartAxes } from "./DepthChartAxes";
 import { DepthChartLegend } from "./DepthChartLegend";
@@ -44,7 +44,7 @@ export function DepthChart({ points, nSurface }: { points: Point[]; nSurface?: n
           aria-valuemax={Math.max(points.length - 1, 0)}
           aria-valuenow={index ?? 0}
           aria-valuetext={point ? readoutText(point) : "No slice read yet"}
-          aria-label={`Intensity against depth, ${points.length} slices to ${fmtNumber(points[points.length - 1]?.depth)} µm. Use the arrow keys to read values.`}
+          aria-label={`Intensity against depth, ${points.length} slices to ${fmtSig(points[points.length - 1]?.depth ?? 0)} µm. Use the arrow keys to read values.`}
           {...handlers}
         >
           <DepthChartAxes m={m} box={BOX} />
