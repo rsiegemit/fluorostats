@@ -50,6 +50,7 @@ CODES = (
     "channel_by_elimination",  # the measured channel was the one no nuclear stain or light
     "channel_first_of_several",  # several channel names show a green dye: the first was measured
     "saturated",  # pixels at the largest value the file's data type holds
+    "read_as_mask",  # a channel of two values, measured as the mask it is (not thresholded)
     "nan",  # voxels that are not a number
     "negative",  # values below zero (signed data)
     "no_contrast",  # every voxel of every channel holds one value

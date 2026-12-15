@@ -162,6 +162,19 @@ def value_range(arr: np.ndarray) -> tuple[float, float]:
     return (lo, hi) if lo <= hi else (math.nan, math.nan)
 
 
+def two_values(channel: np.ndarray) -> tuple[float, float] | None:
+    """The lower and the higher value of ``channel`` when it holds exactly those two (voxels
+    that are not a number left out): an image already segmented, a mask exported from another
+    tool. None for a channel of one value or of more."""
+    lo, hi = value_range(channel)
+    if not lo < hi:
+        return None
+    planes = channel.reshape(-1, *channel.shape[-2:])
+    # `p != p` is true where a float is NaN, and false for every integer and bool
+    held = sum(np.count_nonzero((p == lo) | (p == hi) | (p != p)) for p in planes)
+    return (lo, hi) if held == channel.size else None
+
+
 def _check_channel(channel: np.ndarray, which: str) -> float | None:
     """Note saturated, missing and negative values; the one value ``channel`` holds
     everywhere, else None."""
@@ -169,7 +182,7 @@ def _check_channel(channel: np.ndarray, which: str) -> float | None:
         top = np.iinfo(channel.dtype).max
         # plane by plane: a comparison of a whole channel would copy it
         share = sum(np.count_nonzero(plane == top) for plane in channel) / channel.size
-        if share >= SATURATED_FRACTION:
+        if share >= SATURATED_FRACTION and two_values(channel) is None:  # not a mask
             notes.note(
                 f"{which}: {share:.2%} of the pixels are at {top}, the largest value the "
                 "file's data type holds: they are saturated, so the brightest intensities "

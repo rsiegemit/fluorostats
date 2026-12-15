@@ -263,8 +263,9 @@ def test_a_run_records_the_crop_of_a_constant_padding_in_each_file_and_in_its_no
 
 
 def _spots(side: int) -> np.ndarray:
-    """A 96 x 96 field of nine bright squares ``side`` pixels across."""
-    img = np.full((96, 96), 50.0, np.float32)
+    """A 96 x 96 field of nine bright squares ``side`` pixels across, on a noisy floor (an image
+    of two values only would be read as a mask)."""
+    img = (50 + np.random.default_rng(0).standard_normal((96, 96))).astype(np.float32)
     for cy in (16, 48, 80):
         for cx in (16, 48, 80):
             img[cy : cy + side, cx : cx + side] = 2000.0
