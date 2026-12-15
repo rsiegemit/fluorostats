@@ -25,7 +25,8 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app", "dmg", "nsis"],
+    "createUpdaterArtifacts": true,
     "category": "Education",
     "shortDescription": "Quantify fluorescence microscopy stacks",
     "longDescription": "FluoroStats measures fluorescence microscopy stacks: explore a stack, set up an experiment across conditions, and read its results as tables, statistics and figures.",
@@ -54,7 +55,25 @@
       { "ext": [], "contentTypes": ["public.folder"], "name": "Folder", "role": "Viewer", "rank": "Alternate" }
     ],
     "macOS": {
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "dmg": {
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 180, "y": 190 },
+        "applicationFolderPosition": { "x": 480, "y": 190 }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU3QkNDNzYwRTcxRUY1MTUKUldRVjlSN25ZTWU4VnlGeWNSdmlTS1dhTm83Zy84R1ZuOTJpZ20ycStwTHVULzg4WXhmYkpFV0gK",
+      "endpoints": ["https://github.com/rsiegemit/fluorostats/releases/latest/download/latest.json"]
     }
   }
 }

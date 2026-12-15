@@ -22,6 +22,7 @@ import { MissingNotice } from "@/lib/host/MissingNotice";
 import { useHostShell } from "./useHostShell";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
+import { UpdateHost } from "./UpdateSheet";
 import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { recordTitle, resultsDataFolder, resultsDocumentName, recordDataFolder } from "./resultsDocument";
@@ -205,6 +206,7 @@ export function AppShell() {
       <SavedNotice />
       <MissingNotice />
       <SettingsHost />
+      <UpdateHost />
       <HelpHost />
     </div>
   );
