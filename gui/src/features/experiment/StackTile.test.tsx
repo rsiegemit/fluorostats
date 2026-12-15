@@ -30,7 +30,7 @@ const tile = (over: Partial<Parameters<typeof StackTile>[0]>) =>
 describe("a stack tile's label", () => {
   it("holds the whole label as its value; the short caption is drawn over it, never read out", () => {
     tile({ stack: { id: "s", path: "/d/B/Gel A day 1 (1).tif", label: null, role: "primary", suggestion: null }, shortName: "1" });
-    const field = screen.getByRole("textbox", { name: "Label for B/Gel A day 1 (1).tif" });
+    const field = screen.getByRole("textbox", { name: "Label for Gel A day 1 (1).tif" });
     expect(field).toHaveValue("Gel A day 1 (1)");
     expect(screen.getByText("1")).toHaveAttribute("aria-hidden", "true");
     fireEvent.focus(field);
@@ -38,9 +38,9 @@ describe("a stack tile's label", () => {
   });
 
   // Regression (r33 R33-3): after "Split by file name", stacks of one name in two folders had identical field names
-  it("names each field by its folder too, so two stacks of one file name are told apart", () => {
-    tile({ stack: { id: "a", path: "/d/Run 1/WT_1.tif", label: null, role: "primary", suggestion: null } });
-    tile({ stack: { id: "b", path: "/d/Run 2/WT_1.tif", label: null, role: "primary", suggestion: null } });
+  it("names a field by its folder too where its condition holds two stacks of one file name", () => {
+    tile({ stack: { id: "a", path: "/d/Run 1/WT_1.tif", label: null, role: "primary", suggestion: null }, fileName: "Run 1/WT_1.tif" });
+    tile({ stack: { id: "b", path: "/d/Run 2/WT_1.tif", label: null, role: "primary", suggestion: null }, fileName: "Run 2/WT_1.tif" });
     expect(screen.getByRole("textbox", { name: "Label for Run 1/WT_1.tif" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Label for Run 2/WT_1.tif" })).toBeInTheDocument();
   });
