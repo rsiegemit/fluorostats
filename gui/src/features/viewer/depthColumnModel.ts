@@ -14,8 +14,9 @@ export function depthTicks(lengthUm: number, most = 5): number[] {
 const MAX_UM = 10_000;
 
 /** The ruler's unit for a column `spanUm` long, as the scale bar says lengths: pixels for an axis the file records
-    no size for (1 µm per pixel was assumed), nm under a micrometre, mm from 10 mm; `per`: that unit's count per µm. */
-export function depthUnit(spanUm: number, pixels: boolean): { unit: string; per: number } {
+    no size for (1 µm per pixel was assumed), nm under a micrometre, mm from 10 mm; `per`: that unit's count per µm. `slices`: along z, when only the z-step is missing. */
+export function depthUnit(spanUm: number, pixels: boolean, slices = false): { unit: string; per: number } {
+  if (slices) return { unit: "slices", per: 1 };
   if (pixels) return { unit: "px", per: 1 };
   if (spanUm > 0 && spanUm < 1) return { unit: "nm", per: 1000 };
   if (spanUm >= MAX_UM) return { unit: "mm", per: 0.001 };

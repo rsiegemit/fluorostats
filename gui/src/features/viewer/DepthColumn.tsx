@@ -47,7 +47,7 @@ const clear = (tickAt: number, markerAt: number, r: Room) => {
 
 /** The column beside the image: depth runs down, structures found at each depth run right, and the
     marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. */
-export function DepthColumn({ step: { axis, length, umPerStep, pixels = false }, height }: { step: Step; height: number }) {
+export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, slices = false }, height }: { step: Step; height: number }) {
   const track = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLSpanElement>(null);
   const value = Math.min(useApp((st) => st.index[axis]), length - 1);
@@ -62,7 +62,7 @@ export function DepthColumn({ step: { axis, length, umPerStep, pixels = false },
   const area = shown ? countsPath(shown, AREA_W, AREA_H) : null;
   const at = planeFraction(value, length);
   // in the scale bar's unit: px for an axis the file gives no size, nm or mm at the ends of the range
-  const { unit, per } = depthUnit((length - 1) * umPerStep, pixels);
+  const { unit, per } = depthUnit((length - 1) * umPerStep, pixels, slices);
   const here = `${fmtNumber(value * umPerStep * per, 1)} ${unit}`;
   const span = (length - 1) * umPerStep * per || 1;
   const room = useRoom(track, words, found ? 3 : 2);

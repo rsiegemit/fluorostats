@@ -66,7 +66,7 @@ export interface ChannelInfo {
   display_max: number;
 }
 
-export interface StackMeta extends PlanesInfo, PictureInfo {
+export interface StackMeta extends PlanesInfo, PictureInfo, Pick<UnitInfo, "missing_axes"> {
   path: string;
   name: string;
   shape: [number, number, number, number]; // C, Z, Y, X
