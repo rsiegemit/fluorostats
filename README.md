@@ -417,7 +417,8 @@ This makes `FluoroStats.app` and a `.dmg` on macOS, and an installer `.exe` on W
 `--config '{"bundle":{"createUpdaterArtifacts":false}}'` on `tauri build`. On macOS, run
 `desktop/scripts/sign-engine.sh` before `tauri build`: it signs the frozen engine, ad hoc
 unless `APPLE_SIGNING_IDENTITY` names a Developer ID, as Apple Silicon will not run unsigned
-code. Releases are built by `.github/workflows/desktop.yml` ([docs/RELEASING.md](docs/RELEASING.md)).
+code. After it, `desktop/scripts/hide-dmg-files.sh <the .dmg>` takes the volume icon out of
+the DMG's window, where a Finder showing hidden files would show it. Releases are built by `.github/workflows/desktop.yml` ([docs/RELEASING.md](docs/RELEASING.md)).
 
 The app starts its engine on `127.0.0.1` with a fresh token, as `fluorostats gui` does,
 and stops it when you quit. The engine may read your home folder and keeps its runs and

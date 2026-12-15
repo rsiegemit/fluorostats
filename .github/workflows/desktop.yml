@@ -130,6 +130,10 @@ jobs:
           fi
           npx tauri build "${config[@]}"
 
+      - name: Take the volume icon out of the DMG
+        if: runner.os == 'macOS'
+        run: desktop/scripts/hide-dmg-files.sh desktop/src-tauri/target/release/bundle/dmg/*.dmg
+
       - name: Collect the installers
         run: |
           bundle=desktop/src-tauri/target/release/bundle
