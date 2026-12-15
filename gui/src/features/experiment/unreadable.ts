@@ -1,7 +1,7 @@
 // Stacks the server cannot read (not a TIFF, empty, truncated): known from their thumbnails
 // before the run, so a run never starts that would stop at the first of them.
 
-import { basename, listed } from "@/lib/format";
+import { basename, fileStem, listed } from "@/lib/format";
 import { FLAT_FOR_3D, isPlanesReason, isZStackFor2d } from "./imagingChecks";
 import type { MappedProblem } from "./problems";
 import type { Draft } from "./draft";
@@ -59,6 +59,22 @@ function problemText(paths: readonly string[], reasons: ReadonlyMap<string, stri
     : `${named.length} files ${verb}: ${whyEach(named)}. Leave them out to run the rest.`;
 }
 
+/** A picture (PNG, JPEG, BMP) that the run measures in the place of a raw stack it cannot open: one beside it in the same
+    condition whose name begins with the stack's, the first case of the package's `preview_of` (the run says the same). */
+const PICTURE = /\.(png|jpe?g|bmp)$/i;
+const folderOf = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
+const pictureOf = (raw: string, beside: readonly string[]) => {
+  const stem = fileStem(basename(raw)).toLowerCase();
+  return PICTURE.test(raw) || !stem ? undefined : beside.find((p) => PICTURE.test(p) && folderOf(p) === folderOf(raw) && fileStem(basename(p)).toLowerCase().startsWith(stem));
+};
+
+/** What a condition's problem adds when a raw file that cannot be read has its picture beside it, which is measured in its place; "" otherwise. */
+function pictureNote(paths: readonly string[], readable: readonly string[]): string {
+  const pictures = [...new Set(paths.flatMap((p) => pictureOf(p, readable) ?? []))].map(basename);
+  if (!pictures.length) return "";
+  return pictures.length === 1 ? ` Its picture, ${pictures[0]}, is measured in its place.` : ` Their pictures, ${listed(pictures)}, are measured in their place.`;
+}
+
 /** The files that fail only for their condition's blank: each by name, why, and the blank as the one way on. */
 function blanklessText(paths: readonly string[], reasons: ReadonlyMap<string, string>): string {
   const one = paths.length === 1;
@@ -93,7 +109,7 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
     const whole = !blankless && new Set(paths).size === new Set(c.stacks.map((s) => s.path)).size;
     // the analysis of the files' shape is named here and offered once, by Run's notice (`BlockedNotice`), never per condition
     const other = whole && paths.every((p) => isPlanesReason(reasons.get(p)!)) ? fitting : undefined;
-    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks, other) : problemText(paths, reasons, unfit, blanks);
+    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks, other) : problemText(paths, reasons, unfit, blanks) + pictureNote(paths, c.stacks.filter((t) => !reasons.has(t.path)).map((t) => t.path));
     const base = { text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true, unfit: bad.filter((s) => unfit.has(s.path)).length };
     return [{ ...base, ...(whole ? { whole } : {}), ...(blankless ? { blankless } : {}) }];
   });

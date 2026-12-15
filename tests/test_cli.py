@@ -633,6 +633,26 @@ def test_cli_plots_are_drawn_in_the_house_theme(tmp_path, monkeypatch):
     assert themes == ["house"]
 
 
+def test_plots_are_saved_for_the_measures_the_run_switched_on(tmp_path):
+    # the board charts the measures a run switched on, so the run folder holds their plots
+    # like the usual measures' (r29 real-data N8)
+    from fluorostats import cli_quant
+
+    df = pd.DataFrame(
+        {
+            "condition": ["a", "a", "a", "b", "b", "b"],
+            "volume_fraction": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "nn_mean_distance_um": [5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "clark_evans_r": [float("nan")] * 6,  # measured in no file: no plot
+        }
+    )
+    cli_quant.draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path)
+    for measure in ("volume_fraction", "nn_mean_distance_um"):
+        assert (tmp_path / f"{measure}_bar.png").exists()
+        assert (tmp_path / f"{measure}_box.png").exists()
+    assert not list(tmp_path.glob("clark_evans_r*"))
+
+
 def test_min_branch_length_default_is_the_skeleton_default():
     # SIN-2: the CLI typed 5.0 where skeleton defines DEFAULT_MIN_BRANCH_LENGTH_UM.
     from fluorostats import cli as cli_mod, skeleton

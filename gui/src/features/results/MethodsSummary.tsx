@@ -135,7 +135,7 @@ function AgreementCharts({ summary, points: rawPoints, tool, conditions }: { sum
         const title = which === "ccc" ? "Concordance (Lin's CCC)" : "Intraclass correlation, ICC(A,1)";
         const dots = concordanceRows(rows, which);
         return (
-          <ChartFrame key={which} title={title} help={`1 is perfect agreement; the line through each dot is its ${CI_WORDS} confidence interval.`} data={tableData(summary)} legend={<IntervalKey value={which === "ccc" ? "CCC" : "ICC"} />}>
+          <ChartFrame key={which} title={title} help={`1 is perfect agreement; the line through each dot is its ${CI_WORDS} confidence interval.`} data={tableData(summary)} legend={<IntervalKey value={which === "ccc" ? "CCC" : "ICC"} interval={anyInterval(dots)} />}>
             <DotChart rows={dots} axis={{ title, format: "number", reference: 1 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
           </ChartFrame>
         );
@@ -236,7 +236,7 @@ function PairedScores({ table, other }: { table: Table; other: string }) {
   return (
     <>
       <p className={st.verdict}>{pairedVerdict(table, other)}</p>
-      <ChartFrame title={title} help={`Each score's mean difference, image by image (this segmentation minus ${other}); the line through it is its ${CI_WORDS} bootstrap interval, and 0 is no difference.`} data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} />}>
+      <ChartFrame title={title} help={`Each score's mean difference, image by image (this segmentation minus ${other})${anyInterval(rows) ? `; the line through it is its ${CI_WORDS} bootstrap interval` : ""}, and 0 is no difference.`} data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} interval={anyInterval(rows)} />}>
         <DotChart rows={rows} axis={{ title: "Difference in score", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
     </>
