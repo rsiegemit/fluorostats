@@ -211,14 +211,20 @@ _recorded: list[dict[str, Any]] | None = None
 @contextlib.contextmanager
 def recording() -> Iterator[None]:
     """Record the `DataNote` warnings shown while the block runs (`recorded`); they
-    are still shown as before, and forgotten when the block ends."""
+    are still shown as before, but a note once per text (it names its file): one raised from
+    several places (each count method, each caller) is said once, as `recorded` has it.
+    Forgotten when the block ends."""
     global _recorded
     previous_show = warnings.showwarning
     _recorded = []
+    said: set[tuple[str, str]] = set()
 
     def show(message, category, filename, lineno, file=None, line=None):
         if isinstance(message, DataNote) and _recorded is not None:
             _recorded.append({"code": message.code, "text": str(message), **message.fields})
+            if (message.code, str(message)) in said:
+                return
+            said.add((message.code, str(message)))
         previous_show(message, category, filename, lineno, file, line)
 
     warnings.showwarning = show

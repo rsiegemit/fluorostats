@@ -187,6 +187,13 @@ function levelNote(levels: readonly string[][], level: number, guessed: boolean)
   return `The folders like ${like(levels[level]!)} name the conditions${why}; the folders like ${listed(others)} label their stacks.`;
 }
 
+/** The note on a name held by one stack: a condition of its own beside the names of two or more, never one that makes the folder one condition (r35 real-data N5). */
+function strayNote(split: readonly [string, string[]][]): string[] {
+  const strays = split.filter(([, paths]) => paths.length < 2).map(([n]) => `“${n}”`);
+  const one = strays.length === 1;
+  return strays.length ? [`${listed(strays)} ${one ? "holds" : "hold"} one stack, so ${one ? "it is" : "each is"} a condition of its own beside the names of two or more.`] : [];
+}
+
 /** A split's groups with the files set aside from it added by their names: to the group of that name, else as a group of their own. */
 function withAside(split: [string, string[]][], aside: readonly string[]): [string, string[]][] {
   return aside.reduce<[string, string[]][]>((groups, p) => {
@@ -344,7 +351,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   if (split) {
     const groups = withAside(split, aside.filter((p) => !unplaced.includes(p)));
     for (const [name, paths] of groups) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks, blanksOf));
-    notes.push(`${SPLIT_NOTE}${groups.map(([n]) => n).join(", ")}.`);
+    notes.push(`${SPLIT_NOTE}${groups.map(([n]) => n).join(", ")}.`, ...strayNote(split));
   } else if (!conditions.length && topVolumes.length) {
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, [], blanksOf));
   } else {
