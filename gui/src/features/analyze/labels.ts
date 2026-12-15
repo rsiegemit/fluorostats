@@ -7,7 +7,7 @@ import { ANALYSES } from "@/lib/analyses";
 import { FULL_WINDOW } from "@/lib/windows";
 import { channelUsed } from "@/lib/channelName";
 import { inInterfaceWords } from "@/lib/flagWords";
-import { asFinite, fmtNumber, fmtPercent, MISSING } from "@/lib/format";
+import { asFinite, fmtNumber, fmtPercent, fmtSig, MISSING } from "@/lib/format";
 import { humanise, metricInfo, metricValue, shownUnits, twinShownInstead, type MetricInfo } from "@/lib/metrics";
 
 export interface StatRow {
@@ -224,7 +224,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   }
   // out of the depths sampled: censored, as the run's board says, never a poor fit
   if (fit.censored === "above") {
-    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} ${shownUnits("µm")}` : "the stack's depth";
+    const bound = fit.bound_um != null ? `${fmtSig(fit.bound_um)} ${shownUnits("µm")}` : "the stack's depth";
     return {
       value: null,
       explanation: `λ lies beyond the depths sampled (> ${bound}, right-censored): the signal barely falls over the stack, so λ is longer than that, not missing. Compare the AUC, which is not censored.`,
@@ -344,7 +344,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
     // λ beyond the depths sampled is right-censored, not missing: its bound, never "Not measured"
     if (column === "lambda_um" && depth?.fit.censored === "above") {
       const bound = depth.fit.bound_um;
-      return { key: column, label: info.label, value: bound != null ? `> ${fmtNumber(bound)}` : "> stack depth", ...(bound != null && info.unit ? { unit: info.unit } : {}), hint: info.help };
+      return { key: column, label: info.label, value: bound != null ? `> ${fmtSig(bound)}` : "> stack depth", ...(bound != null && info.unit ? { unit: info.unit } : {}), hint: info.help };
     }
     if (!info.perWindow) {
       const row = statRow(column, values[column], kind);

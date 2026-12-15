@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@/api/types";
 import { blankHelp } from "./BlankPicker";
-import { blankGroups } from "./blank";
+import { blankGroups, sharedBlanks } from "./blank";
 
 const vol = (name: string) => ({ name, path: `/d/${name}`, kind: "volume" }) as Entry;
 
@@ -32,6 +32,30 @@ describe("the blank select never offers a file that cannot be a blank", () => {
       "deep2 (2).oib",
       "Mixed.oib",
     ]);
+  });
+});
+
+describe("the blanks Explore averages by default, as the Experiment gives them to a condition (r29 real-data E1)", () => {
+  const stack = "/d/12 h (1).oib";
+  const imaged = (slices: number, yx: readonly [number, number] = [512, 512]) => ({ slices, yx });
+  const entries = [vol("12 h (1).oib"), vol("Matrix  no fluoro (1).oib"), vol("Matrix  no fluoro (2).oib"), vol("Matrix  no fluoro (3).oib"), vol("control.oib")];
+
+  it("is every file named as a blank, in the order the names read, never a lone control or the stack itself", () => {
+    expect(sharedBlanks(entries, stack)).toEqual(["/d/Matrix  no fluoro (1).oib", "/d/Matrix  no fluoro (2).oib", "/d/Matrix  no fluoro (3).oib"]);
+    expect(sharedBlanks([vol("12 h (1).oib"), vol("control.oib")], stack)).toEqual([]);
+  });
+  it("keeps only the blanks naming the stack's material, when some do", () => {
+    const two = [vol("Alpha dye (1).oib"), vol("Alpha no fluo (1).oib"), vol("Alpha no fluo (2).oib"), vol("Beta no fluo (1).oib")];
+    expect(sharedBlanks(two, "/d/Alpha dye (1).oib")).toEqual(["/d/Alpha no fluo (1).oib", "/d/Alpha no fluo (2).oib"]);
+  });
+  it("sets aside a blank imaged another way when the others are imaged like the stack, as a fill does", () => {
+    const imaging = new Map([
+      [stack, imaged(30)],
+      ["/d/Matrix  no fluoro (1).oib", imaged(30)],
+      ["/d/Matrix  no fluoro (2).oib", imaged(30)],
+      ["/d/Matrix  no fluoro (3).oib", imaged(100, [1024, 1024])],
+    ]);
+    expect(sharedBlanks(entries, stack, imaging)).toEqual(["/d/Matrix  no fluoro (1).oib", "/d/Matrix  no fluoro (2).oib"]);
   });
 });
 

@@ -312,7 +312,9 @@ describe("liveReadout", () => {
     expect(liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, fit_ok: false } })[0]!.value).toBe("—");
     // beyond the depths sampled: its bound, right-censored, never "Not measured"
     const beyond = { ...depthOut, fit: { ...depthOut.fit, lambda_um: null, fit_ok: false, censored: "above" as const, bound_um: 475.2 } };
-    expect(liveReadout("depth", beyond)[0]).toMatchObject({ value: "> 475.2", unit: "µm" });
+    // one precision for the bound wherever it is said, as the run's tables write it: 3 figures, 475.2 reads 475 (r29 real-data E2)
+    expect(liveReadout("depth", beyond)[0]).toMatchObject({ value: "> 475", unit: "µm" });
+    expect(lambdaText(beyond.fit, 0.8).explanation).toMatch(/^λ lies beyond the depths sampled \(> 475 µm, right-censored\)/);
     expect(liveReadout("depth", { ...beyond, fit: { ...beyond.fit, bound_um: null } })[0]).toMatchObject({ value: "> stack depth" });
   });
 

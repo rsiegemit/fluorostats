@@ -37,7 +37,8 @@ interface AnalyzeState {
   setValues: (id: AnalysisId, v: SettingValues, changed?: boolean) => void;
   /** Blank chosen per folder: a path, or null for none. Absent = the suggested one. */
   blanks: Record<string, string | null>;
-  setBlank: (folder: string, path: string | null) => void;
+  /** `undefined` takes the choice back: the suggested blank (a depth run's, the averaged ones). */
+  setBlank: (folder: string, path: string | null | undefined) => void;
   /** The run whose settings are in effect, until the user changes one. */
   fromRun: FromRun | null;
   /** Take a run's analysis, settings and (for an analysis that takes one) the blank of its stack's folder. */
@@ -65,7 +66,7 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
   changed: {},
   setValues: (id, v, changed = true) => set((s) => ({ values: { ...s.values, [id]: v }, changed: { ...s.changed, [id]: changed }, fromRun: null })),
   blanks: {},
-  setBlank: (folder, path) => set((s) => ({ blanks: { ...s.blanks, [folder]: path }, fromRun: null })),
+  setBlank: (folder, path) => set((s) => ({ blanks: path === undefined ? Object.fromEntries(Object.entries(s.blanks).filter(([f]) => f !== folder)) : { ...s.blanks, [folder]: path }, fromRun: null })),
   fromRun: null,
   applyRun: (run, v, blank) =>
     set((s) => ({
