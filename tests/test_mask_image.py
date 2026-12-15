@@ -307,3 +307,8 @@ def test_a_lossy_jpeg_is_thresholded_not_read_as_a_mask(tmp_path, quality, sourc
     got, codes = _measure(tmp_path / "frame.jpg")
     assert "read_as_mask" not in codes and "lossy" in codes
     assert got["area_fraction"] < 0.9
+
+
+def test_a_channel_of_no_numbers_is_no_label_image():
+    # a boolean channel is a mask (two values), never a label image of ids
+    assert qc.label_ids(np.zeros((8, 8), bool)) is None
