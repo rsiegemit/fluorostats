@@ -4,13 +4,24 @@
 
 import { basename, fileStem } from "./format";
 import { naturalCompare } from "./names";
-import { fromVocabulary } from "./vocabulary";
+import { fromVocabulary, vocabulary } from "./vocabulary";
 
 /** A folder name that says when or which batch, never what was done: a date, a bare number, or a label word's number
     ("batch 2", "Rep_3", "n1"), or a level word's letter ("Plate A") or number and letter ("Plate 1A"). The package's rule (`sample_names.names_a_session`): the words are units.json's, as the
     server serves them (`vocabulary.ts`). */
-const sessionName = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${[...words.label, "r", "n"].join("|")})[\\s_-]*\\p{Nd}+|(?:${words.level.join("|")})[\\s_-]*\\p{L}|(?:${words.level.filter((w) => w.length > 1).join("|")})[\\s_-]*\\p{Nd}+[\\s_-]*\\p{L}|\\p{Nd}+)$`, "iu"));
+const sessionName = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${[...words.label, ...words.level].join("|")})[\\s_-]*\\p{Nd}+|(?:${words.level.join("|")})[\\s_-]*\\p{L}|(?:${words.level.filter((w) => w.length > 1).join("|")})[\\s_-]*\\p{Nd}+[\\s_-]*\\p{L}|\\p{Nd}+)$`, "iu"));
 export const namesASession = (folder: string) => sessionName().test(folder.trim());
+
+/** Whether sibling folders say when or which batch, never what was done: each by its own name, or every one a
+    `words.session_sibling` word with a number of its own ("S1", "S2", "S3"; "S1" alone is a stack's name).
+    The package's rule (`sample_names.names_sessions`). */
+const numberedSession = (names: readonly string[], words: readonly string[]) => {
+  const found = names.map((n) => /^(\p{L}+)[\s_-]*(\p{Nd}+)$/u.exec(n.trim()));
+  const word = found[0]?.[1]?.toLowerCase() ?? "";
+  return found.every((m) => m?.[1]?.toLowerCase() === word) && words.includes(word) && new Set(found.map((m) => Number(m?.[2]))).size === names.length;
+};
+export const namesSessions = (folders: readonly string[]) =>
+  folders.length > 1 && (folders.every(namesASession) || numberedSession(folders, vocabulary().units.words.session_sibling));
 
 /**
  * Why each stem looks like an extra field rather than a sample, keyed by stem: a short

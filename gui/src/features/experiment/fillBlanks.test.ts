@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders, keepBlanksImagedLike } from "./fill";
+import { blankFolderFiles, conditionsFromFolders, keepBlanksImagedLike } from "./fill";
 import { emptyDraft, reducer } from "./model";
 import { flatStacks } from "./stackEdits";
 
@@ -126,5 +126,17 @@ describe("a folder of blanks beside the condition folders (r33 real-data N2)", (
   it("stays a condition for an analysis without blanks, where its files are samples", () => {
     const { root: r, subs } = root();
     expect(conditionsFromFolders(r, subs, "auto", false, false).draft.conditions.map((c) => c.name)).toEqual(["blanks", "4h", "72 h"]);
+  });
+});
+
+// r35 synthetic N48: Explore offered only the blanks of the stack's own folder, a fill the sibling folder's too
+describe("the blank files of a folder beside the condition folders", () => {
+  const folder = (path: string): Entry => ({ name: path.split("/").pop()!, path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
+  const root: Listing = { path: "/d", parent: null, entries: [folder("/d/Ctrl"), folder("/d/Drug"), folder("/d/blanks")] };
+  const subs = [listing("/d/Ctrl", ["Ctrl_1.tif", "Ctrl_2.tif"]), listing("/d/Drug", ["Drug_1.tif"]), listing("/d/blanks", ["no fluoro (1).tif", "no fluoro (2).tif", "no fluoro (3).tif"])];
+
+  it("are the ones a fill shares among every condition, and none when no folder holds only blanks", () => {
+    expect(blankFolderFiles(root, subs).map((e) => e.name)).toEqual(["no fluoro (1).tif", "no fluoro (2).tif", "no fluoro (3).tif"]);
+    expect(blankFolderFiles(root, subs.slice(0, 2))).toEqual([]);
   });
 });

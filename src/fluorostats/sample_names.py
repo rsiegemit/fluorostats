@@ -18,6 +18,7 @@ __all__ = [
     "group_of_stem",
     "names_a_level",
     "names_a_session",
+    "names_sessions",
     "sample_groups",
     "split_by_name",
     "stem_of",
@@ -44,7 +45,7 @@ _NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:{_REPLICATE_WORDS})?\d+)$", re.IGN
 # a level word with a letter ("Plate A"), or with a number and a letter ("Plate 1A", "Well 3 C";
 # not the one-letter words: "N2a" is a cell line): units.json words.level.
 _SESSION = re.compile(
-    rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'])}|r|n)[\s_-]*\d+"
+    rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'] + WORDS['level'])})[\s_-]*\d+"
     rf"|(?:{'|'.join(WORDS['level'])})[\s_-]*[^\W\d_]"
     rf"|(?:{'|'.join(w for w in WORDS['level'] if len(w) > 1)})[\s_-]*\d+[\s_-]*[^\W\d_]|\d+)$",
     re.IGNORECASE,
@@ -67,6 +68,27 @@ def names_a_session(folder: str) -> bool:
     """Whether a folder's name says when or which batch it is ("2026-03-01", "batch 2", "7"),
     never what was done to the sample: its files are not that condition's."""
     return bool(_SESSION.match(folder.strip()))
+
+
+_SIBLING = re.compile(r"^([^\W\d_]+)[\s_-]*(\d+)$")
+
+
+def names_sessions(folders: Sequence[str]) -> bool:
+    """Whether sibling folders say when or which batch they are, never what was done: each by its
+    own name (`names_a_session`), or every one a word of units.json words.session_sibling with
+    a number of its own ("S1", "S2", "S3"; "S1" alone is a stack's name)."""
+    names = [f.strip() for f in folders]
+    if len(names) < 2:
+        return False
+    if all(names_a_session(n) for n in names):
+        return True
+    found = [m for m in map(_SIBLING.match, names) if m]
+    return (
+        len(found) == len(names)
+        and len({m[1].lower() for m in found}) == 1
+        and found[0][1].lower() in WORDS["session_sibling"]
+        and len({int(m[2]) for m in found}) == len(names)
+    )
 
 
 def stem_of(path: str | Path) -> str:

@@ -9,7 +9,7 @@ import { basename, dirname, fileStem, listed, namesApart, count } from "@/lib/fo
 import { leftOutCopies } from "@/features/library/libraryModel";
 import { makeStack, newId, sharedStems, stackLabel } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
-import { groupOfStem, namesASession, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
+import { groupOfStem, namesSessions, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
 import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
 import { looseNote } from "./looseFiles";
@@ -217,7 +217,7 @@ const SESSION_NOTE_WORDS = "read as dates or batches, not what was done";
     (`splitByName`, the rule the CLI's `--condition-from filename` reads), a name's stacks of every folder together, in
     the order the names first appear: two or more of them, each of at least two stacks. Null otherwise. */
 function nameSplitOfSessions(conditions: readonly Condition[]): { name: string; stacks: DraftStack[]; from: Condition[] }[] | null {
-  if (!conditions.length || !conditions.every((c) => namesASession(c.name))) return null;
+  if (!conditions.length || !namesSessions(conditions.map((c) => c.name))) return null;
   const read = new Map<string, { name: string; stacks: DraftStack[]; from: Condition[] }>();
   for (const c of conditions) {
     for (const [name, paths] of splitByName(c.stacks.map((st) => st.path), 1) ?? []) {
@@ -269,6 +269,13 @@ function withBlankFolders(folders: Entry[], byPath: ReadonlyMap<string, Listing>
   const holdsStacks = (f: Entry) => samplesAmong(volumesOf(byPath.get(f.path)), blanksOf).length > 0 || leavesUnder(byPath.get(f.path), byPath, blanksOf).length > 0;
   const blankFolders = folders.some(holdsStacks) ? folders.filter((f) => !holdsStacks(f) && volumesOf(byPath.get(f.path)).length > 0) : [];
   return { folders: folders.filter((f) => !blankFolders.includes(f)), blankFolders, sharedBlanks: [...shared, ...blankFolders.flatMap((f) => volumesOf(byPath.get(f.path)))] };
+}
+
+/** The files of those folders beside a dataset's condition folders (r35 synthetic N48): what a fill subtracts from every
+    condition, so Explore offers them, and reads them as blanks beside the stack, as the fill does. */
+export function blankFolderFiles(root: Listing, subs: readonly Listing[]): Entry[] {
+  const byPath = new Map(subs.map((l) => [l.path, l]));
+  return withBlankFolders(foldersOf(root), byPath, [], namedBlanks).blankFolders.flatMap((f) => (byPath.get(f.path)?.entries ?? []).filter(isVolume));
 }
 
 const blankFoldersNote = (blankFolders: readonly Entry[]) =>

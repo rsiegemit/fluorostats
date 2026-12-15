@@ -1,8 +1,7 @@
-import { useFiles } from "@/api/hooks";
 import { Field, Select, Skeleton } from "@/components";
-import { dirname } from "@/lib/format";
 import { FOLDER_UNLISTED } from "@/features/library/libraryModel";
 import { blankGroups } from "./blank";
+import { useBlankEntries } from "./useBlankEntries";
 import s from "./AnalyzePanel.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
@@ -21,8 +20,8 @@ export function blankHelp(chosen: boolean, dye: boolean, averaged = 0): string {
 
 /** The blank from the open stack's folder; "None" analyses without one. `dye`: the analysis measures a dye. */
 export function BlankPicker({ stackPath, value, onChange, dye = false, group = [], averaged = false }: { stackPath: string; value: string | null; onChange: (path: string | null | undefined) => void; dye?: boolean; group?: string[]; averaged?: boolean }) {
-  const files = useFiles(dirname(stackPath));
-  const { blanks, others } = files.data ? blankGroups(files.data.entries, stackPath) : { blanks: [], others: [] };
+  const { files, entries } = useBlankEntries(stackPath);
+  const { blanks, others } = entries ? blankGroups(entries, stackPath) : { blanks: [], others: [] };
   const option = (c: { path: string; name: string }) => (
     <option key={c.path} value={c.path}>
       {c.name}

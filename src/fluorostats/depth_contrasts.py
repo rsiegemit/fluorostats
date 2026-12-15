@@ -20,6 +20,7 @@ import numpy as np
 
 from . import depth, stats, stats_omnibus
 from .depth import window_label, window_title
+from .depth_fit import r2_text
 from .depth_tables import retention_column
 from .manifest import ROLE_PRIMARY
 
@@ -497,7 +498,9 @@ def print_lambda_summary(
             )
         # a λ with no value (censored, not fitted) is said by its flag, never printed as "nan"
         lam = f"{fit.lambda_um:7.2f} µm" if np.isfinite(fit.lambda_um) else "    —"
-        say(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
+        say(
+            f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={r2_text(fit.r_squared, 4)}{flag}"
+        )
     by_group = _lambda_by_group(rows)
     for g, vals in by_group.items():
         d = stats.describe(vals)

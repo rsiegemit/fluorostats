@@ -36,6 +36,12 @@ describe("a channel read as a label image that may be the wrong channel", () => 
     expect(line).toMatch(/^2 files \(Ctrl\/a\.tif and Ctrl\/b\.tif\) read as a label image.*: is this the right channel\?$/);
   });
   it("is no warning for a channel the engine does not question", () => expect(dataNoteWarnings({ notes: [fine("a/1.tif")] }).map((w) => w.summary)).toEqual(["1 file with a channel that is a label image: read as a mask, measured as given and not thresholded"]));
+  // r35 synthetic N49: with both Live/Dead switches on and only the dead one wrong, the question named no channel
+  it("names the channel the note names, when it does", () => {
+    const dead = (f: string) => ({ ...asks(f), channel: "dead" });
+    const [warning] = dataNoteWarnings({ notes: [dead("a/1.tif"), dead("a/2.tif")] }).map((w) => w.summary);
+    expect(warning).toMatch(/: is the dead channel the right one\?$/);
+  });
   it("is a warning for a mask file too, whatever the other notes say", () => expect(dataNoteWarnings({ notes: [asks("a/1.tif")] })).toHaveLength(1));
 });
 

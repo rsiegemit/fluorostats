@@ -176,6 +176,12 @@ def test_a_folder_name_that_says_when_or_which_batch_is_no_condition(name, sessi
     assert sample_names.names_a_session(name) is session
 
 
+@pytest.mark.parametrize(("folders", "session"), REPLICATE_WORDS["sessions"])
+def test_sibling_folders_that_say_when_or_which_batch_are_no_conditions(folders, session):
+    # the interface's sampleNamesSession.test.ts holds namesSessions to the same cases
+    assert sample_names.names_sessions(folders) is session
+
+
 @pytest.mark.parametrize(("word", "is_replicate"), REPLICATE_WORDS["word"])
 def test_a_file_name_word_that_says_which_replicate_is_no_condition(word, is_replicate):
     # the interface's sampleNames.test.ts holds isNotCondition to the same cases

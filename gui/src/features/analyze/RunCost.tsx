@@ -1,8 +1,10 @@
-import type { Analysis, PreviewEstimate } from "@/api/types";
+import type { PreviewEstimate } from "@/api/types";
 import { Tooltip } from "@/components";
 import { NEST_LEVELS } from "@/features/experiment/fill";
 import { estimateText } from "@/features/experiment/runEstimate";
 import { useHeaders } from "@/features/experiment/headers";
+import { type CheckedAnalysis, unmeasurable } from "@/features/experiment/imagingChecks";
+import { headerImaging } from "@/features/experiment/useStackChecks";
 import { useTreeStacks } from "@/features/jobs/useTreeStacks";
 import { costLine, memoryText } from "./budgetText";
 import s from "./AnalyzePanel.module.css";
@@ -14,7 +16,7 @@ import { sampleNoun } from "@/lib/sampleNoun";
     stack needs about 615.5 MB of memory"; "image" for a single plane, `planes` 1). Single pictures count only for an
     analysis of images (`analysis.planes` "2d"), as a fill leaves them out of a z-stack analysis (r31 real-data G-2). The time shows once a run of this
     analysis has finished on this computer; the memory for analyses that can pool pixels (`estimate`, of the open stack). */
-export function RunCost({ kind, estimate, planes = null, analysis = null }: { kind: string; estimate?: PreviewEstimate | null; planes?: number | null; analysis?: Pick<Analysis, "planes"> | null }) {
+export function RunCost({ kind, estimate, planes = null, analysis = null }: { kind: string; estimate?: PreviewEstimate | null; planes?: number | null; analysis?: CheckedAnalysis | null }) {
   const noun = sampleNoun(analysis, planes === 1);
   // what a run would measure: the stacks a reader opens, never a blank, an empty file or one no reader opens
   const tree = useTreeStacks();
@@ -22,13 +24,18 @@ export function RunCost({ kind, estimate, planes = null, analysis = null }: { ki
   const opened = tree.readable.filter((p) => !looksLikeBlank(p) && !left.includes(p));
   // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack (r13 ood M6)
   const headers = useHeaders(opened);
-  const readable = opened.filter((p) => headers.get(p)?.state !== "unreadable");
+  const read = opened.filter((p) => headers.get(p)?.state !== "unreadable");
+  // and that the analysis can measure, as a fill counts them (`unmeasurable`): a lone 2D image is no z-stack (r35 walk-dextran)
+  const unfit = unmeasurable(headerImaging(new Map(), headers), analysis);
+  const readable = read.filter((p) => !unfit.has(p));
   // each image a file holds is a stack the run measures (an OME-TIFF's series), as Experiment and the Runs list count them
   const stacks = readable.reduce((n, p) => n + (headers.get(p)?.series ?? 1), 0);
   const unreadable = tree.paths.filter((p) => !looksLikeBlank(p) && !left.includes(p)).length - readable.length;
+  const unfitCount = read.length - readable.length;
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? noun : `${noun}s`}`;
-  const cannot = unreadable > 0 ? ` (${unreadable} more ${unreadable === 1 ? "file" : "files"} cannot be read)` : "";
+  const why = unfitCount >= unreadable ? "measured" : unfitCount ? "read or measured" : "read";
+  const cannot = unreadable > 0 ? ` (${unreadable} more ${unreadable === 1 ? "file" : "files"} cannot be ${why})` : "";
   // the depth the count reads, as a fill reads it: one total for one folder in Explore and in Experiment
   const dataset = count && `${count} in this dataset, counting its first ${NEST_LEVELS} levels of sub-folders${cannot}${time ? `, ${time} here` : ""}`;
   const memory = estimate ? `this ${noun} needs ${memoryText(estimate)}` : null;

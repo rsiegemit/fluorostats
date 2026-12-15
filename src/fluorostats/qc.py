@@ -225,6 +225,9 @@ LABEL_ONE_STEP_SHARE = 0.9  # of the touching pairs of different ids: a photogra
 LABEL_MIN_TOUCHING = 20  # fewer touching pairs say nothing of bands (a few cells, ids in a row)
 LABEL_CLASSES = 8  # the most ids of a class image: whole numbers 1..8 ...
 LABEL_CLASS_REGION_PX = 16  # ... in regions of at least this many pixels on average
+LABEL_FLAT_REGION_PX = (
+    2  # a region of one pixel is a picture's speck, not an object (a masked 16-bit picture)
+)
 
 
 def _is_banded(plane: np.ndarray) -> bool:
@@ -241,8 +244,8 @@ def _is_banded(plane: np.ndarray) -> bool:
 
 def label_ids(channel: np.ndarray) -> int | None:
     """The largest id of ``channel`` when it looks like a label image (whole numbers from 0,
-    the background, up; at least `LABEL_MIN_IDS` ids; about one region to an id and not a
-    photograph's bands, or at most `LABEL_CLASSES` ids in large regions, counted on the plane
+    the background, up; at least `LABEL_MIN_IDS` ids; about one region to an id, of
+    at least `LABEL_FLAT_REGION_PX` pixels on average, and not a photograph's bands, or at most `LABEL_CLASSES` ids in large regions, counted on the plane
     holding the most non-zero pixels); else None. A float looks like one when all its values
     are whole numbers. It only gives a hint (`read_as_mask`): a label image is measured as one
     when the user says so. Two values alone make a mask (`two_values`)."""
@@ -262,7 +265,12 @@ def label_ids(channel: np.ndarray) -> int | None:
     ids = np.unique(plane[plane > 0]).size
     if ids < LABEL_MIN_IDS:
         return None
-    flat = regions <= LABEL_REGIONS_PER_ID * ids + LABEL_REGIONS_SLACK and not _is_banded(plane)
+    objects = np.count_nonzero(plane) >= LABEL_FLAT_REGION_PX * regions
+    flat = (
+        regions <= LABEL_REGIONS_PER_ID * ids + LABEL_REGIONS_SLACK
+        and objects
+        and not _is_banded(plane)
+    )
     return int(hi) if classes or flat else None
 
 
@@ -276,6 +284,7 @@ def read_as_mask(
     *,
     channel_is_labels: bool = False,
     switch: str = LABEL_SWITCH,
+    which: str | None = None,
 ) -> np.ndarray | None:
     """The foreground of ``channel`` when it is a segmentation already, as given, with a note
     (``read_as_mask``) that says so; None for a picture. A channel of exactly two values is a
@@ -286,7 +295,8 @@ def read_as_mask(
     more than `LABEL_NEARLY_ALL` of the measured pixels. A picture that looks like a label
     image (`label_ids`) gets a note (``looks_like_labels``) naming the option, and is
     thresholded; ``switch`` is how that note names the option the caller reads
-    ``channel_is_labels`` from. ``valid`` is the region measured (`segment.finite_region`): nothing outside
+    ``channel_is_labels`` from; ``which`` names the channel ("dead") in the note's ``channel`` field, so a
+    caution about the right channel can say which. ``valid`` is the region measured (`segment.finite_region`): nothing outside
     it is foreground."""
     if (pair := two_values(channel)) is not None:
         low, high = pair
@@ -333,6 +343,7 @@ def read_as_mask(
             right_channel=bool(
                 nearly_all or not_numbered
             ),  # the note asks if it is the right channel
+            channel=which,
         )
     else:
         hint_labels(channel, stacklevel=4, switch=switch)
