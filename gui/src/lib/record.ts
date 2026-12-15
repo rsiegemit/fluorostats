@@ -76,6 +76,8 @@ export interface RecordView {
   skipped?: readonly SkippedFile[];
   /** Files measured as samples whose names look like blanks (no-dye controls): kept as samples (their paths). */
   blankNamedSamples: string[];
+  /** The stacks the run read as samples (`files_read`), so a left-out file named like one is said with its folder. */
+  samplePaths: string[];
   /** Stacks of a depth run deeper than their blank reaches: past it, the blank's last level was subtracted. */
   shortBlanks: ShortBlank[];
   /** Stacks of a depth run whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted. */
@@ -374,6 +376,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is
 const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
   datasetFolder: str(config.input_dir) ?? commonFolder([...Object.values(filesRead).flatMap(strings), ...groupPaths(resolved)]),
   blanksLeftOut: strings(config.blanks_left_out),
+  samplePaths: [...strings(filesRead.files), ...strings(filesRead.stacks)],
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),

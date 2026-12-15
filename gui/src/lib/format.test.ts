@@ -85,6 +85,8 @@ describe("format", () => {
     expect(listed([".tif", ".lif", ".czi"], "or")).toBe(".tif, .lif or .czi");
     // a name two files share is told apart by its folder (r15 walk R3)
     expect(namesApart(["/d/A/pic.bmp", "/d/B/pic.bmp", "/d/B/other.bmp"])).toEqual(["A/pic.bmp", "B/pic.bmp", "other.bmp"]);
+    // so is one named like a file among `among` (the stacks kept in the run), which is not itself listed (r33 real-data N-1)
+    expect(namesApart(["/d/A/pic.bmp", "/d/B/other.bmp"], ["/d/C/pic.bmp", "/d/B/other.bmp", "/d/C/more.bmp"])).toEqual(["A/pic.bmp", "other.bmp"]);
     expect(dirname("/a/b/c.oib")).toBe("/a/b");
     expect(commonFolder(["/d/exp/Glass/1.oib", "/d/exp/Agar/2.oib"])).toBe("/d/exp");
     expect(commonFolder(["/d/exp/Glass/1.oib"])).toBe("/d/exp/Glass");

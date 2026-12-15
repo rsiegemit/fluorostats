@@ -21,7 +21,7 @@ import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested 
 import { planar, readRecord, withChosenChannels, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
-import { stackNotes } from "./board/runFacts";
+import { filesReadOf, stackNotes } from "./board/runFacts";
 import { filesPerCondition } from "./board/findings";
 import { countsTimePoints } from "./board/useBoard";
 import type { Refused } from "@/lib/methodsCommands";
@@ -131,7 +131,7 @@ export function RecordTab({ run }: { run: Run }) {
   const record = readRecord(config, labelled);
   const { usedChannels, ...perSample } = usePerSampleFacts(run);
   const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...(job?.left_out_why ? { leftOutWhy: job.left_out_why } : {}), omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...perSample });
-  const notes = stackNotes(job ?? {}, useFileNoun(run));
+  const notes = stackNotes(job ?? {}, useFileNoun(run), filesReadOf(run.config));
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = recordNoteLines(config);
   const { copy, copied, failed } = useCopy();
