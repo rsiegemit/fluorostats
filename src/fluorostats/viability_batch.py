@@ -269,7 +269,13 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     """All viability readouts for one two-channel stack; with ``cfg["depth_profile"]``
     also its per-depth profile under `DEPTH_PROFILE` (``depth_um`` and the
     `DEPTH_COLUMNS` arrays), and with ``cfg["attenuation_correction"]`` (a
-    `viability.ATTENUATION_REFERENCES` name) both channels attenuation-corrected first."""
+    `viability.ATTENUATION_REFERENCES` name) both channels attenuation-corrected first.
+    Its notes on the data name the file (and its time point), so a run counts files."""
+    with notes.about(path):
+        return _analyse_stack(path, cfg)
+
+
+def _analyse_stack(path: Path, cfg: dict) -> dict:
     vol, meta = load_volume_or_image(path)  # (C, Z, Y, X); a Frame keeps its time point
     if vol.ndim != 4:  # pragma: no cover — load_volume always canonicalises to (C,Z,Y,X)
         raise ValueError(f"{path.name}: expected 4D (C,Z,Y,X), got shape {vol.shape}")
