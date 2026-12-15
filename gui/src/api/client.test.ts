@@ -53,6 +53,13 @@ describe("a preview the server refuses (r14 walk-3 L-q)", () => {
     expect(isDataFolderRefusal(err)).toBe(true);
   });
 
+  it("asks for a folder's run record the same way: a folder of a script's tables has none, and that is no failed request (r29 real-data N-2)", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "/d/tables is not a results folder" }), { headers: { "X-Refusal-As-Answer": "404" } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.run("/d/tables").catch((e: unknown) => e)).toMatchObject({ status: 404, message: "/d/tables is not a results folder" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
   it("lists a folder since moved as gone the same way: a 404, as the app has always read it", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "/d/Copy A does not exist" }), { headers: { "X-Refusal-As-Answer": "404" } })));
     expect(await api.files("/d/Copy A").catch((e: unknown) => e)).toMatchObject({ status: 404, message: "/d/Copy A does not exist" });

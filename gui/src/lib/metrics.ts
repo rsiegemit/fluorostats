@@ -87,6 +87,11 @@ export const DEPTH_ONLY: ReadonlySet<string> = new Set([
   "viability_mean_slices",
 ]);
 
+/** A word of a script's own column that joins names with a capital ("allXY", "meanIntensity") spaced where the capitals
+    start: "all XY", "mean Intensity". A word that starts with a capital ("AlphaXY") or has fewer than three lowercase
+    letters first ("mRNA", "pH") is kept (`measures._joined_names` is the same rule). */
+const joinedNames = (word: string) => word.replace(/^([a-z]{3,})(?=[A-Z])/, "$1 ");
+
 /**
  * The words of a column the dictionary does not know: "mean_cluster_area_px" → "Mean cluster
  * area (px)", "nucleus_vol_um3_median" → "Nucleus volume median (µm³)", "nn_dist" → "NN
@@ -98,7 +103,7 @@ export function humanise(key: string): string {
   const unit = at < 0 ? undefined : table().units[parts[at]!.toLowerCase()];
   const words = parts
     .filter((_, i) => i !== at)
-    .map((w) => table().words[w.toLowerCase()] ?? table().units[w.toLowerCase()] ?? w)
+    .map((w) => table().words[w.toLowerCase()] ?? table().units[w.toLowerCase()] ?? joinedNames(w))
     .join(" ");
   const text = upperFirst(words);
   return unit ? (text ? `${text} (${unit})` : unit) : text;
