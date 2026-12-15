@@ -11,7 +11,7 @@ import s from "./BulkBar.module.css";
 import l from "./ExperimentWorkspace.module.css";
 import type { Draft } from "./draft";
 import { count, namesApart } from "@/lib/format";
-import type { LeftOutStack } from "./draft";
+import type { DraftStack, LeftOutStack } from "./draft";
 
 /** How long the Undo stays offered. */
 const UNDO_MS = 10_000;
@@ -24,11 +24,12 @@ interface Undo {
 }
 
 /** The names the left-out stacks are listed by: each its own name, except those two or more share ("p" for p.jpg and p.png), which
-    take their whole file names, extension included (`namesApart`), so no two rows read alike (r29 real-data N-1). */
-export function leftOutNames(kept: readonly LeftOutStack[]): string[] {
+    take their whole file names, extension included (`namesApart`), so no two rows read alike (r29 real-data N-1); so do
+    those named like a stack kept in the run (`inRun`), with the folder that tells which file was left out (r31 real-data N-1). */
+export function leftOutNames(kept: readonly LeftOutStack[], inRun: readonly DraftStack[] = []): string[] {
   const names = kept.map((x) => stackName(x.stack));
-  const apart = namesApart(kept.map((x) => x.stack.path));
-  return names.map((n, i) => (names.some((m, j) => j !== i && m === n) ? apart[i]! : n));
+  const apart = namesApart([...kept.map((x) => x.stack.path), ...inRun.map((st) => st.path)]);
+  return names.map((n, i) => (names.some((m, j) => j !== i && m === n) || inRun.some((st) => stackName(st) === n) ? apart[i]! : n));
 }
 
 /** Leave stacks out of the run, or remove a whole condition, in one step, with the draft as it
@@ -91,7 +92,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     const kept = all[at];
     const home = kept && (into ? draft.conditions.find((c) => c.id === into) : leftOutHome(draft, kept));
     if (!kept || !home) return;
-    setUndo({ draft, text: `${leftOutNames(all)[at]!} put back in ${home.name.trim() || "its condition"}`, focus: "#left-out-title" });
+    setUndo({ draft, text: `${leftOutNames(all, draft.conditions.flatMap((c) => c.stacks))[at]!} put back in ${home.name.trim() || "its condition"}`, focus: "#left-out-title" });
     dispatch({ type: "restoreStack", path, ...(into ? { into } : {}) });
   };
   useModKey("z", () => undo && restore());
@@ -102,7 +103,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     back; one from no condition (set aside by the fill, or whose condition is gone) is put in the condition chosen. */
 export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (path: string, into?: string) => void }) {
   const kept = draft.leftOutStacks ?? [];
-  const names = leftOutNames(kept);
+  const names = leftOutNames(kept, draft.conditions.flatMap((c) => c.stacks));
   if (!kept.length || !draft.conditions.length) return null;
   const choices = (path: string) => draft.conditions.map((c) => ({ key: c.id, label: c.name.trim() || "Unnamed condition", onSelect: () => onPutBack(path, c.id) }));
   return (

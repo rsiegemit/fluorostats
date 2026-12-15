@@ -1,9 +1,9 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Announcer } from "@/components";
-import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
+import { leftOutNames, LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
 import { unusableWhy, useLeaveOutFiles } from "./useStackChecks";
-import type { Draft } from "./draft";
+import type { Draft, DraftStack, LeftOutStack } from "./draft";
 
 const draft = {
   conditions: [{ id: "c", name: "A", stacks: [{ id: "s1", path: "/d/A/a1.tif" }, { id: "s2", path: "/d/A/a2.tif" }], blanks: [] }],
@@ -39,6 +39,14 @@ describe("leaving stacks out", () => {
       { type: "removeCondition", id: "c" },
     ]);
     expect(result.current.undo).toBe("A removed, with its 2 images");
+  });
+
+  // r31 real-data N-1: a left-out link read as the kept stack of the same name in another condition
+  it("names a left-out stack with its folder when a stack kept in the run has its name, and alone when none has", () => {
+    const left = (path: string) => ({ stack: { id: path, path }, from: null }) as unknown as LeftOutStack;
+    const kept = [{ id: "k", path: "/d/immuno top/top2.oib" }] as unknown as DraftStack[];
+    expect(leftOutNames([left("/d/gel top/top2.oib"), left("/d/gel top/top3.oib")], kept)).toEqual(["gel top/top2.oib", "top3"]);
+    expect(leftOutNames([left("/d/gel top/top2.oib")])).toEqual(["top2"]);
   });
 
   it("says the Undo aloud, and lands focus on the stack that came back (r13 a11y L3)", async () => {
