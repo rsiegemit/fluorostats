@@ -67,6 +67,9 @@ interface StackTileProps {
   /** Keep a stack suggested as an extra field as a sample (drops the suggestion). */
   onKeep: () => void;
   onLabel: (label: string) => void;
+  /** The file's name told apart from the other stacks of its condition (`namesApart`: the folder only where two share a
+      name), so each label field has its own name (r33 R33-3); the file's own name when not given. */
+  fileName?: string;
   /** Leave this stack out of the run, in one click (the sheet offers Undo). */
   onLeaveOut: () => void;
   /** Double-click: open the stack in Explore. */
@@ -76,7 +79,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, fileName, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const [menu, setMenu] = useState(false);
@@ -131,7 +134,7 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
           </Tag>
         </span>
       )}
-      <TileName name={name} caption={shortName ?? name} file={stack.path.split(/[\\/]/).slice(-2).join("/")} onLabel={onLabel} />
+      <TileName name={name} caption={shortName ?? name} file={fileName ?? file} onLabel={onLabel} />
     </div>
   );
 }

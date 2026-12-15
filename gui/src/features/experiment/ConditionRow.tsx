@@ -4,7 +4,7 @@ import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/app/store";
-import { dirname } from "@/lib/format";
+import { dirname, namesApart } from "@/lib/format";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
@@ -160,7 +160,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   // a compact tile has room for a few characters: the words every stack of the row shares go first
   const tiles = useRef<HTMLDivElement>(null);
   const room = useCaptionRoom(tiles, compact);
-  const captions = tileCaptions(own, room, compact);
+  const [captions, fileNames] = [tileCaptions(own, room, compact), namesApart(c.stacks.map((st) => st.path))];
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
@@ -178,7 +178,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
         <div key={st.id} data-stack={st.id} className={s.tileSlot}>
           <StackTile
             stack={st}
-            shortName={captions[i]!}
+            shortName={captions[i]!} fileName={fileNames[i]}
             selected={selection.ids.includes(st.id)}
             lifted={!!drag.dragging?.includes(st.id)}
             slotBefore={slot === i}
