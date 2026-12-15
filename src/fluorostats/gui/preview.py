@@ -527,7 +527,9 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
     ) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
         p = projected(c)
         labels = cfg["seg"].get(viab.LABEL_SWITCHES[side], False)
-        mask = qc.read_as_mask(p, channel_is_labels=labels)
+        mask = qc.read_as_mask(
+            p, channel_is_labels=labels, switch=f"seg.{viab.LABEL_SWITCHES[side]}"
+        )
         return segment.binarize(p, **seg) if mask is None else mask
 
     live, dead = found(li, "live"), found(di, "dead")

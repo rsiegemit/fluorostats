@@ -77,12 +77,13 @@ def _mask(
     min_size: int = AREA_MIN_SIZE,
     opening: str = "ball",
     channel_is_labels: bool = False,
+    label_switch: str = qc.LABEL_SWITCH,
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
     if channel is None:
         raise ValueError("nothing to segment: pass the channel or its mask")
-    given = qc.read_as_mask(channel, channel_is_labels=channel_is_labels)
+    given = qc.read_as_mask(channel, channel_is_labels=channel_is_labels, switch=label_switch)
     if given is not None:  # already a segmentation: as given
         return given
     return binarize(
@@ -102,7 +103,11 @@ def channel_seg(seg: dict, side: str) -> dict:
             "channel_is_labels is now one switch per channel: give live_is_labels and dead_is_labels"
         )
     rest = {k: v for k, v in seg.items() if k not in LABEL_SWITCHES.values()}
-    return {**rest, "channel_is_labels": bool(seg.get(LABEL_SWITCHES[side], False))}
+    return {
+        **rest,
+        "channel_is_labels": bool(seg.get(LABEL_SWITCHES[side], False)),
+        "label_switch": f"seg.{LABEL_SWITCHES[side]}",
+    }
 
 
 def _numbered(channel: np.ndarray, seg: dict) -> bool:

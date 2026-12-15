@@ -218,12 +218,12 @@ def label_ids(channel: np.ndarray) -> int | None:
     if channel.dtype.kind not in "uif":
         return None
     lo, hi = value_range(channel)
-    if lo != 0 or not 1 <= hi < math.inf:
+    if lo not in (0, -1) or not 1 <= hi < math.inf:  # -1: a segmenter's background or void
         return None
     planes = channel.reshape(-1, *channel.shape[-2:])
     if channel.dtype.kind == "f" and not all(np.all((p == np.floor(p)) | (p != p)) for p in planes):
         return None
-    plane = np.nan_to_num(max(planes, key=np.count_nonzero)).astype(np.int64)
+    plane = np.maximum(np.nan_to_num(max(planes, key=np.count_nonzero)), 0).astype(np.int64)
     regions = measure.label(plane, background=0, return_num=True)[1]
     classes = hi <= LABEL_CLASSES and np.count_nonzero(plane) >= LABEL_CLASS_REGION_PX * regions
     if regions > LABEL_REGIONS_PER_ID * hi + LABEL_REGIONS_SLACK and not classes:  # ids <= hi
@@ -235,11 +235,16 @@ def label_ids(channel: np.ndarray) -> int | None:
     return int(hi) if classes or flat else None
 
 
+LABEL_SWITCH = "--channel-is-labels"  # what a hint and a note call the label switch by default
 LABEL_NEARLY_ALL = 0.95  # of the measured pixels: more foreground than this is not a label image's
 
 
 def read_as_mask(
-    channel: np.ndarray, valid: np.ndarray | None = None, *, channel_is_labels: bool = False
+    channel: np.ndarray,
+    valid: np.ndarray | None = None,
+    *,
+    channel_is_labels: bool = False,
+    switch: str = LABEL_SWITCH,
 ) -> np.ndarray | None:
     """The foreground of ``channel`` when it is a segmentation already, as given, with a note
     (``read_as_mask``) that says so; None for a picture. A channel of exactly two values is a
@@ -249,7 +254,8 @@ def read_as_mask(
     the lowest value, which the note names. The note also asks whether it is the right channel when the foreground is
     more than `LABEL_NEARLY_ALL` of the measured pixels. A picture that looks like a label
     image (`label_ids`) gets a note (``looks_like_labels``) naming the option, and is
-    thresholded. ``valid`` is the region measured (`segment.finite_region`): nothing outside
+    thresholded; ``switch`` is how that note names the option the caller reads
+    ``channel_is_labels`` from. ``valid`` is the region measured (`segment.finite_region`): nothing outside
     it is foreground."""
     if (pair := two_values(channel)) is not None:
         low, high = pair
@@ -288,19 +294,19 @@ def read_as_mask(
             background=float(floor),
         )
     else:
-        hint_labels(channel, stacklevel=4)
+        hint_labels(channel, stacklevel=4, switch=switch)
         return None
     return mask if valid is None else mask & valid
 
 
-def hint_labels(channel: np.ndarray, stacklevel: int = 3) -> None:
+def hint_labels(channel: np.ndarray, stacklevel: int = 3, switch: str = LABEL_SWITCH) -> None:
     """Note (``looks_like_labels``) when ``channel``, measured as a picture, looks like a label
-    image (`label_ids`): a hint that names the option, never a reading."""
+    image (`label_ids`): a hint that names the option (``switch``), never a reading."""
     if (ids := label_ids(channel)) is not None:
         notes.note(
             f"this channel looks like a label image (whole numbers from 0 to {ids}, each in "
             "regions of its own) but was measured as a picture; if it is one, say so "
-            "(--channel-is-labels).",
+            f"({switch}).",
             "looks_like_labels",
             stacklevel=stacklevel,
             ids=ids,

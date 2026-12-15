@@ -306,6 +306,32 @@ def test_the_lowest_value_is_named_when_the_background_is_below_zero(tmp_path):
     assert "no pixel is 0: the lowest value, -1, was taken as background" in said
 
 
+def test_a_label_image_with_a_negative_background_gets_the_hint(tmp_path):
+    # Regression (r31 synthetic N35/N40): `label_ids` needed a 0 background, so a -1 one (and a
+    # -1 void beside a 0) got no hint, only "values go down to -1"
+    for name, make in (
+        ("background", lambda a: np.where(a == 0, -1, a)),
+        ("void", lambda a: np.where(np.arange(a.shape[0])[:, None] < 6, -1, a)),
+    ):
+        labels = make(_cells(64).astype(np.int32))
+        assert qc.label_ids(labels) == labels.max(), name
+        tifffile.imwrite(tmp_path / f"{name}.tif", labels)
+        _, codes = _measure(tmp_path / f"{name}.tif")
+        assert "looks_like_labels" in codes and "read_as_mask" not in codes, name
+
+
+def test_a_picture_with_an_offset_floor_or_a_deeper_negative_is_not_a_label_hint():
+    rng = np.random.default_rng(5)
+    assert qc.label_ids(rng.integers(100, 160, (64, 64)).astype(np.int32)) is None
+    cells = _cells(64).astype(np.int32)
+    assert qc.label_ids(np.where(cells == 0, -5, cells)) is None
+
+
+def test_the_hint_names_the_switch_it_is_given():
+    with pytest.warns(DataNote, match=r"say so \(seg.dead_is_labels\)"):
+        qc.hint_labels(_cells(64), switch="seg.dead_is_labels")
+
+
 def test_the_hint_names_the_option(tmp_path):
     tifffile.imwrite(tmp_path / "labels.tif", _cells(64))
     with pytest.warns(DataNote, match="--channel-is-labels"):
