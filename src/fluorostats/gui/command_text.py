@@ -326,7 +326,13 @@ PROJECT_TEXT = {
     ),
     "gamma": Text("Gamma", "Below 1 brightens faint signal.", True, range=(0.2, 3, 0.05)),
     "split": Text("Top layer", "Share of the slices in the top layer.", True),
-    "scalebar": Text("Scale bar", "Its length; 0 for none.", unit="µm", range=(0, 1000, 10)),
+    "scalebar": Text(
+        "Scale bar",
+        "Its length; blank for the longest round length within a quarter of the width, 0 for none.",
+        True,
+        unit="µm",
+        range=(0, 1000, 10),
+    ),
     **STYLE_TEXT,
 }
 

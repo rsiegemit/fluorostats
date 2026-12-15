@@ -87,6 +87,29 @@ def test_scale_bar_is_drawn_from_the_calibrated_pixel_size(tmp_path, stack, monk
     assert bars == [(60 / XY_UM, "60 µm")] * 2  # top and bottom layer
 
 
+@pytest.mark.parametrize(
+    "width_px, pixel_um, bar_um",
+    [(48, 1.0, 10), (48, 2.5, 20), (32, 0.05, 0.2), (1024, 0.5, 100), (2048, 1.24, 500)],
+)
+def test_the_default_scale_bar_is_the_longest_round_length_within_a_quarter_of_the_field(
+    tmp_path, monkeypatch, width_px, pixel_um, bar_um
+):
+    # Regression (r31 newlab): the default 100 µm bar stopped a 48 µm field with a usage error
+    path = tmp_path / "field.tif"
+    tifffile.imwrite(
+        path,
+        np.random.default_rng(0).uniform(1, 40, (2, 16, width_px)).astype(np.float32),
+        imagej=True,
+        resolution=(1 / pixel_um, 1 / pixel_um),
+        metadata={"spacing": 1.0, "unit": "um", "axes": "ZYX"},
+    )
+    bars = []
+    monkeypatch.setattr(pubfig, "scalebar", lambda ax, px, label: bars.append((px, label)))
+    res = run("project", path, "--output", tmp_path / "p", "--panel", "mip")
+    assert res.exit_code == 0, res.output
+    assert bars == [(pytest.approx(bar_um / pixel_um), f"{bar_um:g} µm")]
+
+
 def test_no_scale_bar_without_a_pixel_size(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     tifffile.imwrite(tmp_path / "data" / "u.tif", np.ones((4, 16, 16), np.uint16))
