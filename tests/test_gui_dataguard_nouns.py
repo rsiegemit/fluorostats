@@ -50,6 +50,6 @@ def test_the_sub_folders_a_run_reads_as_its_conditions_are_named_conditions(home
     assert "which holds the conditions “A” and “B”," in e.value.detail["message"]
     # asked about the folder alone (no run, as the folder chooser does), the same: folders that each
     # hold stacks directly are what a fill reads as the root's conditions, a table beside them or not
-    # (r29 walk-extrusion L-b)
+    # (r29 real-data L-b)
     held = data_holder((root / "run").resolve(), [home.resolve()])
     assert held == (root.resolve(), "the conditions “A” and “B”")

@@ -53,7 +53,7 @@ describe("the Results title", () => {
     expect(resultsDocumentName(at("path=/out/Copy run results"), jobs, null, "Copy run", read)).toBe("Copy LD");
     expect(resultsDocumentName(at("path=/out/Copy run results"), jobs, "/data/Copy LD", "Copy run", "/data/Copy LD/A")).toBe("Copy LD");
     expect(recordDataFolder({ files_read: {} })).toBeNull();
-    // a one-condition run: the stacks' common folder is the condition ("Ctrl"), the record's data_folder the dataset (r29 walk-huvec L-n)
+    // a one-condition run: the stacks' common folder is the condition ("Ctrl"), the record's data_folder the dataset (r29 real-data L-n)
     const one = { data_folder: "/data/Gel study", files_read: { stacks: ["/data/Gel study/Ctrl/a1.tif", "/data/Gel study/Ctrl/a2.tif"] } };
     expect(recordDataFolder(one)).toBe("/data/Gel study");
     expect(recordDataFolder({ files_read: one.files_read })).toBe("/data/Gel study/Ctrl");
