@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 from skimage.filters import gaussian
-from skimage.morphology import disk, white_tophat
+from skimage.morphology import dilation, disk, erosion, white_tophat
 
 from . import notes
 
@@ -69,7 +69,8 @@ def green_channel_index(
             dyes = ", ".join(channel_names[i] for i in green)
             places = ", ".join(str(i + 1) for i in green[:-1]) + f" and {green[-1] + 1}"
             notes.note(
-                f"channels {places} ({dyes}) all name a green dye; measured channel "
+                f"channels {places} ({dyes}) {'both' if len(green) == 2 else 'all'} name a "
+                f"green dye; measured channel "
                 f"{green[0] + 1}, the first. Choose the channel to measure if that is not "
                 "the signal.",
                 "channel_first_of_several",
@@ -149,14 +150,30 @@ def _resolve_override(override: int | str, channel_names: list[str], n_ch: int) 
     raise ValueError(f"No channel matching '{override}' in {channel_names}")
 
 
-def denoise(arr: np.ndarray, sigma: float = 1.0) -> np.ndarray:
+def denoise(arr: np.ndarray, sigma: float = 1.0, valid: np.ndarray | None = None) -> np.ndarray:
     """Gaussian denoise a 2D image or a 3D (Z, Y, X) stack.
 
     A 3D stack is blurred in-plane, one z-slice at a time (no cross-slice
     blur) — cheap on memory and matched to confocal sampling, where the
     in-plane PSF dominates; its float64 result is a `scratch_array`. Pass a
     single channel, not a (C, Z, Y, X) volume.
+
+    ``valid`` is the measured region (`segment.finite_region`): each measured voxel is then
+    the Gaussian-weighted mean of the measured voxels around it (normalised convolution),
+    so the region's edge is not darkened by what lies outside it. ``arr`` must be finite
+    everywhere; the voxels outside the region keep its value there.
     """
+    if valid is None:
+        return _blur(arr, sigma)
+    weight = _blur(valid.astype(np.float64), sigma)
+    out = _blur(np.where(valid, arr, 0.0), sigma)
+    np.divide(out, weight, out=out, where=valid)
+    out[~valid] = arr[~valid]
+    return out
+
+
+def _blur(arr: np.ndarray, sigma: float) -> np.ndarray:
+    """`denoise` of a whole array."""
     if arr.ndim not in (2, 3):
         raise ValueError(
             f"denoise expects a 2D (Y, X) image or a 3D (Z, Y, X) stack, got "
@@ -187,7 +204,9 @@ def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
     return np.empty(shape, dtype)
 
 
-def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
+def background_subtract(
+    arr: np.ndarray, radius: int = 15, valid: np.ndarray | None = None
+) -> np.ndarray:
     """White top-hat background subtraction.
 
     Removes slowly varying background illumination. Applied per-slice
@@ -195,16 +214,28 @@ def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
 
     ``radius`` is the disk structuring-element (footprint) radius in pixels
     for the white top-hat; it should exceed the largest foreground feature.
+    ``valid`` is the measured region (`segment.finite_region`): the voxels outside it are
+    neutral to the opening, as the image border is, so its edge is not read as dark.
     """
     selem = disk(radius)
 
     if arr.ndim == 2:
-        return white_tophat(arr, footprint=selem)
+        return _tophat(arr, selem, valid)
 
     out = scratch_array(arr.shape, arr.dtype)
     for z in range(arr.shape[0]):
-        out[z] = white_tophat(arr[z], footprint=selem)
+        out[z] = _tophat(arr[z], selem, None if valid is None else valid[z])
     return out
+
+
+def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+    """The white top-hat of one plane; with ``valid``, the erosion sees the voxels outside it
+    as the plane's highest value and the dilation as its lowest, so neither takes anything
+    from them (the same as at the image border)."""
+    if valid is None:
+        return white_tophat(plane, footprint=selem)
+    eroded = erosion(np.where(valid, plane, plane.max()), footprint=selem)
+    return plane - dilation(np.where(valid, eroded, plane.min()), footprint=selem)
 
 
 def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:

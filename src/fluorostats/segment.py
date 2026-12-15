@@ -17,7 +17,9 @@ from skimage.filters import (
 from scipy import ndimage as ndi
 from skimage.morphology import (
     ball,
+    dilation,
     disk,
+    erosion,
 )
 from skimage.morphology import opening as binary_opening
 
@@ -76,9 +78,9 @@ def segment_channel(
     `binarize` (``opening`` and ``valid`` as there: the default 3D opening erases
     structures thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
     """
-    img = denoise(img, sigma=sigma)
+    img = denoise(img, sigma=sigma, valid=valid)
     if bg_radius > 0:
-        img = background_subtract(img, radius=bg_radius)
+        img = background_subtract(img, radius=bg_radius, valid=valid)
     return img, binarize(
         img,
         method=method,
@@ -171,6 +173,9 @@ def _threshold(method: str, arr: np.ndarray) -> float:
 
 # The histogram bins of `skimage.filters.threshold_otsu`'s default.
 OTSU_BINS = 256
+# The fewest measured voxels a masked field may hold: a threshold is found from a histogram of
+# OTSU_BINS bins, and a region with fewer voxels than bins gives it no shape.
+MIN_MEASURED = OTSU_BINS
 
 
 def otsu_by_slice(stack: np.ndarray) -> float:
@@ -274,9 +279,19 @@ def binarize(
         raise ValueError(f"Unknown opening: {opening!r}; choose from {sorted(OPENINGS)}")
     footprint = OPENINGS[opening](arr.ndim)
     if footprint is not None:
-        mask = binary_opening(mask, footprint=footprint)
+        mask = _open(mask, footprint, valid)
 
     return remove_small(mask, min_size)
+
+
+def _open(mask: np.ndarray, footprint: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+    """The binary opening of ``mask``; with ``valid``, the voxels outside the measured region
+    are foreground to the erosion, as the image border is, so a structure the region's edge
+    cuts is not eroded there, and the dilation sets nothing outside."""
+    if valid is None:
+        return binary_opening(mask, footprint=footprint)
+    eroded = erosion(mask | ~valid, footprint=footprint) & valid
+    return dilation(eroded, footprint=footprint) & valid
 
 
 def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
