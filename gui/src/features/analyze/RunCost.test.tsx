@@ -35,7 +35,7 @@ describe("RunCost (r13 ood M6)", () => {
     Object.assign(tree, { pictures: [] });
   });
 
-  // r35 walk-dextran (2): a lone 2D TIFF was a stack here and "1 file that cannot be measured" in the fill
+  // r35 real-data (2): a lone 2D TIFF was a stack here and "1 file that cannot be measured" in the fill
   it("leaves a lone 2D image out of the stacks of a z-stack analysis, as a fill does", () => {
     const paths = ["/d/a.tif", "/d/b.tif", "/d/flat.tif"];
     Object.assign(tree, { paths, readable: paths });
