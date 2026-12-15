@@ -15,7 +15,7 @@ import { colorAt } from "./stackEdits";
 import { looseNote } from "./looseFiles";
 import { planeFilesNote } from "./planeFiles";
 import { picturesHere, picturesIn, picturesOnlyOf, savedPicturesNote } from "./pictures";
-import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
+import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf, nearSlices } from "@/lib/blankMatch";
 import type { Condition, Draft, DraftStack } from "./draft";
 import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, naturalCompare } from "@/lib/names";
 import { orderedSeries, seriesNumbers } from "@/lib/series";
@@ -440,7 +440,14 @@ export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string
     if (!kept) return c;
     const aside = c.blanks.filter((b) => !kept.some((k) => k.path === b)).map(nameOf);
     const was = aside.length === 1 ? "was" : "were";
-    const why = deep ? `${kept.length === 1 ? "which reaches" : "which reach"} its deepest stack (${kept[0]!.slices} slices)` : `imaged like most of its stacks (${imagingWords(kept[0]!)})`;
+    // when no blank reaches the deepest stack the deepest blank is kept, and is said to be only that (r33 real-data E-3)
+    const deepest = Math.max(...stacks.map((st) => st!.slices));
+    const reaches = kept.some((k) => k.slices >= deepest || nearSlices(k.slices, deepest));
+    const why = deep
+      ? reaches
+        ? `${kept.length === 1 ? "which reaches" : "which reach"} its deepest stack (${kept[0]!.slices} slices)`
+        : `${kept.length === 1 ? "which is the deepest blank" : "which are the deepest blanks"} (${Math.max(...kept.map((k) => k.slices))} slices), shallower than its deepest stack (${deepest} slices)`
+      : `imaged like most of its stacks (${imagingWords(kept[0]!)})`;
     notes.push(`“${c.name}” takes ${listed(kept.map((k) => nameOf(k.path)))}, ${why}; ${listed(aside)} ${was} set aside.`);
     // kept with the condition, to offer back should its stacks change (`deeperBlanks`)
     return { ...c, blanks: kept.map((k) => k.path), setAside: c.blanks.filter((b) => !kept.some((k) => k.path === b)) };
