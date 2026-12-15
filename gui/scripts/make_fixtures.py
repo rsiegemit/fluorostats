@@ -98,6 +98,10 @@ and condition folders whose fields are each saved as one file per channel::
 and two imaging days, folders named by date, each holding the same file names::
 
     sessions/{2026-03-01,2026-03-08}/{Ctrl,Drug}_{1,2}.tif
+
+and a Live/Dead folder whose first stack by name was imaged with other dyes (an add-on)::
+
+    addon/Day1/{a0 (DAPI, Alexa Fluor 647), a1, a2, a3}.tif
 """
 
 from __future__ import annotations
@@ -285,18 +289,36 @@ def make_stains(root: Path) -> dict[str, str]:
         folder = root / "stains" / day
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{name}.tif"
-        tifffile.imwrite(
-            path,
-            cells(70 + k, LIVEDEAD[day]),
-            ome=True,
-            metadata={
-                "axes": "ZCYX",
-                "Channel": {"Name": channels},
-                **{f"PhysicalSize{a}": XY_UM for a in "XY"},
-                "PhysicalSizeZ": Z_UM,
-            },
-        )
+        write_named(path, 70 + k, LIVEDEAD[day], channels)
         paths[f"stains/{day}/{name}"] = str(path)
+    return paths
+
+
+def write_named(path: Path, seed: int, dead_share: float, channels: list[str]) -> None:
+    """A two-channel OME-TIFF of cells whose file names its channels."""
+    tifffile.imwrite(
+        path,
+        cells(seed, dead_share),
+        ome=True,
+        metadata={
+            "axes": "ZCYX",
+            "Channel": {"Name": channels},
+            **{f"PhysicalSize{a}": XY_UM for a in "XY"},
+            "PhysicalSizeZ": Z_UM,
+        },
+    )
+
+
+def make_addon(root: Path) -> dict[str, str]:
+    """A Live/Dead dataset whose first stack by name is an add-on imaged with other dyes, as an
+    extra stack added to a folder later is: opened first, its preview has no dead channel to measure."""
+    folder = root / "addon" / "Day1"
+    folder.mkdir(parents=True)
+    paths: dict[str, str] = {}
+    stacks = [("a0", OTHER_NAMES), *[(f"a{i}", LIVE_DEAD_NAMES) for i in (1, 2, 3)]]
+    for k, (name, channels) in enumerate(stacks):
+        write_named(folder / f"{name}.tif", 90 + k, LIVEDEAD["Day1"], channels)
+        paths[f"addon/Day1/{name}"] = str(folder / f"{name}.tif")
     return paths
 
 
@@ -633,6 +655,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many, make_no_z_step)
     parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes, make_session_folders)
+    parts += (make_addon,)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

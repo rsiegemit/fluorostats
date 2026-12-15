@@ -1,6 +1,6 @@
 // Opening paths the system handed over (the Open dialog, files dropped on the window,
 // Open With and the Dock icon): a stack opens in Explore, a run's folder in Results, a
-// dataset folder at its first stack in Explore (the library when it holds none). What
+// dataset folder at its first stack in Explore (the library on that folder, the workspace cleared, when it holds none). What
 // each path is comes from the engine's own listing.
 
 import { useCallback } from "react";
@@ -8,13 +8,14 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "@/api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useFormats, useRoots } from "@/api/hooks";
-import type { FileFormat, Listing, Roots } from "@/api/types";
+import type { Entry, FileFormat, Listing, Roots, StackHeader } from "@/api/types";
 import { useApp } from "@/app/store";
 import { safeLocalStorage } from "../storage";
 import { basename, dirname, listed } from "../format";
 import { host } from "./index";
 import type { Platform } from "./types";
 import { APP_NAME } from "@/lib/appName";
+import { datasetChannels } from "@/lib/defaultAnalysis";
 import { looksLikeBlank, naturalCompare } from "@/lib/names";
 import { rootOf } from "@/lib/format";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/lib/recent";
@@ -178,18 +179,42 @@ export function stackExtensions(formats: FileFormat[]): string[] {
   return [...new Set(all.filter((e) => !e.includes(".")))];
 }
 
-/** The stack a dataset folder opens at: its own first stack (not a blank), else the first of its
-    first sub-folder (a dataset holds one folder per condition); null when neither holds one. */
-export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>): Promise<string | null> {
-  const first = (l: Listing) => {
+/** The stacks whose headers are read to find a folder's usual channels: one request's worth, as the default analysis samples. */
+const SAMPLED = 64;
+
+/** The first of `stacks` carrying the channels most of them do (`datasetChannels`, the rule the default analysis reads),
+    so a dataset never opens on its odd one out (an add-on stack imaged with other dyes, whose preview fails where its
+    neighbours' do not); null when the headers name no usual channel set. */
+async function firstUsual(stacks: readonly Entry[], headers: (paths: string[]) => Promise<StackHeader[]>): Promise<string | null> {
+  const sampled = stacks.slice(0, SAMPLED);
+  const read = await headers(sampled.map((e) => e.path)).catch(() => []);
+  const channels = new Map(read.map((h) => [h.path, h.imaging?.channels ?? []]));
+  const usual = datasetChannels([], sampled.map((e) => channels.get(e.path) ?? [])).join("\n");
+  return usual ? (sampled.find((e) => (channels.get(e.path) ?? []).join("\n") === usual)?.path ?? null) : null;
+}
+
+/** The stack a dataset folder opens at: its own first stack (not a blank) with the channels most of them carry, else that
+    of its first sub-folder that holds one (a dataset holds one folder per condition, and a folder of blanks is no
+    condition: opened on a blank the analysis would follow the folders' names, not the data, r35 real-data D2). A blank
+    only when nothing else is there; null when no folder holds a stack. */
+export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>, headers: (paths: string[]) => Promise<StackHeader[]>): Promise<string | null> {
+  const first = async (l: Listing) => {
     const stacks = folderStacks(l.entries);
-    return (stacks.find((e) => !looksLikeBlank(e.path)) ?? stacks[0])?.path ?? null;
+    const measured = stacks.filter((e) => !looksLikeBlank(e.path));
+    return { path: measured.length ? ((await firstUsual(measured, headers)) ?? measured[0]!.path) : (stacks[0]?.path ?? null), measured: measured.length > 0 };
   };
   const top = await list(folder);
-  const own = first(top);
-  if (own) return own;
-  const sub = top.entries.filter((e) => e.kind === "folder").sort((a, b) => naturalCompare(a.name, b.name))[0];
-  return sub ? first(await list(sub.path)) : null;
+  const own = await first(top);
+  if (own.path) return own.path;
+  let blank: string | null = null;
+  for (const sub of top.entries.filter((e) => e.kind === "folder").sort((a, b) => naturalCompare(a.name, b.name))) {
+    const found = await first(await list(sub.path));
+    // a folder with no stack ends the search, as the first one did before; one of blanks only is passed over
+    if (found.measured) return found.path;
+    if (!found.path) return blank;
+    blank ??= found.path;
+  }
+  return blank;
 }
 
 /** Open paths from the system: the first that can be opened, or say why none can. */
@@ -225,12 +250,12 @@ export function useOpenPaths() {
         // a dataset opens at its first stack, not in a second chooser; Open Recent lists the dataset, not that stack's condition
         const storage = safeLocalStorage();
         writeRecent(storage, withRecent(readRecent(storage, RECENT_DATASETS_KEY), target.path), RECENT_DATASETS_KEY);
-        const stack = await firstStackOf(target.path, api.files).catch(() => null);
+        const stack = await firstStackOf(target.path, api.files, api.stackHeaders).catch(() => null);
         setFolderPath(target.path);
-        if (stack) {
-          openStack(stack);
-          navigate("/");
-        } else navigate("/", { state: { library: target.path } });
+        // with no stack to open, the dataset open before leaves nothing behind the library (its rail, its date, its preview)
+        openStack(stack);
+        if (stack) navigate("/");
+        else navigate("/", { state: { library: target.path } });
       }
     },
     [roots, grant, openStack, setFolderPath, navigate],
