@@ -226,9 +226,14 @@ def test_the_uncalibrated_note_speaks_of_the_image_it_is_about(tmp_path):
     said = " ".join(str(w.message) for w in got if "calibration" in str(w.message))
     assert "lengths, areas and densities" in said and "volumes" not in said
     assert said.endswith("Check the pixel size the microscope saved with the file.")
+    # in pixels, not a "1.0 µm per pixel on that axis" beside "pixel units" (r33 app-real N4)
+    assert (
+        "along y/x are in pixels, not µm" in said and "1.0" not in said and "that axis" not in said
+    )
     tifffile.imwrite(tmp_path / "stack.tif", _blobs((3, 16, 16)))
-    with pytest.warns(DataNote, match="lengths, areas, volumes and densities"):
+    with pytest.warns(DataNote, match="lengths, areas, volumes and densities") as vol:
         io.load_volume(tmp_path / "stack.tif")
+    assert "along y/x are in pixels, not µm" in str(vol[0].message)
 
 
 def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monkeypatch):

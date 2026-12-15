@@ -1,6 +1,6 @@
 import type { Listing } from "@/api/types";
 import { STACK_FORMATS } from "@/features/analyze/requests";
-import { basename, listed, count } from "@/lib/format";
+import { basename, listed, count, namesApart } from "@/lib/format";
 
 
 /** The single pictures (PNG, JPEG…) of the folders read, a picture saved from a raw stack beside it (`derived`) or a label image apart. */
@@ -16,7 +16,7 @@ export function savedPicturesNote(listings: readonly Listing[]): string[] {
   const saved = listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && e.derived).map((e) => e.path);
   if (!saved.length) return [];
   const one = saved.length === 1;
-  return [`${one ? basename(saved[0]!) : `${saved.length} pictures (${listed(saved.map(basename))})`} ${one ? "is a preview or copy of a file beside it" : "are previews or copies of files beside them"}: left out of the run.`];
+  return [`${one ? basename(saved[0]!) : `${saved.length} pictures (${listed(namesApart(saved))})`} ${one ? "is a preview or copy of a file beside it" : "are previews or copies of files beside them"}: left out of the run.`];
 }
 
 /** What a folder of pictures only holds, for an analysis that reads stack files: never "no stacks" (r15 Live/Dead R15-4). */

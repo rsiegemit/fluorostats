@@ -37,8 +37,8 @@ def _sim_pvalues(
         raise ValueError(f"n_sims must be at least 1, got {n_sims}")
     a = np.asarray(samples_a, dtype=float)
     b = np.asarray(samples_b, dtype=float)
-    a = a[~np.isnan(a)]
-    b = b[~np.isnan(b)]
+    a = np.sort(a[~np.isnan(a)])  # sorted: the draw does not depend on the order of the values
+    b = np.sort(b[~np.isnan(b)])
     if a.size == 0 or b.size == 0:
         return None
     rng = np.random.default_rng(seed)

@@ -423,7 +423,7 @@ def test_bootstrap_mean_ci_is_seeded_and_brackets_mean():
     r = stats.bootstrap_mean_ci(x, n_boot=2000, seed=0)
     assert r == stats.bootstrap_mean_ci(x, n_boot=2000, seed=0)
     assert r["ci_low"] < r["mean"] < r["ci_high"]
-    assert r["mean"] == float(x.mean())
+    assert r["mean"] == float(np.sort(x).mean())  # the values are summed in sorted order
     wide = stats.bootstrap_mean_ci(x, n_boot=2000, ci=0.99, seed=0)
     assert wide["ci_low"] <= r["ci_low"] and wide["ci_high"] >= r["ci_high"]
 
@@ -436,7 +436,7 @@ def test_bootstrap_mean_ci_shared_rng_continues_one_stream():
     second = stats.bootstrap_mean_ci(x, n_boot=500, rng=rng)
     ref = np.random.default_rng(0)
     for got in (first, second):
-        means = x[ref.integers(0, len(x), (500, len(x)))].mean(1)
+        means = np.sort(x)[ref.integers(0, len(x), (500, len(x)))].mean(1)
         assert got["ci_low"] == float(np.percentile(means, 2.5))
         assert got["ci_high"] == float(np.percentile(means, 97.5))
     assert first != second
@@ -718,3 +718,12 @@ def test_mann_whitney_method_follows_the_entry_points_choice(monkeypatch):
         stats.use_mwu_method("asymptotic")
     with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
         stats.mann_whitney(*tied, method="asymptotic")
+
+
+def test_a_bootstrap_interval_does_not_depend_on_the_order_of_the_values():
+    rng = np.random.default_rng(3)
+    a, b = rng.lognormal(0, 0.4, 9), rng.lognormal(0.3, 0.4, 7)
+    fold = stats.bootstrap_fold_change_ci(a, b, n_boot=500, seed=1)
+    mean = stats.bootstrap_mean_ci(a, n_boot=500, seed=1)
+    assert stats.bootstrap_fold_change_ci(a[::-1], rng.permutation(b), n_boot=500, seed=1) == fold
+    assert stats.bootstrap_mean_ci(rng.permutation(a), n_boot=500, seed=1) == mean

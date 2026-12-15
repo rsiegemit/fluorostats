@@ -142,8 +142,9 @@ def _permutation_spearman_p(groups: list[np.ndarray]) -> tuple[float, bool]:
     position_rank = _sps.rankdata(np.concatenate([np.full(s, i) for i, s in enumerate(sizes)]))
     observed = float(value_rank @ position_rank)
     tol = 1e-9 * observed
+    # the draw sees the ranks sorted, so the p is the same for any order of the values
     rng = np.random.default_rng(SEED)
-    s = rng.permuted(np.tile(value_rank, (RESAMPLES, 1)), axis=1) @ position_rank
+    s = rng.permuted(np.tile(np.sort(value_rank), (RESAMPLES, 1)), axis=1) @ position_rank
     hits = min(np.count_nonzero(s >= observed - tol), np.count_nonzero(s <= observed + tol))
     return min(1.0, 2 * (hits + 1) / (RESAMPLES + 1)), hits == 0
 

@@ -37,8 +37,8 @@ def bootstrap_fold_change_ci(
     _check_bootstrap(n_boot, ci)
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
-    x = x[~np.isnan(x)]
-    y = y[~np.isnan(y)]
+    x = np.sort(x[~np.isnan(x)])  # sorted: the draw does not depend on the order of the values
+    y = np.sort(y[~np.isnan(y)])
     if x.size == 0 or y.size == 0:
         return {
             "fold_change_median": float("nan"),
@@ -81,15 +81,15 @@ def bootstrap_mean_ci(
 ) -> dict:
     """Mean with a percentile-bootstrap confidence interval.
 
-    Resamples ``x`` with replacement ``n_boot`` times (all draws in one block, so
-    the result is fixed by the generator) and returns ``{"mean", "ci_low",
-    "ci_high"}``. The generator is ``default_rng(seed)`` unless ``rng`` is given;
+    Resamples ``x`` (sorted first, so the order of the values does not matter) with
+    replacement ``n_boot`` times (all draws in one block, so the result is fixed by
+    the generator) and returns ``{"mean", "ci_low", "ci_high"}``. The generator is ``default_rng(seed)`` unless ``rng`` is given;
     pass one ``rng`` to draw several intervals from a single stream. NaNs are
     dropped first; raises ValueError when no value remains.
     """
     _check_bootstrap(n_boot, ci)
     x = np.asarray(x, float)
-    x = x[~np.isnan(x)]
+    x = np.sort(x[~np.isnan(x)])  # sorted: the draw does not depend on the order of the values
     if x.size == 0:
         raise ValueError("bootstrap_mean_ci needs at least one non-NaN value")
     rng = np.random.default_rng(seed) if rng is None else rng

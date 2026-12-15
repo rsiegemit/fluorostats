@@ -119,9 +119,10 @@ export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<
 }
 
 /** Why a tool is off on a table that runs the others (it has groups): the agreement, short of a second measure; a trend,
-    short of groups, in its dialog's words. */
+    short of groups, in its dialog's words. Written under the buttons and named by each (`aria-describedby`), so a keyboard
+    or a touch reads it too (r33 app-real N6). */
 const offWhy = (key: string): string | undefined =>
-  key === "agreement" ? "Needs two measures of the same rows" : key === "trend" ? `A trend needs ${trendMinGroups()} or more groups` : undefined;
+  key === "agreement" ? "Agreement needs two measures of the same rows" : key === "trend" ? `A trend needs ${trendMinGroups()} or more groups` : undefined;
 
 /** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15), nor where a notice
     says what the table lacks (a column of numbers, a column of groups): never "One row per sample…" above "Nothing to analyse yet" (r14 ood L15). */
@@ -137,6 +138,8 @@ function useTableHint(path: string): string | undefined {
 function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCommand) => void }) {
   const table = useTable(path).data;
   const problem = table ? tableProblem(table) : null;
+  const offFor = (key: string) => (problem && !problem.why && !problem.allowed.has(key) ? offWhy(key) : undefined);
+  const off = TABLE_COMMANDS.filter((a) => offFor(a.key));
   return (
     <>
       {problem?.why && <Notice title={problem.allowed.has("agreement") ? "No groups to compare" : "Nothing to analyse yet"}>{problem.why}</Notice>}
@@ -148,12 +151,21 @@ function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCo
             icon={a.icon}
             onClick={() => onChoose(a)}
             disabled={!table || (!!problem && !problem.allowed.has(a.key))}
-            title={problem && !problem.why && !problem.allowed.has(a.key) ? offWhy(a.key) : undefined}
+            aria-describedby={offFor(a.key) ? `off-${a.key}` : undefined}
           >
             {a.text}
           </Button>
         ))}
       </div>
+      {off.length > 0 && (
+        <p className={s.note}>
+          {off.map((a) => (
+            <span key={a.key} id={`off-${a.key}`}>
+              {offFor(a.key)}.{" "}
+            </span>
+          ))}
+        </p>
+      )}
     </>
   );
 }

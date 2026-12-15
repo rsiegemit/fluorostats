@@ -94,6 +94,9 @@ def _permutation_p(ranks: np.ndarray, sizes: Sequence[int]) -> tuple[float, bool
     and whether it is only an upper bound: no split reached the observed spread, so the p
     is below 1 / (resamples + 1), not at it."""
     observed = _rank_spread(ranks, sizes)
+    # the draw sees the ranks and the group sizes sorted, so the p is the same for any order
+    # the values or the conditions arrive in
+    ranks, sizes = np.sort(ranks), sorted(sizes)
     rng = np.random.default_rng(SEED)
     shuffled = rng.permuted(np.tile(ranks, (RESAMPLES, 1)), axis=1)
     member = np.zeros((ranks.size, len(sizes)))

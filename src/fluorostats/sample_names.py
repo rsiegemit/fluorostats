@@ -41,10 +41,12 @@ _NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:{_REPLICATE_WORDS})?\d+)$", re.IGN
 
 # A folder name that says when or which batch, never what was done: a date, a bare number, a
 # label word with its number ("batch 2", "Rep_3", "n1", "plate 4": units.json words.label), or
-# a level word with a letter ("Plate A": units.json words.level).
+# a level word with a letter ("Plate A"), or with a number and a letter ("Plate 1A", "Well 3 C";
+# not the one-letter words: "N2a" is a cell line): units.json words.level.
 _SESSION = re.compile(
     rf"^(?:{_DATE}|(?:{'|'.join(WORDS['label'])}|r|n)[\s_-]*\d+"
-    rf"|(?:{'|'.join(WORDS['level'])})[\s_-]*[^\W\d_]|\d+)$",
+    rf"|(?:{'|'.join(WORDS['level'])})[\s_-]*[^\W\d_]"
+    rf"|(?:{'|'.join(w for w in WORDS['level'] if len(w) > 1)})[\s_-]*\d+[\s_-]*[^\W\d_]|\d+)$",
     re.IGNORECASE,
 )
 
