@@ -1,9 +1,22 @@
 """Tests for fluorostats.run_record: the commit a run records."""
 
+import json
 import subprocess
 from pathlib import Path
 
-from fluorostats import run_record
+from fluorostats import domains_batch, manifest, run_record, viability_manifest
+
+
+def test_a_manifest_run_records_its_dataset_folder(tmp_path):
+    # r29 walk-huvec L-n: a one-condition run's stacks share only the condition's folder, so the
+    # record names the dataset itself; the manifest of any batch driver may carry it
+    for fields in (manifest.DEPTH_FIELDS, viability_manifest.FIELDS, domains_batch.FIELDS):
+        assert "data_folder" in fields
+    nested = {"resolved": {"data_folder": "/data/Gel study", "groups": []}}
+    path = run_record.write_run_config(tmp_path, {}, nested, tool="depth")
+    assert json.loads(path.read_text(encoding="utf-8"))["data_folder"] == "/data/Gel study"
+    path = run_record.write_run_config(tmp_path, {}, {"resolved": {"groups": []}}, tool="depth")
+    assert "data_folder" not in json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_git_commit_is_none_outside_a_checkout_and_flags_local_changes(tmp_path, monkeypatch):

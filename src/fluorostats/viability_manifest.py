@@ -39,7 +39,7 @@ DEFAULT_COUNT_METHOD = "all"
 
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
-    "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
+    "title", "data_folder", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
     "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups", "sweep",
     *READING_FIELDS,
 )  # fmt: skip
@@ -88,7 +88,9 @@ def load_manifest(path: Path) -> dict:
 
 def _validate(m: dict) -> None:
     """Check a viability manifest before any image is loaded; raise listing every problem."""
-    problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
+    problems = unknown_keys("manifest", m, FIELDS) + not_strings(
+        m, ("title", "data_folder", "output_dir")
+    )
     problems += sweep_problems(m) + reading_problems(m)
     for key in ("live_channel", "dead_channel"):
         v = m[key]
