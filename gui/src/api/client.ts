@@ -238,9 +238,10 @@ export const api = {
   preview: (id: AnalysisId, body: Record<string, unknown>) => previewPost<PreviewOut | DepthOut>(`/preview/${id}`, body),
   /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
   checkDepth: (body: Record<string, unknown>) => post<{ problem: string | null }>("/preview/depth/check", body),
-  /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. */
+  /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. A stack that cannot be
+      read is an expected refusal, answered and thrown (r31 real-data G-3). */
   previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
-    post<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
+    previewPost<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
   /** The surface of what a preview found, or of one class of it (`label`: 1 live, 2 dead). */
   async mesh(id: string, maxVertices = 400_000, label: number | null = null): Promise<Mesh> {
