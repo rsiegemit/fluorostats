@@ -89,7 +89,9 @@ class Quant3DIn(Reading):
     densities: bool = _Q3["densities"]
 
 
-def _counted(mask: np.ndarray, meta: dict, body: Quant3DIn) -> dict[str, Any]:
+def _counted(
+    mask: np.ndarray, valid: np.ndarray | None, meta: dict, body: Quant3DIn
+) -> dict[str, Any]:
     """quant3d's object count of the previewed mask (`cli_measure.object_metrics`), as
     the run counts it (a split distance counts objects too); {} when it is not asked for.
     The per-object list (objects.csv) is the run's alone."""
@@ -98,7 +100,7 @@ def _counted(mask: np.ndarray, meta: dict, body: Quant3DIn) -> dict[str, Any]:
     found = cli_measure.object_labels(
         mask, meta, body.split_min_distance_um, body.min_size, body.exclude_border_objects
     )
-    counted = cli_measure.object_metrics(mask, meta, *found)
+    counted = cli_measure.object_metrics(mask, meta, *found, valid)
     counted.pop(OBJECT_DIAMETERS)
     return counted
 
@@ -130,7 +132,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     f = body.downsample_xy
     data, region, origin = _region(st.data, body.region, f)
     data, meta = cli_measure.pooled_volume(data, st.meta, f)
-    metrics, _vol, mask = run_analysis(
+    metrics, _vol, mask, valid = run_analysis(
         cli_measure.measure_loaded_volume,
         data,
         meta,
@@ -149,7 +151,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         notes=notes,
     )
-    metrics = {**metrics, **run_analysis(_counted, mask, meta, body)}
+    metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
     result = Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid)
