@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useFiles } from "@/api/hooks";
+import { keys } from "@/api/hooks";
 import type { Imaging } from "@/lib/blankMatch";
 import { dirname } from "@/lib/format";
 import { blankCandidates, conditionOf, namedBlanks, resolveBlank, sharedBlanks } from "./blank";
+import { useBlankEntries } from "./useBlankEntries";
 
 /**
  * The blank (no-dye) stack in effect for the open stack, for an analysis that
@@ -15,8 +16,8 @@ import { blankCandidates, conditionOf, namedBlanks, resolveBlank, sharedBlanks }
  */
 export function useBlankChoice(stackPath: string, usesBlank: boolean, several: boolean, blanks: Record<string, string | null>) {
   const folder = dirname(stackPath);
-  const files = useFiles(usesBlank ? folder : null);
-  const listed = useMemo(() => (files.data ? blankCandidates(files.data.entries, stackPath) : []), [files.data, stackPath]);
+  const { files, entries, pending } = useBlankEntries(stackPath, usesBlank);
+  const listed = useMemo(() => (entries ? blankCandidates(entries, stackPath) : []), [entries, stackPath]);
   // the suggestion reads how each file named like a blank was imaged: to choose among several, and so that one whose
   // header cannot be read is never suggested (its preview could only fail)
   const named = namedBlanks(listed);
@@ -30,7 +31,7 @@ export function useBlankChoice(stackPath: string, usesBlank: boolean, several: b
   const imaging = new Map(paths.flatMap((p, i): [string, Imaging][] => (metas[i]?.data ? [[p, { slices: metas[i].data.shape[1], yx: [metas[i].data.shape[2], metas[i].data.shape[3]] }]] : [])));
   const unreadable = new Set(paths.filter((_, i) => metas[i]?.isError));
   const candidates = listed.filter((e) => !unreadable.has(e.path));
-  const blankSettled = !usesBlank || ((files.isSuccess || files.isError) && metas.every((m) => m.isSuccess || m.isError));
+  const blankSettled = !usesBlank || ((files.isSuccess || files.isError) && !pending && metas.every((m) => m.isSuccess || m.isError));
   // a depth run averages the several blanks that go with a stack (the Experiment's), so until one is chosen its preview does too
   const shared = usesBlank && several ? sharedBlanks(candidates, stackPath, imaging, condition ? { ...condition, stacks: siblings } : undefined) : [];
   const group = shared.length > 1 ? shared : [];

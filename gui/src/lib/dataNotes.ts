@@ -197,9 +197,12 @@ const SUMMARY: Record<string, Words> = {
   channel_by_elimination: (n) => `${files(n)} measured on the one channel that is no nuclear stain or transmitted light, not named for a dye`,
   channel_first_of_several: (n) => `${files(n)} with several channels named for a green dye: the first was measured`,
   read_as_mask: (n, _texts, _blanks, notes) => `${files(n)} with ${maskKinds(notes)}: read as a mask, measured as given and not thresholded`,
-  [ASKS_RIGHT_CHANNEL]: (n, texts) => {
+  [ASKS_RIGHT_CHANNEL]: (n, texts, _blanks, notes) => {
     const named = [...new Set(texts.map(noteFile))];
-    return `${files(n)}${named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : ""} read as a label image, as asked, but nearly every pixel is foreground or the values do not look like numbered objects: is this the right channel?`;
+    // the channel the note names (`qc.read_as_mask`'s `channel` field: "dead"), so the question is about that one
+    const which = [...new Set(notes.flatMap((x) => (typeof x.channel === "string" ? [x.channel] : [])))];
+    const ask = which.length ? `is the ${listed(which)} channel the right one?` : "is this the right channel?";
+    return `${files(n)}${named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : ""} read as a label image, as asked, but nearly every pixel is foreground or the values do not look like numbered objects: ${ask}`;
   },
   looks_like_labels: (n, _texts, _blanks, notes) => `${files(n)} with a channel that looks like a label image, measured as a picture: if it is one, turn on ${labelSwitches(notes)}`,
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,

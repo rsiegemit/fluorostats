@@ -29,6 +29,6 @@ export function useDefaultAnalysis(analyses: readonly Analysis[], stackPath: str
   const settled = !stackPath || ((!!meta.data || meta.isError) && (files.isSuccess || files.isError) && datasetRead);
   const own = meta.data?.channels.map((c) => c.name) ?? [];
   const channels = datasetChannels(own, sampled.map((p) => headers.get(p)?.imaging?.channels ?? []));
-  const analysis = settled ? defaultAnalysis(analyses, meta.data?.shape[1] ?? null, channels, holdsBlanks(files.data?.entries ?? [])) : undefined;
+  const analysis = settled ? defaultAnalysis(analyses, meta.data?.shape[1] ?? null, channels, holdsBlanks([...(files.data?.entries ?? []), ...under.besideBlanks])) : undefined;
   return { analysis, settled };
 }

@@ -522,3 +522,23 @@ def test_a_lossy_jpeg_is_thresholded_not_read_as_a_mask(tmp_path, quality, sourc
 def test_a_channel_of_no_numbers_is_no_label_image():
     # a boolean channel is a mask (two values), never a label image of ids
     assert qc.label_ids(np.zeros((8, 8), bool)) is None
+
+
+def test_a_masked_16_bit_picture_is_never_hinted_as_a_label_image():
+    # r35 newlab NL-U: a Poisson picture times a sparse mask has about one id to a pixel and one
+    # pixel to a region, so it passed as "each in regions of its own" on some files and not others
+    for seed, density in enumerate((0.04, 0.08, 0.12, 0.2)):
+        rng = np.random.default_rng(seed)
+        masked = rng.poisson(20000, (96, 96)) * (rng.random((96, 96)) < density)
+        assert qc.label_ids(masked.astype(np.uint16)) is None, density
+    assert qc.label_ids(_tiles(per_side=3)) == 9  # a region of several pixels is an object
+
+
+def test_a_right_channel_question_names_the_channel_it_is_about():
+    # r35 synthetic N49: with both Live/Dead switches on and only the dead one wrong, the note named no channel
+    nearly_all = np.full((16, 16), 3, np.uint8)
+    nearly_all[0, :2] = (0, 5)  # three values: not a mask
+    with pytest.warns(DataNote) as caught:
+        qc.read_as_mask(nearly_all, channel_is_labels=True, which="dead")
+        qc.read_as_mask(nearly_all, channel_is_labels=True)
+    assert [w.message.fields["channel"] for w in caught] == ["dead", None]  # type: ignore[union-attr]

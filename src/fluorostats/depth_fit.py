@@ -148,6 +148,12 @@ MIN_FIT_SLICES = 4
 TOO_FEW_SLICES = "too_few_slices"
 
 
+def r2_text(r_squared: float, places: int = 2) -> str:
+    """R² as printed: a fit of no use reads 0.00 (or 0.0000), never -0.00."""
+    text = f"{r_squared:.{places}f}"
+    return text.lstrip("-") if float(text) == 0 else text
+
+
 def lambda_reason(fit: PenetrationFit, r2_threshold: float = FIT_R2_THRESHOLD) -> str:
     """Why ``fit`` gives no accepted λ, in words with what to do; ``""`` when it does.
     λ past the stack is right-censored (a bound, said apart by its callers) but has its
@@ -170,8 +176,7 @@ def lambda_reason(fit: PenetrationFit, r2_threshold: float = FIT_R2_THRESHOLD) -
         )
     if not np.isfinite(fit.r_squared):
         return "no single exponential could be fitted to the profile (compare the AUC instead)"
-    r2 = f"{fit.r_squared:.2f}"
-    r2 = "0.00" if r2 == "-0.00" else r2  # a fit of no use is 0.00, never -0.00
+    r2 = r2_text(fit.r_squared)
     return (
         f"the fit's R² {r2} is below the {r2_threshold:g} required: the "
         "profile does not fall as one exponential (compare the AUC instead)"
