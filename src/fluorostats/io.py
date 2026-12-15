@@ -112,11 +112,13 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             else "lengths, areas and densities"
         )
         why = ""
+        fields: dict[str, str] = {}
         if inches and {"y", "x"} & set(missing):
             why = " (its resolution is in inches, a print setting that is not read as a pixel size)"
         elif unread:
             said = ", ".join(repr(u) for u in sorted(unread))
             why = f" (its length unit {said} is not one this program reads, so it was not taken as µm)"
+            fields = {"unit": ", ".join(sorted(unread))}  # for the record, not the text
         notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file{why}; "
             "assuming "
@@ -124,6 +126,7 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             "the pixel size the microscope saved with the file.",
             "uncalibrated",
             stacklevel=3,
+            **fields,
         )
 
 

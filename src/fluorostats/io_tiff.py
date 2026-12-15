@@ -306,11 +306,23 @@ _UM_PER_UNIT: dict[str | None, float] = {
 }
 
 
+def _um_per_unit(unit: str | None) -> float | None:
+    """µm per ``unit``, None for a unit no table here reads. The spelled-out names read in any
+    case ("Micron", "Ångström"); a symbol of two letters or fewer only as written, since "Mm" is
+    the megametre, a thousand million times "mm"."""
+    if unit is None:
+        return None
+    if (factor := _UM_PER_UNIT.get(unit)) is not None:
+        return factor
+    folded = unit.casefold()
+    return _UM_PER_UNIT.get(folded) if len(folded) > 2 else None
+
+
 def _unread_unit(unit: str | None) -> set[str]:
     """``{unit}`` when it names a length no table here reads (and is not one that says the
     numbers are no length, `_NO_LENGTH`), so an axis in it is left uncalibrated: the loaders
     carry it as ``_unread_units`` for the note that says so (`io`); else empty."""
-    return set() if unit in _NO_LENGTH or unit in _UM_PER_UNIT else {unit}
+    return set() if unit in _NO_LENGTH or _um_per_unit(unit) is not None else {unit}
 
 
 def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str] | None:
@@ -320,7 +332,7 @@ def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str] |
     (a size in angstroms or nanometres kept as µm is 1000 to 10000 times too large). A missing
     unit keeps the value as if it were µm, records the source ``"file-unit-unknown"`` and warns.
     """
-    factor = _UM_PER_UNIT.get(unit)
+    factor = _um_per_unit(unit)
     if factor is not None:
         return value * factor, "file"
     if unit is not None:
