@@ -26,7 +26,7 @@ interface SavedDraft<K extends { draft: Draft } = { draft: Draft }> {
 type SavedDrafts = Record<string, SavedDraft>;
 
 /** The stacks of a draft, every condition's, as the Experiment counts them: a label image is no stack (`stacksSentence`). */
-const stackCount = (draft: Draft) => draft.conditions.reduce((n, c) => n + c.stacks.filter((st) => !st.labels).length, 0);
+const stackCount = (draft: Draft, unreadable: ReadonlySet<string> = new Set()) => draft.conditions.reduce((n, c) => n + c.stacks.filter((st) => !st.labels && !unreadable.has(st.path)).length, 0);
 
 /** The saved drafts read from the engine's value; none for a missing or corrupt one. */
 export function parseDrafts(text: string | null | undefined): SavedDrafts {
@@ -58,10 +58,11 @@ export function draftToOffer(saved: SavedDrafts, folder: string | null, isLibrar
   return found && d ? { ...d, folder: found } : null;
 }
 
-/** "4 conditions, 26 stacks"; "5 images" for an analysis of single 2D images (`noun`: `sampleNoun`, r15 quant walk N-L4). */
-export function draftSummary(draft: Draft, noun: "stack" | "image" = "stack"): string {
+/** "4 conditions, 26 stacks"; "5 images" for an analysis of single 2D images (`noun`: `sampleNoun`, r15 quant walk N-L4); the files that
+    cannot be read (`unreadable`, by path) are no stacks, as the Experiment's header counts (r35 real-data D-1). */
+export function draftSummary(draft: Draft, noun: "stack" | "image" = "stack", unreadable: ReadonlySet<string> = new Set()): string {
   const n = draft.conditions.length;
-  const s = stackCount(draft);
+  const s = stackCount(draft, unreadable);
   return `${n} condition${n === 1 ? "" : "s"}, ${s} ${noun}${s === 1 ? "" : "s"}`;
 }
 

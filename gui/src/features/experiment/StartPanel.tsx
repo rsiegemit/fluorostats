@@ -12,6 +12,7 @@ import { NEST_LEVELS } from "./fill";
 import { libraryFolder, usableDataset, useLibraryRoots, useOpenDataset } from "./openDataset";
 import { FillCount } from "./FillCount";
 import { useConditionsAbove } from "./useConditionsAbove";
+import { useHeaders } from "./headers";
 import { draftSummary, draftToOffer, restorable, useSavedDrafts } from "./savedDrafts";
 import s from "./StartPanel.module.css";
 import type { Draft } from "./draft";
@@ -65,10 +66,13 @@ function useDraftNoun(kept: { analysisId?: AnalysisId | null } | undefined) {
   return sampleNoun(useAnalyses().data?.find((a) => a.id === kept?.analysisId));
 }
 
-/** The draft to offer (`useSavedOffer`), and what its samples are called (`useDraftNoun`). */
+/** The draft to offer (`useSavedOffer`), what its samples are called (`useDraftNoun`), and its files the engine cannot read:
+    no stacks, as the Experiment's header counts (r35 real-data D-1). */
 function useDraftOffer(folder: string | null, wanted: boolean) {
   const offer = useSavedOffer(folder, wanted);
-  return [offer, useDraftNoun(offer?.kept as { analysisId?: AnalysisId | null } | undefined)] as const;
+  const headers = useHeaders(offer ? offer.kept.draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : []);
+  const unreadable = new Set([...headers].flatMap(([path, h]) => (h.state === "unreadable" ? [path] : [])));
+  return [offer, useDraftNoun(offer?.kept as { analysisId?: AnalysisId | null } | undefined), unreadable] as const;
 }
 
 function useSavedOffer(folder: string | null, wanted: boolean) {
@@ -104,14 +108,14 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
   const whole = useWholeExperiment(experimentFolder, opened, usesBlanks);
   const above = whole === experimentFolder ? null : whole;
   // with no dataset open, the latest draft: never the first root the pickers start in, which is no dataset at hand (r12)
-  const [offer, noun] = useDraftOffer(experimentFolder, !!onContinue);
+  const [offer, noun, unreadable] = useDraftOffer(experimentFolder, !!onContinue);
   // only the dataset the window has open: a folder guessed from a tuned stack is the user's to confirm
   useFillOnArrival(opened ? (above ?? experimentFolder) : null, !!offer, onFill);
   return (
     <div className={s.start}>
       {offer && onContinue && (
         <p className={s.lead}>
-          You were setting up an experiment on {basename(offer.folder)} ({draftSummary(offer.kept.draft, noun)}).{" "}
+          You were setting up an experiment on {basename(offer.folder)} ({draftSummary(offer.kept.draft, noun, unreadable)}).{" "}
           <Button size="sm" variant="primary" onClick={() => onContinue(restorable(offer))}>
             Continue it
           </Button>

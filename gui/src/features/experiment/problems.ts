@@ -106,15 +106,16 @@ function groupMissing(problems: MappedProblem[]): MappedProblem[] {
       continue;
     }
     const missing = [...same.missing!, ...p.missing!];
-    const names = missing.map(shownName);
-    const where = lastSeen(missing[0]!);
-    const named = listed(names);
+    // each file by its own folder: "Ctrl_1 and Ctrl_2 (last seen in Gels › Ctrl); blank (last seen in Gels › blanks)" (r35 synthetic N50)
+    const named = [...new Set(missing.map(lastSeen))]
+      .map((where) => `${listed(missing.filter((m) => lastSeen(m) === where).map(shownName))}${where ? ` (last seen in ${where})` : ""}`)
+      .join("; ");
     out[out.indexOf(same)] = {
       ...same,
       stackIds: [...same.stackIds, ...p.stackIds],
       blank: same.blank || p.blank,
       missing,
-      text: `${missing.length} files are missing: ${named}${where ? ` (last seen in ${where})` : ""}. Remove them, or add them again from where they are now.`,
+      text: `${missing.length} files are missing: ${named}. Remove them, or add them again from where they are now.`,
     };
   }
   return out;

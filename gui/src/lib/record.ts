@@ -431,6 +431,9 @@ export function recordParams(tool: string | null, catalog: readonly Catalogued[]
   return byName;
 }
 
+/** The figure kinds that have a name of their own, in the words the board and Methods use (r35 real-data N2). */
+export const FIGURE_KIND_NAMES: Record<string, string> = { strip: "dot plot", box: "box plot" };
+
 /** A table command run that tested a trend alone (its analyses: trend). */
 const trendOnly = (config: Obj) => config.tool === "stats" && Array.isArray(config.analyses) && config.analyses.length === 1 && config.analyses[0] === "trend";
 /** A table command's settings and the one test that reads each (`cli_stats`): a second factor, strata, the bootstrap's
@@ -486,6 +489,8 @@ function sweepOf(v: unknown, describe: (key: string, v: Json) => Setting): Recor
 
 /** A table command's measures by their names, one from the next by ";" (a name may hold a comma), and a trend's test in words; null else. */
 function commandFact(config: Obj, key: string, v: Json): Setting | null {
+  const kind = config.tool === "figure" && key === "kind" && typeof v === "string" ? FIGURE_KIND_NAMES[v] : undefined;
+  if (kind) return { key, label: "Kind", value: kind.charAt(0).toUpperCase() + kind.slice(1) };
   if (config.tool !== "stats") return null;
   if (key === "metrics" && Array.isArray(v)) return { key, label: "Measures", value: v.map((m) => metricInfo(String(m)).label).join("; ") };
   if (key === "analyses" && Array.isArray(v)) return { key, label: "Tests", value: testsWords(config, v) };

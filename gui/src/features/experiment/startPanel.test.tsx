@@ -12,7 +12,7 @@ import { DRAFTS_KEY } from "./savedDrafts";
 import { StartPanel } from "./StartPanel";
 import type { Draft } from "./draft";
 
-const { api, prefs } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), dataset: vi.fn() }, prefs: { load: vi.fn() } }));
+const { api, prefs } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), dataset: vi.fn(), stackHeaders: vi.fn().mockResolvedValue([]) }, prefs: { load: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 vi.mock("@/lib/host/prefsStorage", async (orig) => ({ ...(await orig<typeof import("@/lib/host/prefsStorage")>()), loadPrefs: prefs.load, sendPrefs: vi.fn() }));
 

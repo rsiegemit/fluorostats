@@ -181,7 +181,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
   // a preview's notes hold the stack's own (the server seeds them from the stack's), less the kinds the analysis raised again in its own words:
   // the stack's beside them would say the calibration twice, once for a z-stack and once for the 2D image
-  const warnings = uniqueWarnings(preview.result ? preview.result.out.warnings : meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
+  // a stack gone missing keeps none of the notes of the one that was there (r35 real-data N4)
+  const warnings = meta.isError ? [] : uniqueWarnings(preview.result ? preview.result.out.warnings : meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;
   // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one (r13 paper N20)
