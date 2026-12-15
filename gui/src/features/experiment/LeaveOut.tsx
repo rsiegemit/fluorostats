@@ -5,6 +5,7 @@ import { ActionMenu, announce, Button, IconButton } from "@/components";
 import { land } from "@/lib/focusRescue";
 import { useModKey } from "@/lib/useModKey";
 import { leftOutNoun } from "@/lib/leftOutNoun";
+import { reasonAmong } from "@/lib/methodsLeftOut";
 import { type Action, leftOutHome, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
@@ -104,6 +105,8 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
   const kept = draft.leftOutStacks ?? [];
   const names = leftOutNames(kept);
   if (!kept.length || !draft.conditions.length) return null;
+  // "which is measured instead" only of a stack that is measured: not of one left out too (r31 real-data F2)
+  const left = new Set(kept.map((x) => x.stack.path.split(/[\\/]/).pop()!));
   const choices = (path: string) => draft.conditions.map((c) => ({ key: c.id, label: c.name.trim() || "Unnamed condition", onSelect: () => onPutBack(path, c.id) }));
   return (
     <section className={l.leftOut} aria-labelledby="left-out-title">
@@ -120,7 +123,7 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
               <span className={l.leftOutName} title={stack.path}>
                 {name}
               </span>
-              <span className={l.leftOutFrom}>{[home ? `from ${home}` : "not in any condition", draft.leftOutWhy?.[stack.path]].filter(Boolean).join(" · ")}</span>
+              <span className={l.leftOutFrom}>{[home ? `from ${home}` : "not in any condition", reasonAmong(draft.leftOutWhy?.[stack.path], left)].filter(Boolean).join(" · ")}</span>
               {home ? (
                 <Button variant="quiet" size="sm" onClick={() => onPutBack(stack.path)} aria-label={`Put ${name} back in ${home}`}>
                   Put back

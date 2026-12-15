@@ -3,7 +3,7 @@
 // a channel taken by position, saturated or NaN voxels. Said in the run's header, its
 // record and its Methods paragraph, never only in its log.
 
-import { listed, upperFirst, countWord, numberWord, count } from "./format";
+import { listed, upperFirst, countWord, numberWord, count, sig3 } from "./format";
 import { inInterfaceWords } from "./flagWords";
 import { isObj } from "./record";
 import { pyG } from "./windows";
@@ -40,6 +40,27 @@ export function measuredInPixels(config: unknown): boolean {
   const failed = isObj(config) && Array.isArray(config.failures) ? config.failures.length : 0;
   return bare.size > 0 && bare.size >= files.length - failed && !notes.some((n) => n.code === "pixel_size_given");
 }
+
+/** The axes an `uncalibrated` note says have no size ("z", "y", "x"): its `axes` field. */
+function axesOf(note: DataNote): string[] {
+  if (Array.isArray(note.axes)) return note.axes.filter((a): a is string => typeof a === "string");
+  // exception SIN-2: runs written before the note carried `axes` say them only in its text ("no z/y/x calibration")
+  return /\bno ((?:[a-z]\/)*[a-z]) calibration/.exec(note.text)?.[1]?.split("/") ?? ["y", "x"];
+}
+
+/** Whether the files' `uncalibrated` notes lack only the z-step: the in-plane size was read, so lengths and areas in the
+    image plane are in µm and only what runs along z (depths, volumes) is in slices (r31 real-data F1). */
+const lacksOnlyZ = (notes: readonly DataNote[]) => notes.length > 0 && notes.every((n) => axesOf(n).every((a) => a === "z"));
+
+/** "the in-plane size, 0.124 µm, was read": the sizes (y, x) the files gave, each once; "the in-plane size was read" when none is known. */
+export function inPlaneRead(sizes: readonly (readonly [number, number])[]): string {
+  const said = [...new Set(sizes.map(([y, x]) => (y === x ? pyG(sig3(y)) : `${pyG(sig3(y))} × ${pyG(sig3(x))}`)))];
+  return said.length ? `the in-plane size, ${listed(said)} µm, was read` : "the in-plane size was read";
+}
+
+/** The in-plane sizes (y, x) the `uncalibrated` notes say were read (`read_um`). */
+const readSizes = (notes: readonly DataNote[]): [number, number][] =>
+  notes.flatMap((n) => (isObj(n.read_um) && typeof n.read_um.y === "number" && typeof n.read_um.x === "number" ? [[n.read_um.y, n.read_um.x] as [number, number]] : []));
 
 /** The file a note is about: its leading "folder/name.ext: " (`notes.about`), else the whole note. */
 const noteFile = (text: string) => /^([^:]+\.[A-Za-z0-9]+): /.exec(text)?.[1] ?? text;
@@ -124,7 +145,10 @@ function maskKinds(notes: readonly DataNote[]): string {
 }
 
 const SUMMARY: Record<string, Words> = {
-  uncalibrated: (n, _texts, blanks, notes) => `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(notes)}: lengths, areas and densities are in pixels`,
+  uncalibrated: (n, _texts, blanks, notes) =>
+    lacksOnlyZ(notes)
+      ? `${filesAndBlanks(n, blanks)} with no z-step${unreadUnitsSaid(notes)} (${inPlaneRead(readSizes(notes))}): depths, volumes and lengths along z are in slices`
+      : `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(notes)}: lengths, areas and densities are in pixels`,
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
   index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
@@ -185,9 +209,11 @@ const givenSize = (notes: readonly DataNote[]) => {
 const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, numberWord));
 
 const SENTENCE: Record<string, Words> = {
-  uncalibrated: (n, texts, blanks) =>
-    // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
-    texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
+  uncalibrated: (n, texts, blanks, notes) =>
+    lacksOnlyZ(notes)
+      ? `${FilesAndBlanks(n, blanks)} recorded no z-step (${inPlaneRead(readSizes(notes))}); ${n === 1 ? "its" : "their"} depths, volumes and lengths along z are in slices (1 µm per slice was assumed), not micrometres, and lengths and areas in the image plane are in µm.`
+      : // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
+        texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
       ? `${FilesAndBlanks(n, blanks)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
       : `${FilesAndBlanks(n, blanks)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
   pixel_size_given: (n, _, __, notes) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(notes) ? ` (${givenSize(notes)})` : ""}.`,

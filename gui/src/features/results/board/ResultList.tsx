@@ -21,6 +21,7 @@ import { columnMetric } from "@/lib/metrics";
 import s from "./ResultList.module.css";
 import { MeasureName, measureText, NoBreakRanges } from "./MeasureName";
 import { panelId } from "./WidePanel";
+import { oneSampleEach } from "./oneSample";
 import { orderedSeries } from "@/lib/series";
 import { primaryOnly } from "@/features/results/tableCells";
 
@@ -40,8 +41,8 @@ const reveal = (column: string) =>
  */
 function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | "spec">): { title: string; note: string | null } {
   if (board.shown.some((m) => board.testsOf(m.column).some((t) => t.q !== null && !isSecondary(t)))) return { title: "Strongest first", note: null };
-  const sampled = board.groupsOf(board.spec.labelColumn).filter((g) => g.nPrimary > 0);
-  const note = sampled.length < 2 ? "One condition: no tests" : sampled.every((g) => g.nPrimary === 1) ? "One sample per condition: no tests" : null;
+  const groups = board.groupsOf(board.spec.labelColumn);
+  const note = groups.filter((g) => g.nPrimary > 0).length < 2 ? "One condition: no tests" : oneSampleEach(groups) ? "One sample per condition: no tests" : null;
   return { title: "Measures", note };
 }
 
