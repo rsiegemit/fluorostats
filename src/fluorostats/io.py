@@ -67,6 +67,17 @@ READ_ERRORS: tuple[type[Exception], ...] = (
 )
 
 
+def _empty_is_said(path: Path, read: Callable[[Path], T]) -> T:
+    """``read(path)``, a file of 0 bytes that fails to read said to be empty, as the TIFF reader
+    says it, not in its vendor library's words (r31 real-data G2)."""
+    try:
+        return read(path)
+    except READ_ERRORS as e:
+        if path.is_file() and path.stat().st_size == 0:
+            raise ValueError(f"{path.name}: the file is empty (0 bytes)") from e
+        raise
+
+
 def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = None) -> None:
     """Record which voxel axes came from the file and warn about defaulted ones.
 
@@ -411,7 +422,7 @@ def _read_volume(path: Path) -> tuple[np.ndarray, dict]:
         raise ValueError(
             f"Unsupported volume format: {suffix}\nSupported: {', '.join(sorted(VOLUME_SUFFIXES))}"
         )
-    return fmt.volume(path)
+    return _empty_is_said(path, fmt.volume)
 
 
 @_about_the_file
@@ -428,7 +439,7 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     fmt = FORMATS.get(suffix)
     loader = _load_standard_image if fmt is None else fmt.image
     if loader is None:  # a format read only as a volume
-        arr, meta = cast(Callable, cast(Format, fmt).volume)(path)
+        arr, meta = _empty_is_said(path, cast(Callable, cast(Format, fmt).volume))
         if arr.shape[1] != 1:
             raise ValueError(NOT_2D.format(name=path.name, n=arr.shape[1]))
         arr, meta = _single_plane(arr, meta)
@@ -487,7 +498,7 @@ def read_volume_layout(path: str | Path) -> tuple[tuple[int, ...], dict]:
     fmt = None if path.is_dir() else FORMATS.get(path.suffix.lower())
     if fmt is None or fmt.volume_layout is None:
         raise NotImplementedError(f"{path.name} is read with its pixels only")
-    shape, meta = fmt.volume_layout(path)
+    shape, meta = _empty_is_said(path, fmt.volume_layout)
     _record_calibration(meta, "zyx", path, shape[1])
     return shape, meta
 
