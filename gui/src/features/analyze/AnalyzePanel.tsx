@@ -157,12 +157,13 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, fitted), [allValues, id, analysis, meta.data, fitted]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
-  const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
+  const { folder, blank, group, averaged, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, !!analysis.several_blanks, blanks);
   // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
   const budget = usePreviewBudget(analysis, values, stackPath);
   // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
-  const runBlanks = ofRun?.blanks ?? [];
+  // else, until one is chosen, the folder's blanks that go with the stack, averaged as the Experiment's run of it would (r29 real-data E1)
+  const runBlanks = ofRun?.blanks ?? (averaged ? group : []);
   const shapeMismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0], meta.data?.picture);
   // a viability of stains that are none is never computed: why is said instead (r14 walk-2 L-c)
   const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
@@ -173,7 +174,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   usePreviewKey(preview.update, analysis.previewable);
 
   const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
-  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
+  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
   // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
   const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
   // a preview's notes hold the stack's own (the server seeds them from the stack's), less the kinds the analysis raised again in its own words:
@@ -196,7 +197,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
+      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} blankGroup={group} blankAveraged={averaged} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

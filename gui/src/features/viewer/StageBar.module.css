@@ -27,7 +27,8 @@
   line-height: var(--leading-xl);
   letter-spacing: var(--tracking-title);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  /* its spaces as the file has them: two stay two, never collapsed to one (r29 real-data E4) */
+  white-space: pre;
 }
 .place {
   overflow: hidden;
@@ -85,7 +86,7 @@
   }
   .title,
   .place {
-    white-space: normal;
+    white-space: break-spaces;
     overflow-wrap: anywhere;
   }
 }

@@ -17,7 +17,11 @@ interface SettingsSectionProps {
   onChange: (name: string, value: unknown) => void;
   stackPath: string;
   blank: string | null;
-  onBlankChange: (path: string | null) => void;
+  /** The blanks a run would average for this stack, and whether the preview does (no blank chosen yet). */
+  blankGroup?: string[];
+  blankAveraged?: boolean;
+  /** `undefined`: back to the default (the averaged blanks). */
+  onBlankChange: (path: string | null | undefined) => void;
   channels: ChannelInfo[] | undefined;
   onReset: () => void;
   /** The values the stack gave (its channels, its depth): not the person's changes. */
@@ -28,12 +32,12 @@ interface SettingsSectionProps {
 
 /** The chosen analysis's settings, with the blank picker where it needs one. A
     combination the server cannot run comes back as the preview's error, in the form's words. */
-export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
+export function SettingsSection({ analysis, values, onChange, stackPath, blank, blankGroup, blankAveraged, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
   const params = withRunOnly(analysis).filter((p) => p.name !== "time_points" || timePoints > 1);
   return (
     // named apart from the app's Settings in the top bar
     <Section title="Settings" name="Analysis settings">
-      {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} />}
+      {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} group={blankGroup} averaged={blankAveraged} />}
       <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
       <RunOnlyNote analysis={analysis} values={values} own={given?.values} />
     </Section>

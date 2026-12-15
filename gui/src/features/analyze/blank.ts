@@ -1,8 +1,8 @@
 // Choosing the blank (no-dye) stack that sits beside the open stack.
 
 import type { Entry } from "@/api/types";
-import { type Imaging, rankBlanks } from "@/lib/blankMatch";
-import { looksLikeBlank, naturalCompare } from "@/lib/names";
+import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, nameOf, rankBlanks } from "@/lib/blankMatch";
+import { isBlankName, isLabelName, looksLikeBlank, naturalCompare } from "@/lib/names";
 
 /** A file name without its extension: "deep" sorts before "deep2 (1)", as the names read. */
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");
@@ -23,6 +23,19 @@ export function blankGroups(entries: Entry[], stackPath: string): { blanks: Entr
   const all = blankCandidates(entries, stackPath);
   const blanks = namedBlanks(all);
   return { blanks, others: all.filter((e) => !blanks.includes(e)) };
+}
+
+/**
+ * The blanks a run would subtract from the stack at `stackPath`, as the Experiment gives them to its condition: the files
+ * whose names say blank (`isBlankName`), those naming the stack's material when some do, then, once all are read, those
+ * that reach the stack or are imaged like it (`keepBlanksImagedLike`). A run averages several slice by slice.
+ */
+export function sharedBlanks(candidates: Entry[], stackPath: string, imaging: ReadonlyMap<string, Imaging> = new Map()): string[] {
+  const named = blanksNamedFor([nameOf(stackPath)], candidates.filter((e) => isBlankName(e.path) && !isLabelName(e.path)).map((e) => e.path));
+  const stack = imaging.get(stackPath);
+  if (!stack || named.some((p) => !imaging.has(p))) return named;
+  const read = named.map((path) => ({ ...imaging.get(path)!, path }));
+  return (blanksReaching([stack], read) ?? blanksImagedLike([stack], read) ?? read).map((b) => b.path);
 }
 
 /**

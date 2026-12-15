@@ -249,7 +249,8 @@ const blankExcept = (r: RecordView) =>
  */
 function blankWords(r: RecordView): string {
   const sets = r.conditions.filter((c) => c.background.length > 0).map((c) => [...c.background].sort().join("\n"));
-  const most = Math.max(1, ...r.conditions.map((c) => c.background.length));
+  // a record of no conditions (a preview of one stack) names its blanks among the files read
+  const most = Math.max(1, ...r.conditions.map((c) => c.background.length), sets.length ? 0 : r.blankFiles);
   const replicate = most > 1 ? ` (replicate blanks averaged slice by slice)` : "";
   if (sets.length > 1 && new Set(sets).size === 1) {
     return most > 1

@@ -54,9 +54,19 @@ describe("the results index", () => {
   });
 
   it("offers to add only the measures not on the board, matched by column", () => {
-    const depth = metric("usable_depth_um", "Usable depth");
+    const depth = metric("density_per_mm3", "Structures per mm³");
     // the board's usual measures come as their own objects, equal in column to those in `all`
     render(<ResultList board={board({ shown: [{ ...SHARE }, { ...COUNT }], all: [SHARE, COUNT, depth] })} onShow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "1 more measure" })).toBeInTheDocument();
+  });
+
+  it("never offers a check of the image or the fit, or a record of the run, as a measure to add (r29 real-data E3 / P40)", () => {
+    const imaged = metric("max_depth_um", "Depth imaged");
+    const floor = metric("lambda_I0", "Fitted surface intensity");
+    const calibration = metric("lambda_fit_ok", "Fit accepted");
+    const depth = metric("density_per_mm3", "Structures per mm³");
+    render(<ResultList board={board({ tool: "depth", shown: [SHARE, COUNT], all: [SHARE, COUNT, imaged, floor, calibration, depth] } as Partial<Board>)} onShow={vi.fn()} />);
+    // only the measure of the sample is left to add
     expect(screen.getByRole("button", { name: "1 more measure" })).toBeInTheDocument();
   });
 
