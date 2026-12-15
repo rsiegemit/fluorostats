@@ -181,7 +181,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
   // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null), noun), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table, perSample.fitsWindows), ...firstSliceWarnings(resolved?.surface, perSample.table), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null), noun, filesReadOf(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table, perSample.fitsWindows), ...firstSliceWarnings(resolved?.surface, perSample.table), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.

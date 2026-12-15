@@ -254,7 +254,7 @@ export function methodsParagraph(
   const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), r.tool === "quant2d" ? areaUnitSentence(facts.pixelSize, measuredInPixels(config)) : "", facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   // why each was left out: as the job says, else as the run's record does (`left_out_why`)
   const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
-  const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy, sampleNoun(catalog?.find((a) => a.id === r.tool), isObj(config) && planar(config))), ...dataNoteSentences(config), blankNamedSentence(r)];
+  const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy, sampleNoun(catalog?.find((a) => a.id === r.tool), isObj(config) && planar(config)), r.samplePaths), ...dataNoteSentences(config), blankNamedSentence(r)];
   if (r.commit) notes.push(`Library source revision ${r.commit}.`);
   return [...analysis, ...notes].filter(Boolean).join(" ");
 }
