@@ -57,6 +57,11 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     for (const x of gone) dispatch({ type: "removeCondition", id: x.id });
   };
   const removeCondition = (id: string) => removeConditions([id]);
+  /** Replace the draft in one step, with an Undo: the conditions a button read afresh. */
+  const replace = (next: Draft, text: string) => {
+    setUndo({ draft, text, focus: `#${CSS.escape(`cond-${next.conditions[0]?.id ?? ""}`)} input` });
+    dispatch({ type: "load", draft: next });
+  };
   /** Undo: the draft as it was, said aloud, and focus on what came back once it is drawn (r13 a11y L3). */
   const restore = () => {
     if (undo) {
@@ -79,7 +84,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     dispatch({ type: "restoreStack", path, ...(into ? { into } : {}) });
   };
   useModKey("z", () => undo && restore());
-  return { leaveOut, removeCondition, removeConditions, putBack, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
+  return { leaveOut, removeCondition, removeConditions, replace, putBack, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
 }
 
 /** The stacks left out of the run, still listed under the conditions, each with the condition it came from and Put

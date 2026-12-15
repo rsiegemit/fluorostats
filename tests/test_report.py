@@ -431,3 +431,26 @@ def test_per_condition_averages_an_angle_on_the_circle(tmp_path):
     # every other measure as before
     assert out.loc["b", "volume_fraction_mean"] == pytest.approx(0.4)
     assert out.loc["b", "volume_fraction_median"] == pytest.approx(0.4)
+
+
+def _failed(condition, file, why):
+    return {"condition": condition, "file": file, "error": why}
+
+
+def test_a_run_that_measured_no_stack_lists_each_stack_that_failed_for_its_own_reason():
+    # the first stack's words alone were read as every stack's cause
+    first = ValueError("a.tif: it is a mask")
+    failures = [
+        _failed("Ctrl", "a.tif", "it is a mask"),
+        _failed("Drug", "b.tif", "it is too small"),
+    ]
+    said = str(report.all_failed(first, failures))
+    assert said.startswith("a.tif: it is a mask. No stack could be measured:")
+    assert said.endswith("\n  Ctrl/a.tif: it is a mask\n  Drug/b.tif: it is too small")
+
+
+def test_a_run_that_measured_no_stack_says_one_cause_once_when_every_stack_has_it():
+    failures = [_failed("Ctrl", "a.tif", "it is a mask"), _failed("Drug", "b.tif", "it is a mask")]
+    said = str(report.all_failed(ValueError("a.tif: it is a mask"), failures))
+    assert said.endswith("or remove them from the manifest.")
+    assert "\n" not in said

@@ -54,7 +54,7 @@ const KEEPER = /\b(?:better|best|final|redo|retake)\b/i;
 const MIN_SAMPLES = 3;
 
 /** A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3"). */
-const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\p{Nd}+$/iu;
+const replicate = fromVocabulary(({ units: { words } }) => new RegExp(`[\\s_-]+(?:${words.replicate.join("|")})[\\s_-]?\\p{Nd}+$`, "iu"));
 
 /** The words of a name that name its condition: without its replicate number
     ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hydrogel 14D middle new1" → "Hydrogel 14D middle new"). */
@@ -62,7 +62,7 @@ export function groupOfStem(stem: string): string {
   // one replicate number: "(2)" at the end, else a trailing number
   const numbered = /\(\p{Nd}+\)\s*$/u.test(stem);
   const rest = stem.replace(/\s*\(\p{Nd}+\)\s*$/u, "").replace(/\s+/g, " ").trim();
-  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_.-]*\p{Nd}+$/u, "").trim();
+  return numbered ? rest : rest.replace(replicate(), "").replace(/[\s_.-]*\p{Nd}+$/u, "").trim();
 }
 
 /** A word after a name's replicate number ("1_3 deep2", "dextran 3 retake"): the name before it ("1_3"). */
@@ -111,7 +111,9 @@ function commonest(spellings: readonly string[]): string {
 const wordsOf = (path: string) => fileStem(basename(path)).trim().split(/[\s_]+/);
 
 /** A word that says when, or which replicate, never what was done: a date, a replicate token, a bare number. */
-const NOT_CONDITION = /^(?:\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2}|\p{Nd}{8}|\p{Nd}{1,2}[./-]\p{Nd}{1,2}[./-]\p{Nd}{2,4}|(?:rep(?:licate)?|r|n)?\p{Nd}+)$/iu;
+const notCondition = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${words.replicate.join("|")})?\\p{Nd}+)$`, "iu"));
+/** The package's rule (`sample_names._NOT_CONDITION`, held alike by tests/replicate_words_cases.json): the words are units.json's. */
+export const isNotCondition = (word: string) => notCondition().test(word);
 
 /**
  * The samples grouped by the first word place whose words name conditions: the first word ("Lab Gel Dextra" with
@@ -122,7 +124,7 @@ function byWordPlace(samples: readonly string[]): [string, string[]][] | null {
   const longest = Math.max(0, ...samples.map((p) => wordsOf(p).length));
   for (let i = 0; i < longest; i += 1) {
     const word = (p: string) => wordsOf(p)[i] ?? "";
-    if (samples.every((p) => NOT_CONDITION.test(word(p)))) continue;
+    if (samples.every((p) => isNotCondition(word(p)))) continue;
     const split = groupsBy(samples, (p) => word(p).toLowerCase(), word);
     if (split) return split;
   }

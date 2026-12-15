@@ -182,3 +182,20 @@ def test_no_hint_when_the_folders_name_what_was_done(tmp_path):
 )
 def test_a_folder_name_that_says_when_or_which_batch_is_no_condition(name, session):
     assert sample_names.names_a_session(name) is session
+
+
+REPLICATE_WORDS = json.loads(
+    (Path(__file__).parent / "replicate_words_cases.json").read_text("utf-8")
+)
+
+
+@pytest.mark.parametrize(("word", "is_replicate"), REPLICATE_WORDS["word"])
+def test_a_file_name_word_that_says_which_replicate_is_no_condition(word, is_replicate):
+    # the interface's sampleNames.test.ts holds isNotCondition to the same cases
+    assert bool(sample_names._NOT_CONDITION.match(word)) is is_replicate
+
+
+@pytest.mark.parametrize(("name", "is_level"), REPLICATE_WORDS["level"])
+def test_a_folder_level_name_that_says_which_replicate_or_day_is_no_condition(name, is_level):
+    # the interface's guess of the level that names the conditions reads the same words
+    assert sample_names.names_a_level(name) is is_level

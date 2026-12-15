@@ -236,3 +236,40 @@ def test_conditions_refuse_one_time_point_named_twice(tmp_path):
     args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
     res = CliRunner().invoke(cli, [*args, "--conditions", str(cond)])
     assert res.exit_code == 2 and "in/s0.tif (time point 1) is in both A and B" in res.output
+
+
+def _run_named(tmp_path, groups):
+    make_dataset(tmp_path / "in", blob_2d)
+    cond = _conditions(tmp_path / "conditions.json", groups)
+    args = [
+        "quant2d",
+        "--input",
+        str(tmp_path / "in"),
+        "--no-overlays",
+        "--no-plots",
+        "--workers",
+        "1",
+    ]
+    return CliRunner().invoke(
+        cli, [*args, "--conditions", str(cond), "--output", str(tmp_path / "o")]
+    )
+
+
+def test_conditions_record_that_a_group_was_named_by_the_file_names(tmp_path):
+    # the experiment's "Split by file name" says how its conditions were named, as --condition-from filename does
+    groups = [
+        {"name": "A", "named_by": "filename", "stacks": [{"path": "in/Glass/s0.tif"}]},
+        {"name": "B", "stacks": [{"path": "in/Hollow/s0.tif"}]},
+    ]  # fmt: skip
+    res = _run_named(tmp_path, groups)
+    assert res.exit_code == 0, res.output
+    resolved = json.loads((tmp_path / "o" / "run_config.json").read_text())["resolved"]["groups"]
+    assert [g.get("named_by") for g in resolved] == ["filename", None]
+
+
+def test_conditions_refuse_a_way_of_naming_they_do_not_know(tmp_path):
+    res = _run_named(
+        tmp_path, [{"name": "A", "named_by": "colour", "stacks": [{"path": "in/Glass/s0.tif"}]}]
+    )
+    assert res.exit_code == 2
+    assert "named_by colour of A is not one it knows (filename)" in res.output

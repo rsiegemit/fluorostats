@@ -36,6 +36,9 @@ export interface Draft {
   folder: string | null;
   /** The id of the control condition (the reference the others are read against), or null. */
   control: string | null;
+  /** The conditions were read from the file names ("Split by file name"), as `--condition-from filename` does: the run's record
+      says so, until a condition is edited (`reducer`). */
+  namedBy?: "filename";
   /** The stacks the user left out of the run, by path, for the run's record. */
   leftOut?: string[];
   /** Each left-out stack as it was and the condition it came from, so Experiment keeps showing it and can put it back. */

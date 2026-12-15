@@ -101,12 +101,23 @@ describe("a run in which no stack could be measured", () => {
   const error = "Ctrl1.tif: this stack is a mask, not a picture of the material. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.";
   const refused = [stack("Ctrl", "Ctrl1"), stack("Drug", "Drug1")];
   const named = "  [Ctrl/primary] Ctrl1\n  [Drug/primary] Drug1\n";
-  it("shows every stack as one that could not be measured, with the run's refusal", () => {
+  it("shows every stack as one that could not be measured, the run's one cause said once and not on every row", () => {
     expect(stackStates(refused, named, "failed", error)).toEqual(["failed", "failed"]);
-    expect(stackFailures(refused, error)).toEqual(Array(2).fill("this stack is a mask, not a picture of the material"));
+    expect(stackFailures(refused, error)).toEqual(["", ""]);
     expect(refusal(error)).toBe("this stack is a mask, not a picture of the material");
     expect(refusal("2 of 4 file(s) could not be measured (failures.csv):\n  A/b.oib: x")).toBeNull();
     expect(refusal(null)).toBeNull();
+  });
+});
+
+describe("a run in which no stack could be measured, for different causes (r29 real-data N37)", () => {
+  // `report.all_failed` lists each stack's own cause after the first's when they differ
+  const error = "Ctrl1.tif: this stack is a mask. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.\n  Ctrl/Ctrl1.tif: this stack is a mask\n  Drug/Drug1.tif: the measured region is too small: 100 pixels";
+  const stacks = [stack("Ctrl", "Ctrl1"), stack("Drug", "Drug1")];
+  it("shows each stack's own cause", () => {
+    expect(stackFailures(stacks, error)).toEqual(["this stack is a mask", "the measured region is too small: 100 pixels"]);
+    expect(stackStates(stacks, "", "failed", error)).toEqual(["failed", "failed"]);
+    expect([...failedReasons(error)].map(([file]) => file)).toEqual(["Ctrl/Ctrl1.tif", "Drug/Drug1.tif"]);
   });
 });
 
