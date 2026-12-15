@@ -460,7 +460,7 @@ def test_a_stack_with_only_the_z_step_missing_names_only_the_z_quantities(tmp_pa
         load_volume(p)
         (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
     assert said["axes"] == ["z"]
-    assert "so depths, volumes and lengths along it are in pixel units" in said["text"]
+    assert "depths, volumes and lengths along z are in slices, not µm" in said["text"]
     assert "areas" not in said["text"] and "densities" not in said["text"]
 
 
@@ -470,7 +470,7 @@ def test_a_stack_with_no_in_plane_size_still_names_every_quantity(tmp_path):
         load_volume(p)
         (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
     assert said["axes"] == ["y", "x"]
-    assert "lengths, areas, volumes and densities along it" in said["text"]
+    assert "lengths, areas, volumes and densities along y/x are in pixels, not µm" in said["text"]
 
 
 def test_an_uncalibrated_note_with_no_unit_to_name_carries_none(tmp_path):
