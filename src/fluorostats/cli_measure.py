@@ -253,7 +253,15 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
 
 
 def segment_with_options(
-    img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"
+    img,
+    *,
+    sigma,
+    bg_radius,
+    threshold,
+    threshold_scale,
+    min_size,
+    opening="ball",
+    channel_is_labels=False,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
@@ -263,7 +271,7 @@ def segment_with_options(
     never foreground, and the run's notes say so (the fractions that count only the
     measured voxels take the same region from `segment.finite_region`). A channel of two
     values is a mask already: the higher value is foreground, as given, and so is a label
-    image's every id (`qc.read_as_mask`)."""
+    image's every id when ``channel_is_labels`` says it is one (`qc.read_as_mask`)."""
     if (valid := segment.finite_region(img)) is not None:
         if not (measured := int(np.count_nonzero(valid))):
             raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
@@ -285,7 +293,8 @@ def segment_with_options(
         raise ValueError(
             f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
         )
-    if (given := qc.read_as_mask(img, valid)) is not None:  # already a segmentation: as given
+    given = qc.read_as_mask(img, valid, channel_is_labels=channel_is_labels)
+    if given is not None:  # already a segmentation: as given
         return img.astype(np.float64), given
     img, whole = segment.segment_channel(
         img,

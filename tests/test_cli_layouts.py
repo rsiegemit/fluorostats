@@ -128,7 +128,10 @@ def test_the_per_condition_table_follows_the_order_the_plots_draw(tmp_path):
     assert res.exit_code == 0, res.output
     assert _order(out) == doses  # not the string order 0, 10, 5, 50
     table = res.output.split("--- Per-condition summary ---")[1].splitlines()[2:]
-    assert [row.split()[0] for row in table if row.strip()] == doses  # the console's too
+    rows = [
+        row for row in table if row.strip() and not row.startswith("note:")
+    ]  # a hint may follow
+    assert [row.split()[0] for row in rows][: len(doses)] == doses  # the console's too
     # --plot-order changes the plots only; --conditions' groups are the lab's order, in both
     res, out = _quant(tmp_path, "quant2d", "--no-plots", "--plot-order", "50,0,5,10", "--overwrite")
     assert _order(out) == doses

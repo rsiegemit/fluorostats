@@ -894,3 +894,11 @@ def test_stacks_that_mix_units_are_not_compared_in_um(tmp_path):
     summ = pd.read_csv(out / "viability_group_summary.csv")
     assert "live_density_permm2" not in set(summ["metric"])
     assert [w for w in seen if getattr(w.message, "code", "") == "mixed_units"]
+
+
+def test_manifest_seg_channel_is_labels_must_be_true_or_false():
+    from fluorostats import viability_manifest
+
+    assert viability_manifest._check_seg({"channel_is_labels": True}) == []
+    (problem,) = viability_manifest._check_seg({"channel_is_labels": "yes"})
+    assert "seg.channel_is_labels must be true or false" in problem

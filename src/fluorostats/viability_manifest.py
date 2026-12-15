@@ -55,7 +55,9 @@ GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 
 
-SEG_FIELDS = ("method", "min_size", "min_diameter_um", "threshold_scale", "opening")
+SEG_FIELDS = (
+    "method", "min_size", "min_diameter_um", "threshold_scale", "opening", "channel_is_labels"
+)  # fmt: skip
 
 
 # The values each numeric field accepts (``seg`` fields included).
@@ -142,4 +144,8 @@ def _check_seg(seg) -> list[str]:
     ts = seg.get("threshold_scale", 1.0)
     if not BOUNDS["threshold_scale"].accepts(ts):
         problems.append(f"seg.threshold_scale must be a positive number, got {ts!r}")
+    if not isinstance(seg.get("channel_is_labels", False), bool):
+        problems.append(
+            f"seg.channel_is_labels must be true or false, got {seg['channel_is_labels']!r}"
+        )
     return problems

@@ -52,6 +52,12 @@
     "invert": false
    },
    {
+    "name": "channel_is_labels",
+    "label": "The channel is a label image (each object numbered)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
     "name": "downsample_xy",
     "label": "Pool pixels across",
     "kind": "integer",
@@ -244,6 +250,12 @@
     "invert": false
    },
    {
+    "name": "channel_is_labels",
+    "label": "The channel is a label image (each object numbered)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
     "name": "auto_crop",
     "label": "Crop microscope borders",
     "kind": "boolean",
@@ -406,6 +418,12 @@
     "invert": false
    },
    {
+    "name": "channel_is_labels",
+    "label": "The channel is a label image (each object numbered)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
     "name": "opening",
     "label": "Speck removal on the 3D masks",
     "kind": "choice",
@@ -565,6 +583,12 @@
     "name": "surface",
     "label": "Sample surface",
     "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
+    "label": "The channel is a label image (each object numbered)",
+    "kind": "boolean",
     "invert": false
    },
    {
@@ -1090,6 +1114,12 @@
     "invert": false
    },
    {
+    "name": "channel_is_labels",
+    "label": "The channel is a label image (each object numbered)",
+    "kind": "boolean",
+    "invert": false
+   },
+   {
     "name": "dead_channel",
     "label": "Second (dead) channel",
     "kind": "channel",
@@ -1183,6 +1213,12 @@
     "name": "opening",
     "label": "Speck removal",
     "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
+    "label": "The channel is a label image (each object numbered)",
+    "kind": "boolean",
     "invert": false
    },
    {

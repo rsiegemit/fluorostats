@@ -77,6 +77,7 @@ class Quant3DIn(Reading):
     sigma: float = bounded(_Q3["sigma"], _Q3B["sigma"])
     bg_radius: int = bounded(_Q3["bg_radius"], _Q3B["bg_radius"])
     opening: str = _Q3["opening"]
+    channel_is_labels: bool = _Q3["channel_is_labels"]
     measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
     prune: bool = _Q3["prune"]
     min_branch_length: float = bounded(_Q3["min_branch_length"], _Q3B["min_branch_length"])
@@ -150,6 +151,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         threshold_scale=body.threshold_scale,
         min_size=body.min_size,
         opening=body.opening,
+        channel_is_labels=body.channel_is_labels,
         notes=notes,
         again=st,
     )
@@ -181,6 +183,7 @@ class Quant2DIn(Reading):
     min_size: int = bounded(_Q2["min_size"], _Q2B["min_size"])
     sigma: float = bounded(_Q2["sigma"], _Q2B["sigma"])
     bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
+    channel_is_labels: bool = _Q2["channel_is_labels"]
     auto_crop: bool = _Q2["auto_crop"]
     count_objects: bool = _Q2["count_objects"]
     split_min_distance_um: float = bounded(
@@ -249,6 +252,7 @@ class DomainsIn(Reading):
     surface: Literal["detect", "first_slice"] = _DOM["surface"]
     downsample_xy: int = bounded(_DOM["downsample_xy"], _DOM_BOUNDS["downsample_xy"])
     large_diameter_um: float = bounded(_DOM["large_diameter_um"], _DOM_BOUNDS["large_diameter_um"])
+    channel_is_labels: bool = _DOM["channel_is_labels"]
     params: dict[str, Any] = {}
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
 
@@ -273,7 +277,14 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
         )
         notes += blank_notes
     cfg = body.model_dump(
-        include={"channel", "surface", "downsample_xy", "params", "large_diameter_um"}
+        include={
+            "channel",
+            "surface",
+            "downsample_xy",
+            "params",
+            "large_diameter_um",
+            "channel_is_labels",
+        }
     )
     t0 = time.perf_counter()
     f = body.downsample_xy
@@ -481,6 +492,7 @@ class ViabilityIn(Reading):
         _BIN["threshold_scale"].default, _VIAB_BOUNDS["threshold_scale"]
     )
     opening: str = _BIN["opening"].default
+    channel_is_labels: bool = False
     attenuation_correction: str | None = None
 
 
@@ -503,11 +515,16 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         ch = data[c].astype(np.float32)
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
-    seg = viability_batch.resolved_seg(cfg["seg"], meta)
+    labels = cfg["seg"].get("channel_is_labels", False)
+    seg = {
+        k: v
+        for k, v in viability_batch.resolved_seg(cfg["seg"], meta).items()
+        if k != "channel_is_labels"
+    }
 
     def found(c: int) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
         p = projected(c)
-        mask = qc.read_as_mask(p)
+        mask = qc.read_as_mask(p, channel_is_labels=labels)
         return segment.binarize(p, **seg) if mask is None else mask
 
     live, dead = (found(c) for c in (li, di))
@@ -549,7 +566,9 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
     if problems:
         raise HTTPException(422, "; ".join(problems))
     st = read_stack(request, body)
-    seg = body.model_dump(include={"method", "min_diameter_um", "threshold_scale", "opening"})
+    seg = body.model_dump(
+        include={"method", "min_diameter_um", "threshold_scale", "opening", "channel_is_labels"}
+    )
     top = {"live_channel", "dead_channel", "count_method", "attenuation_correction"}
     cfg = {**body.model_dump(include=top), "seg": seg}
     t0 = time.perf_counter()

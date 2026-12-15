@@ -76,12 +76,14 @@ def _mask(
     threshold_scale: float = 1.0,
     min_size: int = AREA_MIN_SIZE,
     opening: str = "ball",
+    channel_is_labels: bool = False,
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
     if channel is None:
         raise ValueError("nothing to segment: pass the channel or its mask")
-    if (given := qc.read_as_mask(channel)) is not None:  # already a segmentation: as given
+    given = qc.read_as_mask(channel, channel_is_labels=channel_is_labels)
+    if given is not None:  # already a segmentation: as given
         return given
     return binarize(
         channel, method=method, threshold_scale=threshold_scale, min_size=min_size, opening=opening

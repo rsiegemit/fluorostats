@@ -1183,3 +1183,39 @@ def test_the_job_kinds_are_the_catalogs_analyses_and_the_commands():
     from fluorostats.gui.jobs import Kind
 
     assert set(get_args(Kind)) == {a.id for a in catalog()} | set(COMMAND_KINDS)
+
+
+def test_the_label_image_switch_reaches_the_run_and_its_record(env):
+    # Owner decision 2026-12-15: a class image is measured as labels only when the setting says so
+    import numpy as np
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    classes = np.zeros((96, 96), np.uint8)
+    yy, xx = np.mgrid[:96, :96]
+    for i, (cy, cx) in enumerate(((20, 20), (20, 70), (70, 30), (70, 75))):
+        classes[(yy - cy) ** 2 + (xx - cx) ** 2 < 10**2] = 1 + i % 2
+    folder = root / "classes" / "Ctrl"
+    folder.mkdir(parents=True)
+    for i in range(2):
+        tifffile.imwrite(folder / f"img{i}.tif", classes)
+    areas = {}
+    for on in (False, True):
+        body = {"kind": "quant2d", "input_dir": str(root / "classes")}
+        r = c.post("/api/jobs", json={**body, "params": {"channel_is_labels": on}})
+        assert r.status_code == 201, r.text
+        job = c.app.state.jobs.wait(r.json()["id"], timeout=300)
+        assert job.status == "succeeded", c.get(f"/api/jobs/{job.id}/log").json()["text"]
+        out = Path(job.output_dir)
+        record = json.loads((out / "run_config.json").read_text(encoding="utf-8"))
+        assert record["channel_is_labels"] is on
+        areas[on] = pd.read_csv(out / "per_file.csv")["area_fraction"].iloc[0]
+        codes = {n["code"] for n in record["notes"]}
+        assert ("read_as_mask" in codes) is on and ("looks_like_labels" in codes) is not on
+    assert areas[True] == pytest.approx((classes > 0).mean(), abs=1e-12)
+    assert areas[False] != pytest.approx(areas[True], abs=1e-3)
+    preview = c.post(
+        "/api/preview/quant2d",
+        json={"path": str(folder / "img0.tif"), "channel_is_labels": True},
+    ).json()
+    assert preview["summary"]["area_fraction"] == pytest.approx(areas[True], abs=1e-12)
