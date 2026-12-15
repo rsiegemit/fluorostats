@@ -162,6 +162,16 @@
 .run {
   width: 100%;
 }
+/* Run's calibration question: its answer fields on a row of their own, clear of the sentence's last line and of the field's focus ring (r35 app-real F4) */
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.answers > * {
+  flex: 1 1 8rem;
+}
 /* Run's question about files that look like blanks: the files, then each condition's samples either way */
 .askList {
   margin: var(--space-1) 0;

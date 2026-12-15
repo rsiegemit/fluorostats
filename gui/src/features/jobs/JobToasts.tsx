@@ -5,7 +5,7 @@ import { ICON } from "@/components/icon";
 import clsx from "clsx";
 import type { Job } from "@/api/types";
 import { Button, IconButton } from "@/components";
-import { resultsHref } from "./jobModel";
+import { isIncomplete, resultsHref } from "./jobModel";
 import { openWords } from "./JobRow";
 import { useRunLabel } from "./runLabel";
 import s from "./JobToasts.module.css";
@@ -19,9 +19,9 @@ export interface Toast {
 const LIFETIME_MS = { ok: 20000, error: 30000 };
 const MAX_TOASTS = 3;
 
-/** How a run ended, after its title: "finished", "failed", "was stopped", "stopped part-way". */
+/** How a run ended, after its title: "finished", "incomplete" (the word the run's page and list use, r35 app-real F3), "failed", "was stopped", "stopped part-way". */
 export const endWord = (job: Job) =>
-  job.status === "succeeded" ? "finished" : job.status === "failed" ? "failed" : job.status === "cancelled" ? "was stopped" : "stopped part-way";
+  job.status === "succeeded" ? "finished" : isIncomplete(job) ? "incomplete" : job.status === "failed" ? "failed" : job.status === "cancelled" ? "was stopped" : "stopped part-way";
 
 /** Finish notifications, newest last. */
 export function useToasts() {

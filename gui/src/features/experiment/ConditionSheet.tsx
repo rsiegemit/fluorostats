@@ -5,7 +5,7 @@ import { Button, Notice, NoticeActions } from "@/components";
 import { BulkBar } from "./BulkBar";
 import { FillChoices } from "./FillChoices";
 import { listed } from "@/lib/format";
-import { differentSamples, eachSampleACondition, noteHolds, splitByFileName } from "./fill";
+import { differentSamples, eachSampleACondition, noteHolds, noteIn, splitByFileName } from "./fill";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
@@ -95,7 +95,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
   const { ignoredExtras, analysis, nesting } = ex;
   // what the fill said, as long as it still holds: never a split note after a rename, nor the control question once one is chosen
-  const notes = ex.notes.filter((n) => noteHolds(n, ex.draft));
+  const notes = ex.notes.filter((n) => noteHolds(n, ex.draft)).map((n) => noteIn(n, ex.draft, ex.noun));
   // one condition of stacks named apart: likely different samples pooled, one click makes each its own
   const mixed = differentSamples(ex.draft);
   // folders named like dates or batches, whose files read as conditions (the fill's note): one click reads them so

@@ -4,7 +4,7 @@
 import { asFinite, basename, sig3, upperFirst, listed } from "./format";
 import { fallbackSentence, versionPhrase } from "./methods";
 import { conditionName, inProse, metricInfo } from "./metrics";
-import { str, type Obj, type RecordView } from "./record";
+import { FIGURE_KIND_NAMES, str, type Obj, type RecordView } from "./record";
 import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";
@@ -129,8 +129,8 @@ export function refusedSentence(refused: readonly Refused[]): string {
 /** The figure kinds that draw a measure by a group column, in words, and what their marks are (`figure`'s `strip` and
     `box`); the box's cut-off for "too few samples" is the library's, so it is not repeated here (r33 real-data N3). */
 const FIGURE_KINDS: Record<string, { name: string; marks: (center: string) => string }> = {
-  strip: { name: "dot plot", marks: (center) => `each sample is a dot, and a bar across each group marks its ${center}` },
-  box: { name: "box plot", marks: () => "each group is a box from the first to the third quartile with the median across, every sample is a dot, and a group with too few samples for a box shows its dots and mean alone" },
+  strip: { name: FIGURE_KIND_NAMES.strip!, marks: (center) => `each sample is a dot, and a bar across each group marks its ${center}` },
+  box: { name: FIGURE_KIND_NAMES.box!, marks: () => "each group is a box from the first to the third quartile with the median across, every sample is a dot, and a group with too few samples for a box shows its dots and mean alone" },
 };
 
 /** The Methods sentence of a figure run: what it drew, from which columns, and what its marks are. */
