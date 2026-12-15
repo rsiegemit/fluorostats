@@ -6,9 +6,6 @@ import type { Imaging } from "@/lib/blankMatch";
 import { dirname } from "@/lib/format";
 import { blankCandidates, conditionOf, namedBlanks, resolveBlank, sharedBlanks } from "./blank";
 
-/** The stacks of a condition whose headers are read to find the blanks that reach its deepest stack: one request's worth. */
-const SIBLINGS_READ = 64;
-
 /**
  * The blank (no-dye) stack in effect for the open stack, for an analysis that
  * `usesBlank` (the catalog's `uses_blank`): the user's choice for its folder or
@@ -25,7 +22,9 @@ export function useBlankChoice(stackPath: string, usesBlank: boolean, several: b
   const named = namedBlanks(listed);
   // a depth run's blanks are the Experiment's for the stack's whole condition (its deepest stack decides), so its stacks are read too
   const condition = useMemo(() => (files.data ? conditionOf(files.data.entries, stackPath) : undefined), [files.data, stackPath]);
-  const siblings = several && condition ? condition.stacks.slice(0, SIBLINGS_READ) : [];
+  // every stack of it, as the run's fill reads them, so a deeper one late in the list changes the blank here as it does there
+  // (r33 real-data E-2); only to choose among several blanks, which one blank never needs
+  const siblings = several && condition && named.length > 1 ? condition.stacks : [];
   const paths = usesBlank && (several || blanks[folder] === undefined) && named.length > 0 ? [...new Set([stackPath, ...siblings, ...named.map((e) => e.path)])] : [];
   const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity, retry: false })) });
   const imaging = new Map(paths.flatMap((p, i): [string, Imaging][] => (metas[i]?.data ? [[p, { slices: metas[i].data.shape[1], yx: [metas[i].data.shape[2], metas[i].data.shape[3]] }]] : [])));

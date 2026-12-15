@@ -62,6 +62,21 @@ describe("a flat folder's conditions and their blanks", () => {
   });
 });
 
+describe("a blank that reaches no deeper than the deepest blank there is", () => {
+  const filled = conditionsFromFolders(listing("/d/short", ["B_1.tif", "B_2.tif", "B_3.tif", "B blank 8st.tif", "B blank 12st.tif"]), []);
+  const read = (paths: Record<string, number>) => new Map(Object.entries(paths).map(([n, slices]) => [`/d/short/${n}.tif`, { slices, yx: [64, 64] as const }] as const));
+
+  it("is not said to reach the deepest stack, but to be the deepest blank (r33 real-data E-3)", () => {
+    const out = keepBlanksImagedLike(filled, read({ B_1: 8, B_2: 8, B_3: 20, "B blank 8st": 8, "B blank 12st": 12 }));
+    expect(out.notes.at(-1)).toBe("“short” takes B blank 12st, which is the deepest blank (12 slices), shallower than its deepest stack (20 slices); B blank 8st was set aside.");
+  });
+
+  it("still says it reaches the deepest stack when a blank does", () => {
+    const out = keepBlanksImagedLike(filled, read({ B_1: 8, B_2: 8, B_3: 12, "B blank 8st": 8, "B blank 12st": 12 }));
+    expect(out.notes.at(-1)).toBe("“short” takes B blank 12st, which reaches its deepest stack (12 slices); B blank 8st was set aside.");
+  });
+});
+
 describe("blanks moving with their stacks", () => {
   it("takes the blanks named for the moved stacks with them, and leaves unnamed blanks where they are", () => {
     let d = reducer(emptyDraft(), { type: "addCondition", name: "Gels" });

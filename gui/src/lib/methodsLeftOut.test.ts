@@ -9,6 +9,11 @@ import { readRecord } from "./record";
 const many = (n: number, dir: string) => Array.from({ length: n }, (_, i) => `/${dir}/s${i + 1}.tif`);
 
 describe("Methods on the stacks left out before a run", () => {
+  it("names a left-out stack with its folder when a stack kept in the run has its name (r33 real-data N-1)", () => {
+    const left = ["/d/Group A/Gel 14D top2.oib", "/d/Group A/Gel 14D top3.oib"];
+    expect(leftOutSentence(left, {}, "stack", ["/d/Group B/Gel 14D top2.oib"])).toBe("Two stacks (Group A/Gel 14D top2.oib and Gel 14D top3.oib) were left out of the analysis before it ran.");
+  });
+
   it("says each reason the run recorded, with how many stacks it left out", () => {
     const unreadable = ["/a/broken.tif"];
     const copies = many(45, "b");

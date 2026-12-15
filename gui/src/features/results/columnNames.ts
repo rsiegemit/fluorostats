@@ -171,7 +171,7 @@ function fitAcceptedText(v: number, row: RowCell | undefined): string {
   if (censored === "above" && bound !== null) return shownUnits(`Beyond the stack (> ${formatNumber(bound)} µm)`);
   if (censored === "below" && bound !== null) return shownUnits(`Within one z-step (< ${formatNumber(bound)} µm)`);
   const r2 = asFiniteScalar(row?.("lambda_r_squared"));
-  return r2 !== null ? `No: R² ${r2.toFixed(2)}` : "No";
+  return r2 !== null ? `No: R² ${realMinus(r2.toFixed(2))}` : "No";
 }
 
 const asFiniteScalar = (v: Scalar | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
