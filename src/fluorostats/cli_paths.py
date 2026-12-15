@@ -617,8 +617,9 @@ def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
     "s1 MIP.png"), else the one sharing most of its first words, at least two, and told
     from it by more than a replicate's number, letter or roman numeral (`_replicate`:
     "gel A raw.oib" for "gel A merge.png", never "day 3 1.tif" for "day 3 2.png" nor
-    "gel c.tif" for "gel a.png"). None when no stack is so named: the image is a sample,
-    measured, whatever else lies beside it."""
+    "gel c.tif" for "gel a.png"), and not by words put before the stack's own ("x no flow
+    monolayer.png" is another sample than "x flow.oib", never its preview). None when no
+    stack is so named: the image is a sample, measured, whatever else lies beside it."""
     if image.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
         return None
     words = _words(image)
@@ -630,7 +631,13 @@ def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
         n = next((i for i, (a, b) in enumerate(zip(words, other)) if a != b), None)
         if n is None or n < 2:  # one name begins the other's, or fewer than two in common
             return 0
-        return 0 if _replicate(words[n]) and _replicate(other[n]) else n
+        if _replicate(words[n]) and _replicate(other[n]):
+            return 0
+        tail = other[
+            n:
+        ]  # the stack's own words, said again further on by the image: another sample
+        said_again = any(words[i : i + len(tail)] == tail for i in range(n + 1, len(words)))
+        return 0 if said_again else n
 
     best = max(stacks, key=shared, default=None)
     return best if best is not None and shared(best) else None

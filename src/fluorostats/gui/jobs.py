@@ -450,7 +450,7 @@ class JobManager:
                         "error": error,
                         "record": (out / RUN_RECORD).is_file(),
                         "labels": (out / LABELS_DIR).is_dir(),
-                        "measured": _measured(out, job) if status == "succeeded" else None,
+                        "measured": _measured(out) if status == "succeeded" else None,
                     }
                 )
             )
@@ -458,14 +458,15 @@ class JobManager:
         self._schedule()
 
 
-def _measured(out: Path, job: Job) -> int | None:
-    """The images a folder run's record lists as read, less those it could not measure
-    (as its Methods counts them); None for a run whose record lists no files."""
+def _measured(out: Path) -> int | None:
+    """The images a folder run's record lists as read, as its Methods counts them (files
+    left out before the run were never read, so no part of them); None for a run whose
+    record lists no files."""
     try:
         read = read_record(out)["files_read"]["files"]
     except (ValueError, KeyError, TypeError):
         return None
-    return len(read) - len(job.skipped)
+    return len(read)
 
 
 def _manifest_source(job: Job, job_dir: Path) -> str | None:

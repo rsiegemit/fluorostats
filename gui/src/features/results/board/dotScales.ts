@@ -99,15 +99,16 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   const [, div, suffix] = COMPACT.find(([at, , , floor]) => largest >= at && least >= floor) ?? [0, 1, ""];
   const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
   const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
-  // a fraction of a count to one decimal, never past three significant figures ("2,110", never "2,105.8": r15 quant walk S12)
-  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : Math.max(...means.map(Math.abs)) >= 100 ? -1 : 1) : -1;
+  // a fraction of a count to one decimal, never past three significant figures ("2,110", never "2,105.8": r15 quant walk S12);
+  // from 100 every mean to three, a whole one too ("17,200" beside "12,400", never "17,212": r29 real-data N2)
+  const decimals = counts && div === 1 ? (Math.max(...means.map(Math.abs)) >= 100 ? -1 : means.every(Number.isInteger) ? 0 : 1) : -1;
   return { div, suffix, decimals };
 }
 
 /** A number in a chart's notation: "368 k", "51.2 k", "4.5". */
-const inNotation = (v: number, n: ChartNumbers, decimals: number) =>
+const inNotation = (v: number, n: ChartNumbers, decimals: number, count = true) =>
   // zero is "0" in any notation, never "0 k" or "0.0 M" (aes N8); past 999 k in millions to three figures, never "1,149 k" (r13 walk-6 M6)
-  v === 0 && n.suffix ? "0" : n.suffix === "k" && Math.abs(v) >= 1e6 ? `${millions(v)}\u00a0M` : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
+  v === 0 && n.suffix ? "0" : n.suffix === "k" && Math.abs(v) >= 1e6 ? `${millions(v)}\u00a0M` : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals, count)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
 
 /** `v` in millions to three significant figures, no trailing zeros: "1.15", "1", "1.2". */
 const millions = (v: number) => realMinus(sig3(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }));
@@ -167,9 +168,9 @@ export function tickText(v: number, format: ValueFormat, decimals: number, numbe
 export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFormat, numbers: ChartNumbers = PLAIN): string {
   if (g.mean === null) return "";
   const v = format === "percent" ? g.mean * 100 : g.mean;
-  if (numbers !== PLAIN) return inNotation(v, numbers, numbers.decimals);
+  if (numbers !== PLAIN) return inNotation(v, numbers, numbers.decimals, false);
   const counts = format === "number" && g.points.length > 0 && g.points.every((p) => Number.isInteger(p.value));
-  return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Number.isInteger(v) ? 0 : Math.abs(v) >= 100 ? -1 : 1) : -1);
+  return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Math.abs(v) >= 100 ? -1 : Number.isInteger(v) ? 0 : 1) : -1, false);
 }
 
 /** How far a box's whiskers reach, in box heights (IQR): one number for the box and its caption (hc L7). */
