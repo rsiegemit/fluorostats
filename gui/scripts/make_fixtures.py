@@ -94,6 +94,10 @@ and folders each holding the planes of three z-stacks, one of them beside an ove
 and condition folders whose fields are each saved as one file per channel::
 
     chfiles/{Ctrl,Drug}/{Ctrl,Drug}{1,2,3}_C{0,1}.tif
+
+and two imaging days, folders named by date, each holding the same file names::
+
+    sessions/{2026-03-01,2026-03-08}/{Ctrl,Drug}_{1,2}.tif
 """
 
 from __future__ import annotations
@@ -589,6 +593,19 @@ def make_channel_files(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_session_folders(root: Path) -> dict[str, str]:
+    """Two imaging days, each holding the same file names: the folders say when, the file names say what was done."""
+    paths: dict[str, str] = {}
+    for d, day in enumerate(("2026-03-01", "2026-03-08")):
+        folder = root / "sessions" / day
+        folder.mkdir(parents=True)
+        for i, condition in enumerate(("Ctrl", "Drug")):
+            for j in range(2):
+                write_stack(folder / f"{condition}_{j + 1}.tif", droplets(seed=100 + 8 * d + 4 * i + j, factor=1.5 + i))
+        paths[f"sessions/{day}"] = str(folder)
+    return paths
+
+
 def make_unlabelled_planes(root: Path) -> dict[str, str]:
     """Plain two-plane TIFFs with no axes metadata: whether the planes are z-slices or channels is the user's to say."""
     folder = root / "unlabelled" / "Ctrl"
@@ -605,7 +622,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many)
-    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes)
+    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes, make_session_folders)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

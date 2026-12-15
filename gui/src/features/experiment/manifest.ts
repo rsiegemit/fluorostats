@@ -40,7 +40,7 @@ export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly 
     return [{ c, extras, samples }];
   });
   const color = groupColors(draft, groups.map((g) => g.c), colors, ramp);
-  return groups.map(({ c, samples, extras }) => ({ name: c.name.trim(), color: color(c), ...(colorChosen(draft, c) && { color_chosen: true }), ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }));
+  return groups.map(({ c, samples, extras }) => ({ name: c.name.trim(), color: color(c), ...(colorChosen(draft, c) && { color_chosen: true }), ...(c.id === draft.control ? { control: true } : {}), ...(draft.namedBy ? { named_by: draft.namedBy } : {}), stacks: [...samples, ...extras] }));
 }
 
 /**
