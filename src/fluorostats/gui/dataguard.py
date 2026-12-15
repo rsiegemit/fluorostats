@@ -256,7 +256,7 @@ def _holds_data_below(
         return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
 
     # two or more sub-folders that each hold stacks directly are what a fill reads as the folder's
-    # conditions, a sample sheet beside each or not (r29 walk-extrusion L-b)
+    # conditions, a sample sheet beside each or not (r29 real-data L-b)
     if len(kids) > 1 and all(
         top == sub and holdings(sub, tables=False, headers=False) for top, sub in kids.items()
     ):
