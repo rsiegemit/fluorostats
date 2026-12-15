@@ -38,12 +38,12 @@ if [[ -z "${SKIP_ENGINE_TESTS:-}" ]]; then
   "$desktop/scripts/test-engine-deps.sh"
 fi
 
-# A run records the versions of the libraries report.RECORDED_PACKAGES names, read from
+# A run records the versions of the libraries run_record.RECORDED_PACKAGES names, read from
 # their installed metadata, which the freezer leaves out unless asked: without it the
 # desktop app's records said "null" for each. The list comes from that code, so a library
 # added there is copied here too.
 copy_metadata="$(uvx "${build_env[@]}" --from pyinstaller python -c '
-from fluorostats.report import RECORDED_PACKAGES
+from fluorostats.run_record import RECORDED_PACKAGES
 print(" ".join("--copy-metadata=" + p for p in RECORDED_PACKAGES))')"
 read -ra copy_metadata <<<"$copy_metadata"
 
