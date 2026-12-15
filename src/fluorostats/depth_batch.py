@@ -520,7 +520,11 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
     failed = [(grp, st, res) for (grp, st, _), res in zip(jobs, results) if "error" in res]
     if failed and len(failed) == len(jobs):
         # nothing to write: the run fails on the first stack's own error, with the way out
-        raise report.all_failed(failed[0][2]["exception"])
+        each = [
+            {"condition": g["name"], "file": Path(st["path"]).name, "error": res["error"]}
+            for g, st, res in failed
+        ]
+        raise report.all_failed(failed[0][2]["exception"], each)
     rows: list[dict] = []
     per_group_primary: dict[str, list[dict]] = {g["name"]: [] for g in groups}
     for (grp, st, _), res in zip(jobs, results):
