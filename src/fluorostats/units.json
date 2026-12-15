@@ -92,6 +92,8 @@
   "words": {
     "_about": "Words before a bare number, matched whole and ignoring case: a quantity word makes it an amount (\"pH 7\", \"t=24\"); a label word makes it a label's number, never an amount (\"clone 2\", \"batch 3\").",
     "quantity": ["t", "time", "dose", "conc", "concentration", "ph", "temp", "temperature", "passage", "p", "level", "ratio", "percent", "pct"],
-    "label": ["clone", "line", "batch", "lot", "rep", "replicate", "well", "plate", "donor", "mouse", "animal", "patient", "sample", "field", "fov", "pos", "position", "run", "exp", "experiment", "ko", "kd", "sh", "sg", "guide", "mutant", "isolate", "strain"]
+    "label": ["clone", "line", "batch", "lot", "rep", "replicate", "well", "plate", "donor", "mouse", "animal", "patient", "sample", "field", "fov", "pos", "position", "run", "exp", "experiment", "ko", "kd", "sh", "sg", "guide", "mutant", "isolate", "strain"],
+    "date": ["\\p{Nd}{4}-\\p{Nd}{2}-\\p{Nd}{2}", "\\p{Nd}{8}", "\\p{Nd}{1,2}[./-]\\p{Nd}{1,2}[./-]\\p{Nd}{2,4}"],
+    "date_why": "Dates (2024-01-15, 20240115, 15.01.2024), each a JavaScript regular expression (\\p{Nd}: any digit) matched on a whole word. A word or a folder name that is a date, a bare number or a label word's number says when or which replicate, never what was done: it never names a condition."
   }
 }
