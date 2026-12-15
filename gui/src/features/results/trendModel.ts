@@ -167,7 +167,7 @@ export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: s
   const facts = best.jtQ !== null ? `Jonckheere–Terpstra ${qText(best.jtQ)}; ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}` : `ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}`;
   const measures = tested.length === 1 ? "the 1 measure read as a trend" : `any of the ${tested.length} measures read as a trend`;
   if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${withFacts(midSentence(best.metric, labelOf(best.metric)), facts)}.${unread}`;
-  const list = (trs: Trend[]) => trs.map((tr) => withFacts(midSentence(tr.metric, labelOf(tr.metric)), qText(trendQ(tr)))).join(", ");
+  const list = (trs: Trend[]) => trs.map((tr) => withFacts(upperFirst(midSentence(tr.metric, labelOf(tr.metric))), qText(trendQ(tr)))).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
   const not = tested.filter((tr) => !isClearTrend(tr));
   return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${withFacts(midSentence(best.metric, labelOf(best.metric)), facts)}${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
