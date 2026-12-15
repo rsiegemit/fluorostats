@@ -4,7 +4,7 @@ import { guessConditionLevel, namesALevel } from "@/features/experiment/fillLeve
 import { isNotCondition, splitByName } from "./sampleNames";
 
 // The splits the package's sample_names.split_by_name gives (tests/test_sample_names.py): one rule for both.
-const { cases } = JSON.parse(readFileSync(resolve(__dirname, "../../../tests/sample_names_cases.json"), "utf8")) as { cases: { files: string[]; split: [string, string[]][] | null }[] };
+const { cases } = JSON.parse(readFileSync(resolve(__dirname, "../../../tests/sample_names_cases.json"), "utf8")) as { cases: { files: string[]; each?: number; split: [string, string[]][] | null }[] };
 
 // Whether a name says which replicate, batch or day, never what was done: tests/test_sample_names.py holds the package to the same cases.
 const named = JSON.parse(readFileSync(resolve(__dirname, "../../../tests/replicate_words_cases.json"), "utf8")) as { word: [string, boolean][]; level: [string, boolean][] };
@@ -24,6 +24,6 @@ describe("the replicate words the package serves", () => {
 
 describe("the package's split by name", () => {
   it.each(cases.map((c) => [c.files.join(", "), c] as const))("splits %s as the package does", (_, c) => {
-    expect(splitByName(c.files)).toEqual(c.split);
+    expect(splitByName(c.files, c.each)).toEqual(c.split);
   });
 });

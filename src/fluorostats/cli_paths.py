@@ -98,9 +98,16 @@ def name_conditions(files: list[Path]) -> dict[Key, str]:
         place, name = (str(f.parent), str(f)) if series is None else (str(f), own)
         by_place.setdefault(place, {})[name] = _at(f)
         out[_at(f)] = own
+    # folders that are dates or batches hold one stack of each name as readily as many: a name's stacks
+    # of every folder are one condition (`sample_names.names_a_session`)
+    each = (
+        1
+        if len(by_place) > 1 and all(sample_names.names_a_session(Path(p).name) for p in by_place)
+        else 2
+    )
     for names in by_place.values():
         samples = [n for n in names if not blank_names.names_a_blank(n)]  # a blank is no replicate
-        for condition, members in sample_names.split_by_name(samples) or []:
+        for condition, members in sample_names.split_by_name(samples, each) or []:
             out.update({names[m]: condition for m in members})
     return out
 
