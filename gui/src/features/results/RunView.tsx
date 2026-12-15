@@ -321,7 +321,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const tab = asked === "sweep" && !swept ? "summary" : asked;
   // each tab opens at its top: never at the scroll the previous tab was left at
   const body = useRef<HTMLDivElement>(null);
-  useEffect(() => body.current?.scrollTo({ top: 0 }), [tab]);
+  useEffect(() => void body.current?.scrollTo({ top: 0 }), [tab]); // void: an effect returns only a cleanup, and scrollTo may return a promise
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
