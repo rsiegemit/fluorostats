@@ -121,6 +121,24 @@ def note_codes(caught: Iterable[warnings.WarningMessage]) -> dict[str, str]:
 
 # The meta key holding what the user said a stack's unnamed planes are (`StackCache.planes`).
 PLANES_SAID = "planes_said"
+# The meta key holding the length unit(s) a file's pixel size is in that no table reads, as its
+# uncalibrated note's `unit` field says (`unread_unit`); the interface names them, never parses the text.
+UNREAD_UNIT = "unread_unit"
+
+
+def unread_unit(caught: Iterable[warnings.WarningMessage]) -> str | None:
+    """The unread length unit(s) the ``uncalibrated`` note among ``caught`` carries (its ``unit``
+    field, several joined by ", "); None when no note has one."""
+    return next(
+        (
+            w.message.fields["unit"]
+            for w in caught
+            if isinstance(w.message, DataNote)
+            and w.message.code == "uncalibrated"
+            and "unit" in w.message.fields
+        ),
+        None,
+    )
 
 
 def load_stack(path: Path, time_points: str = "first", planes: str | None = None) -> Stack:
@@ -131,6 +149,8 @@ def load_stack(path: Path, time_points: str = "first", planes: str | None = None
         data, meta = fio.load_volume_or_image(path)
     notes = user_notes(caught)
     meta = {**meta, PLANES_SAID: planes} if planes else meta
+    if unit := unread_unit(caught):
+        meta = {**meta, UNREAD_UNIT: unit}
     display = [_display_range(data[c]) for c in range(data.shape[0])]
     return Stack(path, data, meta, display, notes, note_codes(caught))
 
@@ -522,6 +542,7 @@ def imaging_of(
         "time_points": int(meta.get("time_points", 1)),
         "unlabelled_planes": int(meta.get("unlabelled_planes", 0)),
         "planes": meta.get(PLANES_SAID),  # what the user said they are, else None (asked)
+        "unit": meta.get(UNREAD_UNIT),  # the length unit its pixel size is in that no table reads
         "snr": snrs,
     }
 

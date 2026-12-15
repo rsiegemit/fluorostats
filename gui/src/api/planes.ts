@@ -19,3 +19,9 @@ export interface PlanesInfo {
 export interface PictureInfo {
   picture?: boolean;
 }
+
+/** On a stack's imaging: the length unit(s) its pixel size is in that no table reads ("furlong"; several joined by ", "), from the
+    uncalibrated note's `unit` field (`stacks.unread_unit`); null or absent when none. */
+export interface UnitInfo {
+  unit?: string | null;
+}

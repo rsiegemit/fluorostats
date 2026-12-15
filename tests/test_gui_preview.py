@@ -339,12 +339,15 @@ def test_the_viability_preview_reads_a_channel_that_is_a_mask_as_the_run_does(en
     # the overlay shows the same pixels the numbers count, specks included
     from fluorostats.gui.preview import _viability_found
 
-    labels, _, _ = _viability_found(
+    labels, _, _, live_mask = _viability_found(
         vol.transpose(1, 0, 2, 3),
         {"channel_names": [None, None]},
         {"live_channel": 0, "dead_channel": 1, "attenuation_correction": None, "seg": seg},
     )
     assert int((labels & 1).sum()) == 32 * 48 + 20
+    # a mask has no noise to divide by: no signal-to-noise (the engine's ~2.5e11 is no measurement)
+    assert live_mask
+    assert r.json()["summary"].get("regime_snr") is None
 
 
 def test_viability_preview_runs_the_driver_per_stack_function(env):

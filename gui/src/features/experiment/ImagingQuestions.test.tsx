@@ -64,11 +64,12 @@ describe("what the stacks' thumbnails say a run must ask", () => {
     const im = (over: Partial<Imaging>): Imaging => ({ shape: [1, 4, 8, 8], voxel_um: [1, 1, 1], calibrated: true, channels: [], constant: null, ...over });
     const map = new Map([
       ["a", im({ time_points: 3 })],
-      ["b", im({ time_points: 7, calibrated: false, shape: [1, 1, 8, 8] })],
+      ["b", im({ time_points: 7, calibrated: false, shape: [1, 1, 8, 8], unit: "furlong" })],
       ["c", im({})],
     ]);
-    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, paths: ["b"], others: 2 } });
-    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [], others: 0 } });
+    // r27 N24: the unit a file's size is in that the program does not read goes with the question
+    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, paths: ["b"], others: 2, units: ["furlong"] } });
+    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [], others: 0, units: [] } });
   });
 });
 
