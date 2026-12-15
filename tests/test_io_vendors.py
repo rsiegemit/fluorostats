@@ -550,14 +550,33 @@ def test_an_oib_that_is_empty_or_not_an_oib_says_so_in_words(
 
 
 @pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
-def test_a_truncated_oib_is_a_read_failure_said_in_words(monkeypatch, tmp_path, read):
-    # Regression (r33 real-data R33-1): a cut-short .oib raised struct.error, a server error
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "struct",  # r33 real-data R33-1: cut short
+        "not implemented",  # r35 synthetic N47: a damaged stream the reader has no reader for
+        "reader's own",  # r35 synthetic N47: the reader's own refusal (OifFileError)
+    ],
+)
+def test_a_truncated_or_damaged_oib_is_a_read_failure_said_in_words(
+    monkeypatch, tmp_path, read, fault
+):
+    # Regression: a cut-short or damaged .oib raised past the read errors, a server error
     import struct
 
     fake = _make_fake_oiffile({})
 
+    class OifFileError(Exception):
+        pass
+
+    fake.OifFileError = OifFileError
+
     def cut(self, path):
-        raise struct.error("unpack requires a buffer of 4 bytes")
+        raise {
+            "struct": struct.error("unpack requires a buffer of 4 bytes"),
+            "not implemented": NotImplementedError("unknown sector"),
+            "reader's own": OifFileError("not an OIF file"),
+        }[fault]
 
     monkeypatch.setattr(fake.OifFile, "__init__", cut)
     monkeypatch.setitem(sys.modules, "oiffile", fake)
