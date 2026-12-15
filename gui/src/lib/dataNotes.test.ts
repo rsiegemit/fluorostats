@@ -218,6 +218,7 @@ describe("a channel of only two values, read as a mask", () => {
 describe("files whose length unit the program does not read", () => {
   const bare = (f: string, unit: string) => ({
     code: "uncalibrated",
+    ...(unit ? { unit: unit.slice(1, -1) } : {}),
     text: `${f}: no z/y/x calibration found in the file${unit ? ` (its length unit ${unit} is not one this program reads, so it was not taken as µm)` : ""}; assuming 1.0 µm per pixel on that axis, so lengths, volumes and densities along it are in pixel units.`,
   });
   it("names the unit where the uncalibrated note is summarised, on the board and the Record", () => {

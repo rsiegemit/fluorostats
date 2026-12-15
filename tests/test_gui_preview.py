@@ -313,6 +313,40 @@ def test_an_analysis_of_depth_refuses_a_single_2d_image(env, kind):
     assert r.status_code == 422 and ("z-stack" in r.json()["detail"])
 
 
+def test_the_viability_preview_reads_a_channel_that_is_a_mask_as_the_run_does(env):
+    """Live and dead channels saved as masks (two values) are read as given, not thresholded
+    again, in the preview as in the run (qc.read_as_mask)."""
+    import tifffile
+
+    from fluorostats import viability_batch
+
+    vol = np.zeros((4, 2, 64, 64), np.uint8)
+    vol[:, 0, 8:40, 8:56] = 255  # live: 32 x 48 of 64 x 64
+    vol[:, 0, 58, 2:62:3] = 255  # and 20 one-pixel specks a threshold's size limit would drop
+    vol[:, 1, 44:52, 10:20] = 255  # dead: 8 x 10
+    path = env["root"] / "masks.tif"
+    tifffile.imwrite(path, vol, imagej=True, metadata={"axes": "ZCYX"})
+    r = env["client"].post(
+        "/api/preview/viability", json={"path": str(path), "live_channel": 0, "dead_channel": 1}
+    )
+    assert r.status_code == 200, r.text
+    v = ViabilityIn(path=str(path))
+    seg = v.model_dump(include={"method", "min_size", "threshold_scale", "opening"})
+    cfg = {"live_channel": 0, "dead_channel": 1, "count_method": v.count_method, "seg": seg}
+    direct = viability_batch.analyse_stack(str(path), cfg)
+    assert r.json()["summary"]["live_cov_frac"] == pytest.approx(direct["live_cov_frac"])
+    assert direct["live_cov_frac"] == pytest.approx((32 * 48 + 20) / 64**2)
+    # the overlay shows the same pixels the numbers count, specks included
+    from fluorostats.gui.preview import _viability_found
+
+    labels, _, _ = _viability_found(
+        vol.transpose(1, 0, 2, 3),
+        {"channel_names": [None, None]},
+        {"live_channel": 0, "dead_channel": 1, "attenuation_correction": None, "seg": seg},
+    )
+    assert int((labels & 1).sum()) == 32 * 48 + 20
+
+
 def test_viability_preview_runs_the_driver_per_stack_function(env):
     from fluorostats import viability_batch
 

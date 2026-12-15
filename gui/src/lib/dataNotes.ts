@@ -104,19 +104,21 @@ function mostCropped(notes: readonly DataNote[]): string {
 /** One kind's words: from how many files, its notes' texts, how many of the files are blanks, and the notes themselves. */
 type Words = (n: number, texts: readonly string[], blanks: number, notes: readonly DataNote[]) => string;
 
-/** The length units the files' uncalibrated notes say the program does not read ("'furlong'"), once each, as the engine quotes them. */
-// exception SIN-2: the note gives the unit only in its text (`io._record_calibration` has no field for it)
-const unreadUnits = (texts: readonly string[]) => [...new Set(texts.flatMap((t) => /length unit ('[^']*'|"[^"]*") is not one this program reads/.exec(t)?.[1] ?? []))];
+/** The length units the files' uncalibrated notes say the program does not read ("'furlong'"), once each: the note's
+    `unit` field (`io._record_calibration`; several units of one file joined by ", "). */
+const unreadUnits = (notes: readonly DataNote[]) => [
+  ...new Set(notes.flatMap((n) => (typeof n.unit === "string" && n.unit ? n.unit.split(", ").map((u) => `'${u}'`) : []))),
+];
 
 /** " (its length unit 'furlong' is not one this program reads)" when a file's pixel size is in a unit no table reads, else "". */
-function unreadUnitsSaid(texts: readonly string[]): string {
-  const units = unreadUnits(texts);
+function unreadUnitsSaid(notes: readonly DataNote[]): string {
+  const units = unreadUnits(notes);
   if (!units.length) return "";
   return units.length === 1 ? ` (its length unit ${units[0]} is not one this program reads)` : ` (their length units ${listed(units)} are not ones this program reads)`;
 }
 
 const SUMMARY: Record<string, Words> = {
-  uncalibrated: (n, texts, blanks) => `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(texts)}: lengths, areas and densities are in pixels`,
+  uncalibrated: (n, _texts, blanks, notes) => `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(notes)}: lengths, areas and densities are in pixels`,
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
   index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
