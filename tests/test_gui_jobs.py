@@ -840,6 +840,7 @@ def test_a_cancelled_job_holds_its_slot_until_killed(tmp_path, stubborn, monkeyp
     assert jm.get(b.id).status == "queued"  # a has not exited yet: no overlap
     done = jm.wait(a.id, timeout=20)
     assert done.status == "cancelled" and done.returncode == -9  # SIGTERM ignored, killed
+    _started(jm, b.id)  # b starts once a's slot is free, a moment after a is reaped
     assert jm.get(b.id).status == "running"
     jm.cancel(b.id)
     assert jm.wait(b.id, timeout=20).status == "cancelled"
