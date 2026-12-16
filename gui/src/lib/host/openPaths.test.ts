@@ -149,9 +149,13 @@ describe("firstStackOf", () => {
     const stacks = ["/o/add.oib", "/o/new 5.oib", "/o/new 6.oib", "/o/new 7.oib"].map((p) => entry(p, "volume"));
     const headers = async (paths: string[]): Promise<StackHeader[]> =>
       paths.map((path) => ({ path, state: "read", reason: "", imaging: { channels: path.endsWith("/add.oib") ? ["Alexa Fluor 488", "Alexa Fluor 568"] : ["Alexa Fluor 488", "PI"] } as Imaging }));
-    expect(await firstStackOf("/o", async () => listing(stacks), headers)).toBe("/o/new 5.oib");
+    const skipped: string[] = [];
+    expect(await firstStackOf("/o", async () => listing(stacks), headers, (e) => skipped.push(e.name))).toBe("/o/new 5.oib");
+    // the stack passed over is named, so the window can say why the dataset did not open on it (r37 desktop-window O2)
+    expect(skipped).toEqual(["add.oib"]);
     // a tie, or headers that cannot be read, leaves the first by name
-    expect(await firstStackOf("/o", async () => listing(stacks.slice(0, 2)), headers)).toBe("/o/add.oib");
+    expect(await firstStackOf("/o", async () => listing(stacks.slice(0, 2)), headers, (e) => skipped.push(e.name))).toBe("/o/add.oib");
+    expect(skipped).toEqual(["add.oib"]);
     expect(await firstStackOf("/o", async () => listing(stacks), () => Promise.reject(new Error("no answer")))).toBe("/o/add.oib");
   });
 });

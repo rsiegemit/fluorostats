@@ -19,6 +19,7 @@ import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
 import { MissingNotice } from "@/lib/host/MissingNotice";
+import { OpeningNotice } from "@/lib/host/OpeningNotice";
 import { useHostShell } from "./useHostShell";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
@@ -205,6 +206,7 @@ export function AppShell() {
       <Announcer location={pathname} />
       <SavedNotice />
       <MissingNotice />
+      <OpeningNotice />
       <SettingsHost />
       <UpdateHost />
       <HelpHost />

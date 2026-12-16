@@ -48,4 +48,30 @@ test("a dataset opens on a stack imaged like its neighbours, never on its odd on
   await expect(page.getByRole("heading", { level: 1, name: "a1", exact: true })).toBeVisible();
   await expect(inspector.getByRole("heading", { name: /Live\/Dead viability/ })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Preview failed/)).toHaveCount(0);
+  // and the window says why it did not start on the first stack (r37 desktop-window O2)
+  const place = page.getByText(/first stack passed over/);
+  await expect(place).toBeVisible();
+  await expect(place).toHaveAttribute("title", /“a0” was passed over as the first stack: it was imaged with other channels/);
+});
+
+test("a folder the system holds back says what it waits for after a few seconds, then opens when it answers (r37 desktop-window N1)", async ({ page }) => {
+  await asDesktopApp(page);
+  await page.goto(`/?token=${TOKEN}`);
+  await expect(page).toHaveURL(/\/$/);
+  // macOS answers a read of a folder under Downloads only once the person has answered its prompt: the listing of that folder waits
+  const folder = inFixtures("experiment");
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**/api/files?path=${encodeURIComponent(folder)}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await opened(page, folder);
+  const notice = page.getByRole("status").filter({ hasText: /Waiting for/ });
+  await expect(page.getByRole("complementary", { name: "Stacks" })).toHaveCount(0);
+  await expect(notice).toBeVisible({ timeout: 8_000 });
+  await expect(notice).toContainText(/Waiting for (macOS|the system) to let FluoroStats read “experiment”…/);
+  answer();
+  await expect(page.getByRole("complementary", { name: "Stacks" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });

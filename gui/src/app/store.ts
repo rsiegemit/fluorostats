@@ -75,6 +75,12 @@ interface AppState {
   /** The folder the library is showing: the project context when no stack is open. */
   folderPath: string | null;
   setFolderPath: (path: string | null) => void;
+  /** The path the system handed over that is being read to open, until it is open or refused (OpeningNotice says when it takes long). */
+  opening: string | null;
+  setOpening: (path: string | null) => void;
+  /** Why a dataset opened past its first stack, said where the stack's place in its folder is shown (a stack opened on its own has none). */
+  startNote: { stack: string; text: string } | null;
+  setStartNote: (note: { stack: string; text: string } | null) => void;
 
   viewMode: ViewMode;
   setViewMode: (m: ViewMode) => void;
@@ -133,6 +139,10 @@ export const useApp = create<AppState>((set) => ({
   stackPath: null,
   folderPath: null,
   setFolderPath: (folderPath) => set({ folderPath }),
+  opening: null,
+  setOpening: (opening) => set({ opening }),
+  startNote: null,
+  setStartNote: (startNote) => set({ startNote }),
   openStack: (path) => set({ stackPath: path, overlay: null, signal: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] }),
   compare: [],
   setCompare: (compare) => set({ compare }),
