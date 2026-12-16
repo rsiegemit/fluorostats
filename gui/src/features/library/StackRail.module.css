@@ -35,9 +35,14 @@
   scrollbar-width: none;
   padding-bottom: var(--space-4);
 }
+/* WebKit before Safari 18.2 ignores scrollbar-width: it kept its 10 px gutter from the global scrollbar rule, so the rail's names had
+   10 px less than the 88 px they are set in, and a word of 11 letters broke in two ("permabilit / y", r38 app-real F5) */
+.scroll::-webkit-scrollbar {
+  display: none;
+}
 .folder {
   /* margin, not padding: a clamped line is clipped at the padding box, so padding showed part of a third line */
-  margin: var(--space-3) var(--space-2) var(--space-2);
+  margin: var(--space-3) var(--space-1) var(--space-2);
   overflow: hidden;
   color: var(--ink);
   font-size: var(--text-sm);
