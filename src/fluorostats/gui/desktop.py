@@ -6,7 +6,8 @@ one line from its stdout, ``{"port": …, "token": …}``; it then opens the int
 jobs and remembered state in the platform's app-data folder, and may read the user's
 home folder. A line ``stop`` on stdin, or stdin closing (the app quit or died), cancels
 running analyses and stops the server; so do SIGTERM, SIGINT and SIGHUP, at once (open
-connections get `SHUTDOWN_GRACE` seconds). ``FLUOROSTATS_DATA_DIR`` names another
+connections get `SHUTDOWN_GRACE` seconds; the process then ends at once, `leave`).
+``FLUOROSTATS_DATA_DIR`` names another
 folder for its jobs and state (the app's debug builds and tests use their own).
 
 ``fluorostats gui`` is unchanged; this is a second entry point for the bundled binary,
@@ -135,6 +136,16 @@ def serve_desktop(settings: GuiSettings, out: TextIO, stdin: Iterable[str]) -> N
     server.run(sockets=[sock])
 
 
+def leave(code: int) -> None:
+    """End the process now, once the server has stopped. A request blocked in a worker
+    thread (a folder listing macOS has not yet allowed) would hold the interpreter's
+    exit for as long as it waits, and the app kills a quit that takes too long (r37
+    desktop-window N1); the analyses are already cancelled and the streams flushed."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
+
+
 def python_c(argv: list[str]) -> list[str] | None:
     """``[code, *args]`` when ``argv`` asks for ``python -c code args…`` (after any
     interpreter options); else None."""
@@ -156,6 +167,7 @@ def run(argv: list[str]) -> int:
         return 0
     settings = GuiSettings.create(None, app_data_dir(), desktop=True)
     serve_desktop(settings, sys.stdout, sys.stdin)
+    leave(0)
     return 0
 
 
@@ -167,6 +179,7 @@ __all__ = [
     "STOP_LINE",
     "app_data_dir",
     "engine_server",
+    "leave",
     "python_c",
     "ready_line",
     "run",

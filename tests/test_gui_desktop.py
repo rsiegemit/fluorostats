@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
+import os
 import re
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -96,9 +99,11 @@ def test_run_serves_the_app_from_app_data(monkeypatch, tmp_path):
     seen = {}
     monkeypatch.setattr(desktop, "app_data_dir", lambda: tmp_path / "data")
     monkeypatch.setattr(desktop, "serve_desktop", lambda s, out, stdin: seen.update(s=s))
+    monkeypatch.setattr(desktop, "leave", lambda code: seen.update(left=code))
     assert desktop.run([]) == 0
     s = seen["s"]
     assert s.desktop and s.workdir == tmp_path / "data" and s.roots == (Path.home().resolve(),)
+    assert seen["left"] == 0  # the process ends once the server has stopped
 
 
 class FakeJobs:
@@ -309,6 +314,65 @@ def test_a_terminating_signal_cancels_the_analyses_and_stops_the_engine(settings
     assert server.config.timeout_graceful_shutdown == desktop.SHUTDOWN_GRACE
     server.handle_exit(signal.SIGTERM, None)
     assert jobs.cancelled == ["0"] and server.should_exit
+
+
+def test_leave_flushes_and_ends_the_process_whatever_threads_wait(monkeypatch):
+    ended = []
+    monkeypatch.setattr(desktop.os, "_exit", ended.append)
+    desktop.leave(3)
+    assert ended == [3]
+
+
+def test_a_stop_ends_the_engine_at_once_though_a_request_thread_is_blocked(tmp_path):
+    """r37 desktop-window N1: a request blocked in a worker thread (a folder listing macOS had
+    not yet allowed) kept the process alive for as long as it waited, past the app's quit."""
+    marker = tmp_path / "blocked"
+    script = (
+        "import sys, time\n"
+        "from pathlib import Path\n"
+        "from fluorostats.gui import desktop\n"
+        "real = desktop.create_app\n"
+        "def block():\n"
+        f"    Path({str(marker)!r}).write_text('x')\n"
+        "    time.sleep(120)\n"
+        "def blocking_app(settings):\n"
+        "    app = real(settings)\n"
+        "    app.add_api_route('/api/block', block)\n"
+        "    app.router.routes.insert(0, app.router.routes.pop())\n"
+        "    return app\n"
+        "desktop.create_app = blocking_app\n"
+        "sys.exit(desktop.run([]))\n"
+    )
+    env = {**os.environ, desktop.DATA_DIR_ENV: str(tmp_path / "data")}
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        env=env,
+    )
+
+    def ask(url: str, token: str) -> None:
+        with contextlib.suppress(httpx.HTTPError):  # the engine ends with the request unanswered
+            httpx.get(url, headers={TOKEN_HEADER: token}, timeout=60)
+
+    try:
+        ready = json.loads(proc.stdout.readline())
+        url = f"http://127.0.0.1:{ready['port']}/api/block"
+        threading.Thread(target=ask, args=(url, ready["token"]), daemon=True).start()
+        end = time.time() + 30
+        while not marker.exists() and time.time() < end:
+            time.sleep(0.02)
+        assert marker.exists()
+        proc.stdin.write("stop\n")
+        proc.stdin.flush()
+        started = time.time()
+        assert proc.wait(timeout=30) == 0
+        assert time.time() - started < 10
+    finally:
+        proc.kill()
+        proc.wait()
 
 
 def test_serve_desktop_stops_on_a_hangup(settings, monkeypatch):
