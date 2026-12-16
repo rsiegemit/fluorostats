@@ -21,10 +21,11 @@ function roughBytes(bytes: number): string {
   return /^\d{2,}\./.test(text) ? text.replace(/^([\d,]+)\.(\d)/, (_, whole: string, tenth: string) => String(Number(whole.replace(/,/g, "")) + (Number(tenth) >= 5 ? 1 : 0))) : text;
 }
 
-/** The run line's memory per stack or image, short beside its button: "472 MB each", "34 GB each, too much here". */
-export function costLine(e: PreviewEstimate): string {
+/** The run line's memory, short beside its button: "472 MB for this stack", "34 GB for this stack, too much here". It is
+    the open stack's (`e`), never "each" of the dataset's stacks, which differ in size (r37 desktop-window O1). */
+export function costLine(e: PreviewEstimate, noun = "stack"): string {
   const fits = e.fits || e.limit_bytes === null;
-  return `${roughBytes(fits ? e.analysis_bytes : e.peak_bytes)} each${fits ? "" : ", too much here"}`;
+  return `${roughBytes(fits ? e.analysis_bytes : e.peak_bytes)} for this ${noun}${fits ? "" : ", too much here"}`;
 }
 
 /** The pooling setting's name in the analysis's form ("Pool pixels across"). */

@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Imaging } from "@/lib/blankMatch";
 import { dirname } from "@/lib/format";
+import { useListingWait } from "@/lib/host/openPaths";
 import { blankCandidates, conditionOf, namedBlanks, resolveBlank, sharedBlanks } from "./blank";
 import { useBlankEntries } from "./useBlankEntries";
 
@@ -37,5 +38,7 @@ export function useBlankChoice(stackPath: string, usesBlank: boolean, several: b
   const group = shared.length > 1 ? shared : [];
   // the one blank a depth run takes is the Experiment's, not the one nearest the stack's own slice count (r31 walk E-1)
   const blank = usesBlank ? (blanks[folder] === undefined && shared.length === 1 ? shared[0]! : resolveBlank(blanks[folder], candidates, stackPath, imaging)) : null;
-  return { folder, blank, group, averaged: group.length > 0 && blanks[folder] === undefined, blankSettled };
+  // what the preview says it waits for while the listing is unanswered (r37 desktop-window N1)
+  const blankWait = useListingWait(!blankSettled);
+  return { folder, blank, group, averaged: group.length > 0 && blanks[folder] === undefined, blankSettled, blankWait };
 }

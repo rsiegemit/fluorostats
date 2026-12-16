@@ -34,8 +34,10 @@ interface StageBarProps {
 
 type Export = "project" | "render" | "validate";
 
-/** "Gel A 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with. */
-function usePlace(path: string): { place: string; neighbour: string | null } {
+/** "Gel A 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with.
+    A dataset that opened past its first stack says so, with why in `note` (r37 desktop-window O2). */
+function usePlace(path: string): { place: string; neighbour: string | null; note: string | null } {
+  const note = useApp((st) => (st.startNote?.stack === path ? st.startNote.text : null));
   const folder = dirname(path);
   const { data } = useFiles(folder);
   const stacks = data ? folderStacks(data.entries) : [];
@@ -45,7 +47,7 @@ function usePlace(path: string): { place: string; neighbour: string | null } {
   // counted as the dataset counts them: among the samples, the blank (no-dye) stacks apart
   const samples = paths.filter((p) => !looksLikeBlank(p));
   const counter = at < 0 ? "" : looksLikeBlank(path) ? "blank" : positionText(samples.indexOf(path), samples.length);
-  return { place: counter ? `${basename(folder)} · ${counter}` : basename(folder), neighbour };
+  return { place: [basename(folder), counter, note && "first stack passed over"].filter(Boolean).join(" · "), neighbour, note };
 }
 
 /** Fit the image to the window: a word, since a corners icon reads as full screen. */
@@ -118,7 +120,7 @@ const outlinesTip = (preview: boolean, projection: boolean) =>
 export function StageBar(p: StageBarProps) {
   const overlay = useApp((st) => st.overlay);
   const key = overlayKey(useFoundClassNames(overlay));
-  const { place, neighbour } = usePlace(p.meta.path);
+  const { place, neighbour, note } = usePlace(p.meta.path);
   const setCompare = useApp((st) => st.setCompare);
   const compare = neighbour ? { key: "compare", label: `Compare with ${fileStem(basename(neighbour))}`, onSelect: () => setCompare([p.meta.path, neighbour]) } : null;
   const [exporting, setExporting] = useState<Export | null>(null);
@@ -131,7 +133,9 @@ export function StageBar(p: StageBarProps) {
         <h1 className={s.title} title={p.meta.path}>
           {fileStem(p.meta.name)}
         </h1>
-        <p className={s.place}>{place}</p>
+        <p className={s.place} title={note ?? undefined}>
+          {place}
+        </p>
       </div>
       <div className={s.tools} role="toolbar" aria-label="View">
         {!p.flat && (
