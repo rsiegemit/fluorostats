@@ -9,7 +9,8 @@ count-based viability and the three counting modes.
 
 Panels a, b, d, e read only results/fig6_*.csv (``producers/fig6_tables.py``).
 Panel c renders two laboratory .oib stacks that are not deposited; set
-``$FIG6_LIVEDEAD_DIR`` to the folder holding them. Needs ``oiffile``.
+``$FIG6_LIVEDEAD_DIR`` to the folder holding them (read with ``fluorostats.io``, which
+needs ``oiffile`` for .oib).
 Run:  python3.13 benchmarks/fig6_applications.py (from any directory)
 Outputs PDF+PNG to figures/main/ plus a .txt caption.
 """
@@ -25,6 +26,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 from scipy import stats
+
+from fluorostats.io import load_volume
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import figstyle as F  # noqa: E402
@@ -132,8 +135,7 @@ def draw_panel_b(ax):
 
 def mips(path):
     """Live and dead maximum-intensity projections of a 2-channel .oib stack."""
-    import oiffile
-    a = np.asarray(oiffile.imread(str(path))).astype(np.float32)   # (2, Z, Y, X)
+    a = load_volume(path)[0].astype(np.float32)                     # (C, Z, Y, X), live then dead
     return a[0].max(0), a[1].max(0)
 
 
