@@ -47,6 +47,18 @@ def test_a_glyph_no_installed_font_has_is_spelled_out(monkeypatch):
     plt.close(fig)
 
 
+def test_the_marks_of_a_text_with_a_glyph_spelled_out_go_even_if_a_font_draws_them(monkeypatch):
+    # a font with the variation selector and the joiner (DejaVu on Linux) but not the emoji
+    charmap = figure_text._charmap
+    monkeypatch.setattr(figure_text, "_charmap", lambda path: charmap(path) | {0xFE0F, 0x200D})
+    monkeypatch.setattr(figure_text, "_fallbacks", lambda: ())
+    fig = plt.figure()
+    text = fig.text(0, 0, "🧪\ufe0f a\ufe0f 🧪\u200d🧪")
+    figure_text.make_drawable(fig)
+    assert text.get_text() == "[test tube] a [test tube][test tube]"
+    plt.close(fig)
+
+
 def test_a_fallback_font_is_added_only_for_the_glyphs_it_has(monkeypatch):
     own = figure_text._charmap(matplotlib.font_manager.findfont(Text().get_fontproperties()))
     cjk = frozenset({ord("明")})

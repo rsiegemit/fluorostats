@@ -135,7 +135,7 @@ def object_analyses(
     else None: the analyses that tile or centre on the field take its in-plane region (a
     stack's pixels measured in every slice) rather than the whole field."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])[-labels.ndim :]
-    region = valid.all(axis=0) if valid is not None and valid.ndim == 3 else valid
+    region = np.asarray(valid.all(axis=0)) if valid is not None and valid.ndim == 3 else valid
     centroids = objects.object_centroids(labels)
     out: dict = {}
     if opts.get("object_shape"):

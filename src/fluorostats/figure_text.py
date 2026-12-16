@@ -50,6 +50,9 @@ FALLBACK_FONTS = (
 # Marks drawn as part of the glyph before them (variation selectors, joiners): left out
 # when no font draws them, as they say nothing alone.
 _SILENT = ("Mn", "Me", "Cf")
+# The variation selectors and the zero-width joiner: some fonts (DejaVu) hold them as empty
+# glyphs, which would keep them in a text whose emoji is spelled out.
+_MARKS_OF_GLYPHS = dict.fromkeys([*range(0xFE00, 0xFE10), 0x200D])
 
 # matplotlib 3.11 lays text out with libraqm (right-to-left order, Arabic joining): a name
 # reordered here would be reordered again, drawn backwards
@@ -91,7 +94,10 @@ def _respell(s: str, prop: FontProperties) -> tuple[str, list[str]]:
         return s, []
     extra = [name for name, cmap in _fallbacks() if any(ord(c) in cmap for c in missing)]
     drawable = own.union(*(dict(_fallbacks())[name] for name in extra))
-    return "".join(c if c.isspace() or ord(c) in drawable else _spelled(c) for c in s), extra
+    undrawn = {c for c in s if not c.isspace() and ord(c) not in drawable}
+    if undrawn:  # a mark that went with a glyph spelled out says nothing, even if a font draws it
+        s = s.translate(_MARKS_OF_GLYPHS)
+    return "".join(_spelled(c) if c in undrawn else c for c in s), extra
 
 
 def _fix(text: Text) -> bool:

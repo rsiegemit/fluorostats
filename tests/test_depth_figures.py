@@ -10,6 +10,7 @@ from matplotlib.collections import PathCollection  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 import pytest  # noqa: E402
 
+from fluorostats import figure_fit  # noqa: E402
 from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES  # noqa: E402
 from fluorostats.depth import PenetrationFit, parse_window, window_label  # noqa: E402
 from fluorostats.depth_figures import (
@@ -377,7 +378,15 @@ def test_an_auc_name_too_long_to_wrap_is_angled_and_cut(tmp_path, last_axes):
     ax, texts, width = _auc_names(tmp_path, last_axes, [long, "B"], "long")
     assert texts == [long[:27].rstrip() + "…", "B"]
     assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
-    assert width == pytest.approx(3.6)  # two names already stand apart
+    # how wide the cut name is, so whether the figure had to widen to keep the two names apart,
+    # depends on the installed fonts: the check is that they stand apart (a line and a bit across
+    # their lean, as `figure_fit` measures it), widened or not, and that the default width holds
+    # where the names already stand apart
+    xs = ax.transData.transform([(x, 0) for x in ax.get_xticks()])[:, 0]
+    line = max(t.get_fontsize() for t in ax.get_xticklabels()) * ax.figure.dpi / 72
+    need = figure_fit._NAME_LEADING * line / np.sin(np.radians(figure_fit._NAME_ANGLE))
+    assert np.diff(xs).min() >= need * 0.99
+    assert width >= 3.6
 
 
 def test_an_unbreakable_auc_name_that_still_does_not_fit_is_angled(tmp_path, last_axes):

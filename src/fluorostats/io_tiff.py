@@ -46,7 +46,7 @@ def load_tiff_volume(path: Path) -> tuple[np.ndarray, dict]:
 # What tifffile logs when a file's page chain ends early or its metadata does not
 # match what is there: a file cut short or damaged, which must not be read as a
 # smaller image.
-_DAMAGE_LOGS = ("invalid page offset", "corrupted")
+_DAMAGE_LOGS = ("invalid page offset", "invalid offset to page", "corrupted")
 
 # tifffile's own log lines ("<tifffile.TiffPages @8> invalid offset to first page") never
 # reach the console raw: a read that needs them takes them (`_ThreadLog`) and says the
