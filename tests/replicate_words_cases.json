@@ -56,7 +56,13 @@
     [
       "4h",
       false
-    ]
+    ],
+    ["s1", true],
+    ["S2", true],
+    ["s", false],
+    ["sa1", false],
+    ["s1a", false],
+    ["t1", false]
   ],
   "level": [
     [
@@ -236,9 +242,18 @@
     [
       "S1",
       false
-    ]
+    ],
+    ["s1", false],
+    ["Round 1", true],
+    ["Trial 2", true],
+    ["Dish 3", true],
+    ["Slide 4", true]
   ],
   "sessions": [
+    [["Round 1", "Round 2"], true],
+    [["Trial 1", "Trial 2", "Trial 3"], true],
+    [["Dish 1", "Dish 2"], true],
+    [["Slide 1", "Slide 2"], true],
     [
       [
         "Session 1",

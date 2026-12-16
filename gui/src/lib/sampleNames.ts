@@ -123,8 +123,9 @@ function commonest(spellings: readonly string[]): string {
 /** A name's words, split at spaces and underscores ("2024-03-01_WT_rep1" → "2024-03-01", "WT", "rep1"). */
 const wordsOf = (path: string) => fileStem(basename(path)).trim().split(/[\s_]+/);
 
-/** A word that says when, or which replicate, never what was done: a date, a replicate token, a bare number. */
-const notCondition = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${words.replicate.join("|")})?\\p{Nd}+)$`, "iu"));
+/** A word that says when, or which replicate or sample, never what was done: a date, a replicate token, a bare number, a
+    sample's letter and number ("s1", as "s 1": `words.sample`). */
+const notCondition = fromVocabulary(({ units: { words } }) => new RegExp(`^(?:${words.date.join("|")}|(?:${words.replicate.join("|")})?\\p{Nd}+|(?:${words.sample.join("|")})\\p{Nd}+)$`, "iu"));
 /** The package's rule (`sample_names._NOT_CONDITION`, held alike by tests/replicate_words_cases.json): the words are units.json's. */
 export const isNotCondition = (word: string) => notCondition().test(word);
 
