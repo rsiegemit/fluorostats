@@ -29,6 +29,10 @@ from .manifest import ROLE_PRIMARY
 AUC_METRIC = "auc_normalized"
 LAMBDA_METRIC = "lambda_um"
 CONTRAST_METRICS = (AUC_METRIC, LAMBDA_METRIC)
+# Why a window is not tested when it ends inside the surface slices every profile is
+# normalised to: it has no normalised AUC for any stack (`depth_batch._window_aucs`), which
+# is no "n<2" (r37 synthetic F2).
+INSIDE_REFERENCE = "the window ends inside the first {} slices every profile is normalised to"
 # Why a full-depth window is not tested: its stacks differ in depth, so a deeper one sums
 # more and the values do not compare. Two stacks are one depth when they differ by at
 # most one z-step (the larger of theirs) or `SAME_DEPTH` of the deeper (`same_depth`), as
@@ -255,10 +259,11 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     by_label = {window_label(w): w for w in windows}
     # each window's values, stack by stack (`_auc_by_group` keeps every primary stack)
     twin_of = stats.twins({w: [v for g in bg.values() for v in g] for _, w, bg in auc})
+    inside, full = _reference_refusal(rows), _full_refusal(rows)
     auc_rows = [
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
         for c in mann_whitney_contrasts(
-            auc, across_pairs("windows", n_groups), _full_refusal(rows), twin_of
+            auc, across_pairs("windows", n_groups), lambda c: inside(c) or full(c), twin_of
         )
     ]
     main = auc_rows + _lambda_contrasts(rows)
@@ -302,6 +307,26 @@ def _full_refusal(rows) -> Callable[[dict], str]:
         return DEPTHS_DIFFER if c["window"] == full and _depths_differ(rows, pair) else ""
 
     return refuse
+
+
+def _inside_reference(rows, lab: str, groups: Sequence[str] | None = None) -> str:
+    """`INSIDE_REFERENCE` when window ``lab`` ends inside the slices the profiles are
+    normalised to for a primary stack (of ``groups``, else all): it has no normalised AUC."""
+    inside = max(
+        (
+            r["result"]["auc"][lab].get("inside_reference_slices", 0)
+            for r in rows
+            if r["role"] == ROLE_PRIMARY and (groups is None or r["group"] in groups)
+        ),
+        default=0,
+    )
+    return INSIDE_REFERENCE.format(inside) if inside else ""
+
+
+def _reference_refusal(rows) -> Callable[[dict], str]:
+    """`mann_whitney_contrasts`' ``refuse`` of a depth run: a pair of a window that ends
+    inside the slices the profiles are normalised to (`INSIDE_REFERENCE`)."""
+    return lambda c: _inside_reference(rows, c["window"], (c["group_a"], c["group_b"]))
 
 
 def _censored_groups(rows) -> set[str]:
@@ -376,6 +401,9 @@ def write_omnibus_csv(out: Path, rows: list[dict], windows: list[tuple]) -> bool
     metrics = [*(f"{AUC_METRIC}_{lab}" for lab in labels), LAMBDA_METRIC]
     secondary = [retention_column(d) for d in _retention_depths(rows)]
     refused = {LAMBDA_METRIC: LAMBDA_CENSORED} if censored else {}
+    for lab in labels:
+        if why := _inside_reference(rows, lab):
+            refused[f"{AUC_METRIC}_{lab}"] = why
     if depth.FULL in windows and _depths_differ(rows):
         refused[f"{AUC_METRIC}_{window_label(depth.FULL)}"] = DEPTHS_DIFFER
     return stats_omnibus.write_omnibus_csv(

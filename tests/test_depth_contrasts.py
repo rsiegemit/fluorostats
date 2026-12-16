@@ -310,6 +310,33 @@ def test_a_full_depth_window_over_stacks_of_different_depths_is_not_tested(tmp_p
     assert set(o["correction"]) == {"Benjamini-Hochberg FDR across 2 measures"}
 
 
+def test_a_window_inside_the_normalising_slices_is_not_tested_for_that_reason_never_as_n_below_2(
+    tmp_path,
+):
+    # r37 synthetic F2: a 0-10 µm window inside the first 3 slices has no normalised AUC for
+    # any stack; the table said "n<2" with n = 0, the real reason only in the log
+    three = ROWS + [_row("c", i, v, 20.0 + i) for i, v in enumerate((7.0, 8.0, 9.0))]
+    rows = []
+    for r in three:
+        auc = {**r["result"]["auc"]["0_10um"], "normalized": np.nan, "inside_reference_slices": 3}
+        rows.append({**r, "result": {**r["result"], "auc": {**r["result"]["auc"], "0_10um": auc}}})
+    tests = depth_contrasts.contrasts(rows, WINDOWS)
+    inside = [c for c in tests if c["window"] == "0_10um"]
+    why = "the window ends inside the first 3 slices every profile is normalised to"
+    assert len(inside) == 3 and {c["reason"] for c in inside} == {why}
+    assert all(np.isnan(c["p"]) for c in inside)
+    # a window that reaches past them, and a run that recorded no such slices, are as before
+    assert {c["reason"] for c in tests if c["window"] == "full"} == {""}
+    assert {c["reason"] for c in depth_contrasts.contrasts(three, WINDOWS)} == {""}
+    # the omnibus says it too
+    assert depth_contrasts.write_omnibus_csv(tmp_path / "o.csv", rows, WINDOWS)
+    import pandas as pd
+
+    o = pd.read_csv(tmp_path / "o.csv", keep_default_na=False)
+    (said,) = o.loc[o.metric == "auc_normalized_0_10um", "reason"]
+    assert said.endswith(why)
+
+
 def test_stacks_one_z_step_apart_are_one_depth():
     # Regression: 475.2 and 480.0 µm stacks (one 4.8 µm step) differ by
     # 1.0000000000000022 % by float rounding, so their full-depth window was refused.
