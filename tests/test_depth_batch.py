@@ -261,7 +261,7 @@ def test_window_covered_um_is_clamped_at_zero(tmp_path):
         "fit_r2_threshold": 0.85,
         "windows": [(5.0, 20.0), (50.0, 60.0)],
     }
-    with pytest.warns(RuntimeWarning, match="only 0 px of it"):
+    with pytest.warns(RuntimeWarning, match="only 0 slices of it"):
         res = depth_batch.analyse_stack(s0, None, cfg)
     assert res["auc"]["5_20um"]["covered_um"] == 5.0
     assert res["auc"]["50_60um"]["covered_um"] == 0.0
@@ -496,7 +496,7 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
     s0 = tmp_path / "s0.tif"
     decay_stack(s0, n_z=11)  # 0-10 µm
     cfg = {**_cfg(), "windows": [(0.0, 5.0), (5.0, 20.0)]}
-    with pytest.warns(RuntimeWarning, match="only 5 px of it"):
+    with pytest.warns(RuntimeWarning, match="only 5 slices of it"):
         res = depth_batch.analyse_stack(s0, None, cfg)
     depth_batch.write_auc_csv(
         tmp_path / "auc.csv",
@@ -764,7 +764,7 @@ def test_figures_of_stacks_without_a_z_step_measure_depth_in_pixels(monkeypatch,
     rows = [{"result": {"voxel_size_source": "z:default,y:default,x:default"}}]
     cfg = {"windows": [(0.0, 10.0), ("full",)], "n_surface": 3, "fit_offset": False}
     depth_run_figures.write_figures(rows, {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
-    assert {k["unit"] for _, _, k in seen} == {"px"}
+    assert {k["unit"] for _, _, k in seen} == {"slices"}
     retention = next(k for name, _, k in seen if name == "plot_retention_multiwindow")
     assert retention["ylabel"] == "Fraction retained (mean of the first 3 slices = 1)"
 

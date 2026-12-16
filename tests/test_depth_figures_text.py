@@ -105,9 +105,9 @@ def test_depth_figures_of_an_uncalibrated_run_without_blanks_say_px_and_no_blank
     assert [t for texts in said.values() for t in texts if "µm" in t] == []
     assert [t for texts in said.values() for t in texts if "blank-subtracted" in t] == []
     for name in ("fig_depth_absolute", "fig_depth_normalized"):
-        assert any(t.startswith("Depth (px)") for t in said[name])
+        assert any(t.startswith("Depth (slices)") for t in said[name])
     assert "Mean signal intensity (a.u.)" in said["fig_depth_absolute"]
-    assert {"0–5 px", "0–10 px"} <= set(said["fig_auc_retention_multiwindow"])
+    assert {"0–5 slices", "0–10 slices"} <= set(said["fig_auc_retention_multiwindow"])
 
 
 def test_depth_figures_of_a_calibrated_run_with_blanks_say_um_and_blank_subtracted(

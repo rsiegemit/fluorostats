@@ -54,7 +54,7 @@ def test_the_depth_preview_says_a_tilted_front(tmp_path):
     assert len(said["tilted"]) == 1 and "tilted" in said["tilted"][0]
 
 
-def test_a_tilted_front_in_a_stack_with_no_z_step_is_said_in_px():
+def test_a_tilted_front_in_a_stack_with_no_z_step_is_said_in_slices():
     meta = {"voxel_size_source": "z:default,y:file,x:file", "voxel_size_um": (1.0, 0.5, 0.5)}
-    assert "px deep across the field" in surface.tilt_note(_front(24), meta)
+    assert "slices deep across the field" in surface.tilt_note(_front(24), meta)
     assert surface.tilt_note(_front(0), meta) is None

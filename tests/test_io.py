@@ -821,17 +821,17 @@ def test_load_image_reads_one_plane_of_volume_formats_and_refuses_stacks(
         load_image(p)
 
 
-def test_a_length_is_in_pixels_only_when_no_file_gave_its_axis_a_size():
-    # a pixel taken as 1 µm is a count of pixels: the run says its lengths so
+def test_a_length_is_a_count_only_when_no_file_gave_its_axis_a_size():
+    # a pixel taken as 1 µm is a pixel count, a plane a slice count: the run says its lengths so
     given = {"voxel_size_source": "z:file,y:default,x:default"}
     plain = {"voxel_size_source": "z:default,y:default,x:default"}
-    assert io.length_unit([plain, plain], "z") == "px"
+    assert io.length_unit([plain, plain], "z") == "slices"  # along z a depth is never pixels
     assert io.length_unit([plain, given], "z") == "µm"  # one file's z-step is a real length
     assert io.length_unit([given, plain], "y") == "px"  # while its pixel size is none
     assert io.length_unit([], "z") == "µm"  # no file, nothing to call pixels
     assert io.length_unit([{}], "x") == "µm"  # a file that says nothing of its sources
-    # no z-step but the in-plane size known (read, or given for the run): a depth is a slice count
+    # no z-step but the in-plane size known (read, or given for the run): the same slice count
     in_plane = {"voxel_size_source": "z:default,y:user,x:user"}
     assert io.length_unit([in_plane, in_plane], "z") == "slices"
-    assert io.length_unit([in_plane, plain], "z") == "px"  # one file's in-plane size is none
+    assert io.length_unit([in_plane, plain], "z") == "slices"
     assert io.length_unit([in_plane], "y") == "µm"

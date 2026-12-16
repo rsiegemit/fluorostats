@@ -1,4 +1,4 @@
-"""The depth driver's console text in the run's depth unit: px when no stack gave a z-step."""
+"""The depth driver's console text in the run's depth unit: slices when no stack gave a z-step."""
 
 import json
 import re
@@ -16,13 +16,14 @@ def _stack(path, lam, n_z=20, yx=8):
     tifffile.imwrite(path, np.ascontiguousarray(vol))
 
 
-@pytest.mark.parametrize(("pixel_size", "unit"), [(None, "px"), ("0.5", "slices")])
-def test_a_run_of_uncalibrated_stacks_says_its_depths_in_px(
+@pytest.mark.parametrize(("pixel_size", "unit"), [(None, "slices"), ("0.5", "slices")])
+def test_a_run_of_uncalibrated_stacks_says_its_depths_in_slices(
     tmp_path, capsys, monkeypatch, pixel_size, unit
 ):
     # r15 depth walk N3: the figures said "Depth (px)" but the summary "λ = 3.85 µm",
     # "=== AUC 0–20 µm ===" and "reaches past the stack's 19 µm". r35 real-data N6: with the
-    # pixel size given and no z-step the notes say slices, and the console said px
+    # pixel size given and no z-step the notes say slices, and the console said px. r37 walk F-3:
+    # a fully uncalibrated stack's depth is slices too, never px
     if pixel_size:
         monkeypatch.setenv(io.PIXEL_SIZE_ENV, pixel_size)
     groups = []

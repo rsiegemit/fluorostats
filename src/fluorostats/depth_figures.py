@@ -6,8 +6,8 @@ mean, as the board draws them), the signal left at each depth asked for, and the
 multi-window retention summary. A saved figure carries no title over its plot: its file
 and the Figures list name it. Each writes
 ``<out_base>.png`` (`pubfig.EXPORT_DPI`) and ``.pdf``, with a caption under the plot saying
-what its marks are (the mean and its SEM, extra fields drawn apart). Depths are in µm, or in px (slices) when no
-stack's file gave a z-step (`depth_unit`).
+what its marks are (the mean and its SEM, extra fields drawn apart). Depths are in µm, or in
+slices when no stack's file gave a z-step (`depth_unit`).
 """
 
 from __future__ import annotations
@@ -61,9 +61,8 @@ def group_colours(groups: list[dict]) -> dict[str, str]:
 
 
 def depth_unit(rows: list[dict]) -> str:
-    """The unit of the run's depths (`io.length_unit`): "px" when no stack's file gave a z-step
-    (each slice was taken as 1 µm, so a depth is a slice count), "slices" when the in-plane
-    size is known, else "µm"."""
+    """The unit of the run's depths (`io.length_unit`): "slices" when no stack's file gave a
+    z-step (each slice was taken as 1 µm, so a depth is a slice count), else "µm"."""
     return length_unit((r["result"] for r in rows), "z")
 
 

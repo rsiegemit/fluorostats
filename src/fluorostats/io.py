@@ -204,15 +204,13 @@ def axis_sources(meta) -> dict[str, str]:
 
 
 def length_unit(metas, axis: str) -> str:
-    """The unit a run says the lengths along ``axis`` ("z", "y" or "x") in: "px" when no file
-    of ``metas`` (their loaded metas) gave that axis a size (each pixel was taken as 1 µm,
-    so a length is a pixel count), "slices" for z when every file does have its in-plane size
-    (read, or given for the run: a depth is then a slice count), else "µm"."""
+    """The unit a run says the lengths along ``axis`` ("z", "y" or "x") in: "slices" for z
+    and "px" for y or x when no file of ``metas`` (their loaded metas) gave that axis a size
+    (each plane or pixel was taken as 1 µm, so a length is a count), else "µm"."""
     sources = [axis_sources(m) for m in metas]
     if not sources or not all(s.get(axis) == "default" for s in sources):
         return "µm"
-    in_plane = all("default" not in (s.get("y"), s.get("x")) for s in sources)
-    return "slices" if axis == "z" and in_plane else "px"
+    return "slices" if axis == "z" else "px"
 
 
 def given_size(

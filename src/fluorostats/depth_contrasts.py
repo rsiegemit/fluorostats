@@ -469,7 +469,7 @@ def print_auc_summary(
 ) -> None:
     """Per-window normalised AUC by group; with two or more groups, the Mann–Whitney
     contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``).
-    Windows are said in ``unit`` (px when no stack gave a z-step)."""
+    Windows are said in ``unit`` (slices when no stack gave a z-step)."""
     auc = [c for c in tests if c["metric"] == AUC_METRIC]
     for w in windows:
         by_group = _auc_by_group(rows, w)
@@ -507,7 +507,7 @@ def print_lambda_summary(
 ) -> None:
     """Per-group penetration constant λ and its Mann–Whitney contrasts from ``tests``,
     one per pair of groups with accepted fits (Welch too when ``parametric``), λ in
-    ``unit`` (px when no stack gave a z-step)."""
+    ``unit`` (slices when no stack gave a z-step)."""
 
     def say(text: str) -> None:
         print(text if unit == "µm" else text.replace("µm", unit))

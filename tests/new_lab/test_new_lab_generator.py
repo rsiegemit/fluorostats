@@ -138,5 +138,5 @@ def test_blank_sees_a_blank_measured_unsaid_and_is_met_by_leaving_it_out(lab):
 
 def test_units_sees_um_on_a_run_with_no_z_step(lab):
     run = lab.run(*_case("depth", fmt="tiff_nores"))
-    assert not invariants.units(run)  # its windows are said in px
-    assert invariants.units(replace(run, output=run.output.replace(" px", " µm")))
+    assert not invariants.units(run)  # its windows are said in slices
+    assert invariants.units(replace(run, output=run.output.replace(" slices", " µm")))
