@@ -62,7 +62,7 @@ Public API surface, grouped by module:
   - ``report`` — per-condition aggregation.
 """
 
-__version__ = "0.10.0"
+__version__ = "0.10.1"
 
 import importlib
 
