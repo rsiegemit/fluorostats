@@ -276,7 +276,7 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks
           )
         ) : (
           <Button size="sm" onClick={onPixels} aria-describedby="run-calibration">
-            {xy ? "Measure in pixels" : "Measure in slices"}
+            {`Measure in ${xy ? said.unit : "slices"}`}
           </Button>
         )}
       </NoticeActions>
