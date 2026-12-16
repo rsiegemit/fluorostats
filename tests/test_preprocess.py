@@ -129,6 +129,16 @@ def test_auto_crop_uniform_image_returns_unchanged():
     assert coords == (0, 20, 0, 20)
 
 
+@pytest.mark.parametrize("shape", [(1, 512), (512, 1), (1, 1)])
+def test_auto_crop_leaves_a_one_row_or_column_image_alone_without_a_numpy_warning(shape):
+    # r38 synthetic N4: no line noise to measure along a single row, so "Mean of empty slice" leaked
+    img = np.arange(np.prod(shape), dtype=np.float64).reshape(shape)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, coords = preprocess.auto_crop(img)
+    assert out is img and coords == (0, shape[0], 0, shape[1])
+
+
 # ---------------------------------------------------------------------------
 # preprocess.py:169 — auto_crop y1 <= y0 (active band thinner than 2*margin)
 # ---------------------------------------------------------------------------
