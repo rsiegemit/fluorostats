@@ -173,7 +173,8 @@ def fitted(values: dict, layouts: Sequence[Layout], set_keys: Iterable[str] = ()
     out = values
     if WINDOWS in values and WINDOWS not in given and layouts:
         reference = max(reference_depth_um(lay, n_surface(values)) for lay in layouts)
-        depth_um = min(stack_depth_um(lay) for lay in layouts)
+        # a single plane has no depth to fit to: it must not leave the defaults for the others
+        depth_um = min((d for d in map(stack_depth_um, layouts) if d > 0), default=None)
         windows = fit_windows(values[WINDOWS], depth_um, reference)
         out = out if windows is values[WINDOWS] else {**out, WINDOWS: windows}
     geometry = _geometry(layouts)

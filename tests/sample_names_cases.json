@@ -21,6 +21,11 @@
     {"files": [], "split": null},
     {"each": 1, "files": ["4h_1.tif", "72 h (1).tif"], "split": [["4h", ["4h_1.tif"]], ["72 h", ["72 h (1).tif"]]]},
     {"each": 1, "files": ["Ctrl.tif", "Drug.tif"], "split": [["Ctrl", ["Ctrl.tif"]], ["Drug", ["Drug.tif"]]]},
-    {"each": 1, "files": ["WT_1.tif", "WT_2.tif"], "split": null}
+    {"each": 1, "files": ["WT_1.tif", "WT_2.tif"], "split": null},
+    {"files": ["s1.tif", "s2.tif", "s3.tif", "s1.tif", "s2.tif", "s3.tif"], "split": null},
+    {"each": 1, "files": ["s1.tif", "S2.tif", "s3.tif"], "split": null},
+    {"each": 1, "files": ["s 1.tif", "s 2.tif", "s 3.tif"], "split": null},
+    {"each": 1, "files": ["Ctrl_s1.tif", "Drug_s1.tif"], "split": [["Ctrl_s", ["Ctrl_s1.tif"]], ["Drug_s", ["Drug_s1.tif"]]]},
+    {"files": ["10 s_1.tif", "10 s_2.tif", "30 s_1.tif", "30 s_2.tif"], "split": [["10 s", ["10 s_1.tif", "10 s_2.tif"]], ["30 s", ["30 s_1.tif", "30 s_2.tif"]]]}
   ]
 }

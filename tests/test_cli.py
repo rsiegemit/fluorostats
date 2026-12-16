@@ -373,7 +373,7 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     # the existing columns keep their order; the record columns follow them
     from fluorostats import report
 
-    assert list(cal.columns[:-5]) == [
+    assert list(cal.columns[:-6]) == [
         "file",
         "condition",
         "replicate",
@@ -381,6 +381,7 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
         "channel_used",
         *report.METRICS_2D,
     ]
+    assert cal.columns[-1] == "path"  # last, as a manifest run's
 
 
 def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, monkeypatch):

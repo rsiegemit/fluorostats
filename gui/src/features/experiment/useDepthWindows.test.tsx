@@ -104,6 +104,25 @@ describe("a depth experiment's windows", () => {
     expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
   });
 
+  // r38 app-real N1: a 200 that gave the catalog's windows back, though stacks are shallower, let Run go ahead unfitted
+  it("hold Run when the engine answers without fitting windows that reach past a stack, until it is fitted again", async () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    fit.mockClear();
+    fit.mockImplementationOnce((values) => Promise.resolve({ values: { ...values, auc_windows_um: values.auc_windows_um }, reference_um: [10, 10] }));
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
+    await waitFor(() => expect(result.current.fitError).not.toBeNull());
+    expect(result.current.fitError).toMatch(/could not be fitted to the stacks \(the engine answered without fitting them\).*Fit again to run\.$/);
+    expect(result.current.settings).toBe(settings);
+    act(() => result.current.refit());
+    await waitFor(() => expect(result.current.fitError).toBeNull());
+    expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
+    // windows the user set are kept as set: the same answer is no failure
+    fit.mockImplementationOnce((values) => Promise.resolve({ values: { ...values, auc_windows_um: values.auc_windows_um }, reference_um: [10, 10] }));
+    const set = renderHook(() => useDepthWindows(settings, draft, true, { auc_windows_um: settings.auc_windows_um }), { wrapper: wrap });
+    await waitFor(() => expect(set.result.current.pending).toBe(false));
+    expect(set.result.current.fitError).toBeNull();
+  });
+
   it("hold Run with the reason when the fit fails even asked again, until it is fitted again", async () => {
     headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
     fit.mockClear();

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import csv
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +14,12 @@ import pandas as pd
 import scipy.stats as sps
 
 from . import measures, notes, stats
-from .io import OPTIONAL_READERS, READ_ERRORS  # noqa: F401  (OPTIONAL_READERS: read from here)
+from .io import (  # noqa: F401  (OPTIONAL_READERS: read from here)
+    OPTIONAL_READERS,
+    READ_ERRORS,
+    axis_sources,
+    uncalibrated_words,
+)
 from .manifest import ROLE_PRIMARY
 from .run_record import (  # noqa: F401  (re-exported: every command reads them from here)
     BUILD_COMMIT_FILE,
@@ -258,40 +263,52 @@ def one_pixel_size(df: pd.DataFrame, px: str, um2: str) -> bool:
     return len(ratio) > 0 and bool(np.allclose(ratio, ratio.iloc[0], rtol=1e-9, atol=0))
 
 
-def has_pixel_axis(source: object) -> bool:
-    """Whether a row's ``voxel_size_source`` ("z:file,y:default,x:default") has an axis the file
-    gave no size for, so its lengths along it are pixels (1 µm per pixel assumed)."""
-    return "default" in str(source).replace(",", ":").split(":")
+def missing_axes(source: object) -> frozenset[str]:
+    """The axes a row's ``voxel_size_source`` ("z:file,y:default,x:default") says the file gave
+    no size for, so its lengths along them are pixels (slices along z; 1 µm per step assumed)."""
+    sizes = axis_sources({"voxel_size_source": source or ""})
+    return frozenset(a for a, how in sizes.items() if how == "default")
 
 
-def unit_mix(in_pixels: Sequence[bool]) -> tuple[int, int] | None:
-    """``(files with a pixel size, files without one)`` when a run has both (``in_pixels``:
-    for each file, whether its lengths are in pixels), else None: the µm of the one and the
-    pixels of the other are not one unit."""
-    n = sum(in_pixels)
-    return (len(in_pixels) - n, n) if 0 < n < len(in_pixels) else None
+def unit_mix(missing: Sequence[Collection[str]]) -> tuple[int, int] | None:
+    """``(files with a size, files without one)`` when a run has both (``missing``: for each
+    file, the axes it gave no size for), else None: the µm of the one and the pixels of the
+    other are not one unit."""
+    n = sum(map(bool, missing))
+    return (len(missing) - n, n) if 0 < n < len(missing) else None
 
 
-_UNIT_FIX = (
-    "Give the files that have none a pixel size (--pixel-size-um, or each file's reading in "
-    "the interface), or leave out the files of one kind."
-)
-
-
-def _mixed_units(mix: tuple[int, int]) -> str:
+def _mixed_units(mix: tuple[int, int], missing: Sequence[Collection[str]]) -> str:
+    """The note's sentence, naming the size the files without one lack (`io.uncalibrated_words`:
+    the pixel size, the z-step, or both) so a z-step is never called a pixel size."""
+    axes = set().union(*missing)
+    words = uncalibrated_words(axes)
+    unit = " and ".join(u for u, _ in words)
+    what = " and ".join(w for _, w in words)
+    lengths = "depths, volumes and lengths" if axes == {"z"} else "lengths, areas and densities"
     return (
-        f"the files mix units: {mix[0]} have a pixel size (their lengths, areas and densities "
-        f"are in µm) and {mix[1]} have none (1 µm per pixel is assumed, so theirs are in "
-        "pixels), and the two cannot be compared"
+        f"the files mix units: {mix[0]} have a {what} (their {lengths} are in µm) and "
+        f"{mix[1]} do not (1 µm per {unit} is assumed, so theirs are in {unit}s), and the "
+        "two cannot be compared"
     )
 
 
-def unit_measures_left_out(columns: Iterable[str], in_pixels: Sequence[bool]) -> list[str]:
+def _unit_fix(missing: Sequence[Collection[str]]) -> str:
+    words = uncalibrated_words(set().union(*missing))
+    flags = {"pixel size": "--pixel-size-um", "z-step": "--z-step-um"}
+    return (
+        f"Give the files without one a {' and '.join(w for _, w in words)} "
+        f"({' and '.join(flags[w] for _, w in words)}, or each file's reading in the "
+        "interface), or leave out the files of one kind."
+    )
+
+
+def unit_measures_left_out(columns: Iterable[str], missing: Sequence[Collection[str]]) -> list[str]:
     """What a run whose files mix units (`unit_mix`) leaves out of its comparisons, decided
     once for every analysis: the ``columns`` in µm (`measures.depends_on_pixel_size`), named
     in a ``mixed_units`` note with the fix. Measures with no unit (fractions, counts) are
     compared as ever. [] when the files share one unit."""
-    mix = unit_mix(in_pixels)
+    mix = unit_mix(missing)
     if mix is None:
         return []
     left = [c for c in columns if measures.depends_on_pixel_size(c)]
@@ -302,7 +319,7 @@ def unit_measures_left_out(columns: Iterable[str], in_pixels: Sequence[bool]) ->
         else ""
     )
     notes.note(
-        f"{_mixed_units(mix)}.{said} {_UNIT_FIX}",
+        f"{_mixed_units(mix, missing)}.{said} {_unit_fix(missing)}",
         "mixed_units",
         files_in_um=mix[0],
         files_in_pixels=mix[1],
@@ -311,20 +328,22 @@ def unit_measures_left_out(columns: Iterable[str], in_pixels: Sequence[bool]) ->
     return left
 
 
-def without_unit_measures(rows: list[dict], in_pixels: Sequence[bool]) -> list[dict]:
+def without_unit_measures(rows: list[dict], missing: Sequence[Collection[str]]) -> list[dict]:
     """``rows`` as a run's summaries and tests read them: with files that mix units, their
     measures in µm (`unit_measures_left_out`) NaN, which those leave out. The rows are not
     changed."""
-    left = unit_measures_left_out(rows[0] if rows else (), in_pixels)
+    left = unit_measures_left_out(rows[0] if rows else (), missing)
     return [{**r, **dict.fromkeys(left, np.nan)} for r in rows] if left else rows
 
 
-def refuse_unit_mix(in_pixels: Sequence[bool], what: str) -> None:
+def refuse_unit_mix(missing: Sequence[Collection[str]], what: str) -> None:
     """A ValueError naming the fix when files mix units (`unit_mix`) in a run whose every
     measure (``what``) is in µm, so none could be compared."""
-    mix = unit_mix(in_pixels)
+    mix = unit_mix(missing)
     if mix is not None:
-        raise ValueError(f"{_mixed_units(mix)}: {what} are all in µm. {_UNIT_FIX}")
+        raise ValueError(
+            f"{_mixed_units(mix, missing)}: {what} are all in µm. {_unit_fix(missing)}"
+        )
 
 
 def write_per_file_csv(
@@ -339,7 +358,7 @@ def write_per_file_csv(
     counted = [c for c in optional if any(c in r for r in rows)]
     # last: the file's path, when the run tells files of one name apart by it
     source = [SOURCE_PATH] if any(SOURCE_PATH in r for r in rows) else []
-    if all(has_pixel_axis(r.get("voxel_size_source")) for r in rows):  # no file has a µm size
+    if all(missing_axes(r.get("voxel_size_source")) for r in rows):  # no file has a µm size
         records = [c for c in records if c not in _MICRON_TWINS]
     df = pd.DataFrame(rows, columns=ids + metrics + records + counted + source)
 
