@@ -143,7 +143,8 @@ export function useImagingAsk(ex: AskingExperiment) {
       onGive: (pixel: number | null, z: number | null) => {
         // an answer in two steps keeps the first: the remembered answer is both sizes
         const both = { ...answered, ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) };
-        settle({ sizeFiles, size: both }, then, both);
+        // a size the files still lack is asked for next, never run past (r39 app-real L1): the question stays, for that size alone
+        settle({ sizeFiles, size: both }, (wants.xy && pixel === null) || (wants.z && z === null) ? () => {} : then, both);
       },
       // a size given before stays with the answer: the files' other axis is still measured in µm
       onPixels: () => settle({ sizeFiles, size: Object.keys(answered).length ? { ...answered, pixels: true } : "pixels" }, then, {}),
