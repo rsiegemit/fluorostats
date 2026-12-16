@@ -10,6 +10,40 @@
 
 FluoroStats is a Python library and command-line tool, with a point-and-click interface and a desktop app. It reads confocal z-stacks and widefield images in the major microscope formats and writes the measurements, statistics and figures a paper needs, with no ImageJ macros, no manual thresholding and no spreadsheet work.
 
+## Install the desktop app
+
+The easiest way to use FluoroStats is the desktop app. It carries its own copy of the
+engine, so it needs no Python. Download the installer for your computer from the
+[latest release](https://github.com/rsiegemit/fluorostats/releases/latest):
+
+| Computer | File |
+|---|---|
+| Mac with Apple silicon (M1 and later), macOS 11 or newer | `FluoroStats_<version>_aarch64.dmg` |
+| Mac with an Intel processor, macOS 11 or newer | `FluoroStats_<version>_x64.dmg` |
+| Windows 10 or 11, 64-bit | `FluoroStats_<version>_x64-setup.exe` |
+
+On a Mac, open the `.dmg` and drag FluoroStats into Applications. On Windows, run the
+installer: it installs for your user only, without asking for an administrator. Uninstall it
+from Settings › Apps › Installed apps.
+
+The builds are not signed yet, so the first launch needs one more step:
+
+- **macOS:** opening it says *“Apple could not verify ‘FluoroStats’ is free of malware…”*.
+  Click **Done**, open **System Settings › Privacy & Security**, scroll to *“‘FluoroStats’
+  was blocked to protect your Mac”*, click **Open Anyway**, then **Open Anyway** again and
+  enter your password. Later launches open directly.
+- **Windows:** the installer may show *“Windows protected your PC”* (SmartScreen). Click
+  **More info**, then **Run anyway**.
+
+The app checks GitHub for a newer version when it opens and once a day. When there is one it
+says *“FluoroStats X is available”* with what changed, and installs it only when you click
+**Update now** (**Later** asks again next time). **Check for Updates…** asks at once: it is in
+the FluoroStats menu on a Mac, in Help on Windows, and in Settings.
+
+To work from Python or a terminal instead, follow [Getting Started](#getting-started) below.
+What the app does and how it relates to `fluorostats gui` is under
+[Graphical interface](#graphical-interface).
+
 ## Why FluoroStats?
 
 Fluorescence microscopy experiments often produce clear qualitative differences between conditions — more cells, denser networks, better coverage. But reporting them requires quantitative evidence: volume fractions, connectivity metrics, error bars, and p-values.
@@ -272,8 +306,10 @@ matched a dye, or when extra axes (time points, scenes) are dropped.
 
 ## Graphical interface
 
-FluoroStats also has a point-and-click interface that runs in your web browser on your
-own computer. Install it with the `gui` extra and start it from a terminal:
+FluoroStats has a point-and-click interface. The easiest way to use it is the
+[desktop app](#install-the-desktop-app): the interface in its own window, with nothing
+else to install. If you work from the Python package, the same interface also runs in your
+web browser on your own computer. Install it with the `gui` extra and start it from a terminal:
 
 ```bash
 pip install "fluorostats[gui] @ git+https://github.com/rsiegemit/fluorostats.git"
@@ -368,31 +404,13 @@ new access token that is part of the address it opens, and it reads files only i
 
 ### Desktop app
 
-The same interface also runs as a desktop app: one window with the platform's menu bar,
-Open and Save dialogs, files and folders dropped onto the window, and Show in Finder.
-It needs no Python: download it from the
-[latest release](https://github.com/rsiegemit/fluorostats/releases/latest).
-
-- **macOS, Apple Silicon (M1 and later):** `FluoroStats_<version>_aarch64.dmg`.
-  **Intel Mac:** `FluoroStats_<version>_x64.dmg`. Open the `.dmg` and drag FluoroStats
-  into Applications.
-- **Windows 10 and 11 (64-bit):** `FluoroStats_<version>_x64-setup.exe`. Run it: it
-  installs for your user only, without asking for an administrator. Uninstall it from
-  Settings › Apps › Installed apps.
-
-The builds are not yet signed, so the first launch needs one more step:
-
-- **macOS:** opening it says *“Apple could not verify ‘FluoroStats’ is free of malware…”*.
-  Click **Done**, open **System Settings › Privacy & Security**, scroll to *“‘FluoroStats’
-  was blocked to protect your Mac”*, click **Open Anyway**, then **Open Anyway** again and
-  enter your password. Later launches open directly.
-- **Windows:** the installer may show *“Windows protected your PC”*. Click **More info**,
-  then **Run anyway**.
-
-The app checks for a newer version when it opens and once a day. When there is one it says
-*“FluoroStats X is available”* with what changed, and installs it only when you click
-**Update now** (**Later** asks again next time). **Check for Updates…** (in the FluoroStats
-menu on a Mac, in Help on Windows, and in Settings) asks at once.
+The desktop app is this interface in one window with the platform's menu bar, Open and Save
+dialogs, files and folders dropped onto the window, and Show in Finder. It needs no Python:
+[install it](#install-the-desktop-app) from the latest release. It runs its own copy of the
+engine, apart from any Python environment, so it and `fluorostats gui` can be different
+versions; the app's version is in Settings. It keeps its runs and remembered state in its own
+data folder (below), so they do not appear in `fluorostats gui`. The browser interface does
+not update itself; the app does.
 
 ### Desktop app (building from source)
 
