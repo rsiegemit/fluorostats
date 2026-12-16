@@ -457,7 +457,7 @@ def run(
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     # the summary, tests and box plots read the stacks as a run that mixes units leaves them
     primary = report.without_unit_measures(
-        primary, [report.has_pixel_axis(r["voxel_size_source"]) for r in primary]
+        primary, [report.missing_axes(r["voxel_size_source"]) for r in primary]
     )
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
     if failures:

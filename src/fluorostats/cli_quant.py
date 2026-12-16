@@ -34,8 +34,8 @@ def report_and_plot(rows, output_path, mode, metrics, no_plots, look) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
     df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
     # files that mix units: the measures in µm stay in per_file.csv, out of what compares files
-    in_pixels = [report.has_pixel_axis(r.get("voxel_size_source")) for r in rows]
-    df = df.drop(columns=report.unit_measures_left_out(df.columns, in_pixels))
+    missing = [report.missing_axes(r.get("voxel_size_source")) for r in rows]
+    df = df.drop(columns=report.unit_measures_left_out(df.columns, missing))
     summary = report.write_per_condition_csv(
         df,
         output_path / QUANT_OUTPUTS["group_summary"],
