@@ -65,6 +65,13 @@ def test_fit_serves_the_engines_defaults_rule(env):
     assert sizes.json() == {"values": {"min_diameter_um": 0.8}, "reference_um": []}
     odd = {"values": {}, "stacks": [{"shape": [1], "voxel_size_um": [1]}]}
     assert c.post("/api/fit", json=odd).status_code == 422
+    # nothing to fit to is said, never the values handed back as if fitted (r38 app-real N1)
+    none = c.post("/api/fit", json={"values": {"auc_windows_um": windows}, "stacks": []})
+    assert none.status_code == 422 and "no stack" in none.json()["detail"]
+    flat = {"shape": [1, 1, 64, 64], "voxel_size_um": [5, 1, 1]}  # one plane: no depth
+    deep = {"shape": [1, 13, 64, 64], "voxel_size_um": [5, 1, 1]}
+    both = {"values": {"auc_windows_um": windows, "n_surface": 10}, "stacks": [flat, deep]}
+    assert c.post("/api/fit", json=both).json()["values"]["auc_windows_um"] == [[0, 60], "full"]
 
 
 def test_api_needs_token_and_local_host(env):
