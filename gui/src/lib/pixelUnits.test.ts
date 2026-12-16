@@ -45,9 +45,9 @@ describe("a run of files with no pixel size", () => {
 const zNote = (file: string) => ({ code: "uncalibrated", axes: ["z"], text: `${file}: see the file` });
 
 describe("a depth analysis of files with their in-plane size and no z-step", () => {
-  it("is in slices from the axes a stack or a note says are missing, in pixels once the in-plane size is too (r33 real-data N-1)", () => {
+  it("is in slices from the axes a stack or a note says are missing, with or without the in-plane size (r33 real-data N-1, r37 walk F-3)", () => {
     expect(depthUnitsOf(new Set(["z"]))).toBe("slices");
-    expect(depthUnitsOf(new Set(["z", "y", "x"]))).toBe(true);
+    expect(depthUnitsOf(new Set(["z", "y", "x"]))).toBe("slices");
     expect(depthUnitsOf(new Set(["x", "y"]))).toBe(false);
     expect(depthUnitsOf(new Set())).toBe(false);
     const files = { stacks: ["/d/A/a.tif", "/d/B/b.tif"] };
@@ -57,9 +57,13 @@ describe("a depth analysis of files with their in-plane size and no z-step", () 
     expect(runUnits(config, true)).toBe("slices");
     // a run of anything but depth keeps its units
     expect(runUnits(config, false)).toBe(false);
-    // one file with its z-step, a file lacking more, or a z-step given for the run: not slices
+    // one file with its z-step, or a z-step given for the run: not slices; a file lacking more than the z-step still lacks it
     expect(measuredInSlices({ notes: [zNote("A/a.tif")], files_read: files })).toBe(false);
-    expect(measuredInSlices({ notes: [zNote("A/a.tif"), { code: "uncalibrated", axes: ["z", "y", "x"], text: "B/b.tif: x" }], files_read: files })).toBe(false);
+    expect(measuredInSlices({ notes: [zNote("A/a.tif"), { code: "uncalibrated", axes: ["z", "y", "x"], text: "B/b.tif: x" }], files_read: files })).toBe(true);
+    // nothing calibrated: depth is in slices, its lengths in the plane in pixels (a run that is not of depth)
+    const none = { notes: [{ code: "uncalibrated", axes: ["z", "y", "x"], text: "A/a.tif: no z/y/x calibration found in the file" }, { code: "uncalibrated", axes: ["z", "y", "x"], text: "B/b.tif: no z/y/x calibration found in the file" }], files_read: files };
+    expect(runUnits(none, true)).toBe("slices");
+    expect(runUnits(none, false)).toBe(true);
     // a z-step given for the run leaves no z note on the files it covers: fewer files lack only z than were read
     expect(measuredInSlices({ notes: [zNote("A/a.tif")], files_read: files })).toBe(false);
     expect(measuredInSlices({ notes: [zNote("A/a.tif"), { code: "pixel_size_given", size_um: { z: 2 }, text: "B/b.tif: given" }], files_read: files })).toBe(false);

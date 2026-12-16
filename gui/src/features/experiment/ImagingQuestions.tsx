@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
 import type { Planes, StackHeader } from "@/api/types";
-import { filesAndBlanks, inPlaneRead, unitsSaid } from "@/lib/dataNotes";
+import { filesAndBlanks, inPlaneRead, noPixelSize, unitsSaid } from "@/lib/dataNotes";
 import { PLANES_WORDS, useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
 import type { Imaging } from "./thumbs";
 import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
@@ -239,12 +239,13 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks
   const [step, setStep] = useState("");
   const given = (xy ? size(pixel) : null) ?? (z ? size(step) : null);
   // every file has its in-plane size and lacks only the z-step: said by axis, and only the z-step asked for (r31 real-data F1)
-  const lacked = xy ? "a pixel size" : `a z-step (${inPlaneRead(inPlane)})`;
+  const said = noPixelSize(z);
+  const lacked = xy ? `a ${said.lacks}` : `a z-step (${inPlaneRead(inPlane)})`;
   // the question answers the Run press: the keyboard goes to its first answer, the size
   useEffect(() => document.getElementById(xy ? "run-pixel-size" : "run-z-step")?.focus(), [xy]);
   return (
     <Notice>
-      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without ${lacked}${unitsSaid(units)}${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: ${xy ? "lengths in µm cannot be compared with lengths in pixels" : "depths in µm cannot be compared with depths in slices"}. Give the ${xy ? "size" : "z-step"}, or leave ${n + blanks === 1 ? "it" : "them"} out.` : xy ? ": lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels." : ": depths, volumes and lengths along z would be in slices, not µm. Give the z-step, or measure in slices."}`}</span>
+      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without ${lacked}${unitsSaid(units)}${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: ${xy ? "lengths in µm cannot be compared with lengths in pixels" : "depths in µm cannot be compared with depths in slices"}. Give the ${xy ? "size" : "z-step"}, or leave ${n + blanks === 1 ? "it" : "them"} out.` : xy ? `: ${said.measures} would be in ${said.unit}, not µm. Give the size, or measure in pixels.` : ": depths, volumes and lengths along z would be in slices, not µm. Give the z-step, or measure in slices."}`}</span>
       <span className={s.answers}>
         {xy && <TextInput id="run-pixel-size" aria-label="Pixel size (µm)" placeholder="Pixel size, µm" value={pixel} onChange={setPixel} />}
         {z && <TextInput id="run-z-step" aria-label="Z-step (µm)" placeholder="Z-step, µm" value={step} onChange={setStep} />}
