@@ -23,6 +23,25 @@ describe("a figure's Methods in words (r33 real-data N3)", () => {
     expect(text).toContain("from the first to the third quartile with the median across");
   });
 
+  it("states n per group from the figure's record, once when the measures agree (r37 real-data N1)", () => {
+    const alike = { x: { Vehicle: 3, "Dose 0.5": 3, "Dose 1.0": 3 }, y: { Vehicle: 3, "Dose 0.5": 3, "Dose 1.0": 3 } };
+    const text = methodsParagraph({ ...figure, options: { ...figure.options, metric: ["x", "y"] }, n_per_group: alike });
+    expect(text).toContain("marks its mean. Each group has n = 3 samples.");
+    expect(text.match(/ach group has n = 3 samples/g)).toHaveLength(1);
+    expect(methodsParagraph({ ...figure, n_per_group: { nn_dist_um: { Vehicle: 3, "Dose 0.5": 5 } } })).toContain("marks its mean. Samples per group: Vehicle (n = 3) and Dose 0.5 (n = 5).");
+  });
+
+  it("states n for each measure when a group drew fewer values of one", () => {
+    const options = { ...figure.options, metric: ["nn_dist_um", "nucleus_vol_cv"] };
+    const text = methodsParagraph({ ...figure, options, n_per_group: { nn_dist_um: { A: 3, B: 3 }, nucleus_vol_cv: { A: 3, B: 2 } } });
+    expect(text).toMatch(/For NN distance \(µm\), each group has n = 3 samples\./);
+    expect(text).toMatch(/For nucleus volume CV, samples per group: A \(n = 3\) and B \(n = 2\)\./);
+  });
+
+  it("says no n for a figure whose record holds none (a run from before it was recorded)", () => {
+    expect(methodsParagraph(figure)).not.toMatch(/\bn = /);
+  });
+
   it("keeps another kind's name in brackets as before", () => {
     expect(methodsParagraph({ ...figure, kind: "forest", options: {} })).toContain("The figure (forest) was drawn with");
   });
