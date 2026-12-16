@@ -94,6 +94,7 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
         return files, of, []
     if conditions is None:
         cli_paths.say_pooled_conditions(files, condition_from)
+        cli_paths.say_loose_files(files, condition_from)
         _hint_name_split(files, condition_from)
         return files, condition_from, []
     source = click.get_current_context().get_parameter_source("condition_from")
@@ -114,7 +115,8 @@ def _hint_name_split(files: list[Path], condition_from: str) -> None:
     sessions = sample_names.names_sessions(folders)
     if len(folders) != 1 and not sessions:
         return
-    counts = Counter(cli_paths.name_conditions(files).values())
+    # the run does not split by names here: a stray is no condition of its own, so it is not said
+    counts = Counter(cli_paths.name_conditions(files, say_strays=False).values())
     if sum(n >= 2 for n in counts.values()) >= 2:
         said = ", ".join(f"{c} ({n} files)" for c, n in counts.items() if n >= 2)
         what = (
