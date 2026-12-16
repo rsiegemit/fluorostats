@@ -125,14 +125,14 @@ function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): Met
 }
 
 /** How the units show: `true` in pixels (the files record no pixel size: 1 µm per pixel assumed, so lengths, areas and
-    densities are in pixels), `"slices"` for a depth analysis of files that record their in-plane size and no z-step
+    densities are in pixels), `"slices"` for a depth analysis of files that record no z-step
     (every length along z is in slices, never "px"), `false` as measured (µm). */
 export type PixelUnits = boolean | "slices";
 
 /** The unit depth is shown in for a stack lacking a size on the axes `missing` (its `missing_axes`, or a run's
-    `uncalibrated` note's `axes`): µm while its z-step is known; slices when only the z-step is missing; pixels when the
-    in-plane size is missing too. */
-export const depthUnitsOf = (missing: ReadonlySet<string>): PixelUnits => (!missing.has("z") ? false : missing.has("y") || missing.has("x") ? true : "slices");
+    `uncalibrated` note's `axes`): µm while its z-step is known, slices when it is not, whatever the in-plane size: depth
+    runs along z, so only the z-step decides (r37 walk F-3). */
+export const depthUnitsOf = (missing: ReadonlySet<string>): PixelUnits => (missing.has("z") ? "slices" : false);
 
 /** Whether the run shown measured files that record no pixel size (1 µm per pixel assumed): its lengths, areas and
     densities are then in pixels, and every unit says so. Each view that shows units holds its own answer

@@ -66,8 +66,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
   );
 }
 
-/** Depth in slices while the stacks record their in-plane size (or one is given for the run) and no z-step is given (in
-    pixels when the in-plane size is missing too): the depth windows' help says so, as the run measures them and as
+/** Depth in slices while no z-step is recorded or given for the run, whatever the in-plane size: the depth windows' help says so, as the run measures them and as
     Explore says them (r15 ood L4, r33 real-data N-1, r35 prep gaps). */
 function useDepthInSlices(ex: Experiment) {
   const meta = ex.meta?.data;
