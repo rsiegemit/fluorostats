@@ -38,7 +38,7 @@ describe("a flat folder split by name", () => {
     const filled = conditionsFromFolders(listing("/d/Flat", files), [], "split", false, true);
     expect(filled.draft.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["4h", 2], ["12 h", 1], ["72 h", 2]]);
     expect(filled.notes.join("\n")).toContain("“12 h” holds one stack, so it is a condition of its own");
-    // leaving that condition out takes its note with it, and Undo brings it back (r37 walk-timecourse L1)
+    // leaving that condition out takes its note with it, and Undo brings it back (r37 walk L1)
     const stray = filled.notes.find((n) => n.includes("holds one stack"))!;
     const without = { ...filled.draft, conditions: filled.draft.conditions.filter((c) => c.name !== "12 h") };
     expect(noteHolds(stray, filled.draft)).toBe(true);
