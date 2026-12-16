@@ -118,7 +118,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     const ex = experiment({ imagingAsks: noLapse });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    await userEvent.click(screen.getByRole("button", { name: "Measure in pixels" }));
+    await userEvent.click(screen.getByRole("button", { name: "Measure in pixels and slices" }));
     expect(ex.run).toHaveBeenCalledWith([], {});
   });
 
@@ -153,7 +153,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     const { unmount } = render(<RunPanel ex={first} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "The maximum over time" }));
-    await userEvent.click(screen.getByRole("button", { name: "Measure in pixels" }));
+    await userEvent.click(screen.getByRole("button", { name: "Measure in pixels and slices" }));
     unmount();
     const again = experiment({ imagingAsks: asks });
     const later = render(<RunPanel ex={again} onJump={() => {}} />);
@@ -222,6 +222,20 @@ describe("Run's question on time-lapses", () => {
     render(<TimeLapseQuestion n={2} points={12} onChoose={() => {}} asConditions series />);
     expect(screen.getByRole("button", { name: "Time as the condition" })).toHaveFocus();
     expect(screen.getByText(/Time as the condition makes each time point a condition/)).toBeInTheDocument();
+  });
+});
+
+describe("the button that measures in the units the files give", () => {
+  it("names the axes still missing: pixels, pixels and slices, or slices (r38 app-real N5)", () => {
+    const names = (props: { z: boolean; xy?: boolean }) => {
+      const view = render(<CalibrationQuestion n={2} onGive={vi.fn()} onPixels={vi.fn()} {...props} />);
+      const found = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => t?.startsWith("Measure in"));
+      view.unmount();
+      return found;
+    };
+    expect(names({ z: false })).toEqual(["Measure in pixels"]);
+    expect(names({ z: true })).toEqual(["Measure in pixels and slices"]);
+    expect(names({ z: true, xy: false })).toEqual(["Measure in slices"]);
   });
 });
 
