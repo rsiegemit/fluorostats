@@ -11,13 +11,14 @@ import { keys, useFormats, useRoots } from "@/api/hooks";
 import type { Entry, FileFormat, Listing, Roots, StackHeader } from "@/api/types";
 import { useApp } from "@/app/store";
 import { safeLocalStorage } from "../storage";
-import { basename, dirname, listed } from "../format";
+import { basename, dirname, fileStem, listed } from "../format";
 import { host } from "./index";
 import type { Platform } from "./types";
 import { APP_NAME } from "@/lib/appName";
 import { datasetChannels } from "@/lib/defaultAnalysis";
 import { looksLikeBlank, naturalCompare } from "@/lib/names";
 import { rootOf } from "@/lib/format";
+import { useAfter } from "@/lib/useAfter";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/lib/recent";
 import { folderStacks } from "@/lib/stacks";
 
@@ -139,6 +140,20 @@ export function deniedHelp(path: string, platform: Platform, desktop: boolean): 
   };
 }
 
+/** How long a folder may take to list before the window says what it waits for: macOS holds the request while its
+    permission prompt is up, and the window showed Home with nothing said (r37 desktop-window N1). */
+export const SLOW_LISTING_MS = 3000;
+
+/** What a read the system has not answered is waiting for, as a short line: "Waiting for macOS to let FluoroStats read this folder…". */
+export const waitingFor = (platform: Platform, what: string) => `Waiting for ${platform === "mac" ? "macOS" : "the system"} to let ${APP_NAME} read ${what}…`;
+
+/** The status line for a folder listing still awaited: plain at first, then what the system holds it for once it has
+    taken `SLOW_LISTING_MS` (the Explore panel under a stack whose folder macOS has not let the app read yet). */
+export function useListingWait(waiting: boolean): string {
+  const slow = useAfter(waiting, SLOW_LISTING_MS);
+  return slow ? waitingFor(host.platform, "this folder") : "Waiting for the folder listing";
+}
+
 /** Say what to allow for a path the system refused, offering to open the System Settings pane where that is done. */
 async function explainDenied(path: string): Promise<void> {
   const help = deniedHelp(path, host.platform, host.desktop);
@@ -196,12 +211,14 @@ async function firstUsual(stacks: readonly Entry[], headers: (paths: string[]) =
 /** The stack a dataset folder opens at: its own first stack (not a blank) with the channels most of them carry, else that
     of its first sub-folder that holds one (a dataset holds one folder per condition, and a folder of blanks is no
     condition: opened on a blank the analysis would follow the folders' names, not the data, r35 real-data D2). A blank
-    only when nothing else is there; null when no folder holds a stack. */
-export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>, headers: (paths: string[]) => Promise<StackHeader[]>): Promise<string | null> {
+    only when nothing else is there; null when no folder holds a stack. `onSkip` is told of a stack passed over for its odd channels. */
+export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>, headers: (paths: string[]) => Promise<StackHeader[]>, onSkip?: (skipped: Entry) => void): Promise<string | null> {
   const first = async (l: Listing) => {
     const stacks = folderStacks(l.entries);
     const measured = stacks.filter((e) => !looksLikeBlank(e.path));
-    return { path: measured.length ? ((await firstUsual(measured, headers)) ?? measured[0]!.path) : (stacks[0]?.path ?? null), measured: measured.length > 0 };
+    const usual = measured.length ? await firstUsual(measured, headers) : null;
+    if (usual && usual !== measured[0]!.path) onSkip?.(measured[0]!);
+    return { path: measured.length ? (usual ?? measured[0]!.path) : (stacks[0]?.path ?? null), measured: measured.length > 0 };
   };
   const top = await list(folder);
   const own = await first(top);
@@ -217,32 +234,39 @@ export async function firstStackOf(folder: string, list: (folder: string) => Pro
   return blank;
 }
 
+/** Why a dataset did not open on its first stack by name, said beside the stack's place in its folder (r37 desktop-window O2). */
+export const startNoteText = (skipped: string) => `“${fileStem(basename(skipped))}” was passed over as the first stack: it was imaged with other channels than most of this folder's stacks.`;
+
 /** Open paths from the system: the first that can be opened, or say why none can. */
 export function useOpenPaths() {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
   const setFolderPath = useApp((st) => st.setFolderPath);
+  const setOpening = useApp((st) => st.setOpening);
+  const setStartNote = useApp((st) => st.setStartNote);
   const roots = useRoots().data?.roots;
   const grant = useGrantChosen();
 
-  return useCallback(
-    async (paths: string[]) => {
+  // Opens what can be opened; what cannot is said by the function it returns, which runs once the window has stopped saying it waits.
+  const openIt = useCallback(
+    async (paths: string[]): Promise<(() => unknown) | void> => {
       // what the user chose here is theirs to open, wherever it is: the app makes it readable first
       let rootList: string[];
       try {
         rootList = await grant(paths, roots ?? (await api.roots()).roots);
       } catch (e) {
         if (!(e instanceof GrantUnanswered)) throw e;
-        return void host.notify(e.message);
+        return () => host.notify(e.message);
       }
       const target = chooseTarget(await Promise.all(paths.map((p) => targetOf(p, rootList, api.files))));
       if (!target) return;
-      if (target.kind === "denied") return explainDenied(target.path);
+      if (target.kind === "denied") return () => explainDenied(target.path);
       const refused = refusal(target, rootList);
-      if (refused) return void host.notify(refused);
+      if (refused) return () => host.notify(refused);
       // what was opened is the folder open now (the title's, Experiment's, the next launch's), never the one before
       if (target.kind === "stack") {
         setFolderPath(dirname(target.path));
+        setStartNote(null);
         openStack(target.path);
         navigate("/");
       } else if (target.kind === "run") navigate(`/results?path=${encodeURIComponent(target.path)}`);
@@ -250,7 +274,9 @@ export function useOpenPaths() {
         // a dataset opens at its first stack, not in a second chooser; Open Recent lists the dataset, not that stack's condition
         const storage = safeLocalStorage();
         writeRecent(storage, withRecent(readRecent(storage, RECENT_DATASETS_KEY), target.path), RECENT_DATASETS_KEY);
-        const stack = await firstStackOf(target.path, api.files, api.stackHeaders).catch(() => null);
+        let skipped: string | null = null;
+        const stack = await firstStackOf(target.path, api.files, api.stackHeaders, (e) => (skipped ??= e.path)).catch(() => null);
+        setStartNote(stack && skipped ? { stack, text: startNoteText(skipped) } : null);
         setFolderPath(target.path);
         // with no stack to open, the dataset open before leaves nothing behind the library (its rail, its date, its preview)
         openStack(stack);
@@ -258,7 +284,23 @@ export function useOpenPaths() {
         else navigate("/", { state: { library: target.path } });
       }
     },
-    [roots, grant, openStack, setFolderPath, navigate],
+    [roots, grant, openStack, setFolderPath, setStartNote, navigate],
+  );
+
+  return useCallback(
+    async (paths: string[]) => {
+      // while the engine reads it, the window can say what it waits for (OpeningNotice); never left up after a way out
+      const first = paths[0] ?? null;
+      setOpening(first);
+      let say: (() => unknown) | void;
+      try {
+        say = await openIt(paths);
+      } finally {
+        if (useApp.getState().opening === first) setOpening(null);
+      }
+      await say?.();
+    },
+    [openIt, setOpening],
   );
 }
 
