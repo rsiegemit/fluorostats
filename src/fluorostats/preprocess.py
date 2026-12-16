@@ -285,6 +285,8 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
     has_channel = arr.ndim == 3
     work = arr.mean(axis=0) if has_channel else arr.astype(np.float64)
     h, w = work.shape
+    if min(h, w) < 2:  # one row or column: no neighbouring pixels to measure line noise from
+        return arr, (0, h, 0, w)
 
     # candidate border: edge lines flatter than the lines' typical noise (each line's
     # robust SD from its median neighbouring-pixel difference, which objects do not move)
