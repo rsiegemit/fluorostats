@@ -96,6 +96,9 @@ const TIED = "all values tied";
 /** Whether every condition's samples measured 0 (nothing found in any): a reason worth saying in words. */
 const allZero = (groups: readonly StripGroup[]) => groups.length > 0 && groups.every((g) => g.mean === 0);
 
+/** The reason in words the run gave for a measure it did not test ("the window ends inside the first 3 slices every profile is normalised to"), shown on its row; null for a bare count or a tie, which the board says its own way. */
+export const runReason = (tests: readonly Contrast[]): string | null => tests.find((t) => t.q === null && t.reason && t.reason !== TIED && !t.reason.startsWith("n<"))?.reason ?? null;
+
 /** "Not tested: too few samples." or, with no reason to give, "Not tested." */
 export const notTestedText = (why: string | null) => (why ? `Not tested: ${why}.` : "Not tested.");
 

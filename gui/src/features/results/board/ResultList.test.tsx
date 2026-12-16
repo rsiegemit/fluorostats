@@ -160,6 +160,23 @@ describe("the results index", () => {
     expect(within(untested).getByRole("button", { name: /^Objects counted/ })).toBeInTheDocument();
   });
 
+  it("says on the row of an untested measure the reason the run gave in words, and nothing for a bare count (r38 synthetic F2)", () => {
+    const WINDOW = metric("auc_normalized_0_5um", "Normalised AUC, 0–5 µm");
+    const why = "the window ends inside the first 3 slices every profile is normalised to";
+    const t = (reason: string) => ({ metric: "auc_normalized", window: "0_5um", a: "A", b: "B", nA: null, nB: null, p: null, q: null, delta: null, test: "", correction: "", reason });
+    const make = (reason: string) => board({ shown: [SHARE, WINDOW], all: [SHARE, WINDOW], testsOf: (c: string) => (c === WINDOW.column ? [t(reason)] : []) });
+    // none of the run's measures tested (every window refused), and among others that were
+    const alone = render(<ResultList board={make(why)} onShow={vi.fn()} />);
+    expect(within(row("Normalised AUC, 0–5 µm")).getByText(`Not tested: ${why}`)).toBeInTheDocument();
+    alone.unmount();
+    const tested = { metric: "volume_fraction", window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.3, q: 0.3, delta: 0.4, test: "", correction: "", reason: "" };
+    const apart = render(<ResultList board={board({ shown: [SHARE, WINDOW], all: [SHARE, WINDOW], testsOf: (c: string) => (c === SHARE.column ? [tested] : [t(why)]) })} onShow={vi.fn()} />);
+    expect(within(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Normalised AUC/ })).getByText(why)).toBeInTheDocument();
+    apart.unmount();
+    render(<ResultList board={make("n<2")} onShow={vi.fn()} />);
+    expect(row("Normalised AUC, 0–5 µm")).toHaveAccessibleName("Normalised AUC, 0–5 µm Not tested");
+  });
+
   it("marks one tool in progress at a time: the figure sheet, while it is up, not the comparison under it", () => {
     render(<ResultList board={board({ open: { column: SHARE.column, tool: "compare" }, figure: COUNT.column })} onShow={vi.fn()} />);
     expect(screen.getAllByRole("button", { current: true })).toHaveLength(1);

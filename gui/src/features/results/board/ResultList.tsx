@@ -5,7 +5,7 @@ import { ICON } from "@/components/icon";
 import { IconButton } from "@/components";
 import { scrollToTop } from "@/lib/scrollWithin";
 import type { MetricSpec } from "../summaryModel";
-import { effectText, gist, strongestMeasures } from "./findings";
+import { effectText, gist, runReason, strongestMeasures } from "./findings";
 import { SEPARATELY } from "@/lib/copy";
 import { isSecondary } from "./words";
 import { listNames } from "./conditionNames";
@@ -230,8 +230,9 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
   const short = listNames(groups.map((g) => g.name));
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
   const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : (testedElsewhere(board, m) ?? gist(named, tests, board.omnibusOf(m.column)?.q ?? null));
-  // under the "Not tested" heading a row says only what the heading does not
-  const plain = apart && said === "Not tested" ? "" : said;
+  // under the "Not tested" heading a row says only what the heading does not: the run's own reason, when it gave one in words (r38 synthetic F2)
+  const why = said === "Not tested" ? runReason(tests) : null;
+  const plain = why ? (apart ? why : `Not tested: ${why}`) : apart && said === "Not tested" ? "" : said;
   // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4), unless its heading does
   const words = plain && !open && !making && !underSeparate && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
@@ -243,7 +244,7 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
         {/* a space between the two as the label has it (the grid lays it out as nothing): without it the visible words run
             together ("mm³No clear difference") and an engine matching the label to them finds a mismatch (WCAG 2.5.3) */}
         {words ? " " : null}
-        <span className={s.gist} title={more ? `${words}${more}` : undefined}>
+        <span className={s.gist} title={more ? `${words}${more}` : why ? words : undefined}>
           {words}
           {more && <span className="visually-hidden">{more}</span>}
         </span>
