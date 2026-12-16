@@ -65,12 +65,6 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, look):
         draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, look)
 
 
-def paths_from(input_path: Path, conditions: Path | None) -> Path | None:
-    """Where per_file.csv's ``path`` column starts: with --conditions, whose groups may hold
-    files of one name from different folders, the input folder; else no such column."""
-    return None if conditions is None else Path(input_path)
-
-
 def grouped(files: list[Path], conditions: Path | None, condition_from: str):
     """The files to measure and how each one's condition is named: by --condition-from,
     or by the groups of --conditions (`cli_paths.condition_groups`), then also returned.
@@ -162,7 +156,7 @@ def measure_and_report(kind: str, config: dict, measure, previous: list[Path], m
     the tables and plots of the ``metrics`` (when any file was measured; else the
     marker stays), then `finish`."""
     out = config["output_path"]
-    paths = paths_from(config["input_path"], config["conditions"])  # per_file.csv's paths
+    paths = Path(config["input_path"])  # where per_file.csv's `path` starts, as a manifest run's
     label = "Processing volumes" if kind == "quant3d" else "Processing images"
     rows, failures = cli_measure.quantify_files(
         config["files"], config["condition_of"], label, measure, config["workers"], paths

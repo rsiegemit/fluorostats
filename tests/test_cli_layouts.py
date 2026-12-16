@@ -289,6 +289,16 @@ def test_a_run_of_one_unit_says_no_unit_mix(tmp_path):
     assert not [n for n in _notes(out) if n["code"] == "mixed_units"]
 
 
+def test_a_folder_run_writes_the_path_column_as_a_manifest_run_does(tmp_path):
+    # r38 app-real N7: the interface's per_file.csv ended in `path`, the command line's folder run did not
+    _images(tmp_path / "in", {"A": ["a.tif", "b.tif"], "B": ["a.tif", "b.tif"]})
+    res, out = _quant(tmp_path, "quant2d", "--no-plots")
+    assert res.exit_code == 0, res.output
+    per_file = pd.read_csv(out / "per_file.csv")
+    assert per_file.columns[-1] == "path"
+    assert list(per_file["path"]) == ["A/a.tif", "A/b.tif", "B/a.tif", "B/b.tif"]
+
+
 def test_pixel_only_2d_data_has_no_um_area_columns(tmp_path):
     _images(tmp_path / "in", {"A": ["a.tif", "b.tif"], "B": ["a.tif", "b.tif"]})
     res, out = _quant(tmp_path, "quant2d", "--no-plots")
