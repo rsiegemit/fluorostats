@@ -66,8 +66,8 @@ describe("StackRail", () => {
     wrap(<StackRail onLibrary={() => {}} />);
     const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
     await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["dextran 1", "dextran 1_2", "dextran 2"]));
-    // a name of two short lines is shown whole, never cut to "dextra…1_2"
-    expect(within(list).getByRole("button", { name: "dextran 1_2" })).toHaveTextContent(/^dextran 1_2$/);
+    // a name of two short lines is shown whole (a break allowed after its "_"), never cut to "dextra…1_2"
+    expect(within(list).getByRole("button", { name: "dextran 1_2" })).toHaveTextContent(/^dextran 1_\u200b2$/);
     expect(within(list).getByRole("button", { current: true })).toHaveTextContent("dextran 1");
     const blanks = screen.getByRole("list", { name: "Blanks in Agar 1.5%" });
     expect(within(blanks).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["control"]);

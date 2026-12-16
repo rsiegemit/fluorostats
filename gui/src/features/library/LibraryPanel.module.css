@@ -64,15 +64,17 @@
   color: var(--ink-2);
   flex: none;
 }
+/* the trail gives way by shortening the long names first (every crumb shrinks, the last too, in proportion to its length), never
+   below a few letters and an ellipsis ('Fold…'), and never under the next crumb's glyphs; it clips at its end only when the
+   path is deeper than the room holds (shortcut: no folding of the first folders; upgrade if a real path is that deep) (r37 desktop-window F5) */
 .crumb {
   display: inline-flex;
   align-items: center;
   gap: var(--space-half);
-  min-width: 0;
+  min-width: 5ch;
   flex: 0 1 auto;
 }
 .crumb:last-child {
-  flex: 0 0 auto;
   max-width: 70%;
 }
 .sep {
@@ -80,7 +82,7 @@
   padding: 0 1px;
 }
 .crumbBtn {
-  min-width: 2.5ch;
+  min-width: 0;
   max-width: 100%; /* whole until the row runs out of room, then cut with an ellipsis */
   padding: 1px var(--space-1);
   border: 0;
