@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { listed, count } from "@/lib/format";
+import { listed, count, numberWord } from "@/lib/format";
 import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button, Tooltip } from "@/components";
@@ -70,7 +70,10 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   const from = bad && source ? `${bad},${source}` : `${bad}${source}`;
   // a control is a reference for other conditions: one condition alone has none
   const control = draft.conditions.length > 1 ? draft.conditions.find((c) => c.id === draft.control) : undefined;
-  const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
+  // a condition with no stacks left does not run, as the board and the Record count: said apart, never in the count
+  const ran = draft.conditions.filter((c) => c.stacks.length > 0).length;
+  const empty = ran ? draft.conditions.length - ran : 0;
+  const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length - empty, "condition", undefined, true)}${empty ? `, ${numberWord(empty)} empty` : ""}.`;
   const gone = draft.leftOutStacks?.length ?? 0;
   // files that could not be read or measured are files, never stacks, once left out too (r14 walk-1 N-3)
   const noun = leftOutNoun((draft.leftOutStacks ?? []).map((x) => x.stack.path), draft.leftOutWhy, uses.noun ?? "stack");

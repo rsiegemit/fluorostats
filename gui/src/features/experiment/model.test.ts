@@ -295,6 +295,16 @@ describe("summaries", () => {
     expect(conditionSummary(onlyExtra.conditions[1]!, false, depth)).toBe("Only an extra field");
   });
 
+  it("counts the conditions that hold a stack, saying the empty ones apart, as the board and the Record count them (r38 real-data N-1)", () => {
+    let d: Draft = { ...withTwo(), folder: "/data/Lab Gel Dextran" };
+    const [a, b] = d.conditions;
+    d = reducer(d, { type: "addStacks", id: a!.id, paths: ["/x/1.oib", "/x/2.oib"] });
+    d = reducer(d, { type: "addStacks", id: b!.id, paths: ["/y/1.oib"] });
+    const uses = { blanks: false, extras: false };
+    d = reducer(d, { type: "removeStacks", stackIds: d.conditions[1]!.stacks.map((st) => st.id) });
+    expect(sheetSentence(d, uses)).toMatch(/^2 stacks from Lab Gel Dextran, in one condition, one empty\. One stack is left out/);
+  });
+
   it("say how many of the stacks are missing, so the count is not read as runnable", () => {
     let d: Draft = { ...withTwo(), folder: "/data/Lab Gel Dextran" };
     const [a, b] = d.conditions;
