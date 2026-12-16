@@ -5,7 +5,8 @@ name: Desktop app
 # bundle, then checks of the INSTALLED app on each runner (silent install, the engine's smoke
 # test, a launch, the updater round trip, Windows' uninstall). A run on a pull request or by
 # hand uploads the installers as artifacts; a v* tag also publishes a GitHub Release with the
-# installers, the updater's artifacts and latest.json (docs/RELEASING.md).
+# installers and latest.json, and an updates-v* pre-release with the updater's archives and
+# signatures (docs/RELEASING.md).
 #
 # Signing switches on with its secrets and is skipped without them (the build still passes):
 # the updater's key (TAURI_SIGNING_PRIVATE_KEY[_PASSWORD]), a Developer ID with notarization
