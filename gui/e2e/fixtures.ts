@@ -55,7 +55,7 @@ export function waitForApi(page: Page, apiPath: string): Promise<Response> {
  * failure. Firefox also logs a running job's event stream that a navigation or the
  * test's end closes as a connection it "can't establish". Chromium logs nothing for these.
  */
-const CANCELLED_BY_NAVIGATION = [
+export const CANCELLED_BY_NAVIGATION = [
   /was interrupted while the page was loading/,
   /due to access control checks/,
   /can’t establish a connection to the server at \S+\/api\/jobs\/[^/]+\/events\./,

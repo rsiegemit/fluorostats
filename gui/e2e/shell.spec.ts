@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, test, waitForApi } from "./fixtures";
+import { CANCELLED_BY_NAVIGATION, dataRoot, expect, login, test, waitForApi } from "./fixtures";
 import { PORT } from "./env";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -159,7 +159,8 @@ test.describe("shell", () => {
       await page.goto(ws);
       await page.waitForLoadState("networkidle");
     }
-    expect(consoleErrors).toEqual([]);
+    // a request the next navigation cuts off is not an error of the page (see fixtures)
+    expect(consoleErrors.filter((e) => !CANCELLED_BY_NAVIGATION.some((re) => re.test(e)))).toEqual([]);
   });
 
   test("Tab reaches the workspace links with a visible focus ring", async ({ page, browserName }) => {
