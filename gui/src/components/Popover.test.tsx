@@ -23,6 +23,12 @@ function Picker() {
 }
 
 describe("Menu", () => {
+  // r37 walk F-1: a menu whose value is none of its items (the analysis not yet known) said "Analysis: , Change"
+  it("is named by its label alone while no item is chosen, never with an empty name after the colon", () => {
+    render(<Menu label="Analysis" value="" onChange={vi.fn()} items={[{ value: "a", label: "Apples" }]}>Change</Menu>);
+    expect(screen.getByRole("button", { name: "Analysis, Change" })).toBeInTheDocument();
+  });
+
   it("focuses the checked item on open, moves with the arrows, Home, End and letters", async () => {
     render(<Picker />);
     await userEvent.click(screen.getByRole("button", { name: "Analysis: Bananas" }));
