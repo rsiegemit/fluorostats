@@ -65,8 +65,9 @@
   flex: none;
 }
 /* the trail gives way by shortening the long names first (every crumb shrinks, the last too, in proportion to its length), never
-   below a few letters and an ellipsis ('Fold…'), and never under the next crumb's glyphs; it clips at its end only when the
-   path is deeper than the room holds (shortcut: no folding of the first folders; upgrade if a real path is that deep) (r37 desktop-window F5) */
+   below a few letters and an ellipsis ('Fold…'), and never under the next crumb's glyphs; a path of more than three folders
+   folds its middle into one "…" first (`foldCrumbs`), so it clips at its end only when its first and last two cannot fit
+   (r37 desktop-window F5, r38 app-real F5) */
 .crumb {
   display: inline-flex;
   align-items: center;
@@ -76,6 +77,15 @@
 }
 .crumb:last-child {
   max-width: 70%;
+}
+/* the first folder gives way before the last two (`foldCrumbs`), which are the ones that tell where this is (r38 app-real F5) */
+.crumb:first-child {
+  flex-shrink: 4;
+}
+/* the "…" for the folders between: as wide as it is, never shrunk */
+.fold {
+  min-width: 0;
+  flex: none;
 }
 .sep {
   color: var(--ink-2);

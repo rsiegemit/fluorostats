@@ -16,18 +16,24 @@ test("a stack with no z-step has its depth ranges and depth readouts in slices, 
   await expect(page.getByText(/z-step not calibrated/).first()).toBeVisible();
 });
 
-test("a warning under Results that the window's bottom would cut is scrolled whole into view above the footer (r37 desktop-window)", async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 750 });
-  await login(page);
-  await openStack(page, ["nozstep"], "zonly.tif");
-  const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await inspector.getByRole("combobox", { name: "Change analysis" }).selectOption("depth");
-  const warning = inspector.getByRole("status").filter({ hasText: /no z calibration found/ });
-  await expect(warning).toBeVisible();
-  const footer = inspector.getByRole("button", { name: "Set up the experiment" });
-  // the row ends above the footer's button: nothing of it lies under the sticky footer
-  await expect(async () => {
-    const [row, button] = [await warning.boundingBox(), await footer.boundingBox()];
-    expect(row!.y + row!.height).toBeLessThanOrEqual(button!.y);
-  }).toPass();
-});
+for (const [width, height] of [[1280, 800], [1100, 750]] as const) {
+  test(`a warning under Results never scrolls the inspector off its headline at ${width}x${height} (r38 app-real R1)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await login(page);
+    await openStack(page, ["nozstep"], "zonly.tif");
+    const inspector = page.getByRole("complementary", { name: "Inspector" });
+    await inspector.getByRole("combobox", { name: "Change analysis" }).selectOption("depth");
+    // the warning is in the panel, below its settings (it may lie below the window: the reader scrolls to it)
+    await expect(inspector.getByRole("status").filter({ hasText: /no z calibration found/ })).toBeAttached();
+    // two frames: a scroll the warning started on mounting has been made by then
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await inspector.evaluate((el) => el.scrollTop), "the panel opens at its top").toBe(0);
+    // the analysis's name and its numbers are on screen
+    const box = await inspector.boundingBox();
+    for (const shown of [inspector.getByRole("heading", { level: 2, name: "Dye penetration with depth" }), inspector.locator('dl[aria-label="Live results"]')]) {
+      const at = await shown.boundingBox();
+      expect(at!.y, "starts inside the panel").toBeGreaterThanOrEqual(box!.y);
+      expect(at!.y + at!.height, "ends above the window's bottom").toBeLessThanOrEqual(height);
+    }
+  });
+}

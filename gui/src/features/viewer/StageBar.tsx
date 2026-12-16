@@ -34,9 +34,10 @@ interface StageBarProps {
 
 type Export = "project" | "render" | "validate";
 
-/** "Gel A 1.5% · 2 of 5": the folder and where the stack sits in it; and the stack after it (else before), to compare with.
-    A dataset that opened past its first stack says so, with why in `note` (r37 desktop-window O2). */
-function usePlace(path: string): { place: string; neighbour: string | null; note: string | null } {
+/** "Gel A 1.5%" and " · 2 of 5": the folder and where the stack sits in it (the tail, which stays whole where the folder's
+    name gives way, r38 app-real R3); and the stack after it (else before), to compare with. A dataset that opened past
+    its first stack says so, with why in `note` (r37 desktop-window O2). */
+function usePlace(path: string): { folder: string; tail: string; neighbour: string | null; note: string | null } {
   const note = useApp((st) => (st.startNote?.stack === path ? st.startNote.text : null));
   const folder = dirname(path);
   const { data } = useFiles(folder);
@@ -47,7 +48,7 @@ function usePlace(path: string): { place: string; neighbour: string | null; note
   // counted as the dataset counts them: among the samples, the blank (no-dye) stacks apart
   const samples = paths.filter((p) => !looksLikeBlank(p));
   const counter = at < 0 ? "" : looksLikeBlank(path) ? "blank" : positionText(samples.indexOf(path), samples.length);
-  return { place: [basename(folder), counter, note && "first stack passed over"].filter(Boolean).join(" · "), neighbour, note };
+  return { folder: basename(folder), tail: [counter, note && "first stack passed over"].filter(Boolean).map((part) => ` · ${part}`).join(""), neighbour, note };
 }
 
 /** Fit the image to the window: a word, since a corners icon reads as full screen. */
@@ -116,11 +117,27 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
 const outlinesTip = (preview: boolean, projection: boolean) =>
   !preview ? "Outlines appear once a preview has run" : projection ? "Outlines show on single slices only" : "Outline what the analysis found";
 
+/** "Gel A 1.5% · 2 of 5": the folder's name gives way (an ellipsis, its whole name on hover) before the rest of the line does. */
+function Place({ folder, tail, note }: { folder: string; tail: string; note: string | null }) {
+  return (
+    <p className={s.place}>
+      <span className={s.placeFolder} title={folder}>
+        {folder}
+      </span>
+      {tail && (
+        <span className={s.placeTail} title={note ?? undefined}>
+          {tail}
+        </span>
+      )}
+    </p>
+  );
+}
+
 /** Over the image: the stack's name and place on the left, the view's tools on the right. */
 export function StageBar(p: StageBarProps) {
   const overlay = useApp((st) => st.overlay);
   const key = overlayKey(useFoundClassNames(overlay));
-  const { place, neighbour, note } = usePlace(p.meta.path);
+  const { folder, tail, neighbour, note } = usePlace(p.meta.path);
   const setCompare = useApp((st) => st.setCompare);
   const compare = neighbour ? { key: "compare", label: `Compare with ${fileStem(basename(neighbour))}`, onSelect: () => setCompare([p.meta.path, neighbour]) } : null;
   const [exporting, setExporting] = useState<Export | null>(null);
@@ -133,9 +150,7 @@ export function StageBar(p: StageBarProps) {
         <h1 className={s.title} title={p.meta.path}>
           {fileStem(p.meta.name)}
         </h1>
-        <p className={s.place} title={note ?? undefined}>
-          {place}
-        </p>
+        <Place folder={folder} tail={tail} note={note} />
       </div>
       <div className={s.tools} role="toolbar" aria-label="View">
         {!p.flat && (

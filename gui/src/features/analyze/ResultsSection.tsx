@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import clsx from "clsx";
 import type { Analysis, Scalar, StackMeta } from "@/api/types";
 import { asFinite } from "@/lib/format";
@@ -20,24 +19,6 @@ interface ResultsSectionProps {
   meta: StackMeta | undefined;
 }
 
-/** A warning under Results. One the window's bottom or the sticky footer cuts through is scrolled whole into view as it
-    appears, so what qualifies the numbers above is never half hidden (a short window, r37 desktop-window); one wholly
-    below the window, or above it, is left to the reader's scroll. */
-function Warning({ text }: { text: string }) {
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const top = row.current?.getBoundingClientRect().top ?? -1;
-    if (top >= 0 && top < window.innerHeight) row.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
-  return (
-    <div ref={row}>
-      <Notice tone="warn" live>
-        {plainMessage(text)}
-      </Notice>
-    </div>
-  );
-}
-
 /** The live preview's results, dimmed while the next one computes; or why this analysis has none. */
 export function ResultsSection({ analysis, preview, warnings, failed, requested, meta }: ResultsSectionProps) {
   return (
@@ -48,8 +29,11 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
         </Notice>
       ) : (
         <div className={clsx(s.results, preview.computing && preview.result && s.stale)} aria-busy={preview.computing}>
+          {/* never scrolled into view on its own: the panel opens on its headline, the numbers these qualify (r38 app-real R1) */}
           {warnings.map((w) => (
-            <Warning key={w} text={w} />
+            <Notice key={w} tone="warn" live>
+              {plainMessage(w)}
+            </Notice>
           ))}
           {/* the slices the shown result was normalised to: its own request's, not the settings moved since */}
           {preview.result && <PreviewResults result={preview.result} meta={meta} nSurface={asFinite(preview.resultRequest?.body.n_surface as Scalar)} />}

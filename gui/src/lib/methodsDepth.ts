@@ -4,6 +4,7 @@
 import type { Analysis } from "@/api/types";
 import { depthSpanText } from "./aucWindows";
 import { fmtNumber, countWord, listed } from "./format";
+import type { PixelUnits } from "./metrics";
 import type { RecordView, ShortBlank } from "./record";
 import { SAME_DEPTH, SAME_DEPTH_RULE } from "./sameDepth";
 import { pyG, windowLabelOf } from "./windows";
@@ -59,10 +60,10 @@ const bounds = (w: unknown): [number, number] | null => (Array.isArray(w) && w.l
  * `auc_windows_fitted_to_um`, which Experiment fits its default windows to), a window reaching past the shallowest
  * stack, and a full-depth window over stacks of different depths (`stack_depth_um`): with the run's tests read
  * (`refused`), the rule it compared full depths by and what it left untested; "" for a run that recorded neither, or
- * whose windows lie within every stack. `inPixels`: the stacks record no pixel size, so the default windows (set in µm)
- * were applied as the same numbers in pixels, and are said so (r15 depth walk G-7).
+ * whose windows lie within every stack. `units`: the stacks record no pixel size (true) or no z-step (`"slices"`, depth runs
+ * read it from the notes' axes), so the default windows (set in µm) were applied as the same numbers in pixels or slices, and are said so (r15 depth walk G-7; r38 app-real N-1).
  */
-export function windowsReachSentence(r: RecordView, windows: unknown, analysis: Analysis | undefined, refused: DepthRefusals | null = null, inPixels = false): string {
+export function windowsReachSentence(r: RecordView, windows: unknown, analysis: Analysis | undefined, refused: DepthRefusals | null = null, units: PixelUnits = false): string {
   if (!Array.isArray(windows)) return "";
   const d = r.stackDepths;
   const numeric = windows.map(bounds).filter((b): b is [number, number] => b !== null);
@@ -75,7 +76,7 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
     const shown = Array.isArray(defaults) ? listed(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
     // the full profile is never fitted: only the windows with an end are (r13 walk-2 L24)
     const ranges = numeric.length ? ` (${listed(numeric.map(range))} µm)` : "";
-    sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown}${inPixels ? ", in pixels here" : " µm"})` : ""} do not all lie within it.`);
+    sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown}${units ? `, in ${units === "slices" ? "slices" : "pixels"} here` : " µm"})` : ""} do not all lie within it.`);
   } else if (d) {
     const past = numeric.filter((b) => b[1] > d.shallowest).map((b) => `${range(b)} µm`);
     if (past.length) {
