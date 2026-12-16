@@ -11,9 +11,11 @@ describe("the memory a preview needs, in words", () => {
   });
 
   it("gives the run line a short memory per stack, whole from 10 units up", () => {
-    expect(costLine({ ...SMALL, analysis_bytes: 471.9e6 })).toBe("472 MB each");
-    expect(costLine({ ...SMALL, analysis_bytes: 3.4e6 })).toBe("3.4 MB each");
-    expect(costLine({ ...SMALL, peak_bytes: 34e9, fits: false })).toBe("34 GB each, too much here");
+    expect(costLine({ ...SMALL, analysis_bytes: 471.9e6 })).toBe("472 MB for this stack");
+    expect(costLine({ ...SMALL, analysis_bytes: 3.4e6 })).toBe("3.4 MB for this stack");
+    expect(costLine({ ...SMALL, peak_bytes: 34e9, fits: false })).toBe("34 GB for this stack, too much here");
+    // the figure is the open stack's, not each stack's of a dataset whose stacks differ in size; a single plane is an image (r37 desktop-window O1)
+    expect(costLine({ ...SMALL, analysis_bytes: 3.4e6 }, "image")).toBe("3.4 MB for this image");
   });
 
   it("says the whole peak against the limit when it does not fit", () => {

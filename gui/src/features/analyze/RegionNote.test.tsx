@@ -54,8 +54,8 @@ describe("a stack too large to preview whole", () => {
     expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, region: [400, 2348, 532, 3132] });
     expect(screen.getByText("Previewing the central 2,600 × 1,948 pixels.")).toBeInTheDocument();
     expect(screen.getByText(/^The whole stack would need about 34 GB of memory, more than the 24 GB this computer allows\. Set Pool pixels across to 2 or more/)).toBeInTheDocument();
-    // the run line, beside its button: the memory per stack, the whole sentence its description
-    expect(screen.getByText("34 GB each, too much here")).toBeInTheDocument();
+    // the run line, beside its button: the open stack's memory, the whole sentence its description
+    expect(screen.getByText("34 GB for this stack, too much here")).toBeInTheDocument();
     expect(screen.getAllByText(/^This stack needs about 34 GB of memory/)[0]).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview the whole stack" }));
