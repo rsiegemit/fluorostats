@@ -270,6 +270,16 @@ def _box(df, o, title, figsize):
     return out
 
 
+def _drawn_counts(df: pd.DataFrame, o: dict) -> dict[str, dict[str, int]]:
+    """Per measure, the values each group drew (the dots of its strip or box, in the order
+    drawn): the n a figure's Methods states, from the table as it was drawn."""
+    df, order, _ = _groups(df, o)
+    return {
+        m: {g: int(df.loc[df[o["group"]] == g, m].notna().sum()) for g in order}
+        for m in o["metric"]
+    }
+
+
 def _modality(df, o, title, figsize):
     df, order, palette = _groups(df, o)
     df = _scaled(df, o)
@@ -326,6 +336,9 @@ KINDS: dict[str, tuple[Callable, dict]] = {
     "box": (_box, {**_GROUPED, **_AXES}),
     "modality": (_modality, {**_GROUPED, "modality": (_MODALITY, "modality_col")}),
 }
+
+# The kinds that draw each sample of a group as a dot: their record states how many each group drew.
+_COUNTED = ("strip", "box")
 
 # The options naming a table column (checked against the table whenever given).
 _COLUMN_OPTIONS = ("rows", "columns", "value", "sig", "label", "low", "high", "group", "modality")
@@ -463,4 +476,7 @@ def figure(
         write_figure(fig, out, stem)
     params = {"kind": kind, "table": table_path.resolve(), "output_dir": out.resolve()}
     params.update(title=title, width=width, height=height, style=style, font_scale=font_scale)
-    finish_run(out, "figure", params, {"options": opts, "where": list(where)}, previous)
+    nested = {"options": opts, "where": list(where)}
+    if kind in _COUNTED:
+        nested["n_per_group"] = _drawn_counts(df, opts)
+    finish_run(out, "figure", params, nested, previous)

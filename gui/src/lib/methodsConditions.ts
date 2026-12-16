@@ -15,14 +15,16 @@ export function withTimePoints(conditions: Condition[], r: Pick<RecordView, "cou
   return conditions.map((c) => ({ ...c, primary: points.get(c.name) ?? c.primary, ...(files.has(c.name) ? { files: files.get(c.name)! } : {}) }));
 }
 
+/** A condition's name in a sentence: one holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is
+    never read as part of it (r14 ood L14). */
+export const namedCondition = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));
+
 /** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
 export function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {
   if (conditions.length === 0) return "";
   // a time-lapse counted by time point says both counts, so that n is never read as independent samples (r14 corr M-C)
   const n = (c: Condition) => (c.files === undefined ? `${c.primary}` : `${c.files} file${c.files === 1 ? "" : "s"}, ${c.primary} time point${c.primary === 1 ? "" : "s"}`);
-  // a name holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is never read as part of it (r14 ood L14)
-  const named = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));
-  const parts = conditions.map((c) => `${named(c.name)} (n = ${n(c)})`);
+  const parts = conditions.map((c) => `${namedCondition(c.name)} (n = ${n(c)})`);
   const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
   let text = `Conditions: ${listed(parts)}.`;
   // the control the user named is said, as the board's "Against the control" and the run's title say it (r13 walk-6 M8)
