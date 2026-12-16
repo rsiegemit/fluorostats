@@ -51,6 +51,12 @@ jobs:
     # Pinned: Playwright 1.49 installs browser system libraries by Ubuntu 24.04's
     # package names, which newer images lack.
     runs-on: ubuntu-24.04
+    # one browser per runner: all three on one runner took over an hour and its load
+    # turned timeouts flaky
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     defaults:
       run:
         working-directory: gui
@@ -82,16 +88,16 @@ jobs:
         # update; the browsers need nothing from it
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
-          npx playwright install --with-deps chromium firefox webkit
+          npx playwright install --with-deps ${{ matrix.browser }}
       - name: End-to-end tests
-        run: npx playwright test
+        run: npx playwright test --project=${{ matrix.browser }}
         env:
           FLUOROSTATS_PYTHON: python
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: |
             gui/playwright-report/
             gui/test-results/
