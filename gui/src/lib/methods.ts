@@ -12,7 +12,7 @@ import { conditionName, inProse, metricInfo } from "./metrics";
 import { byFileName, describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
 import { conditionsSentence, withTimePoints } from "./methodsConditions";
-import { measuredInPixels } from "./dataNotes";
+import { runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -302,7 +302,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis), r.channelsUsed)}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${listed(windows)}` : ""}.`,
     retentionSentence(m.retention_depths_um),
-    windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, measuredInPixels(m)),
+    windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, runUnits(m, true)),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
