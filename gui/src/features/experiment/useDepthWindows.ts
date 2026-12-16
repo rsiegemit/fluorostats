@@ -40,14 +40,14 @@ export function useSignalLabel(depth: boolean, settings: SettingValues, channels
  * A depth experiment's settings with its default AUC windows fitted to its counted stacks by the engine's rule
  * (`api.fit`, as the command line fits them), and `deep`: a sentence per window that reaches past counted stacks, naming
  * them. Windows the user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they
- * cover. Any other analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format
+ * cover. Windows Explore carried at the catalog's own (`tuned`, `catalog`: `withoutCarriedWindows`) are not the user's. Any other analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format
  * read only with its pixels), only for a depth run; the windows stay the catalog's until every counted stack's depth is
  * known and the fit is back (`pending`: Run waits). A fit that failed even asked again is `fitError` (why, and what to do) and holds
  * Run, `refit` asking again: never the catalog's windows on stacks they were not fitted to. `fittedTo`: the shallowest stack's depth when the fit changed the
  * windows, which the run's record keeps for its Methods; null when it changed nothing. `reference`: each stack's depth of
  * its last slice the profile is normalised to, by the run's own surface slices.
  */
-export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; shallow: ShallowStacks[]; fittedTo: number | null; reference: number[]; pending: boolean; fitError: string | null; refit: () => void } {
+export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined, tuned: SettingValues | null = null, catalog: unknown = undefined): { settings: SettingValues; deep: string[]; shallow: ShallowStacks[]; fittedTo: number | null; reference: number[]; pending: boolean; fitError: string | null; refit: () => void } {
   const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ id: st.id, path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
   // each stack's depth from its header (seconds for hundreds); a format read only with its pixels from its metadata
   const headers = useHeaders(stacks.map((s) => s.path));
@@ -67,7 +67,7 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const depths = settled ? known.flatMap((d, i) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm, zStepUm: sizes[i]!.voxel_size_um[0] }] : [])) : [];
   const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
   const layouts = settled ? sizes.filter((m): m is StackLayout => !!m) : [];
-  const given = setKeys(overrides);
+  const given = setKeys(withoutCarriedWindows(overrides, tuned, catalog));
   const fit = useFit(settings, layouts.length ? layouts : null, given);
   const fittedWindows = fit.data?.values[WINDOWS];
   const fitted = useMemo(() => (fittedWindows === undefined || JSON.stringify(fittedWindows) === JSON.stringify(settings[WINDOWS]) ? settings : { ...settings, [WINDOWS]: fittedWindows }), [settings, fittedWindows]);
@@ -86,6 +86,18 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
 
 /** What a fit that failed even asked again says (`what`: the settings it fits): Run waits rather than use ones that do not suit the stacks. */
 export const fitFailure = (what: string, error: Error): string => `The ${what} could not be fitted to the stacks (${error.message}), so Run waits rather than use ${what} that do not suit them. Fit again to run.`;
+
+/**
+ * The overrides without the windows Explore carried at the catalog's own (`tuned`: what Explore carried; `catalog`: the
+ * analysis's default windows): its fit changed nothing (it failed, or found nothing to change), so they are nobody's
+ * choice and the experiment fits them, or holds Run until it has (r39 app-real N1). Windows a fit changed in Explore, or
+ * the user typed, differ from the catalog's and stay as set.
+ */
+export function withoutCarriedWindows(overrides: SettingValues | undefined, tuned: SettingValues | null, catalog: unknown): SettingValues | undefined {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  if (!overrides || !(WINDOWS in overrides) || !tuned || !same(overrides[WINDOWS], tuned[WINDOWS]) || !same(overrides[WINDOWS], catalog)) return overrides;
+  return Object.fromEntries(Object.entries(overrides).filter(([name]) => name !== WINDOWS));
+}
 
 /** The settings the user set (`overrides`): the engine keeps them as set. */
 export const setKeys = (overrides: SettingValues | undefined): string[] => Object.keys(overrides ?? {}).filter((k) => overrides![k] !== undefined);
