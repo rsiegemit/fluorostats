@@ -245,13 +245,14 @@ def test_files_in_um_and_files_in_pixels_in_one_run_say_the_unit_mix(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("bare", "named", "flags", "absent"),
+    ("bare", "named", "flags", "absent", "units"),
     [
         (
             {**CALIBRATED, "metadata": {"unit": "um", "axes": "ZYX"}},
             "z-step",
             ["--z-step-um"],
             ["pixel size", "--pixel-size-um", "pixels"],
+            "slices",
         ),
         (
             {
@@ -261,13 +262,15 @@ def test_files_in_um_and_files_in_pixels_in_one_run_say_the_unit_mix(tmp_path):
             "pixel size",
             ["--pixel-size-um"],
             ["z-step", "--z-step-um", "slices"],
+            "pixels",
         ),
-        ({}, "pixel size and z-step", ["--pixel-size-um", "--z-step-um"], []),
+        # r39 app-real L4: "so theirs are in pixel and slices"
+        ({}, "pixel size and z-step", ["--pixel-size-um", "--z-step-um"], [], "pixels and slices"),
     ],
     ids=["no z-step", "no pixel size", "neither"],
 )
 def test_the_unit_mix_note_names_what_the_files_without_a_size_lack(
-    tmp_path, bare, named, flags, absent
+    tmp_path, bare, named, flags, absent, units
 ):  # r38 synthetic N2: a missing z-step was called a missing pixel size
     root = tmp_path / "in"
     both = {"A": ["cal1.tif", "cal2.tif"], "B": ["cal1.tif", "cal2.tif"]}
@@ -278,6 +281,7 @@ def test_the_unit_mix_note_names_what_the_files_without_a_size_lack(
     (mix,) = [n for n in _notes(out) if n["code"] == "mixed_units"]
     assert f"have a {named} (" in mix["text"] and all(f in mix["text"] for f in flags)
     assert not any(a in mix["text"] for a in absent)
+    assert f"so theirs are in {units})" in mix["text"]
 
 
 def test_a_run_of_one_unit_says_no_unit_mix(tmp_path):

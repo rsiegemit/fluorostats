@@ -80,13 +80,14 @@ def get_condition(fpath: Path, mode: str | Mapping[Key, str]) -> str:
     return mode.get(_at(fpath)) or mode.get((path, None, series)) or mode[(path, None, None)]
 
 
-def name_conditions(files: list[Path], say_strays: bool = True) -> dict[Key, str]:
+def name_conditions(files: list[Path], as_run: bool = True) -> dict[Key, str]:
     """``--condition-from filename``: each file's condition read from the names of the files
     in its folder (`sample_names.split_by_name`: "GelA_1", "GelA_2" are GelA), and each
     series' of a container (`io.Frame`) from the names of its file's series, keyed as
     `get_condition` reads them; one of names that make no two conditions of two each is a
-    condition of its own, by its name (`_stem`, or its series' name), said unless ``say_strays``
-    is off (a hint reading the names while the run does not split by them)."""
+    condition of its own, by its name (`_stem`, or its series' name), said. With ``as_run`` off (a
+    hint reading the names while the run does not split by them) only the files `split_by_name`
+    groups are returned, a stray not said: no name it leaves alone is a condition (r39 app-real N2)."""
     by_place: dict[str, dict[str, Key]] = {}
     out: dict[Key, str] = {}
     for f in files:
@@ -98,7 +99,8 @@ def name_conditions(files: list[Path], say_strays: bool = True) -> dict[Key, str
         )
         place, name = (str(f.parent), str(f)) if series is None else (str(f), own)
         by_place.setdefault(place, {})[name] = _at(f)
-        out[_at(f)] = own
+        if as_run:
+            out[_at(f)] = own
     # folders that are dates or batches hold one stack of each name as readily as many: a name's stacks
     # of every folder are one condition (`sample_names.names_sessions`)
     each = 1 if sample_names.names_sessions([Path(p).name for p in by_place]) else 2
@@ -107,7 +109,7 @@ def name_conditions(files: list[Path], say_strays: bool = True) -> dict[Key, str
         for condition, members in sample_names.split_by_name(samples, each) or []:
             out.update({names[m]: condition for m in members})
             # a stray: said, not blocking the split (r35 real-data N5)
-            if len(members) < each and say_strays:
+            if len(members) < each and as_run:
                 notes.warn(
                     f"{Path(members[0]).name}: no other file is named {condition!r}, so it is "
                     "a condition of its own beside the names of two or more.",
