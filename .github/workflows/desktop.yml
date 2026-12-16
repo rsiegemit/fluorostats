@@ -372,6 +372,15 @@ jobs:
             git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
             git tag -l --format='%(contents)' "$TAG" >notes.md
           fi
+          # people download the three installers; the updater's files (the macOS app archives,
+          # every .sig) go on a separate pre-release so the release page lists only what a
+          # person needs. latest.json stays on the release itself: installed apps read it at
+          # releases/latest/download/latest.json, and a pre-release is never "latest".
+          updates="updates-$TAG"
           python3 desktop/scripts/updater-manifest.py "$version" notes.md \
-            "https://github.com/${{ github.repository }}/releases/download/$TAG" dist >dist/latest.json
-          gh release create "$TAG" dist/* --verify-tag --title "FluoroStats $version" --notes-file notes.md
+            "https://github.com/${{ github.repository }}/releases/download/$updates" dist >latest.json
+          gh release create "$updates" dist/*.app.tar.gz dist/*.sig dist/*-setup.exe --prerelease \
+            --target "$GITHUB_SHA" --title "Update files for FluoroStats $version" \
+            --notes "Files the app's updater downloads. To install FluoroStats, use the $TAG release."
+          gh release create "$TAG" dist/*.dmg dist/*-setup.exe latest.json --verify-tag \
+            --title "FluoroStats $version" --notes-file notes.md
