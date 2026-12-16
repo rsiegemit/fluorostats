@@ -274,7 +274,7 @@ def calibration(run: Run) -> list[str]:
 
 
 def units(run: Run) -> list[str]:
-    """µm in a run's text only when its files were calibrated, px only when not."""
+    """µm in a run's text only when its files were calibrated, px (slices for a depth) only when not."""
     if not run.ran or run.rows is None:
         return []
     items = [i for i in run.ds.items if i.readable]
@@ -291,12 +291,13 @@ def units(run: Run) -> list[str]:
         calibrated = all(i.z_um is not None for i in items)
     else:
         calibrated = all(i.px_um is not None for i in items)
+    unit = "slices" if run.analysis == "depth" else "px"  # a depth with no z-step is a slice count
     bad = []
     for ln in lines:
         if re.search(r"\d\s*µm\b", ln) and not calibrated:
             bad.append(f"µm on uncalibrated data: {ln.strip()[:140]}")
-        if re.search(r"\d\s*px\b", ln) and calibrated:
-            bad.append(f"px on calibrated data: {ln.strip()[:140]}")
+        if re.search(rf"\d\s*{unit}\b", ln) and calibrated:
+            bad.append(f"{unit} on calibrated data: {ln.strip()[:140]}")
     return bad
 
 

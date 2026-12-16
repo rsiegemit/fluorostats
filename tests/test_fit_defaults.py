@@ -205,7 +205,9 @@ class TestCommandLine:
         kept = depth_batch.load_manifest(named)
         assert depth_batch._fitted_windows(kept, named) is kept
 
-    def test_stacks_with_no_z_step_or_pixel_size_are_fitted_in_pixels(self, tmp_path, capsys):
+    def test_stacks_with_no_z_step_or_pixel_size_are_fitted_in_slices_and_pixels(
+        self, tmp_path, capsys
+    ):
         # nothing said a pixel is a µm: the sizes the run says are counts of pixels
         import tifffile
 
@@ -214,7 +216,10 @@ class TestCommandLine:
         path = _manifest(tmp_path, [str(plain)])
         depth_batch._fitted_windows(depth_batch.load_manifest(path), path)
         said = capsys.readouterr().out
-        assert "AUC windows fitted to the shallowest stack: 0–5 px, 0–10 px, full depth" in said
+        assert (
+            "AUC windows fitted to the shallowest stack: 0–5 slices, 0–10 slices, full depth"
+            in said
+        )
         domains_batch._fitted_sizes(domains_batch.load_manifest(path), path)
         said = capsys.readouterr().out
         assert "smallest structure" in said and " px (set params.min_diameter_um" in said

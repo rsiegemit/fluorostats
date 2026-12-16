@@ -223,7 +223,7 @@ def _window_aucs(
 ) -> dict:
     """Absolute and normalised AUC per depth window, with the depth each window
     actually covers; a window reaching past the stack is warned about, its depths in
-    ``unit`` (`io.length_unit`: px or slices for a stack with no z-step). A window ending
+    ``unit`` (`io.length_unit`: slices for a stack with no z-step). A window ending
     within the first ``n_reference`` slices (those the profile is normalised to) has
     no normalised AUC: it would measure the reference itself, the same for every stack."""
     max_depth = float(depth_um[-1])

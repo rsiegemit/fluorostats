@@ -215,13 +215,13 @@ def front_spread(vol: np.ndarray, z_um: float) -> tuple[float, float] | None:
 
 
 def tilt_note(vol: np.ndarray, meta: dict) -> str | None:
-    """`front_spread` of a stack (Z, Y, X) read with ``meta`` in words, its depths in px
-    when its file gives no z-step; None when its front is level."""
-    in_px = "z:default" in str(meta.get("voxel_size_source", "")).split(",")
-    spread = front_spread(vol, 1.0 if in_px else meta.get("voxel_size_um", (1.0,))[0])
+    """`front_spread` of a stack (Z, Y, X) read with ``meta`` in words, its depths in
+    slices when its file gives no z-step; None when its front is level."""
+    in_slices = "z:default" in str(meta.get("voxel_size_source", "")).split(",")
+    spread = front_spread(vol, 1.0 if in_slices else meta.get("voxel_size_um", (1.0,))[0])
     if spread is None:
         return None
-    unit = "px" if in_px else "µm"
+    unit = "slices" if in_slices else "µm"
     return (
         f"The dye front lies from {spread[0]:.0f} to {spread[1]:.0f} {unit} deep across the "
         "field: the sample looks tilted, or the dye came in from a side, so one profile "
