@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { differentSamples, eachSampleACondition } from "./fill";
 import { makeStack as stackAt } from "./model";
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders } from "./fill";
+import { conditionsFromFolders, noteHolds } from "./fill";
 import type { Draft as SampleDraft } from "./draft";
 
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
@@ -38,6 +38,11 @@ describe("a flat folder split by name", () => {
     const filled = conditionsFromFolders(listing("/d/Flat", files), [], "split", false, true);
     expect(filled.draft.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["4h", 2], ["12 h", 1], ["72 h", 2]]);
     expect(filled.notes.join("\n")).toContain("“12 h” holds one stack, so it is a condition of its own");
+    // leaving that condition out takes its note with it, and Undo brings it back (r37 walk-timecourse L1)
+    const stray = filled.notes.find((n) => n.includes("holds one stack"))!;
+    const without = { ...filled.draft, conditions: filled.draft.conditions.filter((c) => c.name !== "12 h") };
+    expect(noteHolds(stray, filled.draft)).toBe(true);
+    expect(noteHolds(stray, without)).toBe(false);
   });
 
   it("finds the condition at any place of the names, never a date or replicate", () => {

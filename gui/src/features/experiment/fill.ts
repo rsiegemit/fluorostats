@@ -533,6 +533,8 @@ function controlOf(conditions: readonly Condition[]): Condition | null {
 
 /** How the fill's note on a folder split by name begins; the condition names follow. */
 const SPLIT_NOTE = "The folder has no sub-folders, so its stacks were split into conditions by name: ";
+/** The note on names held by one stack (`strayNote`), whatever their names. */
+const STRAY_NOTE = / holds? one stack, so (?:it is|each is) a condition of its own beside the names of two or more\.$/;
 /** The note on folders read through their sub-folders (`nestedNote`): the folders' names, first. */
 const NESTED_NOTE = /^(.+) (?:holds its|hold their) stacks in sub-folders/;
 
@@ -546,6 +548,9 @@ export function noteHolds(note: string, draft: Draft): boolean {
     const names = draft.conditions.map((c) => c.name);
     return listed.length === names.join(", ").length && names.every((n) => listed.includes(n));
   }
+  // names held by one stack: while each is still a condition (left out, the note goes with its condition and returns on Undo);
+  // shortcut: a note naming several goes when any one is left out, never saying a condition is there that is not
+  if (STRAY_NOTE.test(note)) return [...note.matchAll(/“([^”]+)”/g)].every((m) => draft.conditions.some((c) => c.name === m[1]));
   // the folders read through their sub-folders: while a condition of one of them is left
   const nested = NESTED_NOTE.exec(note);
   if (nested) return draft.conditions.some((c) => nested[1]!.includes(c.name.split(" › ")[0]!.trim()) && c.name.trim() !== "");
