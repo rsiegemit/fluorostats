@@ -9,7 +9,7 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { EQUAL_DEPTH_PAIRS, captionLine, findingLead, findingSentence, leadHasQ, longNames, mixedDepthNote, saysNotMain } from "./findings";
+import { EQUAL_DEPTH_PAIRS, captionLine, findingLead, findingSentence, leadHasQ, longNames, mixedDepthNote, runReason, saysNotMain } from "./findings";
 import { omnibusHow, omnibusText } from "./omnibus";
 import { omnibusMinGroups } from "@/lib/omnibusMin";
 import { boardCaveat, sameCountText } from "../BoardBar";
@@ -236,7 +236,8 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
       {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
-      {plotted && (tested ? !inLead : !saysNotMain(caption)) && (
+      {/* a measure the run refused with a reason of its own says it, though no sample has a value to draw (r38 synthetic F2) */}
+      {(plotted || (!tested && runReason(tests) !== null)) && (tested ? !inLead : !saysNotMain(caption)) && (
         <p className={s.caption} title={[caption, longNames(groups, listed.groups)].filter(Boolean).join("\n")}>
           {caption}
         </p>
