@@ -194,7 +194,7 @@ jobs:
           app=$!
           port=
           for _ in $(seq 120); do
-            port="$(lsof -nP -a -iTCP -sTCP:LISTEN -c fluorostats -Fn | sed -n 's/^n127\.0\.0\.1://p' | head -1)"
+            port="$(lsof -nP -a -iTCP -sTCP:LISTEN -c fluorostats -Fn 2>/dev/null | sed -n 's/^n127\.0\.0\.1://p' | head -1 || true)"
             [[ -z "$port" ]] || break
             sleep 1
           done
