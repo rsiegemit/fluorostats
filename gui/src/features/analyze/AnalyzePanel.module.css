@@ -255,7 +255,7 @@
   flex: 1;
   min-width: 0;
 }
-/* one line beside the button; the whole sentence is its tooltip */
+/* beside the button; the whole sentence is its tooltip */
 .cost {
   margin: 0;
   overflow: hidden;
@@ -270,11 +270,12 @@
   display: grid;
   min-width: 0;
 }
+/* never cut: the column beside the button is 78 px, and "about 50 minutes" takes 115 in DejaVu Sans, a Linux window's fallback face:
+   a line wraps at its spaces, and the foot grows a line, instead of ending in an ellipsis */
 .costCount,
 .costRest {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 /* notes under the settings: the inspector's inset, nothing when empty */
 .gutter {
