@@ -104,3 +104,23 @@ test("filling a folder never shows another analysis, or a left-out list, before 
   expect(seen.headings.filter((h) => h !== "Dye penetration with depth" && h !== "Analysis")).toEqual([]);
   expect(seen.leftOut).toBe(0);
 });
+
+// r37 app-real N1: a depth fit that failed let Run go ahead on the catalog's windows, with nothing said
+test.describe("a fit of the depth windows that fails", () => {
+  test.use({ expectedConsoleErrors: [/Failed to load resource|503/] });
+
+  test("holds Run with the reason, and Fit again runs it once the engine answers", async ({ page }) => {
+    let broken = true;
+    await page.route("**/api/fit", (route) => (broken ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "the engine is busy" }) }) : route.continue()));
+    await login(page, folder("multiseries"));
+    await page.getByRole("button", { name: /^Analysis: / }).click();
+    await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
+    const run = side(page).getByRole("button", { name: "Run the experiment" });
+    await expect(side(page).getByText(/The depth windows could not be fitted to the stacks \(the engine is busy\)/)).toBeVisible({ timeout: 15_000 });
+    await expect(run).toBeDisabled();
+    broken = false;
+    await side(page).getByRole("button", { name: "Fit again" }).click();
+    await expect(side(page).getByText(/could not be fitted/)).toHaveCount(0);
+    await expect(run).toBeEnabled();
+  });
+});
