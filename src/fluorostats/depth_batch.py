@@ -100,7 +100,7 @@ import numpy as np
 
 from . import depth, depth_blanks, depth_figures, fit_defaults, notes, parallel, preprocess
 from . import plane_sequence, stats, surface
-from .io import axis_sources, frame_of, length_unit, load_volume
+from .io import frame_of, length_unit, load_volume
 from .manifest import ROLE_PRIMARY
 from . import depth_run_figures, pubfig, report
 from .depth_manifest import DEFAULTS, load_manifest  # re-exported: the GUI reads them here
@@ -392,8 +392,7 @@ def run(
     # λ, the depths and the areas under the curve are all in µm of z: not comparable in pixels
     report.refuse_unit_mix(
         [
-            axis_sources({"voxel_size_source": r["result"]["voxel_size_source"]}).get("z")
-            == "default"
+            report.missing_axes(r["result"]["voxel_size_source"]) & {"z"}
             for r in rows
             if r["role"] == ROLE_PRIMARY
         ],

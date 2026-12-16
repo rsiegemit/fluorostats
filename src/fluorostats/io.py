@@ -33,7 +33,7 @@ import contextlib
 import functools
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePath
 from typing import Any, Callable, TypeVar, cast
@@ -141,15 +141,10 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             why = f" (its length unit {said} is not one this program reads, so it was not taken as µm)"
             fields["unit"] = ", ".join(sorted(unread))  # for the record, not the text
         # in pixels (and slices for z), said once: the 1.0 µm assumed is no size to quote
-        units = " and ".join(
-            u for u, on in (("pixels", set("yx") & set(missing)), ("slices", "z" in missing)) if on
-        )
+        words = uncalibrated_words(missing)
+        units = " and ".join(f"{unit}s" for unit, _ in words)
         # what to check: the pixel size for y/x, the z-step for z, both when both are missing
-        check = " and ".join(
-            w
-            for w, on in (("pixel size", {"y", "x"} & set(missing)), ("z-step", "z" in missing))
-            if on
-        )
+        check = " and ".join(what for _, what in words)
         notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file{why}; "
             f"{sizes} along {'/'.join(missing)} are in {units}, not µm. Check the {check} "
@@ -158,6 +153,13 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             stacklevel=3,
             **fields,
         )
+
+
+def uncalibrated_words(axes: Collection[str]) -> list[tuple[str, str]]:
+    """``(unit, what to check)`` for the ``axes`` ("z", "y", "x") a file gave no size: ("pixel",
+    "pixel size") when y or x is among them and ("slice", "z-step") when z is."""
+    kinds = (("pixel", "pixel size", {"y", "x"} & set(axes)), ("slice", "z-step", "z" in axes))
+    return [(unit, what) for unit, what, on in kinds if on]
 
 
 # The pixel size (y and x) and z-step, in µm, the analysis commands' --pixel-size-um
