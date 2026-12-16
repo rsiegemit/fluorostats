@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Announcer } from "@/components";
 import { leftOutNames, LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
-import { unusableWhy, useLeaveOutFiles } from "./useStackChecks";
+import { DUPLICATE_WHY, unusableWhy, useLeaveOutFiles } from "./useStackChecks";
 import type { Draft, DraftStack, LeftOutStack } from "./draft";
 
 const draft = {
@@ -89,8 +89,11 @@ describe("leaving stacks out", () => {
     const { result: one } = renderHook(() => useLeaveOutFiles(draft, leaveOut, new Map([["/d/A/a1.tif", "not a TIFF file"]])));
     act(() => one.current.leaveOutUnreadable(["s1", "s2"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file" });
-    act(() => result.current.leaveOutPaths(["/d/A/a2.tif"]));
+    act(() => result.current.leaveOutPaths(["/d/A/a2.tif"], DUPLICATE_WHY));
     expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "duplicating a stack kept in the run" });
+    // stacks left out at the z-step question carry that reason, never the copies' (r38 synthetic N1)
+    act(() => result.current.leaveOutPaths(["/d/A/a2.tif"], "no z-step recorded or given"));
+    expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "no z-step recorded or given" });
     expect(unusableWhy("empty", false)).toBe("could not be read: empty");
   });
 

@@ -32,6 +32,7 @@ import { SurfaceQuestion } from "./SurfaceQuestion";
 import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
 import { PlanesSaid } from "./ImagingQuestions";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
+import { DUPLICATE_WHY } from "./useStackChecks";
 import { BlankNoteList } from "./BlankNoteList";
 import { offeredSettings } from "./offeredSettings";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
@@ -286,7 +287,7 @@ function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: rea
   const notes = <StandingNotes ex={ex} lines={rest} />;
   return (
     <>
-      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
+      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={(paths) => ex.leaveOutPaths(paths, DUPLICATE_WHY)} />}
       {!ex.blocked && <PooledQuestionView question={ex.pooledQuestion} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
       <ChannelNotes ex={ex} lines={acted} />
@@ -351,7 +352,7 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
     case "time":
       return <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />;
     case "calibration":
-      return <CalibrationQuestion n={q.calibration.n} blanks={q.calibration.blanks} others={q.calibration.others} units={q.calibration.units} z={q.calibration.z} xy={q.calibration.xy} inPlane={q.calibration.inPlane} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} onLeaveOut={() => ex.leaveOutPaths(q.calibration.paths)} />;
+      return <CalibrationQuestion n={q.calibration.n} blanks={q.calibration.blanks} others={q.calibration.others} units={q.calibration.units} z={q.calibration.z} xy={q.calibration.xy} inPlane={q.calibration.inPlane} inPlaneGiven={q.calibration.inPlaneGiven} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} onLeaveOut={() => ex.leaveOutPaths(q.calibration.paths, q.calibration.why)} />;
     case "noBlank":
       return <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />;
     case "surface":

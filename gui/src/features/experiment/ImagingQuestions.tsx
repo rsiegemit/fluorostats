@@ -100,10 +100,18 @@ export function useImagingAsk(ex: AskingExperiment) {
     Object.entries(set).forEach(([name, value]) => ex.setSetting(name, value));
     then(set);
   };
+  // per axis: a size given (typed in the settings, or answered here) stands for its own axes only, so what the files still lack is asked
+  // for: a z-step alone leaves the in-plane size to ask, and a pixel size alone the z-step of a stack (r38 real-data N2)
+  const answered = size && size !== "pixels" ? size : {};
+  const given = (name: keyof typeof answered) => !!ex.settings?.[name] || !!answered[name];
+  const wants = { xy: asks.uncalibrated.xy !== false && !given("pixel_size_um"), z: asks.uncalibrated.z && !given("z_step_um") };
+  const pixelGiven = Number(ex.settings?.pixel_size_um || answered.pixel_size_um);
   return {
+    /** Only the z-step is still asked for. */
+    zOnly: !wants.xy,
     due: {
       time: lapses.length > 0 && (!time || (((time === "each" && manifest) || (time === "conditions" && conditions)) && unsplit)),
-      calibration: asks.uncalibrated.n > 0 && !ex.settings.pixel_size_um && !ex.settings.z_step_um && !size,
+      calibration: asks.uncalibrated.n > 0 && size !== "pixels" && (wants.xy || wants.z),
       planes: unnamed.length > 0 && !ex.settings?.planes, // never read as z silently: asked until answered
     },
     /** The remembered answers' settings, for a run that asks nothing. */
@@ -125,9 +133,15 @@ export function useImagingAsk(ex: AskingExperiment) {
     }),
     calibration: (then: (set: Record<string, unknown>) => void) => ({
       ...asks.uncalibrated,
+      ...wants,
+      // the reason the run records for the files left out at this question
+      why: `no ${[wants.xy && "pixel size", wants.z && "z-step"].filter(Boolean).join(" or ")} recorded or given`,
+      // the in-plane size given for files that lack it too, said as given beside the sizes the others read
+      inPlaneGiven: asks.uncalibrated.xy !== false && !wants.xy && pixelGiven > 0 ? [[pixelGiven, pixelGiven] as [number, number]] : [],
       onGive: (pixel: number | null, z: number | null) => {
-        const given = { ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) };
-        settle({ sizeFiles, size: given }, then, given);
+        // an answer in two steps keeps the first: the remembered answer is both sizes
+        const both = { ...answered, ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) };
+        settle({ sizeFiles, size: both }, then, both);
       },
       onPixels: () => settle({ sizeFiles, size: "pixels" }, then, {}),
     }),
@@ -234,13 +248,13 @@ const size = (text: string) => {
  * Run's question when files record no pixel size: their lengths, areas and densities would be in pixels.
  * The size can be given here (used only for files without one), or the run measures in pixels, as it says.
  */
-export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0, units = [], xy = true, inPlane = [] }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number; units?: readonly string[]; xy?: boolean; inPlane?: readonly (readonly [number, number])[] }) {
+export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0, units = [], xy = true, inPlane = [], inPlaneGiven = [] }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number; units?: readonly string[]; xy?: boolean; inPlane?: readonly (readonly [number, number])[]; inPlaneGiven?: readonly (readonly [number, number])[] }) {
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
   const given = (xy ? size(pixel) : null) ?? (z ? size(step) : null);
   // every file has its in-plane size and lacks only the z-step: said by axis, and only the z-step asked for (r31 real-data F1)
   const said = noPixelSize(z);
-  const lacked = xy ? `a ${said.lacks}` : `a z-step (${inPlaneRead(inPlane)})`;
+  const lacked = xy ? `a ${said.lacks}` : `a z-step (${inPlaneRead(inPlane, inPlaneGiven)})`;
   // the question answers the Run press: the keyboard goes to its first answer, the size
   useEffect(() => document.getElementById(xy ? "run-pixel-size" : "run-z-step")?.focus(), [xy]);
   return (

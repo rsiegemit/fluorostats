@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import type { ReactNode } from "react";
+import type { ReactNode, SetStateAction } from "react";
 import { vi } from "vitest";
 import type { Analysis } from "@/api/types";
 import type { ExperimentSetup } from "./useExperimentSetup";
@@ -15,7 +15,7 @@ import type { Draft } from "./draft";
 
 const filled = (name: string, folder = "/d"): { draft: Draft; notes: string[] } => ({ draft: { conditions: [{ id: name, name, color: 0, blanks: [], stacks: [] }], folder, control: null }, notes: [] });
 
-function harness(initial: boolean, setTitleEdit: (v: string | null) => void = () => {}) {
+function harness(initial: boolean, setTitleEdit: (v: string | null) => void = () => {}, setOverrides: ExperimentSetup["setOverrides"] = () => {}) {
   let draft: Draft = { conditions: [], folder: null, control: null };
   const setup = () =>
     ({
@@ -30,6 +30,7 @@ function harness(initial: boolean, setTitleEdit: (v: string | null) => void = ()
       setLoading: () => {},
       setStartError: () => {},
       setTitleEdit,
+      setOverrides,
     }) as unknown as ExperimentSetup;
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
   return renderHook(({ uses }) => useFillFromFolder(setup(), uses), { initialProps: { uses: initial }, wrapper });
@@ -64,6 +65,24 @@ describe("a run name typed for another dataset (r13 walk-3 L-c)", () => {
     expect(setTitleEdit).not.toHaveBeenCalled();
     await act(() => hook.result.current.fill("/two"));
     expect(setTitleEdit).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("a pixel size or z-step given for another dataset (r38 newlab NL-W)", () => {
+  it("is dropped, with no other setting, when the experiment is filled from another folder, kept for the same folder", async () => {
+    let overrides: ExperimentSetup["overrides"] = { quant3d: { pixel_size_um: "0.5", z_step_um: "2", sigma: 1 }, depth: { pixel_size_um: "0.5" } };
+    const setOverrides = vi.fn((next: SetStateAction<ExperimentSetup["overrides"]>) => {
+      overrides = typeof next === "function" ? next(overrides) : next;
+    });
+    fillFromFolder.mockResolvedValueOnce(filled("A", "/one")).mockResolvedValueOnce(filled("A", "/one")).mockResolvedValueOnce(filled("B", "/two"));
+    const hook = harness(true, () => {}, setOverrides);
+    await act(() => hook.result.current.fill("/one"));
+    hook.rerender({ uses: true });
+    await act(() => hook.result.current.fill("/one"));
+    hook.rerender({ uses: true });
+    expect(setOverrides).not.toHaveBeenCalled();
+    await act(() => hook.result.current.fill("/two"));
+    expect(overrides).toEqual({ quant3d: { sigma: 1 }, depth: {} });
   });
 });
 
