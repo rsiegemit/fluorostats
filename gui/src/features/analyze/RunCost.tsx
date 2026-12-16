@@ -11,7 +11,7 @@ import s from "./AnalyzePanel.module.css";
 import { looksLikeBlank } from "@/lib/names";
 import { sampleNoun } from "@/lib/sampleNoun";
 
-/** What the whole experiment would cost with these settings, on one line beside the button ("616 MB for this stack", or
+/** What the whole experiment would cost with these settings, on one line beside the button ("616 MB", or
     "14 stacks · about 3 minutes"), and in full in its tooltip ("14 stacks in this dataset, about 3 minutes here; this
     stack needs about 615.5 MB of memory"; "image" for a single plane, `planes` 1). Single pictures count only for an
     analysis of images (`analysis.planes` "2d"), as a fill leaves them out of a z-stack analysis (r31 real-data G-2). The time shows once a run of this
@@ -43,8 +43,8 @@ export function RunCost({ kind, estimate, planes = null, analysis = null }: { ki
   const full = [dataset, memory].filter(Boolean).join("; ");
   // the memory alone when known (the line is narrow beside the button), else the count and the time
   // the same bytes the sentence names: the analysis's own when it fits, the peak when it does not
-  // the count first, then the open stack's memory when known, else the time: "4 stacks · 231 MB for this stack"
-  const rest = estimate ? costLine(estimate, noun) : time;
+  // the count first, then the open stack's memory when known, else the time: "4 stacks" over "231 MB" ("for this stack" is in the sentence)
+  const rest = estimate ? costLine(estimate) : time;
   const sentence = `${full.charAt(0).toUpperCase()}${full.slice(1)}.`;
   // plain text, not a tab stop: the pointer reads the sentence in the tooltip, a screen reader reads it in the line
   return (
