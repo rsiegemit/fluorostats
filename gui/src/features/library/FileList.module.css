@@ -93,7 +93,6 @@
 }
 /* a long name is cut in its middle: its start ellipsised, its end (what tells like names apart) kept */
 .nameHead {
-  flex-shrink: 1000; /* gives way first: the tail tells like names apart */
   min-width: 6ch; /* a start that still reads, never "G1…" before a long end (r13 aes X16) */
   overflow: hidden;
   text-overflow: ellipsis;
@@ -101,9 +100,11 @@
   white-space: pre;
 }
 .nameTail {
-  /* kept whole while the start gives way; a name of one long word (no space to cut at) is cut at its end, never
-     widening the list (r13 walk-2 L3) */
-  flex: 0 1 auto;
+  /* kept whole while the start gives way (the start takes all the shrinking: a tail that shrank by even a fraction of a pixel
+     showed an ellipsis and lost its extension, "all_stacks.c…", r37 desktop-window F5); a name of one long word (no space
+     to cut at) is cut at its end, never widening the list (r13 walk-2 L3), and always leaves its start its 6ch */
+  flex: none;
+  max-width: calc(100% - 6ch);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

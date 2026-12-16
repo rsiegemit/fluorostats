@@ -12,6 +12,12 @@ describe("a preview that failed (r14 walk-3 L-k)", () => {
     expect(screen.queryByText(/Not measured/)).toBeNull();
   });
 
+  it("shows placeholders, never 'Not measured', while a folder listing is still awaited (r37 desktop-window N1)", () => {
+    render(<PreviewHeader id="viability" preview={preview(false)} error={null} paused="Waiting for macOS to let FluoroStats read this folder…" change={null} />);
+    expect(screen.getByText("Waiting for macOS to let FluoroStats read this folder…")).toBeInTheDocument();
+    expect(screen.queryByText(/Not measured/)).toBeNull();
+  });
+
   it("shows the numbers again while the next preview computes", () => {
     render(<PreviewHeader id="viability" preview={preview(true)} error={null} paused={null} change={null} />);
     expect(screen.getByLabelText("Live results")).toBeInTheDocument();

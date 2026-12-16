@@ -159,7 +159,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, fitted), [allValues, id, analysis, meta.data, fitted]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
-  const { folder, blank, group, averaged, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, !!analysis.several_blanks, blanks);
+  const { folder, blank, group, averaged, blankSettled, blankWait } = useBlankChoice(stackPath, analysis.uses_blank, !!analysis.several_blanks, blanks);
   // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
   const budget = usePreviewBudget(analysis, values, stackPath);
   // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
@@ -184,7 +184,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   // a stack gone missing keeps none of the notes of the one that was there (r35 real-data N4)
   const warnings = meta.isError ? [] : uniqueWarnings(preview.result ? preview.result.out.warnings : meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
-  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;
+  const paused = !blankSettled ? blankWait : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;
   // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one (r13 paper N20)
   const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), fitted?.[WINDOWS] ?? catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
   const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, fitted));

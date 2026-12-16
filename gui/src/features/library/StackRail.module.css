@@ -48,8 +48,8 @@
   display: -webkit-box;
   /* at spaces and a name's own parts first (StackRail breakable); inside a word only when one alone is too wide */
   overflow-wrap: break-word;
-  /* a word too wide alone breaks between its syllables, with a hyphen ("immuno-staining"), never at any letter (r13 walk-2 L5) */
-  hyphens: auto;
+  /* never hyphenated: a name wraps at its spaces and parts (StackRail breakable); a word too wide alone breaks where it must, with no hyphen added (r37 desktop-window F5) */
+  hyphens: manual;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -151,10 +151,13 @@
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a name wraps at its parts (StackRail breakable) and inside a part only when that alone is
+     too wide; WebKit broke "image-final_0000" inside "0000" under anywhere (r37 desktop-window F5) */
+  overflow-wrap: break-word;
   /* its spaces as the file has them: two stay two (r15 walk-6 R15-5) */
   white-space: break-spaces;
-  hyphens: auto;
+  /* as the folder name above: no hyphen added inside a word ('Dex-tran', 'image-fi-nal') */
+  hyphens: manual;
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

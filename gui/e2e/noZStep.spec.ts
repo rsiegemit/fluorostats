@@ -15,3 +15,19 @@ test("a stack with no z-step has its depth ranges and depth readouts in slices, 
   await expect(column).toHaveAttribute("aria-valuetext", /slices/);
   await expect(page.getByText(/z-step not calibrated/).first()).toBeVisible();
 });
+
+test("a warning under Results that the window's bottom would cut is scrolled whole into view above the footer (r37 desktop-window)", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 750 });
+  await login(page);
+  await openStack(page, ["nozstep"], "zonly.tif");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Change analysis" }).selectOption("depth");
+  const warning = inspector.getByRole("status").filter({ hasText: /no z calibration found/ });
+  await expect(warning).toBeVisible();
+  const footer = inspector.getByRole("button", { name: "Set up the experiment" });
+  // the row ends above the footer's button: nothing of it lies under the sticky footer
+  await expect(async () => {
+    const [row, button] = [await warning.boundingBox(), await footer.boundingBox()];
+    expect(row!.y + row!.height).toBeLessThanOrEqual(button!.y);
+  }).toPass();
+});

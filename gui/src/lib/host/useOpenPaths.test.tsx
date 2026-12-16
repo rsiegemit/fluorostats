@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -61,5 +61,35 @@ describe("opening a path the system handed over", () => {
     await open("/data/Tables");
     expect(useApp.getState().stackPath).toBeNull();
     expect(useApp.getState().folderPath).toBe("/data/Tables");
+  });
+});
+
+describe("while the system holds the read of an opened folder (r37 desktop-window N1)", () => {
+  it("names the folder as being opened until it is open, and leaves nothing named after", async () => {
+    let answer: (l: Listing) => void = () => undefined;
+    api.files.mockImplementation((p: string) => (p === "/data/Set B" ? new Promise<Listing>((r) => (answer = r)) : Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] })));
+    const { result } = renderHook(() => useOpenPaths(), { wrapper });
+    let done: Promise<void> = Promise.resolve();
+    act(() => {
+      done = result.current(["/data/Set B"]);
+    });
+    await waitFor(() => expect(useApp.getState().opening).toBe("/data/Set B"));
+    await act(async () => {
+      answer(LISTINGS["/data/Set B"]!);
+      await done;
+    });
+    expect(useApp.getState().opening).toBeNull();
+    expect(useApp.getState().folderPath).toBe("/data/Set B");
+  });
+
+  it("stops naming it when the read fails", async () => {
+    api.roots.mockRejectedValue(new Error("down"));
+    const { result } = renderHook(() => useOpenPaths(), { wrapper });
+    let failed: unknown;
+    await act(async () => {
+      await result.current(["/data/Set B"]).catch((e: unknown) => (failed = e));
+    });
+    expect(failed).toEqual(new Error("down"));
+    expect(useApp.getState().opening).toBeNull();
   });
 });
