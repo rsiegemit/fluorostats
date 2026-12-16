@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StackLayout } from "@/api/client";
 import type { StackHeader } from "@/api/types";
@@ -24,6 +24,11 @@ const read = (path: string, z: number, dz: number): StackHeader => ({ path, stat
 const stack = (path: string) => ({ id: path, path, label: null, role: "primary" as const, suggestion: null });
 const draft: Draft = { folder: "/d", control: null, conditions: [{ id: "a", name: "A", color: 0, blanks: [], stacks: [stack("/d/a1.tif"), stack("/d/a2.tif")] }] };
 const wrap = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+// the app's one retry of a failed query, without its wait; one client for the hook's renders
+const retrying = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 0 } } });
+  return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+};
 const settings = { auc_windows_um: [[0, 100], [0, 200], "full"], n_surface: 10 };
 
 describe("a depth experiment's windows", () => {
@@ -84,5 +89,35 @@ describe("a depth experiment's windows", () => {
     headers = new Map([["/d/a1.tif", { path: "/d/a1.tif", state: "unreadable", reason: "", imaging: null } as StackHeader], ["/d/a2.tif", { path: "/d/a2.tif", state: "unreadable", reason: "", imaging: null } as StackHeader]]);
     const none = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
     expect(none.result.current).toMatchObject({ settings, pending: false, fittedTo: null });
+  });
+
+  // r37 app-real N1: a fit that failed let Run go ahead on the catalog's 0–100 and 0–200 µm windows, with no message
+  it("ask a failed fit again, and wait meanwhile rather than run on the catalog's windows", async () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    fit.mockClear();
+    fit.mockRejectedValueOnce(new Error("503 Service Unavailable"));
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: retrying() });
+    expect(result.current.pending).toBe(true);
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(fit).toHaveBeenCalledTimes(2);
+    expect(result.current.fitError).toBeNull();
+    expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
+  });
+
+  it("hold Run with the reason when the fit fails even asked again, until it is fitted again", async () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    fit.mockClear();
+    fit.mockRejectedValueOnce(new Error("Could not connect to the server")).mockRejectedValueOnce(new Error("Could not connect to the server"));
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: retrying() });
+    await waitFor(() => expect(result.current.fitError).not.toBeNull());
+    expect(fit).toHaveBeenCalledTimes(2);
+    expect(result.current.fitError).toMatch(/could not be fitted to the stacks \(Could not connect to the server\).*Fit again to run\.$/);
+    // the catalog's windows stay unfitted, which is what the hold is about: Run does not take them
+    expect(result.current.pending).toBe(false);
+    expect(result.current.settings).toBe(settings);
+    act(() => result.current.refit());
+    await waitFor(() => expect(result.current.fitError).toBeNull());
+    expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
+    expect(result.current.pending).toBe(false);
   });
 });
