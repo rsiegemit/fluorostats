@@ -92,8 +92,9 @@ describe("blanks in a fill", () => {
   it("beside the condition folders are left out until put back, and said, not only counted among the stray files", () => {
     const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder"), e("/d", "B", "folder"), e("/d", "no TRITC 1.tif", "volume"), e("/d", "stray.tif", "volume")] };
     const out = conditionsFromFolders(r, [listing("/d/A", ["a1.tif"]), listing("/d/B", ["b1.tif"])]);
-    expect(out.draft.leftOut).toEqual(["/d/no TRITC 1.tif"]);
-    expect(out.draft.leftOutStacks?.map((x) => [x.stack.path, x.from])).toEqual([["/d/no TRITC 1.tif", null]]);
+    // the stray file is left out and listed too (r37 newlab NL-V), so the run's record says it
+    expect(out.draft.leftOut).toEqual(["/d/no TRITC 1.tif", "/d/stray.tif"]);
+    expect(out.draft.leftOutStacks?.map((x) => [x.stack.path, x.from])).toEqual([["/d/no TRITC 1.tif", null], ["/d/stray.tif", null]]);
     expect(out.notes).toContain("stray.tif beside the condition folders was left out: it is in none of them.");
     expect(out.notes.find((n) => n.startsWith("no TRITC 1.tif"))).toMatch(/is named like a blank and belongs to no condition, so it is left out of the run: put it back/);
   });
