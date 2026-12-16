@@ -96,6 +96,8 @@
     "date": ["\\p{Nd}{4}-\\p{Nd}{2}-\\p{Nd}{2}", "\\p{Nd}{8}", "\\p{Nd}{1,2}[./-]\\p{Nd}{1,2}[./-]\\p{Nd}{2,4}"],
     "replicate": ["rep", "replicate", "r", "n"],
     "replicate_why": "A replicate word, matched whole and ignoring case, before a replicate's number in a file name (\"Sample_A_rep1\", \"WT r2\", \"KO n3\", or the word \"rep1\" of a name): the number says which replicate, never what was done.",
+    "sample": ["s"],
+    "sample_why": "A letter that numbers a sample when it is the whole of a file name's word with its number (\"s1\", \"S2\": the same as \"s 1\"), matched whole and ignoring case: never what was done. Not a replicate word after a separator (\"10 s_2\" says seconds), and not a folder's batch word (`session_sibling`).",
     "level": ["rep", "replicate", "run", "batch", "exp", "experiment", "plate", "well", "field", "fov", "pos", "position", "session", "round", "trial", "dish", "slide", "n", "r"],
     "level_why": "Words a folder level may be made of that say which replicate, batch or day of imaging it holds (\"replicate 2\", \"run 3\", \"n1\", \"field_01\"), never what was done. The level that names the conditions is the one whose folders are not these. Fewer words than label: \"mouse 1\" or \"donor 2\" may be what was done.",
     "session_sibling": ["s"],

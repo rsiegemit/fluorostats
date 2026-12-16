@@ -85,6 +85,8 @@ class FitOut(BaseModel):
 def post_fit(body: FitIn) -> FitOut:
     """An analysis's settings with the defaults that suit one scale of stack fitted to these
     stacks (`fit_defaults.fitted`), as the command line fits them."""
+    if not body.stacks:  # never the values handed back as if fitted: the interface holds Run
+        raise HTTPException(422, "there is no stack to fit the defaults to")
     layouts = [(s.shape, s.voxel_size_um) for s in body.stacks]
     n = fit_defaults.n_surface(body.values)
     reference = [fit_defaults.reference_depth_um(lay, n) for lay in layouts]

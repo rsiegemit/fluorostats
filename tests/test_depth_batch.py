@@ -913,7 +913,7 @@ def test_stacks_that_mix_units_are_refused_naming_the_fix(tmp_path):
         groups.append({"name": gname, "stacks": stacks})
     mpath = tmp_path / "manifest.json"
     mpath.write_text(json.dumps({"output_dir": str(tmp_path / "out"), "groups": groups}))
-    with pytest.raises(ValueError, match="cannot be compared.*--pixel-size-um"):
+    with pytest.raises(ValueError, match="have a z-step.*cannot be compared.*--z-step-um"):
         depth_batch.run(mpath)
     assert not (tmp_path / "out").exists()
 

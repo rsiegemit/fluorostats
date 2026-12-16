@@ -38,7 +38,7 @@ def test_quant3d_densities_are_the_library_densities(tmp_path):
     base = pd.read_csv(plain / "per_file.csv")
     df = pd.read_csv(dens / "per_file.csv")
     added = report.DENSITY_METRICS["3d"]
-    assert list(df.columns) == list(base.columns) + added  # appended last
+    assert list(df.columns) == [*base.columns[:-1], *added, "path"]  # appended last, `path` after
     pd.testing.assert_frame_equal(df[base.columns], base)
     arr, meta = iq_io.load_volume(tmp_path / "in" / "Glass" / "s0.tif")
     metrics, _, mask, _ = cli_measure.measure_loaded_volume(

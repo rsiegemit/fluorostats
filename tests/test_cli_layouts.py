@@ -244,6 +244,42 @@ def test_files_in_um_and_files_in_pixels_in_one_run_say_the_unit_mix(tmp_path):
     assert "cannot be compared" in mix["text"] and "--pixel-size-um" in mix["text"]
 
 
+@pytest.mark.parametrize(
+    ("bare", "named", "flags", "absent"),
+    [
+        (
+            {**CALIBRATED, "metadata": {"unit": "um", "axes": "ZYX"}},
+            "z-step",
+            ["--z-step-um"],
+            ["pixel size", "--pixel-size-um", "pixels"],
+        ),
+        (
+            {
+                "ome": True,
+                "metadata": {"axes": "ZYX", "PhysicalSizeZ": 2.0, "PhysicalSizeZUnit": "µm"},
+            },
+            "pixel size",
+            ["--pixel-size-um"],
+            ["z-step", "--z-step-um", "slices"],
+        ),
+        ({}, "pixel size and z-step", ["--pixel-size-um", "--z-step-um"], []),
+    ],
+    ids=["no z-step", "no pixel size", "neither"],
+)
+def test_the_unit_mix_note_names_what_the_files_without_a_size_lack(
+    tmp_path, bare, named, flags, absent
+):  # r38 synthetic N2: a missing z-step was called a missing pixel size
+    root = tmp_path / "in"
+    both = {"A": ["cal1.tif", "cal2.tif"], "B": ["cal1.tif", "cal2.tif"]}
+    _images(root, both, make=blob_3d, **CALIBRATED_Z)
+    _images(root, {"A": ["raw1.tif"], "B": ["raw1.tif"]}, make=blob_3d, **bare)
+    res, out = _quant(tmp_path, "quant3d", "--no-plots")
+    assert res.exit_code == 0, res.output
+    (mix,) = [n for n in _notes(out) if n["code"] == "mixed_units"]
+    assert f"have a {named} (" in mix["text"] and all(f in mix["text"] for f in flags)
+    assert not any(a in mix["text"] for a in absent)
+
+
 def test_a_run_of_one_unit_says_no_unit_mix(tmp_path):
     _images(tmp_path / "in", {"A": ["a.tif", "b.tif"], "B": ["a.tif", "b.tif"]}, make=blob_3d)
     res, out = _quant(tmp_path, "quant3d", "--no-plots")
@@ -251,6 +287,16 @@ def test_a_run_of_one_unit_says_no_unit_mix(tmp_path):
     assert not [n for n in _notes(out) if n["code"] == "mixed_units"]
     res, out = _quant(tmp_path, "quant3d", "--no-plots", "--pixel-size-um", "0.5", "--overwrite")
     assert not [n for n in _notes(out) if n["code"] == "mixed_units"]
+
+
+def test_a_folder_run_writes_the_path_column_as_a_manifest_run_does(tmp_path):
+    # r38 app-real N7: the interface's per_file.csv ended in `path`, the command line's folder run did not
+    _images(tmp_path / "in", {"A": ["a.tif", "b.tif"], "B": ["a.tif", "b.tif"]})
+    res, out = _quant(tmp_path, "quant2d", "--no-plots")
+    assert res.exit_code == 0, res.output
+    per_file = pd.read_csv(out / "per_file.csv")
+    assert per_file.columns[-1] == "path"
+    assert list(per_file["path"]) == ["A/a.tif", "A/b.tif", "B/a.tif", "B/b.tif"]
 
 
 def test_pixel_only_2d_data_has_no_um_area_columns(tmp_path):

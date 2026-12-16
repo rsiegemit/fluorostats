@@ -67,15 +67,20 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const depths = settled ? known.flatMap((d, i) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm, zStepUm: sizes[i]!.voxel_size_um[0] }] : [])) : [];
   const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
   const layouts = settled ? sizes.filter((m): m is StackLayout => !!m) : [];
-  const fit = useFit(settings, layouts.length ? layouts : null, setKeys(overrides));
+  const given = setKeys(overrides);
+  const fit = useFit(settings, layouts.length ? layouts : null, given);
   const fittedWindows = fit.data?.values[WINDOWS];
   const fitted = useMemo(() => (fittedWindows === undefined || JSON.stringify(fittedWindows) === JSON.stringify(settings[WINDOWS]) ? settings : { ...settings, [WINDOWS]: fittedWindows }), [settings, fittedWindows]);
+  // an answer that left windows nobody set reaching past a stack with a depth was no fit (r38 app-real N1: a 200 with the
+  // catalog's windows): Run waits, and Fit again asks once more
+  const reach = Math.max(0, ...(Array.isArray(settings[WINDOWS]) ? settings[WINDOWS] : []).flatMap((w: unknown) => (Array.isArray(w) && typeof w[1] === "number" ? [w[1]] : [])));
+  const unfitted = fit.data !== undefined && fitted === settings && !given.includes(WINDOWS) && depths.some((d) => d.depthUm > 0 && d.depthUm < reach);
   // recorded only when the fit changed the windows: windows already within every stack were not fitted
   const fittedTo = fitted === settings ? null : shallowest;
   const deep = deepWindowNotes(fitted, depths);
   const depthById = settled ? stacks.map((s, i) => ({ id: s.id, depthUm: known[i]!.depthUm })) : [];
   const asking = layouts.length > 0 && !fit.data && !fit.isError;
-  const fitError = fit.isError ? fitFailure("depth windows", fit.error) : null;
+  const fitError = fit.isError ? fitFailure("depth windows", fit.error) : unfitted ? fitFailure("depth windows", new Error("the engine answered without fitting them")) : null;
   return { settings: fitted, deep, shallow: shallowStacks(fitted, depthById, deep), fittedTo, reference: fit.data?.reference_um ?? [], pending: stacks.length > 0 && (!settled || asking), fitError, refit: () => void fit.refetch() };
 }
 

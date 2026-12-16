@@ -35,9 +35,11 @@ _BRACKETED = re.compile(r"\s*\(\d+\)\s*$")
 _AFTER_NUMBER = re.compile(r"^(.*\d)[\s_-]+[^\W\d_]+\d*$")
 # A word that says when: a date (units.json words.date, which the interface reads too).
 _DATE = "|".join(WORDS["date"]).replace(r"\p{Nd}", r"\d")
-# A word that says when, or which replicate, never what was done: a date, a replicate
-# token, a bare number.
-_NOT_CONDITION = re.compile(rf"^(?:{_DATE}|(?:{_REPLICATE_WORDS})?\d+)$", re.IGNORECASE)
+# A word that says when, or which replicate or sample, never what was done: a date, a replicate
+# token, a bare number, a sample's letter and number ("s1", as "s 1": units.json words.sample).
+_NOT_CONDITION = re.compile(
+    rf"^(?:{_DATE}|(?:{_REPLICATE_WORDS})?\d+|(?:{'|'.join(WORDS['sample'])})\d+)$", re.IGNORECASE
+)
 
 
 # A folder name that says when or which batch, never what was done: a date, a bare number, a
