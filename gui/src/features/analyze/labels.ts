@@ -7,7 +7,7 @@ import { ANALYSES } from "@/lib/analyses";
 import { FULL_WINDOW } from "@/lib/windows";
 import { channelUsed } from "@/lib/channelName";
 import { inInterfaceWords } from "@/lib/flagWords";
-import { asFinite, fmtNumber, fmtPercent, fmtSig, MISSING } from "@/lib/format";
+import { asFinite, fmtNumber, fmtPercent, fmtSig, MISSING, r2Text } from "@/lib/format";
 import { humanise, metricInfo, metricValue, shownUnits, twinShownInstead, type MetricInfo } from "@/lib/metrics";
 
 export interface StatRow {
@@ -220,7 +220,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   if (fit.fit_ok && fit.lambda_um !== null) {
     return {
       value: statRow("lambda_um", fit.lambda_um, "depth").value,
-      explanation: `Depth over which the signal falls to 37 % (1/e). Exponential fit R² = ${fmtNumber(fit.r_squared, 3)}.`,
+      explanation: `Depth over which the signal falls to 37 % (1/e). Exponential fit R² = ${r2Text(fit.r_squared)}.`,
     };
   }
   // out of the depths sampled: censored, as the run's board says, never a poor fit
@@ -241,7 +241,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   if (fit.r_squared !== null) {
     return {
       value: null,
-      explanation: `The profile does not fall like a single exponential (R² = ${fmtNumber(fit.r_squared, 3)}; at least ${fmtNumber(r2Threshold, 2)} is needed), so no penetration constant is reported. Use the AUC values instead.`,
+      explanation: `The profile does not fall like a single exponential (R² = ${r2Text(fit.r_squared)}; at least ${fmtNumber(r2Threshold, 2)} is needed), so no penetration constant is reported. Use the AUC values instead.`,
     };
   }
   return {

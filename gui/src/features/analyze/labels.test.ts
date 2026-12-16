@@ -215,6 +215,9 @@ describe("depth labels", () => {
     const poor = lambdaText({ lambda_um: 40, I0: 1, r_squared: 0.42, fit_ok: false }, 0.8);
     expect(poor.value).toBeNull();
     expect(poor.explanation).toMatch(/R² = 0.42; at least 0.8 is needed/);
+    // a fit of no use reads "0.00" here as in the engine's own sentence, never "0" or "-0.00" (r37 walk F-2)
+    expect(lambdaText({ lambda_um: 40, I0: 1, r_squared: 0, fit_ok: false }, 0.85).explanation).toMatch(/R² = 0\.00; at least 0\.85 is needed/);
+    expect(lambdaText({ lambda_um: 40, I0: 1, r_squared: -5.4e-8, fit_ok: false }, 0.85).explanation).toMatch(/R² = 0\.00;/);
     expect(lambdaText({ lambda_um: null, I0: null, r_squared: null, fit_ok: false }, 0.8).explanation).toMatch(/does not fall with depth/);
   });
 
