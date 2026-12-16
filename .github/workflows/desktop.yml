@@ -299,8 +299,9 @@ jobs:
           $exe = Join-Path (Get-ItemProperty $key).InstallLocation.Trim('"') 'FluoroStats.exe'
           $name = (Get-Content desktop\shell.env | Select-String '^SELF_UPDATE_ENV=').Line.Split('=')[1]
           Set-Item "env:$name" '1'
-          # the app starts the installer and quits; the installer then replaces it
-          Start-Process -Wait -FilePath $exe
+          # the app starts the installer and quits; the installer then replaces it and opens
+          # the new version, so no -Wait: it waits on every process started from this one
+          Start-Process -FilePath $exe
           foreach ($i in 1..180) {
             if ((Get-ItemProperty $key).DisplayVersion -eq $env:NEXT_VERSION) { break }
             Start-Sleep 1
