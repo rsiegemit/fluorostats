@@ -6,14 +6,15 @@ import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { fieldOf, narrowest, scaledNote, wideStructureNote } from "@/lib/domainScale";
 import type { Draft } from "./draft";
-import { setKeys } from "./useDepthWindows";
+import { fitFailure, setKeys } from "./useDepthWindows";
 
 /**
  * A "Bright regions in a material" experiment's settings with its structure sizes fitted to its counted stacks' narrowest
  * field and coarsest pixel by the engine's rule (`api.fit`, as the command line fits them), and `notes`: that they were
  * fitted, or that the smallest structure is wider than the field. Sizes the user set (`overrides`) are kept as set. Any
  * other analysis's settings as they are; the stacks' metadata is asked for only for this one, of its readable stacks, and
- * the sizes stay the catalog's until each has been read and the fit is back.
+ * the sizes stay the catalog's until each has been read and the fit is back. A fit that failed even asked again is `fitError`
+ * (why, and what to do) and holds Run, `refit` asking again: never the catalog's sizes on stacks they were not fitted to.
  */
 export function useFieldScale(
   settings: SettingValues,
@@ -22,7 +23,7 @@ export function useFieldScale(
   domains: boolean,
   overrides: SettingValues | undefined,
   params: readonly Param[],
-): { settings: SettingValues; notes: string[]; pending: boolean } {
+): { settings: SettingValues; notes: string[]; pending: boolean; fitError: string | null; refit: () => void } {
   // only stacks the server has read: never asked of a file it cannot read
   const paths = domains ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path)) : [];
   const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
@@ -40,5 +41,5 @@ export function useFieldScale(
   const notes = [scaledNote(settings, fitted, geometry, label), wideStructureNote(fitted, geometry, label)].filter((n): n is string => n !== null);
   // Run waits for the fit, never running the catalog's sizes on stacks they do not suit
   const pending = paths.length > 0 && (!settled || (layouts.length > 0 && !fit.data && !fit.isError));
-  return { settings: fitted, notes, pending };
+  return { settings: fitted, notes, pending, fitError: fit.isError ? fitFailure("structure sizes", fit.error) : null, refit: () => void fit.refetch() };
 }
