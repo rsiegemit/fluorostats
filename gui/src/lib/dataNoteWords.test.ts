@@ -58,7 +58,8 @@ describe("the hint to turn on a label switch", () => {
   it("names each channel's switch by its interface label in Explore's text", () => {
     expect(inInterfaceWords("if it is one, say so (seg.live_is_labels).")).toBe("if it is one, say so (the switch “The live channel is a label image”).");
     expect(inInterfaceWords("if it is one, say so (seg.dead_is_labels).")).toBe("if it is one, say so (the switch “The dead channel is a label image”).");
-    expect(inInterfaceWords("a smaller seg.min_size")).toBe("a smaller seg.min_size");
+    // any other setting of a group is said by its label, without "the switch" (r38 app-real)
+    expect(inInterfaceWords("set seg.min_size to 3")).toBe("set “Ignore specks smaller than” to 3");
   });
   it("names the switch of the channel the note is about on the board, from the note's field", () => {
     const live = dataNoteWarnings({ notes: [hint("a/1.tif", "seg.live_is_labels"), hint("a/2.tif", "seg.live_is_labels")] })[0]!;
