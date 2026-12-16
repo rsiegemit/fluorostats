@@ -104,11 +104,11 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.queryByText(/fitted to the stacks once/)).toBeNull();
   });
 
-  it("says the depth ranges in px while the stacks record no z-step and none is given (r15 ood L4)", () => {
+  it("says the depth ranges in slices while the stacks record no z-step and none is given, with or without a pixel size (r15 ood L4, r37 walk F-3)", () => {
     const depth = (source: string, settings: Record<string, unknown> = {}) =>
       ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: source } }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={depth("z:default,y:default,x:default")} onJump={() => {}} />);
-    expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
+    expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
     unmount();
     const given = render(<RunPanel ex={depth("z:default,y:default,x:default", { z_step_um: "2" })} onJump={() => {}} />);
     expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
   });
 
-  it("says the depth ranges in slices, not px, when only the z-step is missing: from the stack's missing_axes, never its text (r33 real-data N-1)", () => {
+  it("says the depth ranges in slices, not px, when the z-step is missing: from the stack's missing_axes, never its text (r33 real-data N-1)", () => {
     const depth = (data: Record<string, unknown>) =>
       ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"] }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     // the source text would say every axis lacks a size; the field says only z
@@ -125,7 +125,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
     unmount();
     render(<RunPanel ex={depth({ voxel_size_source: "z:default,y:default,x:default", missing_axes: ["z", "y", "x"] })} onJump={() => {}} />);
-    expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
+    expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
   });
 
   it("says the depth ranges in slices once a pixel size is given and no z-step: the settings' own fields, not the file's text (r35 prep gaps)", () => {
@@ -137,7 +137,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
     both.unmount();
     render(<RunPanel ex={depth({})} onJump={() => {}} />);
-    expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
+    expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
   });
 });
 

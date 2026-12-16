@@ -98,7 +98,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: windowed, deep, shallow, fittedTo, reference, pending: windowsPending } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
+  const { settings: windowed, deep, shallow, fittedTo, reference, pending: windowsPending, fitError: windowsFitError, refit: refitWindows } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
@@ -135,7 +135,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const plan = describeRun({
     analysis, sheetKind, draft: draftByImage(readableDraft(draft, unreadable), images), validation: check.validation, mapped, firstStack,
     // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
-    settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, reference) : null].filter((x): x is string => !!x),
+    settingProblems: [windowsFitError, ...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, reference) : null].filter((x): x is string => !!x),
     folderProblem: check.folderProblem, firstPlanes: analysis?.planes === "2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // the channel check, of every stack known to be readable
@@ -160,7 +160,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || channelFiles.pending || pooledQuestion.pending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
-    shallow, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, pooledQuestion, leaveOutPaths, imagingAsks,
+    shallow, windowsFitError, refitWindows, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, pooledQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], firstPicture: meta.data?.picture, settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),

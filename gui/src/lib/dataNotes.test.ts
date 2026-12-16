@@ -109,7 +109,7 @@ describe("blanks averaged over their common depth", () => {
 describe("the Record's notes on the data", () => {
   it("says each kind once with the files it names, never one sentence per file", () => {
     const lines = recordNoteLines(config);
-    expect(lines[0]).toBe("2 files with no pixel size: lengths, areas and densities are in pixels (A/s1.tif and B/s1.tif).");
+    expect(lines[0]).toBe("2 files with no pixel size or z-step: lengths, depths, areas, volumes and densities are in pixels and slices (A/s1.tif and B/s1.tif).");
     expect(lines.join(" ").match(/no z\/y\/x calibration/g)).toBeNull();
     // a note that names no file is said as written
     expect(recordNoteLines({ notes: [{ code: "odd", text: "Something odd." }] })).toEqual(["Something odd."]);
@@ -126,7 +126,7 @@ describe("what a run noted about its data", () => {
   it("warns once per kind, counting the files each names", () => {
     const warnings = dataNoteWarnings(config);
     expect(warnings.map((w) => w.summary)).toEqual([
-      "2 files with no pixel size: lengths, areas and densities are in pixels",
+      "2 files with no pixel size or z-step: lengths, depths, areas, volumes and densities are in pixels and slices",
       "1 time-lapse file: only the first time point was measured",
       "1 file with voxels that are not a number",
       "1 file measured on a channel taken by position, not by name",
@@ -233,15 +233,15 @@ describe("files whose length unit the program does not read", () => {
   });
   it("names the unit where the uncalibrated note is summarised, on the board and the Record", () => {
     const run = { notes: [bare("A/a.tif", "'furlong'"), bare("A/b.tif", "'furlong'")] };
-    const said = "2 files with no pixel size (its length unit 'furlong' is not one this program reads): lengths, areas and densities are in pixels";
+    const said = "2 files with no pixel size or z-step (its length unit 'furlong' is not one this program reads): lengths, depths, areas, volumes and densities are in pixels and slices";
     expect(dataNoteWarnings(run)[0]!.summary).toBe(said);
     expect(recordNoteLines(run)[0]).toBe(`${said} (A/a.tif and A/b.tif).`);
   });
   it("says each unit once, and nothing of a unit for files that name none", () => {
     expect(dataNoteWarnings({ notes: [bare("a.tif", "'furlong'"), bare("b.tif", "'rod'"), bare("c.tif", "'rod'")] })[0]!.summary).toBe(
-      "3 files with no pixel size (their length units 'furlong' and 'rod' are not ones this program reads): lengths, areas and densities are in pixels",
+      "3 files with no pixel size or z-step (their length units 'furlong' and 'rod' are not ones this program reads): lengths, depths, areas, volumes and densities are in pixels and slices",
     );
-    expect(dataNoteWarnings({ notes: [bare("a.tif", "")] })[0]!.summary).toBe("1 file with no pixel size: lengths, areas and densities are in pixels");
+    expect(dataNoteWarnings({ notes: [bare("a.tif", "")] })[0]!.summary).toBe("1 file with no pixel size or z-step: lengths, depths, areas, volumes and densities are in pixels and slices");
   });
 });
 

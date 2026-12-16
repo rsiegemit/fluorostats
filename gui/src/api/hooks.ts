@@ -50,9 +50,10 @@ export const useMeta = (path: string | null, recheck = false) =>
   useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity, ...(recheck ? { refetchOnMount: "always" as const } : {}) });
 
 /** `values` with the defaults that suit one scale of stack fitted to `stacks` by the engine (`api.fit`), the settings
-    in `given` kept as set; nothing is asked while `stacks` is null. */
+    in `given` kept as set; nothing is asked while `stacks` is null. A failed fit is asked again (the app's retry), as a
+    busy engine can drop one: Run never goes ahead on the catalog's values for want of an answer (r37 app-real N1). */
 export const useFit = (values: Record<string, unknown>, stacks: readonly StackLayout[] | null, given: readonly string[]) =>
-  useQuery({ queryKey: ["fit", values, stacks, given], queryFn: () => api.fit(values, stacks!, given), enabled: stacks !== null, staleTime: Infinity, retry: false });
+  useQuery({ queryKey: ["fit", values, stacks, given], queryFn: () => api.fit(values, stacks!, given), enabled: stacks !== null, staleTime: Infinity });
 
 export const useHistogram = (path: string | null, channel: number) =>
   useQuery({

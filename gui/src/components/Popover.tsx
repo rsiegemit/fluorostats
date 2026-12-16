@@ -71,7 +71,7 @@ export function Menu<T extends string>({ label, value, items, onChange, children
   const current = items.find((i) => i.value === value);
   return (
     <>
-      <button ref={trigger} type="button" className={clsx(s.trigger, className)} aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${current?.label ?? ""}${typeof children === "string" ? `, ${children}` : ""}`} title={shown && shown !== current?.label ? current?.label : undefined} onClick={() => setOpen(!open)}>
+      <button ref={trigger} type="button" className={clsx(s.trigger, className)} aria-haspopup="menu" aria-expanded={open} aria-label={`${current ? `${label}: ${current.label}` : label}${typeof children === "string" ? `, ${children}` : ""}`} title={shown && shown !== current?.label ? current?.label : undefined} onClick={() => setOpen(!open)}>
         <span>{children ?? shown ?? current?.label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />
       </button>

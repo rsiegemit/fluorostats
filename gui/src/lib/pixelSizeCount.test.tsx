@@ -15,7 +15,7 @@ const run = {
 
 describe("files without a pixel size", () => {
   it("are counted with the blanks apart in the run's header, record and Methods", () => {
-    expect(dataNoteWarnings(run)[0]!.summary).toBe("6 files and 2 blanks with no pixel size: lengths, areas and densities are in pixels");
+    expect(dataNoteWarnings(run)[0]!.summary).toBe("6 files and 2 blanks with no pixel size or z-step: lengths, depths, areas, volumes and densities are in pixels and slices");
     expect(recordNoteLines(run)[0]).toMatch(/^6 files and 2 blanks with no pixel size/);
     expect(dataNoteSentences(run)[0]).toMatch(/^Six files and two blanks recorded no pixel size or z-step; their /);
     // a run without blanks says files, as before
@@ -32,7 +32,14 @@ describe("files without a pixel size", () => {
 
   it("are counted alike in the question before the run", () => {
     render(<CalibrationQuestion n={6} blanks={2} z onGive={() => {}} onPixels={() => {}} />);
-    expect(screen.getByText(/^6 files and 2 blanks are without a pixel size/)).toBeInTheDocument();
+    expect(screen.getByText(/^6 files and 2 blanks are without a pixel size or z-step/)).toBeInTheDocument();
+    // in the units the summary and the record say (r37 app-real N4): slices too when the z-step is missing
+    expect(screen.getByText(/lengths, depths, areas, volumes and densities would be in pixels and slices, not µm/)).toBeInTheDocument();
+  });
+
+  it("say pixels alone when only the pixel size is missing, as the record does", () => {
+    render(<CalibrationQuestion n={2} z={false} onGive={() => {}} onPixels={() => {}} />);
+    expect(screen.getByText(/^2 files are without a pixel size: lengths, areas and densities would be in pixels, not µm/)).toBeInTheDocument();
   });
 
   it("count the blanks whose headers record no pixel size", () => {

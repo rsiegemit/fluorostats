@@ -42,11 +42,12 @@ export function useSignalLabel(depth: boolean, settings: SettingValues, channels
  * them. Windows the user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they
  * cover. Any other analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format
  * read only with its pixels), only for a depth run; the windows stay the catalog's until every counted stack's depth is
- * known and the fit is back (`pending`: Run waits). `fittedTo`: the shallowest stack's depth when the fit changed the
+ * known and the fit is back (`pending`: Run waits). A fit that failed even asked again is `fitError` (why, and what to do) and holds
+ * Run, `refit` asking again: never the catalog's windows on stacks they were not fitted to. `fittedTo`: the shallowest stack's depth when the fit changed the
  * windows, which the run's record keeps for its Methods; null when it changed nothing. `reference`: each stack's depth of
  * its last slice the profile is normalised to, by the run's own surface slices.
  */
-export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; shallow: ShallowStacks[]; fittedTo: number | null; reference: number[]; pending: boolean } {
+export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; shallow: ShallowStacks[]; fittedTo: number | null; reference: number[]; pending: boolean; fitError: string | null; refit: () => void } {
   const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ id: st.id, path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
   // each stack's depth from its header (seconds for hundreds); a format read only with its pixels from its metadata
   const headers = useHeaders(stacks.map((s) => s.path));
@@ -74,7 +75,8 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const deep = deepWindowNotes(fitted, depths);
   const depthById = settled ? stacks.map((s, i) => ({ id: s.id, depthUm: known[i]!.depthUm })) : [];
   const asking = layouts.length > 0 && !fit.data && !fit.isError;
-  return { settings: fitted, deep, shallow: shallowStacks(fitted, depthById, deep), fittedTo, reference: fit.data?.reference_um ?? [], pending: stacks.length > 0 && (!settled || asking) };
+  const fitError = fit.isError ? `The depth windows could not be fitted to the stacks (${fit.error.message}), so Run waits rather than use windows that do not suit them. Fit again to run.` : null;
+  return { settings: fitted, deep, shallow: shallowStacks(fitted, depthById, deep), fittedTo, reference: fit.data?.reference_um ?? [], pending: stacks.length > 0 && (!settled || asking), fitError, refit: () => void fit.refetch() };
 }
 
 /** The settings the user set (`overrides`): the engine keeps them as set. */

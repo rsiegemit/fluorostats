@@ -118,7 +118,7 @@ const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: 
 
 /** How the open stack's units show while it is open, as a run of it shows them: in pixels when it records no pixel size.
     An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts: its depth is in slices when
-    only the z-step is missing (`depthUnitsOf`). */
+    the z-step is missing (`depthUnitsOf`), whatever the in-plane size. */
 function useStackUnits(meta: StackMeta | undefined, depthwise = false): PixelUnits {
   const missing = meta ? missingAxesOf(meta) : new Set<string>();
   const units = depthwise ? depthUnitsOf(missing) : missing.has("x");
