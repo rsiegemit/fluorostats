@@ -542,3 +542,10 @@ def test_a_right_channel_question_names_the_channel_it_is_about():
         qc.read_as_mask(nearly_all, channel_is_labels=True, which="dead")
         qc.read_as_mask(nearly_all, channel_is_labels=True)
     assert [w.message.fields["channel"] for w in caught] == ["dead", None]  # type: ignore[union-attr]
+    # the text says it too, so a reader of the note alone (Explore, the log) can tell the two apart (r38 synthetic N49)
+    named, unnamed = (str(w.message) for w in caught)
+    assert named.endswith("is the dead channel the right one?")
+    assert unnamed.endswith("is this the right channel?")
+    sparse = np.random.default_rng(5).poisson(0.9, (64, 64)).astype(np.uint16)
+    with pytest.warns(DataNote, match="numbered objects.*: is the live channel the right one\\?"):
+        qc.read_as_mask(sparse, channel_is_labels=True, which="live")
