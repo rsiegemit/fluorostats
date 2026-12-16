@@ -144,10 +144,16 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
         units = " and ".join(
             u for u, on in (("pixels", set("yx") & set(missing)), ("slices", "z" in missing)) if on
         )
+        # what to check: the pixel size for y/x, the z-step for z, both when both are missing
+        check = " and ".join(
+            w
+            for w, on in (("pixel size", {"y", "x"} & set(missing)), ("z-step", "z" in missing))
+            if on
+        )
         notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file{why}; "
-            f"{sizes} along {'/'.join(missing)} are in {units}, not µm. Check the "
-            f"{'z-step' if missing == ['z'] else 'pixel size'} the microscope saved with the file.",
+            f"{sizes} along {'/'.join(missing)} are in {units}, not µm. Check the {check} "
+            "the microscope saved with the file.",
             "uncalibrated",
             stacklevel=3,
             **fields,
