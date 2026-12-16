@@ -284,11 +284,12 @@ def _mixed_units(mix: tuple[int, int], missing: Sequence[Collection[str]]) -> st
     axes = set().union(*missing)
     words = uncalibrated_words(axes)
     unit = " and ".join(u for u, _ in words)
+    units = " and ".join(f"{u}s" for u, _ in words)
     what = " and ".join(w for _, w in words)
     lengths = "depths, volumes and lengths" if axes == {"z"} else "lengths, areas and densities"
     return (
         f"the files mix units: {mix[0]} have a {what} (their {lengths} are in µm) and "
-        f"{mix[1]} do not (1 µm per {unit} is assumed, so theirs are in {unit}s), and the "
+        f"{mix[1]} do not (1 µm per {unit} is assumed, so theirs are in {units}), and the "
         "two cannot be compared"
     )
 
