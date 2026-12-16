@@ -77,8 +77,12 @@ jobs:
       - name: Install fluorostats with the gui extra
         working-directory: .
         run: python -m pip install -e ".[gui]"
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Install the browsers
+        # the runner's Microsoft package source can go unsigned, which fails every apt
+        # update; the browsers need nothing from it
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          npx playwright install --with-deps chromium firefox webkit
       - name: End-to-end tests
         run: npx playwright test
         env:
