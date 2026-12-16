@@ -87,7 +87,9 @@ def test_gui_object_counts_equal_the_benchmark_producers(tmp_path, kind, shape, 
         density = getattr(metrics_3d, f"density_per_{unit}")(n, img.shape, (1.0,) * img.ndim)
         assert row[f"object_density_per_{unit}"] == pytest.approx(density)
         # the object columns follow every other column, and are summarised per condition
-        assert list(row.index[-3:]) == report.OBJECT_METRICS[kind[-2:]]
+        assert (
+            list(row.index[-4:-1]) == report.OBJECT_METRICS[kind[-2:]] and row.index[-1] == "path"
+        )
         assert "n_objects_mean" in pd.read_csv(out / "per_condition.csv").columns
 
 
