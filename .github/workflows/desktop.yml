@@ -237,6 +237,10 @@ jobs:
         run: |
           rt="$RUNNER_TEMP/round-trip"
           mkdir -p "$rt/old" "$rt/serve"
+          # an empty secret is still set, and the bundler then tries to notarize
+          for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            [[ -n "${!v}" ]] || unset "$v"
+          done
           npx tauri signer generate --ci -w "$rt/key" -p round-trip >/dev/null
           export TAURI_SIGNING_PRIVATE_KEY="$rt/key" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=round-trip
           bundles="$([[ "$RUNNER_OS" == macOS ]] && echo app || echo nsis)"
