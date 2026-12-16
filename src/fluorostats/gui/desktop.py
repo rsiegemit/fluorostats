@@ -17,7 +17,9 @@ which also stands in for ``python -c`` so that analyses (run as ``<python> -c â€
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
 import re
 import signal
@@ -100,10 +102,26 @@ def listening_socket() -> socket.socket:
     return sock
 
 
+class _CancelledByShutdown(logging.Filter):
+    """Drops the traceback uvicorn logs for a request it cancelled itself once the stop's
+    grace ran out (a run's progress stream, a slow listing): that is how a quit with a
+    request running ends, not a fault. Only that: another exception, or a cancellation
+    while the server is still serving, is logged."""
+
+    def __init__(self, server: uvicorn.Server) -> None:
+        super().__init__()
+        self.server = server
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        error = record.exc_info[1] if record.exc_info else None
+        return not (self.server.should_exit and isinstance(error, asyncio.CancelledError))
+
+
 def engine_server(app: FastAPI) -> uvicorn.Server:
     """The engine's server: a terminating signal (SIGTERM, SIGINT, which it catches
     while serving; SIGHUP, see `serve_desktop`) cancels the analyses and stops it,
-    giving open connections `SHUTDOWN_GRACE` seconds."""
+    giving open connections `SHUTDOWN_GRACE` seconds, and quietly ends a request still
+    running then (`_CancelledByShutdown`)."""
     import uvicorn
 
     class Server(uvicorn.Server):
@@ -114,7 +132,12 @@ def engine_server(app: FastAPI) -> uvicorn.Server:
     config = uvicorn.Config(
         app, log_level="warning", ws="none", timeout_graceful_shutdown=SHUTDOWN_GRACE
     )
-    return Server(config)
+    server = Server(config)
+    errors = logging.getLogger("uvicorn.error")
+    for old in [f for f in errors.filters if isinstance(f, _CancelledByShutdown)]:
+        errors.removeFilter(old)  # one engine per process; a second (a test's) replaces the first
+    errors.addFilter(_CancelledByShutdown(server))
+    return server
 
 
 def serve_desktop(settings: GuiSettings, out: TextIO, stdin: Iterable[str]) -> None:
