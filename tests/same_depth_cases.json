@@ -1,0 +1,18 @@
+{
+  "_": "Whether stacks reach one depth, as depth_contrasts.depths_alike and findings.ts depthsAlike both decide: each stack [depth_um, z_step_um], z-step null when unknown.",
+  "cases": [
+    {"stacks": [[475.2, 4.8], [480.0, 4.8]], "alike": true, "why": "one z-step apart (1.0000000000000022 % by float rounding)"},
+    {"stacks": [[475.2, 4.8], [480.0, 4.8], [480.0, 4.8]], "alike": true, "why": "every pair one z-step or less apart"},
+    {"stacks": [[475.2, 4.8], [499.2, 4.8]], "alike": false, "why": "five z-steps and 4.8 % apart"},
+    {"stacks": [[475.2, 4.8], [480.0, 4.8], [484.8, 4.8]], "alike": false, "why": "the extremes are two z-steps apart"},
+    {"stacks": [[100.0, 2.0], [105.0, 5.0]], "alike": true, "why": "within the larger of the two z-steps"},
+    {"stacks": [[100.0, 2.0], [105.1, 5.0]], "alike": false, "why": "beyond the larger z-step and 1 %"},
+    {"stacks": [[1000.0, 0.5], [1009.9, 0.5]], "alike": true, "why": "within 1 % of the deeper, beyond a z-step"},
+    {"stacks": [[1000.0, 0.5], [1010.2, 0.5]], "alike": false, "why": "beyond 1 % and a z-step"},
+    {"stacks": [[19.9, null], [20.0, null]], "alike": true, "why": "no z-step known: within 1 %"},
+    {"stacks": [[15.0, null], [20.0, null]], "alike": false, "why": "no z-step known: beyond 1 %"},
+    {"stacks": [[0.2, 0.25], [0.45, 0.25]], "alike": true, "why": "sub-micron stacks: one coarse z-step apart"},
+    {"stacks": [[3.0, 1.0]], "alike": true, "why": "a single stack"},
+    {"stacks": [], "alike": true, "why": "no stack"}
+  ]
+}

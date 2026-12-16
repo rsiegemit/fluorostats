@@ -6,15 +6,19 @@ import numpy as np
 from scipy.ndimage import label
 
 
-def area_fraction(mask: np.ndarray) -> float:
-    """Fraction of pixels that are foreground (cell-covered, ``mask > 0``), in [0, 1]
-    (not a percent)."""
-    return float(np.count_nonzero(np.asarray(mask) > 0) / mask.size)
+def area_fraction(mask: np.ndarray, valid: np.ndarray | None = None) -> float:
+    """Fraction of pixels (or voxels) that are foreground (cell-covered, ``mask > 0``),
+    in [0, 1] (not a percent); `metrics_3d.volume_fraction` is this function. With
+    ``valid`` (`segment.finite_region`), the fraction of the measured pixels: the others
+    are not counted."""
+    measured = mask.size if valid is None else int(np.count_nonzero(valid))
+    return float(int(np.count_nonzero(np.asarray(mask) > 0)) / measured)
 
 
 def coverage_metrics(
     mask: np.ndarray,
     voxel_size_um: float | tuple[float, float] = 1.0,
+    valid: np.ndarray | None = None,
 ) -> dict:
     """Connectivity and cluster analysis for 2D binary masks.
 
@@ -24,6 +28,8 @@ def coverage_metrics(
         Binary segmentation mask; any nonzero value is foreground (e.g. 0/255).
     voxel_size_um : float or (dy, dx)
         Pixel size in µm (for calibrated area). Default 1.0 (uncalibrated).
+    valid : ndarray (Y, X), bool, optional
+        The measured pixels (`segment.finite_region`); ``area_fraction`` is of these.
 
     Returns
     -------
@@ -44,7 +50,7 @@ def coverage_metrics(
             scalar squared); equal to the pixel values when uncalibrated (1.0).
     """
     mask = np.asarray(mask) > 0
-    af = area_fraction(mask)
+    af = area_fraction(mask, valid)
     labeled, n_comp = label(mask)
 
     total_fg = mask.sum()

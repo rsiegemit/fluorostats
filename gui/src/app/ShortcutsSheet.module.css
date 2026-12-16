@@ -1,0 +1,72 @@
+.help {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.help:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+/* as many columns as fit a card's width each (three in a wide window, two at 1280): every
+   group shows at once rather than the last one cut at the sheet's foot */
+.groups {
+  columns: var(--card-w) 3;
+  column-gap: var(--space-6);
+}
+.groups section {
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+.group {
+  margin-bottom: var(--space-1);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--row);
+  border-top: 1px solid var(--line-soft);
+}
+.label {
+  color: var(--ink-2);
+}
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+.then {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.single {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-right: auto;
+}
+.singleHint {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

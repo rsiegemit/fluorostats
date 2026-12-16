@@ -1,33 +1,33 @@
-import clsx from "clsx";
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { ICON } from "@/components/icon";
 import type { Analysis, AnalysisId } from "@/api/types";
-import { Select } from "@/components";
+import { Tooltip } from "@/components";
+import { analysisUnfit } from "./requests";
 import s from "./AnalyzePanel.module.css";
 
-/** The analysis as one compact menu (so the live readout and the core settings stay
-    in view), with the chosen one's summary below: one line until the user opens it. */
-export function AnalysisPicker({ analyses, value, onChange }: { analyses: Analysis[]; value: AnalysisId; onChange: (id: AnalysisId) => void }) {
-  const [open, setOpen] = useState(false);
+/** The notebook's title, the chosen analysis, with a quiet "Change" menu at its right.
+    The menu is the platform's own pop-up, laid over the word so it stays native and accessible. */
+export function AnalysisPicker({ analyses, value, onChange, slices, channels, picture }: { analyses: Analysis[]; value: AnalysisId; onChange: (id: AnalysisId) => void; slices?: number | null; channels?: number | null; picture?: boolean }) {
   const current = analyses.find((a) => a.id === value);
+  // an analysis of depth on a single 2D image (or 2D coverage on a z-stack, Live/Dead on one channel) is greyed with why, never offered to fail later
+  const unfit = (a: Analysis) => (a.id === value ? null : analysisUnfit(a, slices, channels, picture));
   return (
-    <div className={s.picker}>
-      <Select aria-label="Analysis" className={s.pickerSelect} value={value} onChange={(e) => onChange(e.target.value as AnalysisId)}>
-        {analyses.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.previewable ? a.title : `${a.title} (experiment only)`}
-          </option>
-        ))}
-      </Select>
-      {current && (
-        <div className={clsx(s.summaryRow, open && s.summaryOpen)}>
-          <p className={s.summary} id="analysis-summary">
-            {current.summary}
-          </p>
-          <button type="button" className={s.summaryToggle} aria-expanded={open} aria-controls="analysis-summary" onClick={() => setOpen(!open)}>
-            {open ? "Less" : "More"}
-          </button>
-        </div>
-      )}
+    <div className={s.head}>
+      <Tooltip content={current?.summary} placement="bottom" className={s.titleTip}>
+        <h2 className={s.title}>{current?.title}</h2>
+      </Tooltip>
+      <span className={s.change}>
+        <span aria-hidden="true">Change</span>
+        <ChevronDown {...ICON} aria-hidden="true" />
+        {/* named with the word it shows (WCAG 2.5.3), so "Change" said aloud reaches it */}
+        <select aria-label={`Change analysis, now ${current?.title ?? "none"}`} className={s.changeSelect} value={value} onChange={(e) => onChange(e.target.value as AnalysisId)}>
+          {analyses.map((a) => (
+            <option key={a.id} value={a.id} disabled={!!unfit(a)}>
+              {unfit(a) ? `${a.title} (${unfit(a)})` : a.previewable ? a.title : `${a.title} (experiment only)`}
+            </option>
+          ))}
+        </select>
+      </span>
     </div>
   );
 }

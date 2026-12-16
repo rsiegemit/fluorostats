@@ -1,3 +1,4 @@
+/* The notebook column (Experiment and Running): docked, 16 px gutters, hairlines between groups. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -8,185 +9,230 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* the last field (Save in) scrolls clear of the footer's hairline at 1280 × 800 */
+  padding-bottom: var(--space-6);
+  /* more below the footer (Output, Save in): a shade at the foot says so, covered once scrolled to the end */
+  background:
+    linear-gradient(var(--paper), var(--paper)) bottom / 100% var(--space-4) no-repeat local,
+    linear-gradient(to top, var(--tile-scrim), transparent) bottom / 100% var(--space-3) no-repeat scroll;
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a widened title (user text spacing) never widens the panel past its column */
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4) var(--space-4);
+}
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+/* the analysis on one line, as in Explore's inspector; its summary follows in full */
+.title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.summary,
+.context {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.context {
+  margin-top: calc(-1 * var(--space-2));
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 .section {
   display: grid;
-  gap: var(--space-3);
+  /* one column the inspector's width: a long folder name in the Save-in picker never widens it (r13 walk-2 L3) */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   padding: var(--space-4);
-  border-bottom: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
 }
 .h {
-  font-size: var(--text-md);
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
   font-weight: var(--weight-strong);
-  letter-spacing: 0;
 }
-
-.analyses {
-  display: grid;
-  gap: 2px;
-  margin: 0 calc(-1 * var(--space-2));
-}
-.analysis {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-2);
-  padding: 6px var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-2);
-  text-align: left;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-.analysis:hover {
-  background: var(--surface-hover);
-  color: var(--text-1);
-}
-.analysis:active {
-  background: var(--surface-active);
-}
-.on,
-.on:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--text-1);
-}
-.radio {
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    border-width var(--dur-fast) var(--ease-out);
-}
-.on .radio {
-  border: 4px solid var(--accent);
-}
-.aTitle {
-  font-weight: var(--weight-medium);
-}
-.aInput {
-  color: var(--text-3);
-  font-size: var(--text-xs);
-}
-.aSummary {
-  grid-column: 2 / -1;
-  margin-top: 2px;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  line-height: 1.4;
-}
-
 .outRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  padding: 4px 4px 4px var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  border: 1px solid var(--line-seam);
+  min-width: 0;
 }
 .outPath {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
+  color: var(--ink-2);
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--text-sm);
-  color: var(--text-1);
 }
 
-.foot {
+/* Readouts (Running) */
+.readout {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-top: 1px solid var(--line-seam);
-  background: var(--surface-panel);
-  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 var(--space-1);
 }
-.ready {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  gap: var(--space-2);
-  align-items: start;
-}
-.readyIcon {
-  margin-top: 2px;
-  color: var(--text-3);
-}
-.good {
-  color: var(--ok);
-}
-.bad {
-  color: var(--warn);
-}
-.readyLine {
+.number {
   display: block;
-  font-weight: var(--weight-medium);
-}
-.readyText {
-  display: block;
-  color: var(--text-2);
-  font-size: var(--text-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-readout);
   font-variant-numeric: tabular-nums;
 }
-.checklist {
+.unit {
+  margin-left: var(--space-1);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+}
+.label {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+.bar {
+  height: 4px;
+}
+
+/* A run's settings, each name over its value (Running) */
+.settings {
   display: grid;
-  gap: 6px;
-  max-height: 180px;
   margin: 0;
-  padding: 0 0 0 var(--space-6);
-  overflow-y: auto;
-  list-style: none;
 }
-.check {
+.setting {
   display: grid;
-  gap: 1px;
+  gap: var(--space-half);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.setting dt {
+  color: var(--ink-2);
   font-size: var(--text-sm);
-  line-height: 1.4;
+  line-height: var(--leading-sm);
 }
-.check:has(> .checkIcon) {
-  grid-template-columns: 13px minmax(0, 1fr);
-  gap: 6px;
-  align-items: start;
+.setting dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
-.checkIcon {
-  margin-top: 2px;
-  color: var(--warn);
-}
-.checkLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  justify-self: start;
-  padding: 0 3px;
-  margin-left: -3px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-1);
-  font-weight: var(--weight-medium);
-}
-.checkLink:hover .checkName {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.checkSwatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-.checkText {
-  color: var(--text-2);
-}
-.runWrap {
+
+/* What will run (or why it cannot) on its own full-width line, the button under it:
+   a sentence beside a button in a 320 px column wraps into a narrow column. */
+.foot {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  max-height: 40%;
+  padding: var(--space-4);
+  border-top: 1px solid var(--line-soft);
+  flex: none;
+}
+/* its notes and questions scroll within at most 40 % of the column: Run under them, and the settings
+   and the place results go above, always stay in view and take the pointer */
+.scope {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
 }
 .run {
   width: 100%;
-  height: 34px;
+}
+/* Run's calibration question: its answer fields on a row of their own, clear of the sentence's last line and of the field's focus ring (r35 app-real F4) */
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.answers > * {
+  flex: 1 1 8rem;
+}
+/* Run's question about files that look like blanks: the files, then each condition's samples either way */
+.askList {
+  margin: var(--space-1) 0;
+  padding-left: var(--space-4);
+  color: var(--ink-2);
+}
+
+/* a grouped blank note's blanks, one line each, opened on request */
+.noteMore {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.noteMore summary {
+  color: var(--ink-2);
+}
+.foldedNotes {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* a note's one-click remedy, its reason after it */
+.noteAction {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.blockedQuiet {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* a note's one-click remedy wraps in the column, never widening it sideways */
+.noteButton {
+  height: auto;
+  min-height: var(--control-sm);
+  white-space: normal;
+  text-align: left;
+}
+
+/* A low window (1024 x 640): the footer's 40 % left the settings and Output a strip to scroll in, Save in out of
+   sight (r13 desktop X5). The column scrolls as one instead: the analysis, settings, Output, then the notes and Run. */
+@media (max-height: 699px) {
+  .panel {
+    overflow-y: auto;
+  }
+  .scroll {
+    flex: none;
+    overflow: visible;
+    padding-bottom: 0;
+    background: none;
+  }
+  .foot {
+    max-height: none;
+  }
+  .scope {
+    overflow: visible;
+  }
 }

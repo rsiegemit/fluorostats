@@ -49,7 +49,7 @@ from fluorostats.stats import (
     stouffer_combine, scheirer_ray_hare,
 )
 from fluorostats.power import fdr_power_curve
-from fluorostats.plots import (
+from fluorostats.stats_plots import (
     effect_size_heatmap, forest_plot, condition_strip,
 )
 from fluorostats.render3d import save_isosurface

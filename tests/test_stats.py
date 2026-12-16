@@ -6,6 +6,7 @@ import warnings
 from unittest.mock import patch
 
 import numpy as np
+import scipy.stats as sps
 import pandas as pd
 import pytest
 
@@ -226,6 +227,38 @@ def test_mann_whitney_does_not_test_a_group_of_one():
     assert mann_whitney([1.0, 2.0], [3.0, 4.0])["reason"] == ""
 
 
+def test_twins_name_the_first_measure_with_the_same_values_nan_equal_to_nan():
+    nan = float("nan")
+    values = {
+        "a": [1, 2, nan],
+        "b": [1.0, 2.0, nan],  # an int and a float column alike
+        "c": [1.0, 2.0, 3.0],
+        "d": [1, 2, None],
+        "e": [nan, nan, nan],
+        "f": [nan, nan, nan],
+    }
+    assert stats.twins(values) == {"b": "a", "d": "a", "f": "e"}
+
+
+def test_compute_pvalues_tests_a_twin_once():
+    # Regression (r15 correctness N4): a measure equal to an earlier one in every sample
+    # (n_junction_nodes == n_junctions) was tested twice and counted twice in BH
+    rng = np.random.default_rng(11)
+    df = pd.DataFrame({"condition": np.repeat(list("abc"), 4)})
+    df["m1"] = rng.normal(np.repeat([0.0, 1.0, 2.0], 4))
+    df["m2"] = rng.normal(size=12)
+    df["twin"] = df["m1"]
+    df["on"] = df["m1"]
+    t = stats.compute_pvalues(df, ["m1", "twin", "m2"], ["on"])
+    twin = t[t["metric"].isin(["twin", "on"])]
+    assert set(twin["reason"]) == {"same values as m1"}
+    assert twin[["p_value", "q_value", "cliffs_delta"]].isna().all().all()
+    assert set(twin["significance"]) == {""}
+    kept = t[t["metric"].isin(["m1", "m2"])]
+    want = sps.false_discovery_control(kept["p_value"].to_numpy(float), method="bh")
+    assert np.allclose(kept["q_value"].to_numpy(float), want, rtol=0, atol=1e-15)
+
+
 def test_mann_whitney_refuses_an_unknown_alternative():
     # Regression (S3): a misspelt alternative was swallowed into p = NaN.
     with pytest.raises(ValueError, match="alternative must be one of"):
@@ -234,7 +267,7 @@ def test_mann_whitney_refuses_an_unknown_alternative():
 
 def test_mann_whitney_says_why_a_nan_p_was_not_computed():
     with patch("scipy.stats.mannwhitneyu", return_value=(1.0, float("nan"))):
-        res = mann_whitney([1.0, 2.0], [3.0, 4.0])
+        res = mann_whitney([1.0, 2.0], [3.0, 4.0], method="scipy")  # scipy computes p
     assert np.isnan(res["p"]) and res["reason"] == "test not computable"
 
 
@@ -390,7 +423,7 @@ def test_bootstrap_mean_ci_is_seeded_and_brackets_mean():
     r = stats.bootstrap_mean_ci(x, n_boot=2000, seed=0)
     assert r == stats.bootstrap_mean_ci(x, n_boot=2000, seed=0)
     assert r["ci_low"] < r["mean"] < r["ci_high"]
-    assert r["mean"] == float(x.mean())
+    assert r["mean"] == float(np.sort(x).mean())  # the values are summed in sorted order
     wide = stats.bootstrap_mean_ci(x, n_boot=2000, ci=0.99, seed=0)
     assert wide["ci_low"] <= r["ci_low"] and wide["ci_high"] >= r["ci_high"]
 
@@ -403,7 +436,7 @@ def test_bootstrap_mean_ci_shared_rng_continues_one_stream():
     second = stats.bootstrap_mean_ci(x, n_boot=500, rng=rng)
     ref = np.random.default_rng(0)
     for got in (first, second):
-        means = x[ref.integers(0, len(x), (500, len(x)))].mean(1)
+        means = np.sort(x)[ref.integers(0, len(x), (500, len(x)))].mean(1)
         assert got["ci_low"] == float(np.percentile(means, 2.5))
         assert got["ci_high"] == float(np.percentile(means, 97.5))
     assert first != second
@@ -418,10 +451,21 @@ def test_all_lists_every_public_function():
         for n, f in inspect.getmembers(stats, inspect.isfunction)
         if f.__module__ == stats.__name__ and not n.startswith("_")
     }
-    # plus the constants and the pooled/two-factor tests re-exported from stats_combine
-    reexported = set(stats_combine.__all__)
-    assert set(stats.__all__) - {"REDUCERS", "MIN_N"} == public | reexported
-    assert all(getattr(stats, n) is getattr(stats_combine, n) for n in reexported)
+    # plus the constants, and what stats re-exports: the pooled/two-factor tests
+    # (stats_combine), the descriptive summaries and the bootstrap intervals
+    from fluorostats import stats_bootstrap, stats_describe
+
+    moved = (stats_combine, stats_describe, stats_bootstrap)
+    reexported = {n for m in moved for n in m.__all__}
+    constants = {
+        "MIN_N",
+        "MWU_METHODS",
+        "MWU_METHOD_ENV",
+        "EXACT_MAX_N",
+        "SAME_VALUES_REASON",
+    }
+    assert set(stats.__all__) - constants == public | reexported
+    assert all(getattr(stats, n) is getattr(m, n) for m in moved for n in m.__all__)
 
 
 def test_bootstrap_mean_ci_drops_nan_like_the_fold_change_bootstrap():
@@ -563,4 +607,123 @@ def test_welch_t_follows_the_minimum_n_rule(x, y):
     res = stats.welch_t(x, y)
     assert np.isnan(res["t"]) and np.isnan(res["p"])
     assert (res["n_x"], res["n_y"], res["reason"]) == (len(x), len(y), f"n<{stats.MIN_N}")
+    assert np.isnan(res["mean_difference"]) and np.isnan(res["df"])
     assert stats.welch_t([1.0, 2.0], [3.0, 5.0])["reason"] == ""
+
+
+@pytest.mark.parametrize(
+    "x,y,reason",
+    [
+        ([1.0, 1.0], [2.0, 2.0], "no variance in either group"),
+        ([1.0, 1.0], [1.0, 1.0], "no variance in either group"),
+        ([1.0, np.nan], [2.0, 3.0], "test not computable"),
+    ],
+)
+def test_welch_t_reports_an_untestable_pair_instead_of_p_0(x, y, reason):
+    # Regression (cycle engine #1): two constant groups gave t = -inf, p = 0.0 and no
+    # reason, so the row joined the BH family with q = 0; equal constants gave p NaN
+    # with no reason.
+    res = stats.welch_t(x, y)
+    assert np.isnan(res["t"]) and np.isnan(res["p"]) and res["reason"] == reason
+
+
+def test_welch_t_matches_scipy_when_testable():
+    x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 2.0, 2.0]  # one constant group is testable
+    res, ref = stats.welch_t(x, y), sps.ttest_ind(x, y, equal_var=False)
+    assert (res["t"], res["p"], res["reason"]) == (
+        pytest.approx(ref.statistic),
+        pytest.approx(ref.pvalue),
+        "",
+    )
+
+
+def test_welch_t_gives_the_mean_difference_with_scipys_interval_and_df():
+    x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 3.1, 2.4, 6.5]
+    res = stats.welch_t(x, y)
+    ref = sps.ttest_ind(x, y, equal_var=False)
+    ci = ref.confidence_interval(0.95)
+    assert res["mean_difference"] == pytest.approx(np.mean(x) - np.mean(y))
+    assert (res["ci_low"], res["ci_high"]) == pytest.approx((ci.low, ci.high))
+    assert res["df"] == pytest.approx(ref.df)
+
+
+# ---------------------------------------------------------------------------
+# mann_whitney's p method: exact under ties by default, scipy's on request
+# ---------------------------------------------------------------------------
+
+
+def _permutation_p(x, y, alternative):
+    """The exact permutation p of the rank sum, by scipy's own enumeration."""
+    from scipy import stats as sps
+
+    def rank_sum(a, b):
+        return sps.rankdata(np.concatenate([a, b]))[: len(a)].sum()
+
+    return sps.permutation_test(
+        (x, y), rank_sum, permutation_type="independent", alternative=alternative,
+        n_resamples=np.inf, vectorized=False,
+    ).pvalue  # fmt: skip
+
+
+def test_mann_whitney_with_ties_never_goes_below_the_exact_floor():
+    # Regression (H1): three tied zeros against three larger values gave the normal
+    # approximation's p = 0.064, below the 0.1 that 3 vs 3 can reach at all.
+    tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
+    assert stats.mann_whitney(*tied)["p"] == pytest.approx(0.1)
+    assert stats.mann_whitney(*tied, method="scipy")["p"] < 0.1  # the earlier method, kept
+
+
+@pytest.mark.parametrize("alternative", ["two-sided", "less", "greater"])
+def test_mann_whitney_exact_p_is_the_permutation_p_under_ties(alternative):
+    rng = np.random.default_rng(3)
+    for _ in range(20):
+        x = rng.integers(0, 4, rng.integers(2, 7)).astype(float)
+        y = rng.integers(0, 5, rng.integers(2, 7)).astype(float)
+        if np.ptp(np.concatenate([x, y])) == 0:
+            continue
+        got = stats.mann_whitney(x, y, alternative)["p"]
+        assert got == pytest.approx(_permutation_p(x, y, alternative), abs=1e-12)
+
+
+def test_mann_whitney_exact_p_without_ties_is_scipys_exact_test():
+    from scipy import stats as sps
+
+    rng = np.random.default_rng(4)
+    x, y = rng.normal(size=12), rng.normal(size=15) + 0.8  # scipy's default: asymptotic
+    want = sps.mannwhitneyu(x, y, method="exact").pvalue
+    assert stats.mann_whitney(x, y)["p"] == pytest.approx(want, abs=1e-12)
+
+
+def test_mann_whitney_above_the_exact_size_uses_the_normal_approximation():
+    from scipy import stats as sps
+
+    x = np.arange(30.0) % 7  # ties, 30 + 25 values > EXACT_MAX_N
+    y = np.arange(25.0) % 5 + 1
+    assert x.size + y.size > stats.EXACT_MAX_N
+    assert stats.mann_whitney(x, y)["p"] == sps.mannwhitneyu(x, y).pvalue
+
+
+def test_mann_whitney_method_follows_the_entry_points_choice(monkeypatch):
+    monkeypatch.setitem(stats._MWU_DEFAULT, "method", "exact")  # put back after the test
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")  # read by entry points only (CFG-3)
+    tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
+    assert stats.mwu_method() == "exact" and stats.method_record() == {}
+    stats.use_mwu_method("scipy")
+    assert stats.mwu_method() == "scipy" and stats.mann_whitney(*tied)["p"] < 0.1
+    assert stats.method_record() == {"mwu_method": "scipy"}
+    assert stats.mann_whitney(*tied, method="exact")["p"] == pytest.approx(0.1)  # given wins
+    stats.use_mwu_method("")
+    assert stats.mwu_method() == "exact"
+    with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
+        stats.use_mwu_method("asymptotic")
+    with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
+        stats.mann_whitney(*tied, method="asymptotic")
+
+
+def test_a_bootstrap_interval_does_not_depend_on_the_order_of_the_values():
+    rng = np.random.default_rng(3)
+    a, b = rng.lognormal(0, 0.4, 9), rng.lognormal(0.3, 0.4, 7)
+    fold = stats.bootstrap_fold_change_ci(a, b, n_boot=500, seed=1)
+    mean = stats.bootstrap_mean_ci(a, n_boot=500, seed=1)
+    assert stats.bootstrap_fold_change_ci(a[::-1], rng.permutation(b), n_boot=500, seed=1) == fold
+    assert stats.bootstrap_mean_ci(rng.permutation(a), n_boot=500, seed=1) == mean

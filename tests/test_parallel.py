@@ -34,6 +34,12 @@ def _thread_budget():
     return parallel._thread_budget
 
 
+def _backend():
+    import matplotlib
+
+    return matplotlib.get_backend().lower()
+
+
 def test_explicit_worker_count_is_taken_as_given(tmp_path):
     assert parallel.resolve_workers(3, []) == 3
     assert parallel.resolve_workers(1, [tmp_path / "a.tif"] * 8) == 1
@@ -69,6 +75,27 @@ def test_input_bytes_counts_files_companion_planes_and_folders(tmp_path):
     assert parallel.input_bytes(tmp_path / "s.oif") == 103
     assert parallel.input_bytes(folder) == 7
     assert parallel.input_bytes(tmp_path / "missing.tif") == 0
+
+
+def test_input_bytes_counts_a_compressed_tiff_at_its_size_in_memory(tmp_path):
+    """auto's memory cap is per byte the stack takes once read: a compressed TIFF (or a
+    folder of them, as a Keyence export) counts at its decoded size, never less than on disk."""
+    import numpy as np
+    import tifffile
+
+    flat = np.zeros((4, 64, 64), np.uint16)  # 32 KiB decoded, a few hundred bytes deflated
+    tifffile.imwrite(tmp_path / "packed.tif", flat, compression="zlib")
+    tifffile.imwrite(tmp_path / "plain.tif", flat)
+    assert (tmp_path / "packed.tif").stat().st_size < flat.nbytes
+    assert parallel.input_bytes(tmp_path / "packed.tif") == flat.nbytes
+    plain = (tmp_path / "plain.tif").stat().st_size
+    assert parallel.input_bytes(tmp_path / "plain.tif") == plain  # header included
+    folder = tmp_path / "export"
+    folder.mkdir()
+    for z in range(3):
+        tifffile.imwrite(folder / f"Image _Z{z + 1:03d}_CHF.tif", flat[:2], compression="zlib")
+    (folder / "Image .gci").write_bytes(b"x" * 5)
+    assert parallel.input_bytes(folder) == 3 * flat[:2].nbytes + 5
 
 
 def test_physical_memory_is_reported_or_none(monkeypatch):
@@ -176,12 +203,51 @@ def test_workers_share_the_cores_out_as_thread_budgets():
     assert parallel._thread_budget is None  # this process keeps every core
 
 
+def test_workers_draw_figures_to_files_with_the_agg_backend(monkeypatch):
+    monkeypatch.setenv("MPLBACKEND", "pdf")  # inherited by the workers; init_worker replaces it
+    assert parallel.map_stacks(_backend, [(), ()], 2, lambda i: None) == ["agg", "agg"]
+    try:
+        parallel.init_worker(3)  # this process (the workers' coverage is not measured)
+        assert os.environ["MPLBACKEND"] == "Agg" and parallel._thread_budget == 3
+    finally:
+        parallel.set_thread_budget(None)
+
+
 def test_run_recording_warnings_returns_the_value_or_the_error_with_warnings():
     ok, value, caught = parallel.run_recording_warnings(_warn_and_return, (5,))
     assert ok and value == 5 and "item 5" in [str(w.message) for w in caught]
     ok, error, caught = parallel.run_recording_warnings(_fail_on_odd, (3,))
     assert not ok and isinstance(error, ValueError)
     assert not [w for w in caught if str(w.message).startswith("item ")]
+
+
+class _Unpicklable(UserWarning):
+    def __reduce__(self):
+        raise TypeError("cannot pickle")
+
+
+def _warn_holding_a_file(path):
+    # an unclosed file's ResourceWarning carries the file as its source, which cannot be pickled
+    handle = open(path, "rb")  # noqa: SIM115
+    warnings.warn("unclosed file", ResourceWarning, source=handle)
+    warnings.warn(_Unpicklable("a message no process can receive"))
+    handle.close()
+    raise ValueError(f"{path}: the file cannot be read")
+
+
+def test_a_workers_warnings_reach_the_parent_whatever_they_hold(tmp_path):
+    # r14 corr H-B: a warning holding an open file failed the whole run under several workers
+    import pickle
+
+    bad = tmp_path / "bad.png"
+    bad.write_bytes(b"x")
+    ok, error, caught = parallel.run_recording_warnings(_warn_holding_a_file, (bad,))
+    assert not ok and isinstance(error, ValueError)
+    pickle.loads(pickle.dumps((ok, error, caught)))
+    assert [str(w.message) for w in caught] == ["unclosed file", "a message no process can receive"]
+    assert all(w.source is None for w in caught)
+    with pytest.raises(ValueError, match="cannot be read"):
+        parallel.map_stacks(_warn_holding_a_file, [(bad,), (bad,)], 2, lambda i: None)
 
 
 def test_map_slices_matches_the_plain_loop_with_and_without_threads():
@@ -203,3 +269,64 @@ def test_map_slices_matches_the_plain_loop_with_and_without_threads():
         parallel.set_thread_budget(None)
     assert all(np.array_equal(a, b) for a, b in zip(threaded, expected))
     assert all(np.array_equal(a, b) for a, b in zip(single, expected))
+
+
+def test_while_a_pool_runs_sigterm_exits_through_python_and_is_then_restored():
+    import signal
+    import threading
+
+    before = signal.getsignal(signal.SIGTERM)
+    with parallel._stop_cleanly():
+        handler = signal.getsignal(signal.SIGTERM)
+        assert callable(handler)
+        with pytest.raises(SystemExit) as stopped:
+            handler(signal.SIGTERM, None)
+        assert stopped.value.code == 128 + signal.SIGTERM
+    assert signal.getsignal(signal.SIGTERM) == before
+    # off the main thread no handler can be set: the pool runs as it did
+    seen = []
+
+    def in_thread():
+        with parallel._stop_cleanly():
+            seen.append(signal.getsignal(signal.SIGTERM))
+
+    t = threading.Thread(target=in_thread)
+    t.start()
+    t.join()
+    assert seen == [before]
+
+
+_STOPPED_RUN = """
+from fluorostats import parallel
+from test_parallel import _square_after
+print("started", flush=True)
+parallel.map_stacks(_square_after, [(i, 30.0) for i in range(4)], 2, lambda i: None)
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="process groups and SIGTERM are POSIX")
+def test_a_stopped_run_closes_its_pool_and_leaks_no_semaphores():
+    """Stop (SIGTERM to the run's process group, as the GUI's Stop sends) ends the run
+    cleanly: the pool's semaphores are released, so Python's resource tracker has no
+    "leaked semaphore objects" warning for the log."""
+    import signal
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    tests = Path(__file__).parent
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(tests.parent / "src"), str(tests)])}
+    proc = subprocess.Popen(
+        [sys.executable, "-c", _STOPPED_RUN],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env=env,
+        start_new_session=True,
+    )
+    assert proc.stdout is not None and proc.stdout.readline().strip() == b"started"
+    time.sleep(3.0)  # the workers are spawned and busy
+    os.killpg(proc.pid, signal.SIGTERM)
+    out, _ = proc.communicate(timeout=60)
+    assert proc.returncode != 0
+    assert b"leaked semaphore" not in out, out.decode(errors="replace")

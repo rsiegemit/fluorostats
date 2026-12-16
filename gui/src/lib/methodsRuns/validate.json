@@ -1,0 +1,25 @@
+{
+ "config": {
+  "tool": "validate",
+  "status": "complete",
+  "pred": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.tif",
+  "truth": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 2.tif",
+  "iou": 0.5,
+  "files_read": {
+   "pred": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.tif",
+   "truth": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 2.tif",
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder10/folder11/folder12/folder13"
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null
+ }
+}

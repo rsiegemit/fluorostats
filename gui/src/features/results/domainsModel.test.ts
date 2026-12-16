@@ -1,6 +1,24 @@
 import type { Table } from "@/api/types";
-import { binCounts, binEdges, largeThreshold, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
+import { beyondAxis, binCounts, binEdges, binTarget, histogramCount, largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
 import { DASHES } from "./summaryModel";
+
+describe("what each structure count counts", () => {
+  it("names the things a histogram row counts, never a bare n", () => {
+    expect(histogramCount(30, 14, "structures")).toBe("30 structures (14 large)");
+    expect(histogramCount(1, null, "objects")).toBe("1 object");
+    expect(histogramCount(0, 0, "structures")).toBe("0 structures (0 large)");
+  });
+
+  it("says how many of how many are left out and why, and flags it when more than half are", () => {
+    const g = (values: number, excluded: number) => ({ name: "A", series: 0, values: Array<number>(values).fill(1), excluded });
+    expect(leftOut([g(374, 0)], "structures")).toBeNull();
+    const many = leftOut([g(200, 400), g(174, 293)], "structures")!;
+    expect(many.text).toBe("693 of 1,067 structures are left out, as in the per-stack medians: cut by the edge of a stack, in an extra field, or without a value.");
+    expect(many.most).toBe(true);
+    expect(leftOut([g(10, 3)], "structures")!.most).toBe(false);
+    expect(leftOut([g(1, 1)], "structures")!.text).toMatch(/^1 of 2 structures is left out/);
+  });
+});
 
 describe("sizeGroups", () => {
   const perDomain: Table = {
@@ -55,6 +73,22 @@ describe("histogram bins", () => {
     expect(binEdges([{ name: "A", series: 0, values: [3, 19], excluded: 0 }], null, 4, 3)[0]).toBe(0);
   });
 
+  it("takes as many bins as the values hold (Rice's rule), from 8 to 40 (r10 cells A-q)", () => {
+    expect([1, 30, 1000, 1e6].map(binTarget)).toEqual([8, 8, 20, 40]);
+  });
+
+  it("clips a long tail's axis at the 99th percentile, the values past it counted in the last bar (r10 cells A-q)", () => {
+    const values = [...Array.from({ length: 300 }, (_, i) => i / 3), 5000];
+    const g = [{ name: "A", series: 0, values, excluded: 0 }];
+    const edges = binEdges(g, null, 10, 0, true);
+    expect(edges.at(-1)).toBeLessThan(200);
+    expect(beyondAxis(g, edges)).toBe(1);
+    expect(binCounts(values, edges).reduce((a, c) => a + c, 0)).toBe(values.length);
+    // unclipped, and for a few values, the axis reaches the largest
+    expect(binEdges(g, null, 10, 0).at(-1)).toBeGreaterThanOrEqual(5000);
+    expect(binEdges([{ name: "A", series: 0, values: [1, 2, 500], excluded: 0 }], null, 10, 0, true).at(-1)).toBeGreaterThanOrEqual(500);
+  });
+
   it("counts values per bin, the top edge in the last bin", () => {
     expect(binCounts([5, 12, 18, 50], [0, 10, 20, 30, 40, 50])).toEqual([1, 2, 0, 0, 1]);
     expect(binCounts([], [0, 10])).toEqual([0]);
@@ -85,6 +119,14 @@ describe("partitionSeries", () => {
     expect(partitionCompartments(part)).toEqual([
       { column: "mean_domain", dash: DASHES[0] },
       { column: "mean_matrix", dash: DASHES[1] },
+    ]);
+  });
+
+  it("leaves out the compartments not kept, each kept one keeping its line pattern", () => {
+    const series = partitionSeries(part, words, ["Control", "Treated"], null, (c) => c !== "mean_domain");
+    expect(series.map((sr) => [sr.name, sr.dash])).toEqual([
+      ["Control, gel", DASHES[1]],
+      ["Treated, gel", DASHES[1]],
     ]);
   });
 

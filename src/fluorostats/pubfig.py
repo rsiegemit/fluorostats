@@ -34,17 +34,18 @@ import numpy as np
 from matplotlib.rcsetup import cycler
 from numpy.typing import ArrayLike
 
-from . import agreement
+from . import agreement, figure_text
 from .colors import (  # noqa: F401  (re-exported: pubfig is the figure API)
+    CHROME,
+    HOUSE_CYCLE_MORE,
     DARK_PALETTE,
-    GROUP_CYCLE,
-    MATERIAL_COLORS,
     OKABE,
     PALETTE,
+    PAPER,
+    REFERENCE_LINE,
     darken,
     group_colors,
     lighten,
-    material_color,
 )
 
 # One font scale for every compact figure (points): 5-7 pt for body text, with 8 pt
@@ -57,6 +58,30 @@ FS = dict(title=7, label=7, tick=6, legend=6, annot=6, value=5.6, small=5, panel
 TEXT_WIDTH_IN = 5.147
 
 
+# The PNG resolution an exported figure is written at (the interface's figures too:
+# EXPORT_DPI in gui/src/features/results/board/figure.ts, held equal by a test).
+EXPORT_DPI = 600
+# The resolution a compact figure is previewed at on screen.
+SCREEN_DPI = 200
+# Print geometry: millimetres and points per inch, and a journal's column widths in mm,
+# one, one and a half and two columns (gui/src/features/results/board/figure.ts COLUMN_MM,
+# MM_PER_INCH and PT_PER_INCH, held equal by tests/test_pubfig.py).
+MM_PER_INCH = 25.4
+PT_PER_INCH = 72
+COLUMN_MM = {"one": 85, "wide": 114, "two": 174}
+# The height of a condition listed in a row of its own, in inches (past `figure_fit.ROWS_FROM`
+# conditions every figure lists them so).
+ROW_IN = 0.24
+
+# Bundled with matplotlib, so present on every machine.
+BUNDLED_FONT = "DejaVu Sans"
+# The figures' typeface, most preferred first: the one list the house theme draws with,
+# the compact theme reorders, and the interface's exported figures name (`--fig-font` in
+# gui/src/styles/tokens.css, followed by `figure_text.FALLBACK_FONTS`; a test holds them
+# together).
+FIGURE_FONTS = ("Helvetica Neue", "Helvetica", "Arial", BUNDLED_FONT)
+
+
 def _compact_rc(font_scale: float) -> dict:
     """The "compact" theme: small sans-serif type on white, despined, no grid.
 
@@ -64,17 +89,17 @@ def _compact_rc(font_scale: float) -> dict:
     on figures (arrows, checkmarks, ±, µ, Greek, minus), so no text renders as a
     missing-glyph box whatever fonts the host machine has.
     """
-    fam = "DejaVu Sans"
     fs = {k: v * font_scale for k, v in FS.items()}
     return {
         # dpi: preview at 200, export raster fallback at 600 (safe for small insets)
-        "figure.dpi": 200,
-        "savefig.dpi": 600,
+        "figure.dpi": SCREEN_DPI,
+        "savefig.dpi": EXPORT_DPI,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,  # embed TrueType, no Type-3, text stays selectable
         "svg.fonttype": "none",
         "font.family": "sans-serif",
-        "font.sans-serif": [fam, "Arial", "Helvetica"],
+        # the bundled face first, then the common system faces of `FIGURE_FONTS`
+        "font.sans-serif": [BUNDLED_FONT, *sorted(set(FIGURE_FONTS[1:-1]))],
         # a real U+2212 minus on negative tick labels, matching body text
         "axes.unicode_minus": True,
         # 5-7 pt window: ticks 6, axis/panel titles 7, legend/annot 6
@@ -87,7 +112,7 @@ def _compact_rc(font_scale: float) -> dict:
         "lines.linewidth": 1.2,
         "lines.markersize": 4,
         "axes.linewidth": 0.6,
-        "axes.edgecolor": "#333333",
+        "axes.edgecolor": CHROME["annotation"],
         "axes.titlepad": 4.0,
         "axes.titlelocation": "left",
         "axes.titleweight": "regular",
@@ -112,13 +137,13 @@ def _compact_rc(font_scale: float) -> dict:
 
 # The "house" theme's settings other than font sizes.
 _HOUSE_RC = {
-    # Figure
-    "figure.facecolor": PALETTE["paper"],
-    "figure.edgecolor": PALETTE["paper"],
+    # Figure: white paper behind the white plot, as the board's exported figures print
+    "figure.facecolor": PALETTE["panel"],
+    "figure.edgecolor": PALETTE["panel"],
     "figure.dpi": 110,
     "savefig.dpi": 220,
     "savefig.bbox": "tight",
-    "savefig.facecolor": PALETTE["paper"],
+    "savefig.facecolor": PALETTE["panel"],
     "savefig.edgecolor": "none",
     # Axes
     "axes.facecolor": PALETTE["panel"],
@@ -140,8 +165,7 @@ _HOUSE_RC = {
             PALETTE["accent"],
             PALETTE["highlight"],
             PALETTE["muted"],
-            "#6BAA75",
-            "#9A6FB0",
+            *HOUSE_CYCLE_MORE,
         ]
     ),
     # Grid
@@ -159,7 +183,7 @@ _HOUSE_RC = {
     "ytick.major.width": 0.8,
     # Typography (sizes come from the font scale)
     "font.family": "sans-serif",
-    "font.sans-serif": ["Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans"],
+    "font.sans-serif": list(FIGURE_FONTS),
     "figure.titleweight": "semibold",
     # Legend
     "legend.frameon": False,
@@ -225,58 +249,28 @@ def panel(
     top edge and ``pad[1]``), so row-leading letters across panels with different
     tick-label widths share one page x instead of drifting with each axes frame.
     """
+    coords: Any = "axes fraction"
     if xanchor is None:
-        ax.annotate(
-            label,
-            xy=(0, 1),
-            xycoords="axes fraction",
-            xytext=pad,
-            textcoords="offset points",
-            fontsize=FS["panel"],
-            fontweight="bold",
-            va="baseline",
-            ha="left",
-        )
-        if title:
-            ax.annotate(
-                title,
-                xy=(0, 1),
-                xycoords="axes fraction",
-                xytext=(pad[0] + 9, pad[1]),
-                textcoords="offset points",
-                fontsize=FS["label"],
-                fontweight="regular",
-                color="#222",
-                va="baseline",
-                ha="left",
-            )
-        return
-    fig = ax.get_figure()
-    assert fig is not None  # an Axes is always created inside a figure
-    trans = mtransforms.blended_transform_factory(fig.transFigure, ax.transAxes)
+        xy, x0 = (0.0, 1.0), pad[0]
+    else:
+        fig = ax.get_figure()
+        assert fig is not None  # an Axes is always created inside a figure
+        xy, x0 = (xanchor, 1.0), 0.0
+        coords = mtransforms.blended_transform_factory(fig.transFigure, ax.transAxes)
+    where: dict[str, Any] = {"xy": xy, "xycoords": coords, "textcoords": "offset points"}
+    style: dict[str, Any] = {"va": "baseline", "ha": "left"}
     ax.annotate(
-        label,
-        xy=(xanchor, 1),
-        xycoords=trans,
-        xytext=(0, pad[1]),
-        textcoords="offset points",
-        fontsize=FS["panel"],
-        fontweight="bold",
-        va="baseline",
-        ha="left",
+        label, xytext=(x0, pad[1]), fontsize=FS["panel"], fontweight="bold", **where, **style
     )
     if title:
         ax.annotate(
             title,
-            xy=(xanchor, 1),
-            xycoords=trans,
-            xytext=(9, pad[1]),
-            textcoords="offset points",
+            xytext=(x0 + 9, pad[1]),
             fontsize=FS["label"],
             fontweight="regular",
-            color="#222",
-            va="baseline",
-            ha="left",
+            color=CHROME["panel_letter"],
+            **where,
+            **style,
         )
 
 
@@ -290,7 +284,7 @@ def imnorm(a: ArrayLike, lo: float = 1, hi: float = 99.5) -> np.ndarray:
     return np.clip((a - p0) / (p1 - p0 + 1e-9), 0, 1)
 
 
-def image_axes(ax: plt.Axes, spine: str = "#999999", lw: float = 0.5) -> None:
+def image_axes(ax: plt.Axes, spine: str = CHROME["image_frame"], lw: float = 0.5) -> None:
     """Strip ticks and apply the standard light-grey frame to an image axis."""
     ax.set_xticks([])
     ax.set_yticks([])
@@ -324,15 +318,32 @@ def composite2ch(
     clip: tuple[float, float] = (1, 99.5),
     gamma: float = 1.0,
     background: ArrayLike = (0.0, 0.0, 0.0),
+    levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
+    mix: str = "add",
 ) -> np.ndarray:
     """Two-channel RGB composite in [0, 1], the one live/dead composite: each channel
-    `imnorm`-ed (percentiles ``clip``), raised to ``gamma``, scaled by its gain and
-    added in its colour (RGB in [0, 1]); live is blended over ``background``. The
-    default green (live) / magenta (dead) is colourblind-safe; ``dead`` may be None."""
-    g = (imnorm(live, *clip) ** gamma * live_gain)[..., None]
+    `imnorm`-ed (percentiles ``clip``, or the live and dead ``levels``, each a (low,
+    high) intensity range, when given), raised to ``gamma``, scaled by its gain and
+    added in its colour (RGB in [0, 1]); live is blended over ``background``. With
+    ``mix="max"`` each pixel takes the colour of its stronger channel instead, so a live
+    cell seen faintly in the dead channel never sums to white. The default green (live) /
+    magenta (dead) is colourblind-safe; ``dead`` may be None."""
+
+    def norm(a, i):
+        if levels is None:
+            return imnorm(a, *clip)
+        lo, hi = levels[i]
+        return np.clip((np.asarray(a, float) - lo) / (hi - lo + 1e-9), 0, 1)
+
+    g = (norm(live, 0) ** gamma * live_gain)[..., None]
     rgb = g * np.asarray(live_rgb) + (1 - g) * np.asarray(background)
     if dead is not None:
-        rgb = rgb + (imnorm(dead, *clip) ** gamma * dead_gain)[..., None] * np.asarray(dead_rgb)
+        d = (norm(dead, 1) ** gamma * dead_gain)[..., None]
+        if mix == "max":
+            dead_px = d * np.asarray(dead_rgb) + (1 - d) * np.asarray(background)
+            rgb = np.where(d > g, dead_px, rgb)
+        else:
+            rgb = rgb + d * np.asarray(dead_rgb)
     return np.clip(rgb, 0, 1)
 
 
@@ -343,6 +354,15 @@ def fill_mask(ax: plt.Axes, mask: np.ndarray, rgb: Sequence[float], alpha: float
     ax.imshow(ov, interpolation="nearest")
 
 
+def scalebar_length(extent_um: float, share: float = 1 / 3) -> float:
+    """The longest round scale bar (1, 2 or 5 × a power of ten, in µm) at most ``share``
+    of ``extent_um``, so a bar stays inside the image or box it labels: the one rule of
+    every figure's scale bar (a third of a 3D render's box; a fifth of a Live/Dead image)."""
+    most = extent_um * share
+    power = 10.0 ** np.floor(np.log10(most))
+    return float(max(m * power for m in (1, 2, 5) if m * power <= most))
+
+
 def scalebar(
     ax: plt.Axes,
     length_px: float,
@@ -351,6 +371,8 @@ def scalebar(
     color: str = "white",
     pad: float = 0.07,
     center_label: bool = False,
+    fontsize: float | None = None,
+    lw: float = 2.4,
 ) -> None:
     """Draw a scale bar on an image axis; ``length_px`` in data (pixel) units.
 
@@ -358,6 +380,8 @@ def scalebar(
     a right ``loc``, left for a left one), so a label wider than the bar can never
     overflow the axes. ``center_label`` centres it over the bar instead; use it only
     when the bar is long enough for a centred label to stay inside the axes.
+    ``fontsize`` (points; the annotation size by default) and ``lw`` size the label and
+    the bar, so a caller can keep them one share of the image's width.
     """
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
@@ -366,13 +390,13 @@ def scalebar(
     right = "right" in loc
     xr = min(x0, x1) + (1 - pad) * W - length_px if right else min(x0, x1) + pad * W
     yb = max(y0, y1) - pad * H if "lower" in loc else min(y0, y1) + pad * H
-    ax.plot([xr, xr + length_px], [yb, yb], color=color, lw=2.4, solid_capstyle="butt")
+    ax.plot([xr, xr + length_px], [yb, yb], color=color, lw=lw, solid_capstyle="butt")
     if center_label:
         tx, tha = xr + length_px / 2, "center"
     else:
         tx, tha = (xr + length_px if right else xr), ("right" if right else "left")
     text_style: dict[str, Any] = dict(
-        color=color, ha=tha, va="bottom", fontsize=FS["annot"], fontweight="bold"
+        color=color, ha=tha, va="bottom", fontsize=fontsize or FS["annot"], fontweight="bold"
     )
     ax.text(tx, yb - 0.02 * H, label, **text_style)
 
@@ -380,16 +404,46 @@ def scalebar(
 # ---- export ----
 
 
+def tight_layout(fig: plt.Figure, **kwargs) -> None:
+    """``fig.tight_layout(**kwargs)`` once its text is drawable (`figure_text`), so
+    the layout is measured on the glyphs that will be drawn, by the file-writing (Agg)
+    renderer whatever the window backend: a screen canvas (macOS's, at the display's pixel
+    ratio) measures text otherwise, so a figure laid out in this process and one laid out
+    in a worker would differ by a pixel."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    canvas, dpi = fig.canvas, fig.dpi
+    # matplotlib's own figure dpi, without the screen's pixel ratio a window canvas adds
+    own = getattr(fig, "_original_dpi", dpi)
+    FigureCanvasAgg(fig)  # becomes the figure's canvas while it is laid out
+    fig._set_dpi(own, forward=False)  # type: ignore[attr-defined]
+    try:
+        figure_text.make_drawable(fig)
+        fig.tight_layout(**kwargs)
+    finally:
+        fig._set_dpi(dpi, forward=False)  # type: ignore[attr-defined]
+        fig._original_dpi = own  # type: ignore[attr-defined]
+        fig.set_canvas(canvas)
+
+
+# No creation date in a vector file: the same figure is then the same bytes from the GUI
+# and the CLI, and no file carries a time stamp in a time zone the machine is not in.
+UNDATED: dict[str, dict] = {".pdf": {"CreationDate": None}, ".svg": {"Date": None}}
+
+
 def save_figure(fig: plt.Figure, outputs: dict, bbox_inches: str | None = None) -> None:
     """Write ``fig`` to each path of ``outputs`` (``{path: dpi}``; dpi None = the
     ``savefig.dpi`` rcParam), creating parent folders, then close it.
 
     The one writer behind every figure the library saves; layout (tight_layout or a
-    constrained engine) is the caller's, so each keeps its own.
+    constrained engine) is the caller's, so each keeps its own. Glyphs the theme's
+    font lacks are drawn from fallback fonts or spelled out (`figure_text`).
     """
+    figure_text.make_drawable(fig)
     for path, dpi in outputs.items():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(str(path), dpi=dpi, bbox_inches=bbox_inches)
+        meta = UNDATED.get(Path(path).suffix.lower())
+        fig.savefig(str(path), dpi=dpi, bbox_inches=bbox_inches, metadata=meta)
     plt.close(fig)
 
 
@@ -406,10 +460,10 @@ def save(
     engine = fig.get_layout_engine()
     is_constrained = engine is not None and type(engine).__name__.lower().startswith("constrained")
     if tight and not is_constrained:
-        fig.tight_layout(pad=pad)
+        tight_layout(fig, pad=pad)
     stem = Path(folder) / name
     # vector PDF at the exact figsize (uniform column width) + 600-dpi raster fallback
-    save_figure(fig, {f"{stem}.pdf": None, f"{stem}.png": 600})
+    save_figure(fig, {f"{stem}.pdf": None, f"{stem}.png": EXPORT_DPI})
     print("saved", f"{stem}.pdf / .png (%.2fx%.2f in)" % tuple(fig.get_size_inches()))
 
 
@@ -465,7 +519,7 @@ def lollipop(
             zorder=2,
             solid_capstyle="butt",
         )
-        ax.plot(values[i], row, "o", color=c, ms=5, mec="white", mew=0.5, zorder=4)
+        ax.plot(values[i], row, "o", color=c, ms=5, mec=PAPER, mew=0.5, zorder=4)
         if los is not None and his is not None:
             ax.plot([los[i], his[i]], [row, row], color=c, lw=1.4, alpha=0.9, zorder=3)
         # offset the value label a few points off the dot so it never strikes
@@ -478,7 +532,7 @@ def lollipop(
             va="center",
             ha="left",
             fontsize=value_fs,
-            color="#333",
+            color=CHROME["annotation"],
         )
     ax.set_yticks(range(len(order)))
     ax.set_yticklabels(order, fontsize=label_fs)
@@ -511,9 +565,9 @@ def bland_altman(
         ba["mean_vals"], ba["diff_vals"], s=20, color=color, edgecolor="none", alpha=0.75, zorder=3
     )
     ax.axhline(bias, color=OKABE["vermillion"], lw=1.1, zorder=2)
-    ax.axhline(bias + loa, color="#888", ls="--", lw=0.8)
-    ax.axhline(bias - loa, color="#888", ls="--", lw=0.8)
-    ax.axhline(0, color="black", lw=0.5, alpha=0.4)
+    ax.axhline(bias + loa, color=CHROME["limit"], ls="--", lw=0.8)
+    ax.axhline(bias - loa, color=CHROME["limit"], ls="--", lw=0.8)
+    ax.axhline(0, color=REFERENCE_LINE, lw=0.5, alpha=0.4)
     if annotate:
         ax.text(
             0.02,
@@ -522,7 +576,7 @@ def bland_altman(
             transform=ax.transAxes,
             va="top",
             fontsize=FS["value"],
-            color="#333",
+            color=CHROME["annotation"],
         )
     return bias, loa
 

@@ -13,6 +13,8 @@ import types
 import warnings
 
 import numpy as np
+
+from fluorostats.notes import DataNote
 import pytest
 
 from fluorostats import io, io_vendors
@@ -93,8 +95,33 @@ def _make_fake_oiffile(mainfile, files=None):
 def _load_olympus(monkeypatch, tmp_path, mainfile, files=None):
     monkeypatch.setitem(sys.modules, "oiffile", _make_fake_oiffile(mainfile, files))
     path = tmp_path / "sample.oib"
-    path.write_bytes(b"")
+    path.write_bytes(b"x")
     return io.load_volume(path)
+
+
+@pytest.mark.parametrize(
+    "why, said",
+    [
+        (
+            "OIF storage path not found: sample.oib.files",
+            "data folder “sample.oib.files” is missing",
+        ),
+        ("disk on fire", "disk on fire"),  # any other failure as the reader says it
+    ],
+)
+def test_an_oif_copied_without_its_data_folder_says_so(monkeypatch, tmp_path, why, said):
+    # S17: the reader's "storage path not found" in words that say what to copy
+    fake = _make_fake_oiffile({})
+
+    def refuse(self, path):
+        raise OSError(why)
+
+    monkeypatch.setattr(fake.OifFile, "__init__", refuse)
+    monkeypatch.setitem(sys.modules, "oiffile", fake)
+    path = tmp_path / "sample.oib"
+    path.write_bytes(b"x")
+    with pytest.raises(OSError, match=said):
+        io.load_volume(path)
 
 
 def test_load_olympus_volume(monkeypatch, tmp_path):
@@ -109,6 +136,9 @@ def test_load_olympus_volume(monkeypatch, tmp_path):
     }
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # axes by name: no layout guess to announce
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, meta = _load_olympus(monkeypatch, tmp_path, mainfile)
     assert arr.shape == (2, 4, 8, 8)
     assert [arr[c, z, 0, 0] for c in range(2) for z in range(4)] == [
@@ -136,7 +166,9 @@ def test_olympus_single_plane_channels_are_not_z(monkeypatch, tmp_path):
 def test_olympus_time_series_keeps_time_point_0(monkeypatch, tmp_path):
     # Regression: C x T frames were read as a z-stack with the unused Z interval.
     mainfile = _axis_sections(z_interval="5000", C=1, T=5)
-    with pytest.warns(RuntimeWarning, match="keeping only time point 0 of 5"):
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 5 time points: only the first is measured"
+    ):
         arr, meta = _load_olympus(monkeypatch, tmp_path, mainfile, _plane_files(C=1, T=5))
     assert arr.shape == (1, 1, 8, 8)
     assert meta["voxel_size_um"][0] == 1.0
@@ -144,7 +176,9 @@ def test_olympus_time_series_keeps_time_point_0(monkeypatch, tmp_path):
 
 def test_olympus_czt_keeps_every_channel_and_slice(monkeypatch, tmp_path):
     mainfile = _axis_sections(C=2, Z=3, T=2)
-    with pytest.warns(RuntimeWarning, match="keeping only time point 0 of 2"):
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 2 time points: only the first is measured"
+    ):
         arr, _ = _load_olympus(monkeypatch, tmp_path, mainfile, _plane_files(C=2, Z=3, T=2))
     assert arr.shape == (2, 3, 8, 8)
     assert arr[1, 2, 0, 0] == 2 * 100 + 3 * 10 + 1  # C002 Z003 T001
@@ -160,12 +194,37 @@ def test_olympus_axis_letters_in_the_file_prefix_are_not_axes(monkeypatch, tmp_p
 
 def test_olympus_planes_that_disagree_with_the_mainfile_raise(monkeypatch, tmp_path):
     files = _plane_files(C=2, Z=3)
-    with pytest.raises(ValueError, match="Z: 3 planes, mainfile 4"):
+    with pytest.raises(ValueError, match="image files saved with it hold 3 of its 4 Z planes"):
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=4), files)
-    with pytest.raises(ValueError, match="T: 0 planes, mainfile 2"):
+    with pytest.raises(ValueError, match="0 of its 2 T planes, so it is incomplete"):
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3, T=2), files)
-    with pytest.raises(ValueError, match="5 plane files"):  # one plane file missing
+    with pytest.raises(ValueError, match="5 image files"):  # one plane file missing
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3), files[:2] + files[3:])
+
+
+@pytest.mark.parametrize(
+    "sizes", [{"C": 2, "Z": 4}, {"C": 2}, {"C": 1, "T": 5}, {"C": 2, "Z": 3, "T": 2}]
+)
+def test_olympus_layout_from_its_settings_and_first_plane_is_the_loaded_one(
+    monkeypatch, tmp_path, sizes
+):
+    mainfile = {"Channel 1 Parameters": {"DyeName": "FITC"}, **_axis_sections(**sizes)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        arr, meta = _load_olympus(monkeypatch, tmp_path, mainfile, _plane_files(**sizes))
+        shape, said = io.read_volume_layout(tmp_path / "sample.oib")
+    assert shape == arr.shape and said["dtype"] == "uint16"
+    for key in ("voxel_size_um", "voxel_size_source", "channel_names", "time_points", "format"):
+        assert said.get(key) == meta.get(key)
+
+
+def test_olympus_layout_refuses_a_file_missing_planes_before_reading_one(monkeypatch, tmp_path):
+    monkeypatch.setitem(
+        sys.modules, "oiffile", _make_fake_oiffile(_axis_sections(C=2, Z=4), _plane_files(C=2, Z=3))
+    )
+    (tmp_path / "sample.oib").write_bytes(b"x")
+    with pytest.raises(ValueError, match="hold 3 of its 4 Z planes"):
+        io.read_volume_layout(tmp_path / "sample.oib")
 
 
 def test_olympus_comma_decimal_pixel_size_is_read(monkeypatch, tmp_path):
@@ -356,7 +415,7 @@ def test_load_lif_empty_raises(monkeypatch, tmp_path):
     fake = _make_fake_readlif(1, 1, [2.0], empty=True)
     _install_readlif(monkeypatch, fake)
     path = tmp_path / "empty.lif"
-    path.write_bytes(b"")
+    path.write_bytes(b"x")
     with pytest.raises(ValueError, match="No images"):
         io.load_volume(path)
 
@@ -442,6 +501,9 @@ def test_lif_negative_length_is_a_calibration(monkeypatch, tmp_path):
     path.write_bytes(b"")
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         _, meta = io.load_volume(path)
     assert meta["voxel_size_um"] == (2.0, 0.5, 0.5)
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"
@@ -455,3 +517,79 @@ def test_lif_reading_the_first_mosaic_tile_is_announced(monkeypatch, tmp_path):
     path.write_bytes(b"")
     with pytest.warns(RuntimeWarning, match=r"\(1 images, 1 time points, 4 mosaic tiles"):
         io.load_volume(path)
+
+
+def _refusing_oiffile(monkeypatch, what):
+    fake = _make_fake_oiffile({})
+
+    def refuse(self, path):
+        raise ValueError(what)
+
+    monkeypatch.setattr(fake.OifFile, "__init__", refuse)
+    monkeypatch.setitem(sys.modules, "oiffile", fake)
+
+
+@pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
+@pytest.mark.parametrize(
+    "content, said",
+    [
+        # r31 real-data G2: an empty file is said to be empty, never as the reader's jargon
+        (b"", r"sample\.oib: the file is empty \(0 bytes\)"),
+        (b"\x00" * 64, r"sample\.oib: not a valid \.oib file$"),
+    ],
+)
+def test_an_oib_that_is_empty_or_not_an_oib_says_so_in_words(
+    monkeypatch, tmp_path, read, content, said
+):
+    _refusing_oiffile(monkeypatch, "not a compound document file")
+    path = tmp_path / "sample.oib"
+    path.write_bytes(content)
+    with pytest.raises(ValueError, match=said) as raised:
+        read(path)
+    assert "compound" not in str(raised.value)
+
+
+@pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "struct",  # r33 real-data R33-1: cut short
+        "not implemented",  # r35 synthetic N47: a damaged stream the reader has no reader for
+        "reader's own",  # r35 synthetic N47: the reader's own refusal (OifFileError)
+    ],
+)
+def test_a_truncated_or_damaged_oib_is_a_read_failure_said_in_words(
+    monkeypatch, tmp_path, read, fault
+):
+    # Regression: a cut-short or damaged .oib raised past the read errors, a server error
+    import struct
+
+    fake = _make_fake_oiffile({})
+
+    class OifFileError(Exception):
+        pass
+
+    fake.OifFileError = OifFileError
+
+    def cut(self, path):
+        raise {
+            "struct": struct.error("unpack requires a buffer of 4 bytes"),
+            "not implemented": NotImplementedError("unknown sector"),
+            "reader's own": OifFileError("not an OIF file"),
+        }[fault]
+
+    monkeypatch.setattr(fake.OifFile, "__init__", cut)
+    monkeypatch.setitem(sys.modules, "oiffile", fake)
+    path = tmp_path / "sample.oib"
+    path.write_bytes(b"\x00" * 64)
+    with pytest.raises(ValueError, match=r"sample\.oib: the file is truncated or damaged$"):
+        read(path)
+
+
+@pytest.mark.parametrize("read", [io.load_volume, io.read_volume_layout])
+def test_an_oib_failing_in_another_way_is_said_as_the_reader_says_it(monkeypatch, tmp_path, read):
+    _refusing_oiffile(monkeypatch, "bad stream")
+    path = tmp_path / "sample.oib"
+    path.write_bytes(b"\x00" * 64)
+    with pytest.raises(ValueError, match="bad stream"):
+        read(path)

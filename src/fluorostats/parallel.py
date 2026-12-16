@@ -12,21 +12,30 @@ processes x threads does not exceed them.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import math
 import multiprocessing
 import os
+import pickle
+import signal
+import threading
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
+
+from . import notes
 
 AUTO = "auto"
 # Peak resident memory of a process analysing one stack, as a multiple of the stack's
 # size on disk: the largest of the drivers' measured peaks. Measured with /usr/bin/time -l
 # (macOS; peak RSS of the whole process, interpreter and imports included) analysing one
-# 100 x 512 x 512 uint16 Olympus .oib stack (54.1 MB): domains 1.81 GB (34x), depth with
-# surface detection 1.45 GB (27x), quant3d with the skeleton 3.01 GB (56x). Compressed
-# files take more memory than this predicts; give them an explicit --workers.
+# 100 x 512 x 512 uint16 Olympus .oib stack (54.1 MB): domains 1.81 GB (34x; 2.94 GB, 54x,
+# with the figures its worker draws), depth with surface detection 1.45 GB (27x), quant3d
+# with the skeleton 3.01 GB (56x). Compressed files take more memory than this predicts;
+# give them an explicit --workers.
 PEAK_BYTES_PER_FILE_BYTE = 56
 # The share of physical memory that auto's workers may fill together, leaving the
 # rest to the system, the parent process and whatever else the machine runs.
@@ -42,7 +51,7 @@ def resolve_workers(requested: int | str, paths: Sequence[Path]) -> int:
 
     An integer is taken as given. ``"auto"`` is the smallest of the CPU count, the
     number of stacks and the memory cap ``MEMORY_FRACTION`` x physical memory //
-    (``PEAK_BYTES_PER_FILE_BYTE`` x the largest stack's size on disk); without a
+    (``PEAK_BYTES_PER_FILE_BYTE`` x the largest stack's `input_bytes`); without a
     known physical memory size (e.g. Windows) the cap is 1.
     """
     if requested != AUTO:
@@ -56,14 +65,33 @@ def resolve_workers(requested: int | str, paths: Sequence[Path]) -> int:
 
 
 def input_bytes(path: Path) -> int:
-    """Bytes a stack occupies on disk: a file (with an OIF's ``<name>.files`` planes)
-    or a folder-format volume (every file in it); 0 for a path that is not there."""
+    """Bytes a stack occupies: a file (with an OIF's ``<name>.files`` planes) or a
+    folder-format volume (every file in it, e.g. a Keyence export's slices); 0 for a path
+    that is not there. A TIFF counts at its decoded size when that is larger than on disk
+    (compressed), so a compressed stack is not taken for a small one."""
     if path.is_dir():
-        return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        return sum(_file_bytes(f) for f in path.rglob("*") if f.is_file())
     if not path.is_file():
         return 0
     companion = path.with_name(path.name + ".files")
-    return path.stat().st_size + (input_bytes(companion) if companion.is_dir() else 0)
+    return _file_bytes(path) + (input_bytes(companion) if companion.is_dir() else 0)
+
+
+def _file_bytes(path: Path) -> int:
+    """A file's size on disk, or a TIFF's decoded size (its first series, read from the
+    header only) when larger."""
+    disk = path.stat().st_size
+    if path.suffix.lower() not in (".tif", ".tiff"):
+        return disk
+    import tifffile  # only when a TIFF is sized
+
+    try:
+        with tifffile.TiffFile(path) as tif:
+            series = tif.series[0]
+            decoded = math.prod(series.shape) * series.dtype.itemsize
+    except (tifffile.TiffFileError, OSError, ValueError, IndexError):
+        return disk  # not a readable TIFF: the reader will say so
+    return max(disk, decoded)
 
 
 def physical_memory_bytes() -> int | None:
@@ -128,13 +156,35 @@ def map_stacks(
         return out
     threads = max(1, (os.cpu_count() or 1) // workers)
     context = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(
-        workers, mp_context=context, initializer=set_thread_budget, initargs=(threads,)
-    ) as pool:
+    with (
+        _stop_cleanly(),
+        ProcessPoolExecutor(
+            workers, mp_context=context, initializer=init_worker, initargs=(threads,)
+        ) as pool,
+    ):
         futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
         _follow(futures, announce)
     registry: dict = {}  # what the warning filters have shown, across the items
     return [_unwrap(f, registry) for f in futures]
+
+
+@contextlib.contextmanager
+def _stop_cleanly() -> Iterator[None]:
+    """While a pool runs, SIGTERM (a run stopped from the GUI, which signals its whole
+    process group) exits through Python rather than at once: the pool is shut down and
+    its semaphores released, so the resource tracker has no leak to warn about."""
+    if os.name == "nt" or threading.current_thread() is not threading.main_thread():
+        yield  # no SIGTERM on Windows; a signal handler is set in the main thread only
+        return
+
+    def stop(signum: int, _frame: Any) -> None:
+        raise SystemExit(128 + signum)
+
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def _follow(futures: list[Future], announce: Callable[[int], None]) -> None:
@@ -164,14 +214,38 @@ def _unwrap(f: Future, registry: dict) -> Any:
 def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any, list]:
     """``(True, fn(*a), warnings)``, or ``(False, the exception, warnings)``: what a
     worker process sends back, so its warnings and its error reach the parent."""
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
+    with warnings.catch_warnings(record=True) as caught, notes.collecting(caught):
+        warnings.simplefilter("always")  # another library's warnings, in the same list
         try:
             value = fn(*a)
         # exception ERR-2: the error is not swallowed; the parent raises it (_unwrap)
         except Exception as e:
-            return False, e, list(caught)
-    return True, value, list(caught)
+            return False, e, portable(caught)
+    return True, value, portable(caught)
+
+
+def portable(caught: list[warnings.WarningMessage]) -> list[warnings.WarningMessage]:
+    """``caught`` as a worker process can send it back: each warning's message, category
+    and place, never its ``source`` or ``file`` (an unclosed file's ResourceWarning holds
+    the open file, which cannot be pickled: one would fail the whole run, r14 corr H-B),
+    and a message that cannot be pickled as its text."""
+    out = []
+    for w in caught:
+        message = w.message
+        try:
+            pickle.dumps(message)
+        except Exception:  # exception ERR-2: an object no process can receive, sent as text
+            message = str(w.message)
+        out.append(warnings.WarningMessage(message, w.category, w.filename, w.lineno))
+    return out
+
+
+def init_worker(threads: int | None) -> None:
+    """Set up a worker process: its thread budget, and matplotlib's file-writing Agg
+    backend, so a worker that draws figures opens no window (matplotlib is not loaded
+    in a fresh worker yet, so it reads the variable when it is)."""
+    set_thread_budget(threads)
+    os.environ["MPLBACKEND"] = "Agg"
 
 
 def set_thread_budget(threads: int | None) -> None:
@@ -189,14 +263,17 @@ def map_slices(fn: Callable[..., Any], args: Sequence[tuple]) -> list:
     threads = min(len(args), _thread_budget or os.cpu_count() or 1)
     if threads <= 1:
         return [fn(*a) for a in args]
+    # each slice runs in a copy of this call's context, taken here: its notes are this call's
     with ThreadPoolExecutor(threads) as pool:
-        return list(pool.map(lambda a: fn(*a), args))
+        futures = [pool.submit(contextvars.copy_context().run, fn, *a) for a in args]
+        return [f.result() for f in futures]
 
 
 __all__ = [
     "AUTO",
     "MEMORY_FRACTION",
     "PEAK_BYTES_PER_FILE_BYTE",
+    "init_worker",
     "input_bytes",
     "map_slices",
     "map_stacks",

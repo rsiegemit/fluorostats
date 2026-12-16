@@ -81,7 +81,7 @@ def power_curves(
     (the reference), group_b, metric, n, power, alpha, correction, n_boot, seed,
     test."""
     correction = (
-        f"Benjamini-Hochberg FDR across {len(metrics)} metrics per simulated experiment"
+        f"{stats.BENJAMINI_HOCHBERG} FDR across {len(metrics)} metrics per simulated experiment"
         if fdr
         else "none (alpha per metric)"
     )

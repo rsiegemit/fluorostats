@@ -1,22 +1,43 @@
-"""CSV report generation (per-file rows, per-condition summaries) and the
-run_config.json record of how an output folder was produced."""
+"""CSV report generation (per-file rows, per-condition summaries), the column lists, the
+output names every run shares and the failures.csv contract. The run record and the
+output-folder claim are `run_record`'s, re-exported here."""
 
 from __future__ import annotations
 
 import csv
-import json
-import os
 import re
-import subprocess
-import warnings
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import scipy.stats as sps
 
-from . import stats
-from .io import OPTIONAL_READERS
+from . import measures, notes, stats
+from .io import (  # noqa: F401  (OPTIONAL_READERS: read from here)
+    OPTIONAL_READERS,
+    READ_ERRORS,
+    axis_sources,
+    uncalibrated_words,
+)
+from .manifest import ROLE_PRIMARY
+from .run_record import (  # noqa: F401  (re-exported: every command reads them from here)
+    BUILD_COMMIT_FILE,
+    RUN_RECORD,
+    STATUS_COMPLETE,
+    STATUS_INCOMPLETE,
+    claim_output_dir,
+    environment,
+    mark_output_dir,
+    read_record,
+    record_left_out_why,
+    record_skipped,
+    record_windows_fitted,
+    remove_outputs,
+    run_status,
+    stale_notices,
+    write_run_config,
+)
 
 
 # The reported metrics, in CSV column order: the one list every consumer (the
@@ -97,12 +118,37 @@ DENSITY_METRICS = {
 }
 # The row key holding a file's per-object equivalent diameters (µm), for objects.csv.
 OBJECT_DIAMETERS = "eq_diameters_um"
+# Every run's omnibus test table (three or more groups) and its list of the files it
+# could not measure, by one name each.
+OMNIBUS_FILE = "omnibus.csv"
+FAILURES_FILE = "failures.csv"
+# How --help marks an option: one that changes the results, and one that only adds columns.
+CHANGES_RESULTS, ADDS_COLUMNS = "(changes results)", "(adds columns; others unchanged)"
+# How --help and the interface's help mark a result-changing default no benchmark table or
+# citation chose (REU-5): a documented choice the user's Methods should state as such.
+NOT_BENCHMARKED = "(default: a documented choice, not benchmarked)"
+# The folders a quant run writes beside its tables: the QC overlays, the comparison plots
+# (and pvalues.csv), and the label images ``--save-labels`` keeps.
+OVERLAYS_DIR = "overlays"
+PLOTS_DIR = "plots"
+# The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
+QUANT_OUTPUTS = {
+    "per_sample": "per_file.csv",
+    "group_summary": "per_condition.csv",
+    "comparisons": f"{PLOTS_DIR}/pvalues.csv",
+    "omnibus": f"{PLOTS_DIR}/{OMNIBUS_FILE}",
+    "failures": FAILURES_FILE,
+    "objects": "objects.csv",
+}
+LABELS_DIR = "labels"
+# The quant runs' one-figure summary of every measure, in PLOTS_DIR.
+SUMMARY_PANEL = "summary_panel.png"
 
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object
 # columns, so the tables of other runs are unchanged. They are summarised per
-# condition but not tested in pvalues.csv: adding them to its Benjamini-Hochberg family
-# would move the q-values of the standard metrics (test them with `fluorostats stats`).
+# condition and tested in pvalues.csv in a family of their own (`SWITCHED_ON_TESTED`):
+# adding them to its main Benjamini–Hochberg family would move the standard metrics' q.
 RADIAL_SHELLS = 8  # `objects.radial_distribution`'s default number of shells
 OPTIONAL_METRICS = {
     "object_shape": [
@@ -114,6 +160,14 @@ OPTIONAL_METRICS = {
         "object_mean_orientation_deg",
     ],
     "object_spacing": ["nn_mean_distance_um", "nn_median_distance_um", "clark_evans_r"],
+    "object_homogeneity": ["object_centroid_gini", "object_centroid_cv"],
+    "point_pattern": [
+        "morisita_index",
+        "quadrat_vmr",
+        "lacunarity",
+        "ripley_l_minus_r_um",
+        "clark_evans_field",
+    ],
     "radial_centre": [
         "radial_mean_norm_radius",
         "radial_r_max_um",
@@ -152,6 +206,26 @@ OPTIONAL_METRICS = {
     ],
 }
 _OPTIONAL = [c for columns in OPTIONAL_METRICS.values() for c in columns]
+# Columns of those opt-in measures that are no measure to rank between conditions: angles
+# (179° and 1° lie close, ranked far apart) and the size of the field itself.
+_NOT_RANKED = {
+    "object_mean_orientation_deg",
+    "angular_dominant_deg",
+    "texture_orientation_deg",
+    "fov_volume_mm3",
+}
+# The opt-in columns a quant run tests in pvalues.csv and omnibus.csv as their own family
+# (`stats.compute_pvalues` ``secondary``), the main family's q unchanged: the object
+# counts, the densities and the opt-in analyses' measures, those that rank.
+SWITCHED_ON_TESTED = [
+    c
+    for c in dict.fromkeys(
+        [*OBJECT_METRICS["2d"], *OBJECT_METRICS["3d"], *DENSITY_METRICS["3d"], *_OPTIONAL]
+    )
+    if c not in _NOT_RANKED
+]
+# per_file.csv's last column with --conditions: each file's path under the input folder.
+SOURCE_PATH = "path"
 # The row key holding a file's extra per-object columns ({column: one value per
 # object}, e.g. --object-shape's), for objects.csv.
 OBJECT_COLUMNS = "object_columns"
@@ -164,6 +238,115 @@ def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
     return _MODES[mode]
 
 
+# The µm² columns that repeat a px² column with a pixel size (`metrics_2d`): a run in which no
+# file has a pixel size leaves them out, so no column says µm for a number of pixels.
+_MICRON_TWINS = ("mean_cluster_area_um2", "median_cluster_area_um2")
+
+
+def micron_columns(df: pd.DataFrame) -> list[str]:
+    """The µm² twins (`_MICRON_TWINS`) a table holds with a value: a calibrated run's, the
+    columns its per-condition table and its plots take beside or in place of the px² ones."""
+    return [c for c in _MICRON_TWINS if c in df.columns and df[c].notna().any()]
+
+
+def in_microns(df: pd.DataFrame, metrics: Sequence[str]) -> dict[str, str]:
+    """``{px² column: its µm² twin}`` for the ``metrics`` that a calibrated run's table holds
+    in µm² (`micron_columns`; the twin of ``x_px`` is ``x_um2``)."""
+    twins = {c.removesuffix("_um2") + "_px": c for c in micron_columns(df)}
+    return {px: um2 for px, um2 in twins.items() if px in metrics}
+
+
+def one_pixel_size(df: pd.DataFrame, px: str, um2: str) -> bool:
+    """Whether every file's ``um2`` is its ``px`` times one factor (one pixel size), so a rank
+    test of the one is the other's."""
+    ratio = (df[um2] / df[px]).dropna()
+    return len(ratio) > 0 and bool(np.allclose(ratio, ratio.iloc[0], rtol=1e-9, atol=0))
+
+
+def missing_axes(source: object) -> frozenset[str]:
+    """The axes a row's ``voxel_size_source`` ("z:file,y:default,x:default") says the file gave
+    no size for, so its lengths along them are pixels (slices along z; 1 µm per step assumed)."""
+    sizes = axis_sources({"voxel_size_source": source or ""})
+    return frozenset(a for a, how in sizes.items() if how == "default")
+
+
+def unit_mix(missing: Sequence[Collection[str]]) -> tuple[int, int] | None:
+    """``(files with a size, files without one)`` when a run has both (``missing``: for each
+    file, the axes it gave no size for), else None: the µm of the one and the pixels of the
+    other are not one unit."""
+    n = sum(map(bool, missing))
+    return (len(missing) - n, n) if 0 < n < len(missing) else None
+
+
+def _mixed_units(mix: tuple[int, int], missing: Sequence[Collection[str]]) -> str:
+    """The note's sentence, naming the size the files without one lack (`io.uncalibrated_words`:
+    the pixel size, the z-step, or both) so a z-step is never called a pixel size."""
+    axes = set().union(*missing)
+    words = uncalibrated_words(axes)
+    unit = " and ".join(u for u, _ in words)
+    units = " and ".join(f"{u}s" for u, _ in words)
+    what = " and ".join(w for _, w in words)
+    lengths = "depths, volumes and lengths" if axes == {"z"} else "lengths, areas and densities"
+    return (
+        f"the files mix units: {mix[0]} have a {what} (their {lengths} are in µm) and "
+        f"{mix[1]} do not (1 µm per {unit} is assumed, so theirs are in {units}), and the "
+        "two cannot be compared"
+    )
+
+
+def _unit_fix(missing: Sequence[Collection[str]]) -> str:
+    words = uncalibrated_words(set().union(*missing))
+    flags = {"pixel size": "--pixel-size-um", "z-step": "--z-step-um"}
+    return (
+        f"Give the files without one a {' and '.join(w for _, w in words)} "
+        f"({' and '.join(flags[w] for _, w in words)}, or each file's reading in the "
+        "interface), or leave out the files of one kind."
+    )
+
+
+def unit_measures_left_out(columns: Iterable[str], missing: Sequence[Collection[str]]) -> list[str]:
+    """What a run whose files mix units (`unit_mix`) leaves out of its comparisons, decided
+    once for every analysis: the ``columns`` in µm (`measures.depends_on_pixel_size`), named
+    in a ``mixed_units`` note with the fix. Measures with no unit (fractions, counts) are
+    compared as ever. [] when the files share one unit."""
+    mix = unit_mix(missing)
+    if mix is None:
+        return []
+    left = [c for c in columns if measures.depends_on_pixel_size(c)]
+    said = (
+        f" The measures in µm ({', '.join(left[:3])}{', …' * (len(left) > 3)}) are left out of "
+        "the summaries, plots and tests; the others are compared."
+        if left
+        else ""
+    )
+    notes.note(
+        f"{_mixed_units(mix, missing)}.{said} {_unit_fix(missing)}",
+        "mixed_units",
+        files_in_um=mix[0],
+        files_in_pixels=mix[1],
+        left_out=left,
+    )
+    return left
+
+
+def without_unit_measures(rows: list[dict], missing: Sequence[Collection[str]]) -> list[dict]:
+    """``rows`` as a run's summaries and tests read them: with files that mix units, their
+    measures in µm (`unit_measures_left_out`) NaN, which those leave out. The rows are not
+    changed."""
+    left = unit_measures_left_out(rows[0] if rows else (), missing)
+    return [{**r, **dict.fromkeys(left, np.nan)} for r in rows] if left else rows
+
+
+def refuse_unit_mix(missing: Sequence[Collection[str]], what: str) -> None:
+    """A ValueError naming the fix when files mix units (`unit_mix`) in a run whose every
+    measure (``what``) is in µm, so none could be compared."""
+    mix = unit_mix(missing)
+    if mix is not None:
+        raise ValueError(
+            f"{_mixed_units(mix, missing)}: {what} are all in µm. {_unit_fix(missing)}"
+        )
+
+
 def write_per_file_csv(
     rows: list[dict],
     out_path: Path,
@@ -174,7 +357,11 @@ def write_per_file_csv(
     ids, metrics, records = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
     counted = [c for c in optional if any(c in r for r in rows)]
-    df = pd.DataFrame(rows, columns=ids + metrics + records + counted)
+    # last: the file's path, when the run tells files of one name apart by it
+    source = [SOURCE_PATH] if any(SOURCE_PATH in r for r in rows) else []
+    if all(missing_axes(r.get("voxel_size_source")) for r in rows):  # no file has a µm size
+        records = [c for c in records if c not in _MICRON_TWINS]
+    df = pd.DataFrame(rows, columns=ids + metrics + records + counted + source)
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -186,22 +373,51 @@ def write_per_condition_csv(
     df: pd.DataFrame,
     out_path: Path,
     mode: str = "3d",
+    order: Sequence[str] | None = None,
 ) -> pd.DataFrame:
-    """Write per-condition summary statistics to CSV."""
+    """Write per-condition summary statistics to CSV: each measure's count, mean, SD
+    and median per condition, the conditions in ``order`` (sorted by name when None). An angle (`measures.circular_period`) is never averaged
+    as a number (179° and 1° are close, their mean 90° is not): its mean is the
+    circular mean, its SD the circular SD, in degrees, and it has no median."""
     _, metrics, _ = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
-    available = [c for c in metrics + optional if c in df.columns]
+    # a calibrated 2D run's areas in µm², as its per-file table has them beside the px² ones
+    microns = micron_columns(df)
+    available = [c for c in metrics + optional + microns if c in df.columns]
 
-    summary = df.groupby("condition")[available].agg(["count", "mean", "std", "median"])
+    by_condition = df.groupby("condition")
+    summary = by_condition[available].agg(["count", "mean", "std", "median"])
+    for c in available:
+        if (period := measures.circular_period(c)) is not None:
+            summary[(c, "mean")] = by_condition[c].agg(_circular, period, sps.circmean)
+            summary[(c, "std")] = by_condition[c].agg(_circular, period, sps.circstd)
+            summary[(c, "median")] = np.nan
 
     # Flatten multi-level column names
     summary.columns = ["_".join(col).strip() for col in summary.columns]
-    summary = summary.reset_index()
+    summary = (summary if order is None else summary.reindex(list(order))).reset_index()
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(str(out_path), index=False)
     return summary
+
+
+def _circular(values: pd.Series, period: float, statistic) -> float:
+    """``statistic`` (`scipy.stats.circmean` or ``circstd``) of the angles ``values`` of
+    ``period`` degrees; NaN with no angle, and an SD with fewer than two, as for a number."""
+    v = values.dropna().to_numpy(dtype=float)
+    if v.size == 0 or (statistic is sps.circstd and v.size < 2):
+        return float("nan")
+    out = float(statistic(v, high=period, low=0.0))
+    if statistic is sps.circmean:  # in [0, period), never the period itself (360° is 0°)
+        out %= period
+        out = 0.0 if out > period - _ANGLE_EPS else out
+    return out
+
+
+# How close below its period an angle's mean reads as 0° (float rounding of 0°).
+_ANGLE_EPS = 1e-9
 
 
 def write_objects_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
@@ -229,10 +445,17 @@ def write_group_mean_sem_csv(
     """Mean and SEM (`stats.describe`: NaN SEM for n < 2) of every numeric column of
     ``rows`` (all but ``id_cols`` and text columns, as in the first row), per group in
     ``groups`` order, as ``group, n, metric, mean, sem`` rows; a group without rows is
-    left out. The manifest drivers' ``*_group_summary.csv``."""
-    metrics = (
-        [k for k in rows[0] if k not in id_cols and not isinstance(rows[0][k], str)] if rows else []
-    )
+    left out, and so is a metric no row measured (NaN in every row: a count the run's
+    counting mode does not make). The manifest drivers' ``*_group_summary.csv``."""
+
+    def measured(k: str) -> bool:
+        return any(not np.isnan(np.asarray(r[k], float)) for r in rows)
+
+    metrics = [
+        k
+        for k in (rows[0] if rows else [])
+        if k not in id_cols and not isinstance(rows[0][k], str) and measured(k)
+    ]
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["group", "n", "metric", "mean", "sem"])
@@ -261,196 +484,76 @@ def safe_name(label: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_") or "stack"
 
 
-def environment() -> dict:
-    """Package versions + optional-reader availability, for the reproducibility record.
-
-    ``packages["fluorostats"]`` is the version of the code that ran
-    (``fluorostats.__version__``, not an installed distribution's), and
-    ``fluorostats_commit`` its git commit when it runs from a checkout (see
-    `_git_commit`), else None. (The resolved per-file ``voxel_size_um`` is
-    recorded per row in ``per_file.csv``.)
-    """
-    import importlib.metadata as _im
-    import importlib.util as _iu
-    import platform
-
-    from . import __version__
-
-    pkgs: dict[str, str | None] = {"fluorostats": __version__}
-    for p in ("numpy", "scipy", "scikit-image", "tifffile", "pandas", "matplotlib", "skan"):
-        try:
-            pkgs[p] = _im.version(p)
-        except _im.PackageNotFoundError:
-            pkgs[p] = None
-    readers = {r: _iu.find_spec(r) is not None for r in OPTIONAL_READERS}
-    return {
-        "python": platform.python_version(),
-        "packages": pkgs,
-        "fluorostats_commit": _git_commit(Path(__file__).parent),
-        "optional_readers": readers,
-    }
+def figure_stems(jobs: list[tuple[str, str]], suffix: str = "") -> list[str]:
+    """One figure file stem per ``(group, label)`` job, ending in ``suffix``: the label
+    alone when the run's labels tell its stacks apart (the figures are named as the run
+    names its samples), else ``<group>_<label>``, the group left out when the label already
+    starts with it ("Day 1 (1)" in "Day 1"); µ written u so a dose keeps its unit ("1_uM",
+    not "1_M"). A stem that came before takes "_2", "_3", …: labels a file name cannot hold
+    ("処理群 1", "対照组 1" both "1") never overwrite each other."""
+    labels = [str(label) for _, label in jobs]
+    alone = len(set(labels)) == len(labels)
+    seen: dict[str, int] = {}
+    stems = []
+    for (group, _), label in zip(jobs, labels):
+        named = label if alone or label.lower().startswith(group.lower()) else f"{group} {label}"
+        stem = f"{safe_name(named.replace('µ', 'u').replace('μ', 'u'))}{suffix}"
+        seen[stem] = seen.get(stem, 0) + 1
+        stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
+    return stems
 
 
-def _git_commit(package_dir: Path) -> str | None:
-    """Short SHA of the git checkout ``package_dir`` is tracked in, with ``-dirty``
-    when tracked files under it have changes; None when it is not tracked by git
-    (an installed package) or git is unavailable."""
+# The run record's key for the rows a run's own contrasts tested: its per-stack table's
+# name and the `fluorostats stats` --where / --measure-where filters that select those rows,
+# so `stats` on that table tests what the run tested (`contrast_rows`).
+CONTRAST_ROWS = "contrast_rows"
+# A manifest run's contrasts test its primary stacks only, never the extra (aux) ones.
+PRIMARY_ROWS = f"role={ROLE_PRIMARY}"
 
-    def git(*args: str) -> str:
-        return subprocess.run(
-            ["git", *args], cwd=package_dir, capture_output=True, encoding="utf-8", check=True
-        ).stdout.strip()
 
+def contrast_rows(table: str, where: list[str], measure_where: Iterable[str] = ()) -> dict:
+    """The `CONTRAST_ROWS` record: the run's per-stack ``table`` and its filters."""
+    return {CONTRAST_ROWS: {"table": table, "where": where, "measure_where": list(measure_where)}}
+
+
+# failures.csv's columns, for every analysis: ``stack`` (the label) is empty where the run
+# names files, not stacks (quant).
+FAILURE_COLUMNS = ["file", "condition", "stack", "error"]
+
+
+def measure_or_failure(measure, path, *args) -> dict:
+    """``measure(path, *args)``, or ``{"error": why, "exception": e}`` for a file that
+    cannot be read or measured (`io.READ_ERRORS`), so one bad file never stops the others."""
     try:
-        git("ls-files", "--error-unmatch", "__init__.py")
-        sha = git("rev-parse", "--short", "HEAD")
-        changed = git("status", "--porcelain", "--untracked-files=no", "--", ".")
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return f"{sha}-dirty" if changed else sha
+        return measure(path, *args)
+    except READ_ERRORS as e:
+        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 
 
-def write_run_config(
-    output_dir: Path, params: dict, nested: dict | None = None, tool: str | None = None
-) -> Path:
-    """Write ``run_config.json``: the run's parameters plus `environment`, so an
-    output folder says how it was produced.
-
-    ``tool`` (the command that ran, e.g. ``"depth"``) is the first key, then
-    ``"status": "complete"`` (replacing `mark_output_dir`'s marker); the tool is how
-    `claim_output_dir` knows which tool's outputs a folder holds. From ``params``
-    only paths (as strings) and plain scalars are kept. ``nested`` adds structured
-    values verbatim (e.g. a batch driver's resolved manifest); anything not
-    JSON-native in it is written as its string form.
-    """
-    config: dict = {} if tool is None else {"tool": tool, "status": "complete"}
-    for k, v in params.items():
-        if isinstance(v, Path):
-            config[k] = str(v)
-        elif isinstance(v, (str, int, float, bool, type(None))):
-            config[k] = v
-    if nested:
-        config.update(json.loads(json.dumps(nested, default=str)))
-    config["_environment"] = environment()
-
-    config_path = output_dir / "run_config.json"
-    with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(config, f, indent=2)
-    return config_path
+def write_failures(path: Path, failures: list[dict]) -> None:
+    """``failures.csv``: each skipped file's name, condition, stack label and why."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=FAILURE_COLUMNS, restval="", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(failures)
 
 
-def remove_outputs(paths: Iterable[Path]) -> list[Path]:
-    """Delete those of ``paths`` that exist (an earlier run's outputs); return them sorted.
-
-    A tool calls this at the start of a run with the names it writes, so no earlier
-    result sits next to this run's. Only the given paths are touched: a symlink is
-    removed itself, never followed.
-    """
-    removed = sorted(p for p in paths if os.path.lexists(p))
-    for path in removed:
-        path.unlink()
-    return removed
+def failures_error(failures: list[dict], total: int) -> str:
+    """The message a run that skipped files exits with: how many of ``total``, and each
+    one's condition, file and why."""
+    listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
+    return f"{len(failures)} of {total} file(s) could not be measured ({FAILURES_FILE}):{listed}"
 
 
-def mark_output_dir(out_dir: Path, tool: str) -> None:
-    """Create ``out_dir`` and write the ``run_config.json`` marker
-    ``{"tool": tool, "status": "incomplete"}``.
-
-    A run marks its folder before its first output, so a folder that an interrupted
-    or failed run left is still recognised as ``tool``'s on rerun; `write_run_config`
-    replaces the marker with the full record (``"status": "complete"``) at the end.
-    """
-    out_dir.mkdir(parents=True, exist_ok=True)
-    marker = {"tool": tool, "status": "incomplete"}
-    (out_dir / "run_config.json").write_text(json.dumps(marker, indent=2), encoding="utf-8")
-
-
-def claim_output_dir(
-    out_dir: Path, tool: str, owned: Iterable[Path], overwrite: bool = False
-) -> list[Path]:
-    """Make ``out_dir`` ready for a run of ``tool``; return the earlier outputs removed.
-
-    ``owned`` are the paths the tool writes (``run_config.json`` among them). The
-    folder's ``run_config.json`` must name ``tool``: a folder another tool, or a run
-    that recorded no tool (one from before 0.9), wrote is refused, and so is one that
-    holds any owned name but no record (files the user put there). Then
-    `remove_outputs` deletes the owned files and, when the folder exists,
-    `mark_output_dir` marks it as ``tool``'s. ``overwrite`` replaces the files
-    anyway, with a warning naming those that were not this tool's. Files are named
-    relative to ``out_dir``. ValueError otherwise, and for a folder at an owned name
-    (``overwrite`` or not: a run deletes files only).
-    """
-    out_dir = Path(out_dir)
-    owned = list(owned)
-    folders = [p for p in owned if p.is_dir() and not p.is_symlink()]
-    if folders:
-        raise ValueError(
-            f"output folder {out_dir}: {_names(folders, out_dir)} is a folder, where "
-            f"fluorostats {tool} writes a file. Move or rename it, or choose another folder."
-        )
-    record = out_dir / "run_config.json"
-    present = [p for p in owned if os.path.lexists(p) and p != record]
-    found = None
-    if record.exists():
-        recorded = _read_record(record)
-        if recorded is None or recorded.get("tool") != tool:
-            found = f"holds {_whose(recorded)}"
-    elif present:
-        found = f"holds {_names(present, out_dir)} but no run_config.json"
-    if found is None:
-        removed = remove_outputs(owned)
-    else:
-        removed = _foreign(out_dir, tool, owned, overwrite, found)
-    if out_dir.is_dir():
-        mark_output_dir(out_dir, tool)
-    return removed
-
-
-def _read_record(record: Path) -> dict | None:
-    """A run_config.json's contents; None when it is unreadable or not a JSON object
-    (the caller then treats the folder as not this tool's)."""
-    try:
-        data = json.loads(record.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def _whose(record: dict | None) -> str:
-    """Who wrote a folder whose run_config.json holds ``record`` (None: unreadable)."""
-    if record is not None and "tool" not in record:
-        return (
-            "a run from an earlier fluorostats version (its run_config.json names no "
-            "tool; pass --overwrite once to rerun there)"
-        )
-    recorded = None if record is None else record["tool"]
-    if isinstance(recorded, str):
-        return f"written by fluorostats {recorded} (run_config.json)"
-    return "an unrecorded run (run_config.json)"
-
-
-def _foreign(out_dir: Path, tool: str, owned: list[Path], overwrite: bool, found: str):
-    """Refuse a folder whose files this tool did not write, or (``overwrite``) say
-    which are replaced and remove them."""
-    if not overwrite:
-        raise ValueError(
-            f"output folder {out_dir} {found}; fluorostats {tool} would replace files it "
-            "did not write. Choose another folder, or pass --overwrite (overwrite=True)."
-        )
-    names = _names([p for p in owned if os.path.lexists(p)], out_dir)
-    warnings.warn(
-        f"{out_dir}: replacing {names}, not written by an earlier fluorostats {tool} run.",
-        RuntimeWarning,
-        stacklevel=3,
+def all_failed(first: Exception, failures: list[dict] | tuple[()] = ()) -> ValueError:
+    """The error of a run in which no stack could be measured, so nothing is written: the
+    first stack's own words (``first``), and what to do about the files that fail. When the
+    ``failures`` have different causes each is listed after it, as `failures_error` lists
+    them, so the first stack's words are never read as every stack's; with one cause, the
+    sentence says it once for all."""
+    differ = len({f["error"] for f in failures}) > 1
+    listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
+    return ValueError(
+        f"{str(first).rstrip('.')}. No stack could be measured: fix the files that fail "
+        f"(re-export a damaged one), or remove them from the manifest.{listed if differ else ''}"
     )
-    return remove_outputs(owned)
-
-
-def _names(paths: list[Path], out_dir: Path) -> str:
-    """``paths`` relative to ``out_dir``, sorted and comma-separated, for a message."""
-    return ", ".join(sorted(p.relative_to(out_dir).as_posix() for p in paths))
-
-
-def stale_notices(removed: list[Path]) -> list[str]:
-    """One line per removed earlier output that this run did not write again."""
-    return [f"Removed stale {p} (not produced by this run)" for p in removed if not p.exists()]

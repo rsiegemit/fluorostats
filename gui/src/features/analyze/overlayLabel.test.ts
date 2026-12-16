@@ -4,13 +4,13 @@ import { overlayLabel } from "./overlayLabel";
 const threshold = {
   name: "threshold",
   kind: "choice",
-  choice_labels: { otsu: "Otsu (most stacks)", li: "Li (fainter structures)" },
+  choice_labels: { otsu: "Otsu (most images)", li: "Li (fainter structures)" },
 } as unknown as Param;
 
 describe("overlayLabel", () => {
-  it("names rounded structures with their brightness and size settings", () => {
-    expect(overlayLabel({ kind: "domains", body: { params: { enrich: 1.5, min_diameter_um: 20, n_sigma: 3 } } }, [])).toBe("Rounded structures (1.5×, ≥ 20 µm)");
-    expect(overlayLabel({ kind: "domains", body: { params: {} } }, [])).toBe("Rounded structures");
+  it("names bright regions with their brightness and size settings", () => {
+    expect(overlayLabel({ kind: "domains", body: { params: { enrich: 1.5, min_diameter_um: 20, n_sigma: 3 } } }, [])).toBe("Bright regions (1.5×, ≥ 20 µm)");
+    expect(overlayLabel({ kind: "domains", body: { params: {} } }, [])).toBe("Bright regions");
   });
 
   it("names segmented signal with its threshold rule, in the settings form's words", () => {

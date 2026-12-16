@@ -19,6 +19,8 @@ test("switching to 3D renders the volume and shows the view settings", async ({ 
   const mode = viewer(page).getByRole("radiogroup", { name: "View mode" });
   await mode.getByRole("radio", { name: "3D" }).click();
   await expect(mode.getByRole("radio", { name: "3D" })).toHaveAttribute("aria-checked", "true");
+  // Fit keeps its place in the toolbar, disabled, so nothing beside it moves.
+  await expect(viewer(page).getByRole("button", { name: "Fit to window" })).toBeDisabled();
 
   // The settings start collapsed so they do not cover the volume; open them.
   const open = viewer(page).getByRole("button", { name: "View settings" });
@@ -36,6 +38,13 @@ test("switching to 3D renders the volume and shows the view settings", async ({ 
   await expect(settings.getByRole("slider", { name: "Deepest depth shown" })).toHaveAttribute("aria-valuenow", "23");
   // Let the volume stream in and draw; any WebGL or decode error fails the test.
   await page.waitForLoadState("networkidle");
+  // a deep stack over a small field can be drawn deeper than true; the axes still read true µm
+  const drawn = settings.getByRole("radiogroup", { name: "Depth drawn" });
+  await drawn.getByRole("radio", { name: "×5" }).click();
+  await expect(settings.getByText("Depth drawn 5 times its length; the axes give true µm.")).toBeVisible();
+  await expect(viewer(page).locator("canvas").first()).toBeVisible();
+  await drawn.getByRole("radio", { name: "True" }).click();
+  await expect(settings.getByText(/Depth drawn \d+ times/)).toHaveCount(0);
 
   await mode.getByRole("radio", { name: "Slice" }).click();
   await expect(depthSlider(page)).toBeVisible();

@@ -1,63 +1,140 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { RUN_RECORD } from "@/lib/analyses";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Manifest } from "@/api/types";
+import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
+import { DATASET_LAYOUT } from "@/lib/copy";
+import { levelOf, type NestMode, nothingFound } from "./fill";
+import { usePooledQuestion } from "./Pooled";
+
+/** A sentence as the middle of another: its first letter lowered, a format's capitals ("TIFF") kept. */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+import { dataFolder } from "./naming";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
-import type { ExperimentSetup } from "./useExperimentSetup";
+import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
+import type { Draft } from "./draft";
 
-/** Fill the experiment from a data folder: one condition per sub-folder. */
-export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup) {
+/** How the last fill read folders that hold their stacks in sub-folders, or a sample sheet, so the sheet can offer the other ways:
+    the folder names at each level (`levels`) and a sample sheet that names the conditions (`sheet`). */
+export interface Nesting {
+  folder: string;
+  mode: NestMode;
+  levels?: string[][];
+  sheet?: string;
+  /** The folder holds sub-folders of stacks (`Filled.folders`): without them no folder can name a condition. */
+  folders?: boolean;
+}
+
+const NO_TAKERS: readonly string[] = [];
+
+/** The sizes a person gives for a dataset's files that record none: of that dataset only. */
+const GIVEN_SIZES = ["pixel_size_um", "z_step_um"];
+
+/** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
+    blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
+    conditions are changed fills them again, so blanks come and go with the analysis; so do pictures (PNG, JPEG), taken
+    as stacks by an analysis of single-plane pictures (`images`). A folder of single pictures and no z-stack opens the
+    general analysis of 2D images (`twoD`), which measures them, and says so. `blankTakers`: the analyses that take blanks, named
+    where a fill leaves out a blank for want of one. */
+export function useFillFromFolder(
+  { draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides }: ExperimentSetup,
+  usesBlanks: boolean,
+  images = false,
+  twoD?: Analysis,
+  blankTakers: readonly string[] = NO_TAKERS,
+) {
   const setFolderPath = useApp((st) => st.setFolderPath);
-  return useCallback(
-    async (folder: string) => {
+  const [nesting, setNesting] = useState<Nesting | null>(null);
+  const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft } | null>(null);
+  // the experiment's folder before a fill, read when it lands (never a reason to make a new `fill`)
+  const before = useRef(draft);
+  before.current = draft;
+  const fill = useCallback(
+    async (folder: string, mode: NestMode = "auto") => {
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
-        const out = await fillFromFolder(folder);
+        const out = await fillFromFolder(folder, mode, usesBlanks, images, blankTakers);
+        const pictures = !!out.pictures && !!twoD;
+        if (pictures) setAnalysisId(twoD.id);
+        setLast({ folder, mode, usesBlanks, images: images || pictures, draft: out.draft });
+        // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
+        const was = dataFolder(before.current);
+        if (was !== null && was !== dataFolder(out.draft)) {
+          setTitleEdit(null);
+          // nor a pixel size or z-step typed for the other dataset's files: these are asked about for themselves (r38 newlab NL-W)
+          setOverrides((all) => Object.fromEntries(Object.entries(all).map(([kind, values]) => [kind, Object.fromEntries(Object.entries(values ?? {}).filter(([name]) => !GIVEN_SIZES.includes(name)))])));
+        }
         dispatch({ type: "load", draft: out.draft });
+        // a double-click that opened the folder must not leave the new rows selected
+        window.getSelection()?.removeAllRanges();
         setExtras({});
-        setNotes(out.notes);
+        setNotes(pictures ? [`${basename(folder)} holds single pictures, no z-stack: they are measured with ${twoD.title}.`, ...out.notes] : out.notes);
+        setNesting(
+          out.nested || out.sheet
+            ? { folder, mode: out.nested ?? "split", folders: out.folders ?? true, ...(out.levels ? { levels: out.levels } : {}), ...(out.sheet ? { sheet: out.sheet } : {}) }
+            : null,
+        );
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
-        if (!out.draft.conditions.length) setStartError(`${basename(folder)} has no stacks in it or in its sub-folders. Choose the folder that holds one sub-folder per condition.`);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${lowerFirst(nothingFound(out))}. ${out.picturesOnly ? "Choose an analysis of 2D images, or a folder of stacks" : `Choose the folder that holds ${DATASET_LAYOUT}`}.`);
       } catch (e) {
         setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
       } finally {
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides, usesBlanks, images, twoD, blankTakers],
   );
+  // the conditions were filled for an analysis that does the other with blanks (or pictures), and are unchanged since:
+  // filled again, and `updating` until then, so Run waits for them
+  const stale = !!last && (last.usesBlanks !== usesBlanks || last.images !== images) && last.draft === draft;
+  useEffect(() => {
+    if (stale && last) void fill(last.folder, last.mode);
+  }, [stale, last, fill]);
+  // a folder level the user named for the conditions that pools same-named folders of different parents is asked about
+  const pooledQuestion = usePooledQuestion(draft, (d) => dispatch({ type: "load", draft: d }), levelOf(last?.mode ?? "auto") !== null);
+  return { fill, nesting, updating: stale, pooledQuestion };
 }
 
 /** Open a saved experiment (`open`); one that would run as several analyses waits for a pick, which `apply` takes. */
 export function useOpenManifest(setup: ExperimentSetup) {
-  const { dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setLoading, setStartError } = setup;
+  const { dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setLoading, setStartError, setTunedOn, setTuned, setTuneSeen } = setup;
 
   const queryClient = useQueryClient();
   const apply = useCallback(
     (manifest: Manifest, path: string, kind: ManifestKind) => {
-      const loaded = loadManifest(manifest, dirname(path), kind);
+      const loaded = loadManifest(manifest, dirname(path), kind, queryClient.getQueryData<Analysis[]>(keys.analyses)?.find((a) => a.id === kind));
       dispatch({ type: "load", draft: loaded.draft });
       setAnalysisId(loaded.kind);
       setOverrides((o) => ({ ...o, [loaded.kind]: loaded.settings }));
+      // a saved experiment's settings are its own: Explore's current tune is passed over, a newer one is taken
+      setTunedOn(null);
+      setTuned(null);
+      setTuneSeen(tuneKey(exploreTune(useApp.getState().stackPath)));
       setExtras(loaded.extras);
       setTitleEdit(loaded.title);
       setNotes([]);
       setKindChoice(null);
       setStarted(true);
     },
-    [dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted],
+    [queryClient, dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setTunedOn, setTuned, setTuneSeen],
   );
 
+  const navigate = useNavigate();
   const open = useCallback(
     async (path: string) => {
+      // a run's record is a finished run, never an experiment to set up: its results open
+      if (basename(path) === RUN_RECORD) {
+        navigate(`/results?path=${encodeURIComponent(dirname(path))}`, { replace: true });
+        return;
+      }
       setLoading(`Opening ${basename(path)}…`);
       setStartError(null);
       setKindChoice(null);
@@ -73,7 +150,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
         setLoading(null);
       }
     },
-    [apply, queryClient, setLoading, setStartError, setKindChoice],
+    [apply, queryClient, setLoading, setStartError, setKindChoice, navigate],
   );
 
   return { apply, open };

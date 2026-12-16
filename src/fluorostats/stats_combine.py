@@ -1,15 +1,16 @@
-"""Pooled and two-factor tests: Stouffer Z-combination and Scheirer-Ray-Hare.
+"""Pooled and two-factor tests: Stouffer Z-combination and Scheirer–Ray–Hare.
 
 Split from :mod:`fluorostats.stats`, which re-exports both names.
 """
 
 from __future__ import annotations
 
-import warnings
 
 import numpy as np
 import pandas as pd
 from scipy import stats as sps
+
+from . import notes
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +51,7 @@ def stouffer_combine(
 
 
 # ---------------------------------------------------------------------------
-# Scheirer-Ray-Hare (non-parametric 2-way ANOVA)
+# Scheirer–Ray–Hare (non-parametric 2-way ANOVA)
 # ---------------------------------------------------------------------------
 
 
@@ -60,7 +61,7 @@ def scheirer_ray_hare(
     factor_a: str,
     factor_b: str,
 ) -> pd.DataFrame:
-    """Non-parametric 2-way ANOVA on ranks (Scheirer-Ray-Hare).
+    """Non-parametric 2-way ANOVA on ranks (Scheirer–Ray–Hare).
 
     Returns one row per source: factor_a, factor_b, interaction.
     Columns: source, df, H (sum-of-squares / MS_total), p (chi² survival).
@@ -86,7 +87,7 @@ def scheirer_ray_hare(
     cell_sizes = sub.groupby([factor_a, factor_b])["_rank"].size()
     n_cells = sub[factor_a].nunique() * sub[factor_b].nunique()
     if cell_sizes.nunique() > 1 or len(cell_sizes) < n_cells:
-        warnings.warn(
+        notes.warn(
             f"scheirer_ray_hare: the {factor_a} x {factor_b} design is unbalanced "
             f"({len(cell_sizes)} of {n_cells} cells observed, cell sizes "
             f"{cell_sizes.min()}-{cell_sizes.max()}); the interaction term assumes "

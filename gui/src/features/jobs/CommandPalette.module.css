@@ -1,16 +1,17 @@
 .dialog {
-  width: min(620px, calc(100vw - 32px));
+  width: min(620px, calc(100vw - var(--space-8)));
   max-width: none;
   max-height: none;
   margin: 12vh auto 0;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-1);
+  color: var(--ink);
   overflow: visible;
 }
+/* the work behind the palette is dimmed a little, so the list reads first */
 .dialog::backdrop {
-  background: rgb(6 8 10 / 0.5);
+  background: var(--scrim);
 }
 .dialog:focus-visible {
   box-shadow: none;
@@ -19,10 +20,10 @@
   display: flex;
   flex-direction: column;
   max-height: min(520px, 76vh);
-  border: 1px solid var(--line-border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-float), var(--highlight);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--e3);
   overflow: hidden;
   animation: rise var(--dur) var(--ease-out);
 }
@@ -36,13 +37,22 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 52px;
+  height: 48px;
   padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
+}
+/* the field holds focus while the arrows move through the list: its row is underlined in the focus colour */
+.searchRow:focus-within {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+@media (forced-colors: active) {
+  .searchRow:focus-within {
+    border-bottom: 2px solid Highlight;
+  }
 }
 .searchIcon {
   flex: none;
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .input {
   flex: 1;
@@ -54,7 +64,7 @@
   font-size: var(--text-lg);
 }
 .input::placeholder {
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .input:focus-visible {
   box-shadow: none;
@@ -64,14 +74,14 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-1) var(--space-2) var(--space-2);
-  scroll-padding: 32px 0 8px;
+  scroll-padding: var(--space-8) 0 var(--space-2);
 }
 .group + .group {
   margin-top: var(--space-1);
 }
 .groupName {
   padding: var(--space-2) var(--space-2) var(--space-1);
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
 }
@@ -79,30 +89,26 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 38px;
-  padding: 5px var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--text-2);
-  cursor: pointer;
+  height: var(--control-lg);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  cursor: default;
 }
 .optionOn {
-  background: var(--surface-active);
-  color: var(--text-1);
+  background: var(--raise);
+  color: var(--ink);
 }
+/* a bare glyph, as in a native search list: no tile */
 .icon {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-sm);
-  background: var(--surface-panel);
-  color: var(--text-2);
+  width: 16px;
+  color: var(--ink-2);
 }
 .optionOn .icon {
-  border-color: var(--line-border);
-  color: var(--text-1);
+  color: var(--ink);
 }
 .text {
   display: flex;
@@ -112,46 +118,45 @@
   min-width: 0;
 }
 .title {
-  flex: none;
-  max-width: 60%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-1);
+  color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* where it is or when it ran, pushed to the right edge */
 .detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
   overflow: hidden;
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .hit {
   background: none;
-  color: var(--accent);
-  font-weight: var(--weight-medium);
+  color: inherit;
+  font-weight: var(--weight-strong);
 }
 .keys {
   display: inline-flex;
   flex: none;
-  gap: 3px;
+  gap: var(--space-1);
 }
 .none {
   padding: var(--space-6) var(--space-4);
-  color: var(--text-2);
+  color: var(--ink-2);
   text-align: center;
 }
-.foot {
-  display: flex;
-  gap: var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--line-seam);
-  background: var(--surface-panel);
-  color: var(--text-3);
-  font-size: var(--text-xs);
+
+/* "and 4 more" closing a group cut short: quiet, the group's own row, shows the rest in place */
+.optionMore .title {
+  color: var(--ink-2);
 }
-.foot span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* listed with why it cannot be done here, never run */
+.optionOff .title {
+  color: var(--ink-3);
 }

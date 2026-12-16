@@ -11,7 +11,7 @@
 }
 .note {
   padding: var(--space-3);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .list {
@@ -23,25 +23,25 @@
 }
 .run {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   width: 100%;
-  padding: 7px var(--space-3) 8px;
+  padding: var(--space-2) var(--space-3) var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-1);
+  color: var(--ink);
   text-align: left;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .run:hover {
-  background: var(--surface-hover);
+  background: var(--raise);
 }
 .run:active {
-  background: var(--surface-active);
+  background: var(--raise);
 }
 .on,
 .on:hover {
-  background: var(--accent-soft);
+  background: var(--accent-subtle);
 }
 .row {
   display: flex;
@@ -50,34 +50,51 @@
   min-width: 0;
 }
 .name {
+  display: flex;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-weight: var(--weight-medium);
+  white-space: pre;
+}
+.head {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+.tail {
+  flex: none;
+}
+.when {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .meta {
   overflow: hidden;
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.on .meta {
-  color: var(--text-2);
+/* A run's side runs (plans, comparisons): under it, inset. */
+.side {
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  list-style: none;
 }
 .bar {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .sectionHead {
   margin-top: var(--space-4);
   padding: var(--space-2) var(--space-3) var(--space-1);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
 }
 .sectionTitle {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
@@ -86,22 +103,19 @@
   position: relative;
 }
 .folder {
-  padding-right: 32px;
+  padding-right: var(--space-8);
 }
 .folderIcon {
   flex: none;
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .forget {
   position: absolute;
-  top: 6px;
-  right: 4px;
+  top: calc(var(--space-1) + var(--space-half));
+  right: var(--space-1);
   opacity: 0;
 }
 .folderItem:hover .forget,
 .forget:focus-visible {
   opacity: 1;
-}
-.openRow {
-  padding: var(--space-1) var(--space-1);
 }

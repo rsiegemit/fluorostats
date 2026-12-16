@@ -15,7 +15,7 @@ export interface PreviewResult {
 /** A depth profile, rather than what a preview found in the stack (`PreviewOut`). */
 export const isProfile = (out: PreviewOut | DepthOut): out is DepthOut => "profile" in out;
 
-export interface PreviewState {
+interface PreviewState {
   /** Newest successful result (kept, dimmed, while the next one computes). */
   result: PreviewResult | null;
   /** The request that produced `result`. */
@@ -25,28 +25,39 @@ export interface PreviewState {
   startedAt: number | null;
   /** How long it is expected to take (s), from earlier previews on this computer; null when unknown. */
   expected: number | null;
+  /** Whether `expected` was timed on a preview of this analysis here (else it is the size's guess). */
+  timed: boolean;
 }
 
-const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null };
+const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null, timed: false };
 
 /** Durations are remembered per analysis and stack, and per analysis for stacks not previewed yet. */
 const timingKeys = (req: PreviewRequest) => [`preview:${req.kind}:${String(req.body.path ?? "")}`, `preview:${req.kind}`];
-const expectedFor = (req: PreviewRequest) => timingKeys(req).map((k) => recall(k)).find((v) => v !== null) ?? null;
+/** How long `req` should take: as a preview of its analysis took here (`timed`), else `guess`. */
+function expectedFor(req: PreviewRequest, guess: number | null): { expected: number | null; timed: boolean } {
+  const recorded = timingKeys(req)
+    .map((k) => recall(k))
+    .find((v) => v !== null);
+  return recorded != null ? { expected: recorded, timed: true } : { expected: guess, timed: false };
+}
 
 const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
 
 /**
  * Previews `request` ~400 ms after it last changed. `scope` names what results
  * belong to (stack + analysis): when it changes, old results are dropped.
+ * `guess` is how long it should take (s) before any preview of it was timed here.
  * Returns the state and `update()` to run now.
  */
-export function usePreview(request: PreviewRequest | null, scope: string, onResult?: (r: PreviewResult, req: PreviewRequest) => void) {
+export function usePreview(request: PreviewRequest | null, scope: string, onResult?: (r: PreviewResult, req: PreviewRequest) => void, guess: number | null = null) {
   const [state, setState] = useState<PreviewState>(EMPTY);
   const started = useRef(0);
   const onResultRef = useRef(onResult);
+  const guessRef = useRef(guess);
   useEffect(() => {
     onResultRef.current = onResult;
-  }, [onResult]);
+    guessRef.current = guess;
+  }, [onResult, guess]);
 
   const scheduler = useMemo(
     () =>
@@ -54,12 +65,12 @@ export function usePreview(request: PreviewRequest | null, scope: string, onResu
         run,
         onStart: (req) => {
           started.current = Date.now();
-          setState((s) => ({ ...s, startedAt: started.current, expected: expectedFor(req) }));
+          setState((s) => ({ ...s, startedAt: started.current, ...expectedFor(req, guessRef.current) }));
         },
         onResult: (result, req) => {
           const took = (Date.now() - started.current) / 1000;
           for (const k of timingKeys(req)) remember(k, took);
-          setState({ result, resultRequest: req, error: null, startedAt: null, expected: null });
+          setState({ result, resultRequest: req, error: null, startedAt: null, expected: null, timed: false });
           onResultRef.current?.(result, req);
         },
         onError: (error) => setState((s) => ({ ...s, error, startedAt: null })),

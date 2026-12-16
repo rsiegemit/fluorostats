@@ -1,0 +1,425 @@
+/* A result panel: docked on the board's hairlines, no border, no shadow. Its head,
+   finding, chart, caption and a quiet action row; opened in place it spans the board. */
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--paper);
+  scroll-margin-top: var(--space-2);
+}
+.panel:focus-within,
+.panel:hover {
+  --action-ink: var(--ink);
+}
+.spanning {
+  grid-column: 1 / -1;
+}
+/* The board orders its panels by their place (--at, set on each): a tool opened on one
+   comes right after the last panel of its row (--row-end, the odd place that closes a row
+   of two) and spans the board under it, so the panel keeps its cell and no other panel
+   changes column. One column below 1280 px wide (SummaryTab.module.css): it follows the panel. */
+.panel {
+  grid-column: span var(--span, 1);
+  order: calc(2 * var(--at, 0));
+}
+.opened {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+/* With the board's columns (--board-cols, two or three; SummaryTab) the row's last place is
+   rounded from --at; an engine without CSS round() keeps the two-column place (--row-end). */
+.expansion {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  order: calc(2 * var(--row-end, 0) + 1);
+  order: calc(2 * (round(down, var(--at, 0), var(--board-cols, 2)) + var(--board-cols, 2) - 1) + 1);
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  background: var(--paper);
+  scroll-margin-bottom: var(--space-2);
+}
+@media (max-width: 1279px) {
+  .panel {
+    grid-column: 1 / -1;
+  }
+  .expansion {
+    order: calc(2 * var(--at, 0) + 1);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  /* a wrapped title breaks in balance, never one word ("λ") alone on its line */
+  text-wrap: balance;
+  min-height: var(--leading-lg);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+.title {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+.titleButton {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-hair);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.titleButton:hover .title {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.titleButton:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+/* a range in a name ("0–100 µm") on one line, never broken after its dash */
+.range {
+  white-space: nowrap;
+}
+/* a smaller unit never deepens the title's line: sibling panels' titles share a baseline */
+.unit {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-none);
+}
+/* Side by side, every lead keeps two lines' room, so a lead that wraps never drops its chart below its
+   neighbours': the charts of a row start on one line (r10 aesthetic N24). One column needs no room kept. */
+.finding {
+  max-width: 72ch;
+  min-height: calc(2 * var(--leading-md));
+  color: var(--ink);
+}
+@media (max-width: 1279px) {
+  .finding {
+    min-height: var(--leading-md);
+  }
+}
+/* "Why" after a lead: its full sentence on request */
+.why {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-hair);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+.why:hover {
+  color: var(--ink);
+}
+.why:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+/* A results-sheet line: up to two lines, never a statistic cut mid-name */
+.caption {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-wrap: pretty; /* never one word alone on its second line (r13 aes X12) */
+}
+/* A tool's caption under its chart: a sentence that must be read whole, so it wraps. */
+.caption.whole {
+  display: block;
+}
+
+/* The head's row: the measure at the left, its actions at the right on the title's line
+   (as a results sheet keeps them), never under every chart. */
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Compare and the "⋯" menu: always in place (nothing is found only by hovering), in the
+   secondary ink (still AA on paper) until the panel is hovered or focused, when they rise to ink. */
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-half);
+  /* inside the head's row, never past its edge (a negative margin overflowed every card by 8 px: walk-1 A3) */
+  --action-ink: var(--ink-2);
+}
+.panel:hover .actions,
+.panel:focus-within .actions {
+  --action-ink: var(--ink);
+}
+.action {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--action-ink, var(--ink-2));
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.action:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.action:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+/* pressed: a filled toggle with an edge, never only bolder text (r9 desktop L2) */
+.actionOn {
+  background: var(--press);
+  box-shadow: inset 0 0 0 1px var(--line-input);
+  color: var(--ink);
+}
+
+.toolHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.toolName {
+  margin-right: auto;
+  color: var(--ink-2);
+  font-weight: var(--weight-strong);
+}
+/* the opened tool's name takes focus as a landing place: a ring only for the keyboard, never a box after a click (a11y and aes N18) */
+.toolName:focus:not(:focus-visible) {
+  outline: none;
+}
+.toolName:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.quiet {
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.quiet:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.quiet:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+
+.picker {
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+.choice select {
+  appearance: none;
+  padding: 0 var(--space-5) 1px 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent-line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.choice select:focus-visible {
+  border-radius: var(--radius-hair);
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.choice svg {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+/* the verdict at the panel-title size: the numbers under it carry the weight */
+.verdict {
+  max-width: 620px;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: 0;
+}
+.factValue {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-readout);
+  line-height: var(--leading-xl);
+  font-variant-numeric: tabular-nums;
+}
+.factLabel {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.note {
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+/* the note's one action, a button under its sentence */
+.noteAction {
+  margin-top: var(--space-2);
+}
+
+.pairs {
+  display: grid;
+  gap: var(--space-1);
+}
+.pairsHead {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+}
+.pairList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pairRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) max-content;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: var(--row);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pairRow:hover {
+  background: var(--raise);
+}
+.pairRow:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.pairNames {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--space-half);
+  border-radius: var(--radius-round);
+}
+.pairPhrase {
+  color: var(--ink-2);
+}
+.pairQ {
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings {
+  display: grid;
+  gap: var(--space-2);
+  /* a tool's settings at a reading width, not stretched across the whole board */
+  max-width: calc(2 * var(--card-w));
+}
+.waiting {
+  display: grid;
+  gap: var(--space-2);
+  align-content: center;
+  min-height: 330px;
+  color: var(--ink-2);
+}
+
+.samples {
+  max-height: 240px;
+  overflow: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  height: var(--row-dense);
+  padding: 0 var(--space-2) 0 0;
+  border-top: 1px solid var(--line-soft);
+  text-align: left;
+  font-weight: var(--weight-regular);
+}
+.table thead th {
+  border-top: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.table .num {
+  text-align: right;
+}
+.muted {
+  color: var(--ink-2);
+}
+
+/* a run of one sample per condition: its values side by side, above the cards */
+.oneSample {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--paper);
+}
+.oneSampleHead {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+}
+.oneSampleLede {
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+.oneSample .samples {
+  max-height: none;
+}

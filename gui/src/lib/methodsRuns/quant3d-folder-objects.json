@@ -1,0 +1,101 @@
+{
+ "config": {
+  "tool": "quant3d",
+  "status": "complete",
+  "input_dir": "/folder1/folder2/folder3/folder4/folder5/folder6",
+  "output_dir": "/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/folder15/folder16/folder17",
+  "condition_from": "parent",
+  "conditions": null,
+  "label_images": "beside",
+  "channel": "0",
+  "threshold": "otsu",
+  "threshold_scale": 0.9,
+  "min_size": 64,
+  "sigma": 1.0,
+  "bg_radius": 0,
+  "opening": "ball",
+  "downsample_xy": 1,
+  "no_overlays": false,
+  "no_plots": false,
+  "no_skeleton": true,
+  "prune": false,
+  "min_branch_length": 5.0,
+  "count_objects": true,
+  "split_min_distance_um": 0.0,
+  "save_labels": false,
+  "object_spacing": false,
+  "object_homogeneity": false,
+  "point_pattern": false,
+  "radial_centre": "off",
+  "exclude_border_objects": false,
+  "associate_channel": null,
+  "texture": false,
+  "intensity_morphometry": false,
+  "tile_grid": "5,5",
+  "tile_reducer": "mean",
+  "densities": false,
+  "plot_order": null,
+  "plot_colors": null,
+  "plot_percent": true,
+  "overwrite": false,
+  "workers": 2,
+  "pruning": false,
+  "input_path": "/folder1/folder2/folder3/folder4/folder5/folder6",
+  "output_path": "/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/folder15/folder16/folder17",
+  "ch_override": 0,
+  "condition_of": "parent",
+  "files_read": {
+   "files": [
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 1.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 2.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 3.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 4.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 5.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 6.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 7.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 8.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 9.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 10.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 11.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 12.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 13.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 14.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 15.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 16.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 17.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 18.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder18/file 19.oib"
+   ],
+   "output_dir": "/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/folder15/folder16/folder17"
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null,
+  "conditions": [
+   [
+    "Condition A",
+    4
+   ],
+   [
+    "Condition B",
+    6
+   ],
+   [
+    "Condition C",
+    5
+   ],
+   [
+    "Condition D",
+    4
+   ]
+  ]
+ }
+}

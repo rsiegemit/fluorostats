@@ -1,15 +1,18 @@
-import { X } from "lucide-react";
+import { useEffect } from "react";
 import type { Analysis } from "@/api/types";
-import { Button, IconButton, Notice, Skeleton } from "@/components";
+import { Button, Notice, Skeleton } from "@/components";
+import { useApp } from "@/app/store";
 import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { FillCount } from "./FillCount";
 import { ConditionSheet } from "./ConditionSheet";
-import { FolderInput } from "./FolderInput";
 import type { ManifestKind } from "./manifest";
 import { StartPanel } from "./StartPanel";
+import type { Kept } from "./useExperimentSetup";
 import type { Experiment } from "./useExperiment";
 import type { KindChoice } from "./useExperimentSetup";
 import s from "./ExperimentWorkspace.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 interface SheetBodyProps {
   ex: Experiment;
@@ -21,10 +24,9 @@ interface SheetBodyProps {
 /** Under the header: notices about how the experiment came to be, then the folder input,
     the loading state, the start panel or the conditions. */
 export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
-  const { tunedOn, setTunedOn, startError, kindChoice, counts, startFolder, fill, apply, analyses } = ex;
+  const { startError, kindChoice, counts, startFolder, fill, apply, analyses } = ex;
   return (
     <div className={s.body}>
-      {tunedOn && <TunedNotice tunedOn={tunedOn} onDismiss={() => setTunedOn(null)} />}
       {refill && (
         <div className={s.inset}>
           <FolderPicker
@@ -34,6 +36,7 @@ export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
             mode={{
               kind: "folder",
               action: "Fill from",
+              summary: (f) => <FillCount folder={f} usesBlanks={ex.blanksUsed} />,
               onPick: (p) => {
                 onRefill(false);
                 void fill(p);
@@ -56,21 +59,13 @@ export function SheetBody({ ex, refill, onRefill }: SheetBodyProps) {
   );
 }
 
-function TunedNotice({ tunedOn, onDismiss }: { tunedOn: string; onDismiss: () => void }) {
-  return (
-    <div className={s.tuned}>
-      <Notice tone="info">Using the settings you tuned on {basename(tunedOn)}.</Notice>
-      <IconButton size="sm" label="Dismiss" icon={<X size={14} strokeWidth={1.75} />} onClick={onDismiss} />
-    </div>
-  );
-}
 
 /** A saved experiment whose settings do not say which analysis it is for. */
 function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; analyses: Analysis[]; onChoose: (kind: ManifestKind) => void }) {
   return (
     <div className={s.inset}>
-      <Notice tone="info" title={`Which analysis is ${basename(choice.path)} for?`}>
-        Its settings do not say, and it would run as more than one. Choose the analysis to open it with.
+      <Notice tone="info" live title={`Which analysis is ${basename(choice.path)} for?`}>
+        Its settings fit more than one analysis. Choose the one to open it with.
         <span className={s.choiceRow} role="group" aria-label="Open as">
           {choice.choices.map((k) => (
             <Button key={k} size="sm" onClick={() => onChoose(k)}>
@@ -83,33 +78,33 @@ function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; 
   );
 }
 
-/** The folder analysis's input, the loading skeleton, the start panel, or the conditions. */
+/** The loading skeleton, the start panel, or the conditions: every analysis runs on the experiment's conditions. */
 function SheetContent({ ex }: { ex: Experiment }) {
-  const { manifestKind, analysis, loading, showSheet } = ex;
-  if (!manifestKind && analysis)
-    return (
-      <FolderInput
-        folder={ex.effectiveInput}
-        onFolder={ex.setInputDir}
-        conditionParam={ex.params.find((p) => p.name === "condition_from")}
-        conditionFrom={String(ex.settings.condition_from ?? "parent")}
-        onConditionFrom={(v) => ex.setSetting("condition_from", v)}
-      />
-    );
+  const { sheetKind, loading, showSheet } = ex;
+  // the stack open in Explore names its dataset, so its Fill is offered however Experiment was reached
+  const openStack = useApp((st) => st.stackPath);
+  // an experiment already set up is kept as it is: Set up the experiment fills only an empty one (`StartPanel`)
+  const setFillOnArrival = useApp((st) => st.setFillOnArrival);
+  const sheet = !!sheetKind && showSheet;
+  useEffect(() => {
+    if (sheet) setFillOnArrival(false);
+  }, [sheet, setFillOnArrival]);
   if (loading) return <LoadingGhost label={loading} />;
-  if (!manifestKind || !showSheet)
+  if (!sheetKind || !showSheet)
     return (
       <StartPanel
         startFolder={ex.startFolder}
-        tunedOn={ex.tunedOn}
+        tunedOn={ex.tunedOn ?? openStack}
+        onContinue={(kept) => ex.restore(kept as Kept)}
         onFill={(p) => void ex.fill(p)}
+        usesBlanks={ex.blanksUsed}
         onEmpty={() => {
           ex.dispatch({ type: "addCondition" });
           ex.setStarted(true);
         }}
       />
     );
-  return <ConditionSheet ex={ex} manifestKind={manifestKind} />;
+  return <ConditionSheet ex={ex} sheetKind={sheetKind} />;
 }
 
 function LoadingGhost({ label }: { label: string }) {
@@ -118,9 +113,9 @@ function LoadingGhost({ label }: { label: string }) {
       <p className={s.loadingText}>{label}</p>
       {[0, 1, 2].map((i) => (
         <div key={i} className={s.ghost}>
-          <Skeleton width={160} height={16} />
-          <Skeleton width="70%" height={12} />
-          <Skeleton width="62%" height={12} />
+          <Skeleton width={PLACEHOLDER.sheet.title.w} height={PLACEHOLDER.sheet.title.h} />
+          <Skeleton width="70%" height={PLACEHOLDER.sheet.line} />
+          <Skeleton width="62%" height={PLACEHOLDER.sheet.line} />
         </div>
       ))}
     </div>

@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import mann_whitney, bh_fdr
+from .stats import ALPHA, below_alpha, bh_fdr, mann_whitney
 
 
 def _sim_pvalues(
@@ -24,7 +24,7 @@ def _sim_pvalues(
     n_sims: int,
     seed: int,
 ) -> np.ndarray | None:
-    """Mann-Whitney p-values of ``n_sims`` simulated experiments of ``n`` per group,
+    """Mann–Whitney p-values of ``n_sims`` simulated experiments of ``n`` per group,
     each group resampled with replacement from its non-NaN values; None when a
     group has no measured value.
 
@@ -37,8 +37,8 @@ def _sim_pvalues(
         raise ValueError(f"n_sims must be at least 1, got {n_sims}")
     a = np.asarray(samples_a, dtype=float)
     b = np.asarray(samples_b, dtype=float)
-    a = a[~np.isnan(a)]
-    b = b[~np.isnan(b)]
+    a = np.sort(a[~np.isnan(a)])  # sorted: the draw does not depend on the order of the values
+    b = np.sort(b[~np.isnan(b)])
     if a.size == 0 or b.size == 0:
         return None
     rng = np.random.default_rng(seed)
@@ -55,11 +55,11 @@ def bootstrap_power(
     samples_b: np.ndarray,
     n: int,
     n_sims: int = 1000,
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
     n_tests_correction: int = 1,
     seed: int = 0,
 ) -> float:
-    """Estimated power for a Mann-Whitney test at sample size ``n`` per group.
+    """Estimated power for a Mann–Whitney test at sample size ``n`` per group.
 
     For each simulation we draw ``n`` observations with replacement from
     each sample, run the test, and count successes after a Bonferroni-
@@ -72,7 +72,7 @@ def bootstrap_power(
     if p is None:
         return float("nan")
     threshold = alpha / max(1, n_tests_correction)
-    return float((p < threshold).sum() / n_sims)
+    return float(below_alpha(p, threshold).sum() / n_sims)
 
 
 def power_curve(
@@ -80,7 +80,7 @@ def power_curve(
     samples_b: np.ndarray,
     ns: list[int],
     n_sims: int = 1000,
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
     n_tests_correction: int = 1,
     seed: int = 0,
 ) -> pd.DataFrame:
@@ -112,13 +112,13 @@ def fdr_power_curve(
     samples_per_metric_b: dict[str, np.ndarray],
     ns: list[int],
     n_sims: int = 500,
-    alpha: float = 0.05,
+    alpha: float = ALPHA,
     seed: int = 0,
 ) -> pd.DataFrame:
     """Per-metric power under joint BH-FDR correction.
 
     Each simulation draws ``n`` observations per group for every metric,
-    runs Mann-Whitney on each, applies BH-FDR across the metric set,
+    runs Mann–Whitney on each, applies BH-FDR across the metric set,
     and records which metrics passed q < alpha. Each metric is resampled as in
     `bootstrap_power` (same seed), so with one metric the two agree. A metric
     with no measured value in a group has NaN power and takes no part in the
@@ -145,7 +145,11 @@ def fdr_power_curve(
         )  # (metric, simulation)
         q = np.column_stack([bh_fdr(p[:, i]) for i in range(n_sims)])
         for m, qm in zip(metrics, q):
-            power = float((qm < alpha).sum() / n_sims) if sims[m] is not None else float("nan")
+            power = (
+                float(below_alpha(qm, alpha).sum() / n_sims)
+                if sims[m] is not None
+                else float("nan")
+            )
             rows.append({"n": int(n), "metric": m, "power": power})
     return pd.DataFrame(rows)
 

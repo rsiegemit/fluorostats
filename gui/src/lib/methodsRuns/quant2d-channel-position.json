@@ -1,0 +1,251 @@
+{
+ "config": {
+  "tool": "quant2d",
+  "status": "complete",
+  "input_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10",
+  "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder11/folder12/folder13",
+  "condition_from": "parent",
+  "conditions": null,
+  "label_images": "beside",
+  "channel": null,
+  "threshold": "li",
+  "threshold_scale": 1.0,
+  "min_size": 64,
+  "sigma": 1.0,
+  "bg_radius": 15,
+  "auto_crop": true,
+  "no_overlays": false,
+  "no_plots": false,
+  "count_objects": false,
+  "split_min_distance_um": 0.0,
+  "save_labels": false,
+  "object_shape": false,
+  "object_spacing": false,
+  "object_homogeneity": false,
+  "point_pattern": false,
+  "radial_centre": "off",
+  "exclude_border_objects": false,
+  "associate_channel": null,
+  "texture": false,
+  "ring": false,
+  "tile_grid": "5,5",
+  "tile_reducer": "mean",
+  "plot_order": null,
+  "plot_colors": null,
+  "plot_percent": false,
+  "overwrite": true,
+  "workers": 1,
+  "input_path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10",
+  "output_path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder11/folder12/folder13",
+  "ch_override": null,
+  "condition_of": "parent",
+  "files_read": {
+   "files": [
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder14/file 1.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder14/file 2.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15/file 1.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15/file 2.tif"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder11/folder12/folder13"
+  },
+  "notes": [
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 1: 1.54% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 2: 2.96% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 3: 3.65% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 4: 3.45% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 5: 2.65% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 6: 2.39% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 7: 2.20% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 8: 1.62% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 9: 1.91% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 1.tif: channel 10: 1.75% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "channel_position",
+    "text": "folder14/file 1.tif: no channel name shows which of the 10 channels (Ch1, Ch2, Ch3, Ch4, Ch5, Ch6, Ch7, Ch8, Ch9, Ch10) to measure; measured channel 1 (Ch1), taken by position. Choose the channel to measure if that is not the signal."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 1: 0.73% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 2: 2.12% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 3: 2.79% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 4: 3.33% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 5: 3.29% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 6: 3.20% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 7: 2.71% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 8: 2.64% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 9: 2.70% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder14/file 2.tif: channel 10: 2.17% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "channel_position",
+    "text": "folder14/file 2.tif: no channel name shows which of the 10 channels (Ch1, Ch2, Ch3, Ch4, Ch5, Ch6, Ch7, Ch8, Ch9, Ch10) to measure; measured channel 1 (Ch1), taken by position. Choose the channel to measure if that is not the signal."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 1: 2.97% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 2: 6.07% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 3: 7.63% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 4: 8.12% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 5: 7.48% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 6: 7.81% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 7: 7.44% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 8: 6.30% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 9: 4.62% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 1.tif: channel 10: 1.70% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "channel_position",
+    "text": "folder15/file 1.tif: no channel name shows which of the 10 channels (Ch1, Ch2, Ch3, Ch4, Ch5, Ch6, Ch7, Ch8, Ch9, Ch10) to measure; measured channel 1 (Ch1), taken by position. Choose the channel to measure if that is not the signal."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 1: 1.76% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 2: 2.89% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 3: 3.85% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 4: 4.37% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 5: 5.35% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 6: 5.82% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 7: 5.26% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 8: 5.34% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 9: 4.05% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "saturated",
+    "text": "folder15/file 2.tif: channel 10: 1.93% of the pixels are at 255, the largest value the file's data type holds: they are saturated, so the brightest intensities are clipped."
+   },
+   {
+    "code": "channel_position",
+    "text": "folder15/file 2.tif: no channel name shows which of the 10 channels (Ch1, Ch2, Ch3, Ch4, Ch5, Ch6, Ch7, Ch8, Ch9, Ch10) to measure; measured channel 1 (Ch1), taken by position. Choose the channel to measure if that is not the signal."
+   }
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null,
+  "conditions": [
+   [
+    "Condition A",
+    2
+   ],
+   [
+    "Condition B",
+    2
+   ]
+  ]
+ }
+}

@@ -67,6 +67,7 @@ def test_quant2d_object_and_texture_columns_equal_the_library(tmp_path):
         "--no-auto-crop",
         "--object-shape",
         "--object-spacing",
+        "--object-homogeneity",
         "--radial-centre",
         "image",
         "--exclude-border-objects",
@@ -95,6 +96,18 @@ def test_quant2d_object_and_texture_columns_equal_the_library(tmp_path):
     nn = objects.nearest_neighbor_stats(centroids, vs)
     expected = [nn["mean_nn_dist"], nn["median_nn_dist"], nn["clark_evans_R"]]
     _close(row, COLS["object_spacing"], expected)
+
+    h = objects.centroid_homogeneity(centroids, labels.shape, tiles=8)
+    _close(row, COLS["object_homogeneity"], [h["centroid_gini"], h["centroid_cv"]])
+    # by hand: 4 objects in 4 of the 64 tiles (8 x 8 over 80 x 96 px)
+    tiles = np.zeros((8, 8))
+    for cy, cx in centroids:
+        tiles[min(int(cy / 10), 7), min(int(cx / 12), 7)] += 1
+    counts = np.sort(tiles.ravel())
+    n = counts.size
+    gini = (2 * np.arange(1, n + 1) - n - 1) @ counts / (n * counts.sum())
+    assert row["object_centroid_gini"] == pytest.approx(gini, rel=1e-12)
+    assert row["object_centroid_cv"] == pytest.approx(counts.std() / counts.mean(), rel=1e-12)
 
     points = centroids * 0.5
     centre = ((80 - 1) / 2 * 0.5, (96 - 1) / 2 * 0.5)
@@ -132,6 +145,7 @@ def test_quant3d_object_texture_and_intensity_columns_equal_the_library(tmp_path
         "none",
         "--no-skeleton",
         "--object-spacing",
+        "--object-homogeneity",
         "--radial-centre",
         "objects",
         "--associate-channel",
@@ -150,6 +164,8 @@ def test_quant3d_object_texture_and_intensity_columns_equal_the_library(tmp_path
     nn = objects.nearest_neighbor_stats(centroids, vs)
     expected = [nn["mean_nn_dist"], nn["median_nn_dist"], nn["clark_evans_R"]]
     _close(row, COLS["object_spacing"], expected)
+    h = objects.centroid_homogeneity(centroids, labels.shape, tiles=8)
+    _close(row, COLS["object_homogeneity"], [h["centroid_gini"], h["centroid_cv"]])
 
     points = centroids[:, 1:] * 0.5
     centre = tuple(points.mean(axis=0))
@@ -204,14 +220,27 @@ def test_defaults_are_unchanged_and_options_only_add_columns(tmp_path):
     base_p = pd.read_csv(base / "plots" / "pvalues.csv")
     assert not set(report._OPTIONAL) & set(base_file.columns)
     assert list(base_objects.columns)[-1] == "eq_diameter_um"
-    added = ["--object-shape", "--object-spacing", "--texture", "--ring"]
+    added = ["--object-shape", "--object-spacing", "--object-homogeneity", "--texture", "--ring"]
     more = _run(tmp_path, "quant2d", "--workers", "1", "--overwrite", *added)
     more_file = pd.read_csv(more / "per_file.csv")
     pd.testing.assert_frame_equal(more_file[base_file.columns], base_file)
     pd.testing.assert_frame_equal(
         pd.read_csv(more / "objects.csv")[base_objects.columns], base_objects
     )
-    pd.testing.assert_frame_equal(pd.read_csv(more / "plots" / "pvalues.csv"), base_p)
+    # the switched-on measures are tested in a family of their own: the main family's
+    # rows (and q) are those of a run without them
+    more_p = pd.read_csv(more / "plots" / "pvalues.csv")
+
+    def main(p):
+        return p[p["family"] == "main"].drop(columns="family").reset_index(drop=True)
+
+    pd.testing.assert_frame_equal(main(more_p), main(base_p))
+    secondary = set(more_p.loc[more_p["family"] == "secondary", "metric"])
+    assert {"texture_coherence", "median_solidity"} <= secondary
+    assert not secondary & {"texture_orientation_deg", "object_mean_orientation_deg"}
+    assert set(base_p.loc[base_p["family"] == "secondary", "metric"]) <= set(
+        report.OBJECT_METRICS["2d"]
+    )
     summary = pd.read_csv(more / "per_condition.csv")
     assert {"texture_coherence_mean", "ring_lumen_present_mean"} <= set(summary.columns)
 
@@ -242,13 +271,14 @@ def test_object_analyses_imply_counting_and_help_says_what_changes():
     off |= {"associate_channel": None}
     assert not cli_objects.counts_objects({**config, **off})
     asked = [{"object_spacing": True}, {"radial_centre": "image"}, {"associate_channel": 0}]
+    asked += [{"object_homogeneity": True}]
     for one in [*asked, {"exclude_border_objects": True}, {"object_shape": True}]:
         assert cli_objects.counts_objects({**config, **off, **one})
-    adds = ["object_spacing", "radial_centre", "associate_channel", "texture"]
+    adds = ["object_spacing", "object_homogeneity", "radial_centre", "associate_channel", "texture"]
     for kind, own in {
         "quant2d": ["object_shape", "ring"],
         "quant3d": ["intensity_morphometry"],
     }.items():
         params = {p.name: p for p in cli.commands[kind].params}
-        assert all(params[name].help.endswith("(adds columns only)") for name in adds + own)
-        assert params["exclude_border_objects"].help.endswith("(CHANGES THE COUNTS)")
+        assert all(params[name].help.endswith(report.ADDS_COLUMNS) for name in adds + own)
+        assert params["exclude_border_objects"].help.endswith(report.CHANGES_RESULTS)

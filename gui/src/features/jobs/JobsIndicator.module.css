@@ -1,82 +1,93 @@
+/* The jobs pill: only while something runs, and a few seconds after */
 .trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: 28px;
+  height: var(--control);
   padding: 0 var(--space-3) 0 var(--space-2);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-2);
-  font-weight: var(--weight-medium);
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+  background: var(--raise);
+  color: var(--ink);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
-.trigger:hover {
-  background: var(--surface-hover);
-  color: var(--text-1);
-}
-.trigger:active {
-  background: var(--surface-active);
-}
+.trigger:hover,
 .open {
-  background: var(--surface-active);
-  color: var(--text-1);
+  background: var(--press);
 }
-.busy {
-  border-color: var(--line-seam);
-  background: var(--surface-sunken);
-  color: var(--text-1);
-}
-.busy:hover {
-  border-color: var(--line-border);
-  background: var(--surface-sunken);
-}
-.live {
-  display: inline-grid;
-  gap: 3px;
-  min-width: 112px;
-}
-.liveText {
-  font-size: var(--text-sm);
+.left {
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  text-align: left;
-}
-.liveBar {
-  height: 2px;
 }
 .more {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-overlay);
-  color: var(--text-2);
-  font-size: var(--text-xs);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+/* below 1280 px the pill says "Running" alone, its time left and the runs beside it kept for a screen reader: with
+   them the top bar overflowed a 1024 px window, cutting the Settings button (r13 walk-2 L12) */
+@media (max-width: 1279px) {
+  .left,
+  .more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+/* a narrow window (a 1280 px window at 200 % zoom and up): the ring alone, its words kept for a screen reader */
+@media (max-width: 999px) {
+  .trigger {
+    padding: 0 var(--space-2);
+  }
+  .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+/* Idle: a quiet icon in the same place, so the runs so far stay one click away */
+.quietTrigger {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.quietTrigger:hover,
+.quietTrigger[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
 }
 
 .popover {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-indicator);
   display: flex;
   flex-direction: column;
-  width: 384px;
-  max-height: min(560px, calc(100vh - var(--topbar-h) - 24px));
-  border: 1px solid var(--line-border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-float), var(--highlight);
+  /* never wider than the window less its gutters: at 1280 and at 400 % zoom the status column stays in view */
+  width: min(384px, calc(100vw - 2 * var(--space-4)));
+  max-height: min(560px, calc(100vh - var(--topbar-h) - var(--space-6)));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--e3);
   animation: pop var(--dur) var(--ease-out);
   transform-origin: top right;
 }
 .popover:focus-visible {
-  box-shadow: var(--shadow-float), var(--highlight);
+  box-shadow: var(--e3);
 }
 @keyframes pop {
   from {
@@ -98,10 +109,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px var(--space-2);
+  gap: var(--space-half) var(--space-2);
   margin: calc(-1 * var(--space-1)) 0 0;
   padding: 0 var(--space-4) var(--space-2);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -109,8 +120,8 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: var(--text-3);
+  border-radius: var(--radius-round);
+  background: var(--ink-3);
 }
 .dot.ok {
   background: var(--ok);
@@ -119,13 +130,13 @@
   background: var(--warn);
 }
 .dot.error {
-  background: var(--error);
+  background: var(--err);
 }
 .dot.accent {
   background: var(--accent);
 }
 .today {
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .today::before {
   content: "";
@@ -134,7 +145,7 @@
   height: 10px;
   margin-right: var(--space-2);
   vertical-align: -1px;
-  background: var(--line-border);
+  background: var(--line);
 }
 .list {
   flex: 1;
@@ -153,18 +164,31 @@
   list-style: none;
 }
 .item {
+  position: relative;
   display: grid;
-  gap: 3px;
+  grid-template-columns: minmax(0, 1fr); /* a long title or error never widens the row past the popover */
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.item + .item {
-  margin-top: 2px;
+.item + .item,
+.group + .item,
+.item + .group {
+  margin-top: var(--space-half);
+}
+/* a run and its side analyses: one entry of the list, the side ones set in under it on a hairline */
+.group {
+  list-style: none;
+}
+.itemSide {
+  margin-left: var(--space-3);
+  border-left: 1px solid var(--line-soft);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .item:hover,
 .item:focus-within {
-  background: var(--surface-hover);
+  background: var(--raise);
 }
 .itemTop {
   display: flex;
@@ -172,47 +196,95 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+/* the status never gives way to a long name: the name is what ellipses */
+.itemTop > :not(.label) {
+  flex: none;
+}
+/* the title is the row's button: its hit area covers the whole row */
 .label {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  font-weight: var(--weight-medium);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+.label::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+.label:focus-visible {
+  outline: var(--focus-outline);
+}
+.item:has(.label:focus-visible) {
+  box-shadow: var(--focus-ring);
 }
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--space-3);
-  color: var(--text-3);
+  gap: var(--space-half) var(--space-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
+}
+.metaDetail {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .num {
   font-variant-numeric: tabular-nums;
 }
 .itemBar {
-  margin: 4px 0 2px;
+  margin: var(--space-1) 0 var(--space-half);
 }
 .itemError {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--error);
+  color: var(--err);
   font-size: var(--text-sm);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 .itemActions {
+  position: relative;
+  z-index: var(--z-raised);
   display: flex;
   justify-content: flex-end;
   gap: var(--space-1);
-  margin-top: 2px;
+  margin-top: var(--space-half);
 }
 .error {
   margin: var(--space-2);
-  color: var(--error);
+  color: var(--err);
   font-size: var(--text-sm);
 }
 .foot {
   display: flex;
   justify-content: flex-end;
   padding: var(--space-2);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
+}
+.done {
+  color: var(--accent);
+}
+/* how a run that did not finish ended, by its status tone */
+.endError {
+  color: var(--err);
+}
+.endWarn {
+  color: var(--warn);
+}
+.endNeutral {
+  color: var(--ink-2);
 }

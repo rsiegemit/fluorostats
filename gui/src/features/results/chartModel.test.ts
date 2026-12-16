@@ -1,5 +1,13 @@
 import type { Table } from "@/api/types";
-import { circularBins, groupSummaries, paddedDomain, scatterGroups } from "./chartModel";
+import { conditionSeries } from "@/lib/color";
+import { circularBins, extent, groupSummaries, meanNote, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
+
+describe("a condition mean's note", () => {
+  it("says the spread when there is one, and never \"± —\" when there is not", () => {
+    expect(meanNote("1542", "210", "3 samples")).toBe("1542 ± 210, 3 samples");
+    expect(meanNote("1542", null, "1 sample")).toBe("1542 (1 sample)");
+  });
+});
 import { binEdges } from "./domainsModel";
 
 describe("round bins for angles", () => {
@@ -35,6 +43,18 @@ describe("histogram bins", () => {
     const edges = binEdges(groups, null, 16, null);
     expect(edges[0]!).toBeLessThanOrEqual(-2.5);
     expect(edges[edges.length - 1]!).toBeGreaterThanOrEqual(3);
+  });
+
+  it("take every value of a large run (hundreds of thousands of objects), not too many for the engine", () => {
+    const values = Array.from({ length: 400_000 }, (_, i) => 1 + (i % 997) / 10);
+    const edges = binEdges([{ name: "A", series: 0, values, excluded: 0 }], null, 16, null);
+    expect(edges[0]!).toBeLessThanOrEqual(1);
+    expect(edges.at(-1)!).toBeGreaterThanOrEqual(100.6);
+    const [lo, hi] = paddedDomain(values);
+    expect(lo).toBe(0);
+    expect(hi).toBeGreaterThanOrEqual(100.6);
+    expect(extent(values)).toEqual([1, 100.6]);
+    expect(extent([])).toEqual([Infinity, -Infinity]);
   });
 });
 
@@ -72,6 +92,32 @@ describe("scatter", () => {
     expect(paddedDomain([0.1, 10])[0]).toBe(0);
     expect(paddedDomain([-5, 5])[0]).toBeLessThan(-5);
     expect(paddedDomain([])).toEqual([0, 1]);
+    expect(paddedDomain([15.4])[0]).toBe(0); // one value: from 0 (r15 quant walk S12)
+  });
+});
+
+describe("the spread of a few samples", () => {
+  const point = (n: number | null, spread: number | null) => ({ group: "A", series: 0, n, mean: 1, spread, median: null });
+  it("reads as SD (the run's SEM × √n) when every condition has fewer than ten samples", () => {
+    const got = smallSampleSpread({ metric: "m", spread: "SEM", points: [point(4, 0.5), point(9, null)] });
+    expect(got.spread).toBe("SD");
+    expect(got.points.map((p) => p.spread)).toEqual([1, null]);
+  });
+  it("is decided by the conditions with a value: a condition of 0 samples does not keep the SEM (r14 corr M-A)", () => {
+    const got = smallSampleSpread({ metric: "m", spread: "SEM", points: [point(3, 747), point(0, null), point(0, null)] });
+    expect(got.spread).toBe("SD");
+    expect(got.points[0]!.spread).toBeCloseTo(747 * Math.sqrt(3));
+    expect(got.points.slice(1).map((p) => p.spread)).toEqual([null, null]);
+    const none = { metric: "m", spread: "SEM" as const, points: [point(0, null)] };
+    expect(smallSampleSpread(none)).toBe(none);
+  });
+  it("stays as written for large samples, an unknown n, or a table that gives SD already", () => {
+    const big = { metric: "m", spread: "SEM" as const, points: [point(4, 0.5), point(12, 0.2)] };
+    expect(smallSampleSpread(big)).toBe(big);
+    const unknown = { metric: "m", spread: "SEM" as const, points: [point(null, 0.5)] };
+    expect(smallSampleSpread(unknown)).toBe(unknown);
+    const sd = { metric: "m", spread: "SD" as const, points: [point(3, 0.5)] };
+    expect(smallSampleSpread(sd)).toBe(sd);
   });
 });
 
@@ -106,9 +152,19 @@ describe("condition summaries as the run wrote them", () => {
       truncated: false,
     };
     expect(groupSummaries(table)).toEqual([{ metric: "area_fraction", spread: "SD", points: [{ group: "A", series: 0, n: 3, mean: 0.2, spread: 0.02, median: 0.21 }] }]);
+    // an angle is never drawn as a mean ± SD on a straight axis (r14 corr M-B)
+    const angles: Table = { ...table, columns: [...table.columns, "object_mean_orientation_deg_mean", "texture_orientation_deg_mean"], rows: [["A", 3, 0.2, 0.02, 0.21, null, 0, 15]] };
+    expect(groupSummaries(angles).map((s) => s.metric)).toEqual(["area_fraction"]);
   });
 
   it("finds no summaries in another layout", () => {
     expect(groupSummaries({ columns: ["a", "b"], rows: [[1, 2]], truncated: false })).toEqual([]);
+  });
+
+  it("draws each condition in its board colour, the control's grey kept for the control, past seven conditions too", () => {
+    const names = Array.from({ length: 9 }, (_, i) => `Group ${i + 1}`);
+    const table: Table = { columns: ["condition", "n_mean"], rows: names.map((n, i) => [n, i]), truncated: false };
+    expect(groupSummaries(table, names)[0]!.points.map((p) => p.series)).toEqual(conditionSeries(names, null, names));
+    expect(groupSummaries(table, names, "Group 3")[0]!.points.map((p) => p.series)).toEqual(conditionSeries(names, "Group 3", names));
   });
 });

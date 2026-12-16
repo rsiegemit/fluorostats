@@ -1,10 +1,10 @@
-// Browser storage that may be blocked (private windows, locked-down lab PCs).
+// Where the interface remembers things between launches: the browser's localStorage
+// (which may be blocked: private windows, locked-down lab PCs), or in the desktop app the
+// engine's own store (lib/host/prefsStorage.ts).
 
-/** `window.localStorage`, or undefined where reading it throws (blocked storage). */
+import { host } from "./host";
+
+/** The host's storage, or undefined where there is none (blocked storage). */
 export function safeLocalStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
+  return host.storage();
 }

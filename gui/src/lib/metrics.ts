@@ -1,107 +1,61 @@
 // The one dictionary of output columns in a biologist's words: label, unit,
 // format and help for every per-stack column the interface shows, keyed by the
 // batch drivers' own column names. The live preview, the run summary, the
-// contrasts and the Methods prose all read their wording here.
+// contrasts and the Methods prose all read their wording here. The entries
+// themselves live in measures.json, which the command line's figures read too
+// (fluorostats.measures), so a figure names a measure as the board does.
 
 import type { AnalysisId, Scalar } from "@/api/types";
-import { asFinite, fmtFold, fmtNumber, fmtPercent } from "./format";
+import { asFinite, fmtFold, fmtPercent, fmtValue, upperFirst } from "./format";
+import { windowTitle } from "./windows";
+import { fromVocabulary } from "./vocabulary";
+
+// The package's measures.json as served (`vocabulary.ts`): every known column ("<analysis>:<column>" only where an
+// analysis writes a column under a name another analysis uses for something else: domains' volume_fraction), the units
+// a column name ends a word with, and the words a column name abbreviates or should not lower-case.
+const table = fromVocabulary(({ measures }) => {
+  const metrics = measures.measures as unknown as Record<string, MetricInfo>;
+  return {
+    metrics,
+    units: measures.units as Record<string, string>,
+    words: measures.words as Record<string, string>,
+    // a label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9)
+    prose: new Map(Object.values(metrics).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : []))),
+    labels: new Set(Object.values(metrics).map((m) => m.label)),
+  };
+});
 
 export type ValueFormat = "number" | "percent" | "fold";
 
 export interface MetricInfo {
   label: string;
+  /** The measure as a noun mid-sentence, where its label is not one ("In the largest piece": "share of signal in the largest piece"). */
+  prose?: string;
   unit?: string;
   format: ValueFormat;
   /** Decimals to show (fewest that make sense when absent). */
   digits?: number;
   /** What the metric means, in a sentence a biologist would use. */
   help: string;
-  /** One column per AUC window (`<column>_<window label>`). */
+  /** One column per AUC window (`<column>_<window label>`), or per depth (`retention_240um`). */
   perWindow?: boolean;
+  /** Between the label and its window or depth in a column's name: ", " (default), or " at ". */
+  windowJoin?: string;
   /** A record of the run (calibration, a yes/no flag), not a measurement: not offered as a chart. */
   bookkeeping?: boolean;
+  /** A check of the image or the fit (signal-to-noise, a fit's R²), not a measure of the sample: never offered as a method to compare. */
+  check?: boolean;
+  /** A part of a fit or step the run may not have made (a fitted floor): offered as a measure only where a row has a value. */
+  recordedOnly?: boolean;
   /** An angle that wraps round: 180 for an axis (10° and 190° are the same line), 360 for a direction. Charted round, not on a line. */
   circular?: 180 | 360;
+  /** The column (of the same row) that is 1 where this value is valid, e.g. an accepted fit; elsewhere the value is missing, as the run's own summaries and tests count it. */
+  validWhen?: string;
+  /** Why a value is missing, in the few words under a condition ("no accepted fit"; default "no value"). */
+  missingWhy?: string;
+  /** The columns (of the same row) saying a missing value is right-censored, not absent: `above` reads "above" where the value lies beyond `bound` (e.g. λ longer than the stack is deep). */
+  censored?: { above: string; bound: string };
 }
-
-const count = (label: string, help: string): MetricInfo => ({ label, format: "number", digits: 0, help });
-const record = (label: string, help: string, unit?: string): MetricInfo => ({ label, unit, format: "number", help, bookkeeping: true });
-const share = (label: string, help: string): MetricInfo => ({ label, format: "percent", help });
-const num = (label: string, help: string, unit?: string, digits?: number): MetricInfo => ({ label, unit, format: "number", help, digits });
-const ratio = (label: string, help: string): MetricInfo => num(label, help, undefined, 2);
-const angle = (label: string, help: string, circular: 180 | 360): MetricInfo => ({ ...num(label, help, "°", 0), circular });
-
-// The quant commands' opt-in per-file columns (report.OPTIONAL_METRICS, quant3d
-// --densities) and objects.csv's per-object columns.
-const QUANT_OPTIONAL: Record<string, MetricInfo> = {
-  // Measure object shape (2D)
-  "quant2d:median_elongation": ratio("Object elongation", "Median ratio of each object's longest to shortest axis: 1 is round, higher is stretched."),
-  median_solidity: ratio(
-    "Object solidity",
-    "Median share of its outline each object fills (its area over that of a band stretched round it): 1 is smooth-edged, lower is ragged or notched.",
-  ),
-  median_major_axis_um: num("Object long axis", "Median length of the objects' longest axis.", "µm"),
-  median_minor_axis_um: num("Object short axis", "Median length of the objects' shortest axis.", "µm"),
-  object_orientation_order: ratio("Object alignment", "How much the objects point the same way: 0 is every direction, 1 all parallel."),
-  object_mean_orientation_deg: angle("Main object direction", "The direction the objects' long axes point on average, from 0 to 180 degrees.", 180),
-  // Measure object spacing
-  nn_mean_distance_um: num("Nearest-neighbour distance", "Mean centre-to-centre distance from each object to the closest other object.", "µm"),
-  nn_median_distance_um: num("Nearest-neighbour distance (median)", "Median centre-to-centre distance from each object to the closest other object.", "µm"),
-  clark_evans_r: ratio(
-    "Spacing pattern (Clark–Evans R)",
-    "Nearest-neighbour distance divided by what randomly placed objects would give: below 1 the objects cluster together, about 1 is random, above 1 they are evenly spaced.",
-  ),
-  // Position around a centre
-  radial_mean_norm_radius: ratio("Distance from the centre", "Mean distance of the objects from the centre, as a share of the farthest object's: 0 is at the centre, 1 at the edge."),
-  radial_r_max_um: num("Farthest object from the centre", "Distance from the centre to the farthest object: the radius the positions are measured against.", "µm"),
-  angular_gini: ratio("Unevenness around the centre", "How unevenly the objects are spread by direction round the centre: 0 is evenly all round, towards 1 bunched in one arc."),
-  angular_resultant_length: ratio("Lopsidedness", "How much the objects lean to one side of the centre: 0 is balanced, 1 all in one direction."),
-  angular_dominant_deg: angle("Direction objects lean", "The direction, seen from the centre, the objects lean towards, from 0 to 360 degrees; it means little when lopsidedness is low.", 360),
-  // Distance to a second channel
-  assoc_median_distance_um: num("Distance to the second channel", "Median distance from each object's centre to the nearest signal of the second channel.", "µm"),
-  assoc_mean_distance_um: num("Distance to the second channel (mean)", "Mean distance from each object's centre to the nearest signal of the second channel.", "µm"),
-  assoc_fraction_within_voxel: share("Objects on the second channel", "Share of the objects whose centre lies on, or within one voxel of, the second channel's signal."),
-  // Measure network texture
-  texture_coherence: ratio("Signal alignment", "How much the signal runs in one direction: 0 is no preferred direction, 1 fully aligned."),
-  texture_orientation_deg: angle("Main signal direction", "The direction the signal mostly runs, from 0 to 180 degrees.", 180),
-  mesh_size_um: num("Mesh size", "Typical gap between strands of the network: twice the mean distance from a point in a gap to the nearest strand.", "µm"),
-  // Signal spread without a threshold (3D)
-  lateral_intensity_gini: ratio(
-    "Signal unevenness across the field",
-    "How unevenly the signal is spread over an 8 × 8 grid of tiles, without a threshold: 0 is even, towards 1 concentrated in a few tiles.",
-  ),
-  lateral_intensity_cv: ratio("Signal variation across the field", "Tile-to-tile coefficient of variation (CV) of the signal over an 8 × 8 grid, without a threshold: 0 is even."),
-  depth_span_um: num("Depth with signal", "Depth range in which a slice's mean signal is at least 10 % of the brightest slice's.", "µm"),
-  depth_centroid_um: num("Signal centre depth", "Average depth of the signal below the first slice, each slice weighted by its signal.", "µm"),
-  depth_p25_um: num("Depth of the first quarter of signal", "Depth below the first slice above which a quarter of the signal lies.", "µm"),
-  depth_p50_um: num("Depth of half the signal", "Depth below the first slice above which half of the signal lies.", "µm"),
-  depth_p75_um: num("Depth of three quarters of signal", "Depth below the first slice above which three quarters of the signal lie.", "µm"),
-  // Tube cross-sections (2D)
-  ring_outer_area_um2: num("Tube area", "Area inside the tube's outer edge, wall and lumen together.", "µm²"),
-  ring_lumen_area_um2: num("Lumen area", "Area of the open space inside the tube.", "µm²"),
-  ring_wall_area_um2: num("Wall area", "Area of wall material.", "µm²"),
-  ring_wall_coverage_fraction: share("Wall filled", "Share of the band between the lumen and the outer edge that wall material fills."),
-  ring_outer_diameter_um: num("Outer diameter", "Diameter of a circle with the tube's outer area.", "µm"),
-  ring_inner_diameter_um: num("Lumen diameter", "Diameter of a circle with the lumen's area.", "µm"),
-  ring_wall_thickness_mean_um: num("Wall thickness", "Mean local thickness of the wall.", "µm"),
-  ring_wall_thickness_cv: ratio("Wall thickness variation", "Coefficient of variation (CV) of the wall's local thickness: 0 is even all round, higher is uneven."),
-  ring_lumen_circularity: ratio("Lumen roundness", "4π × area ÷ perimeter² of the lumen: 1 is a perfect circle."),
-  ring_concentricity: ratio("Lumen centring", "How well the lumen is centred in the tube: 1 is exactly centred, lower is off-centre."),
-  ring_lumen_present: record("Lumen found", "1 when a lumen was found in the cross-section, 0 when not."),
-  // Densities per mm³ (3D)
-  fov_volume_mm3: record("Imaged volume", "Volume of the imaged field; the densities are per this volume.", "mm³"),
-  length_density_um_per_mm3: num("Network length per mm³", "Skeleton length per cubic millimetre of imaged volume, comparable across zoom levels.", "µm/mm³"),
-  junction_density_per_mm3: num("Junctions per mm³", "Branch points per cubic millimetre of imaged volume, comparable across zoom levels."),
-  branch_density_per_mm3: num("Branches per mm³", "Skeleton branches per cubic millimetre of imaged volume, comparable across zoom levels."),
-  // one row per object (objects.csv)
-  "quant3d:eq_diameter_um": num("Diameter", "Diameter of a sphere with the object's volume.", "µm"),
-  "quant2d:eq_diameter_um": num("Diameter", "Diameter of a circle with the object's area.", "µm"),
-  elongation: ratio("Elongation", "Ratio of the longest to the shortest axis: 1 is round, higher is stretched."),
-  solidity: ratio("Solidity", "Share of its outline the object fills: 1 is smooth-edged, lower is ragged or notched."),
-  orientation_deg: angle("Direction", "The direction of the object's long axis, from 0 to 180 degrees; 10° and 190° would be the same line.", 180),
-  major_axis_um: num("Long axis", "Length of the object's longest axis.", "µm"),
-  minor_axis_um: num("Short axis", "Length of the object's shortest axis.", "µm"),
-};
 
 /** The ring a share-per-ring column names (radial_fraction_shell_<k>, 1 = innermost), or null: as many rings as the run wrote. */
 export function shellNumber(column: string): number | null {
@@ -109,256 +63,237 @@ export function shellNumber(column: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-const shellInfo = (k: number): MetricInfo =>
-  share(`Objects in ring ${k}`, `Share of the objects in ring ${k} round the centre; the rings are of equal width, from the centre (ring 1) out to the farthest object.`);
+const shellInfo = (k: number): MetricInfo => ({
+  label: `Objects in ring ${k}`,
+  format: "percent",
+  help: `Share of the objects in ring ${k} round the centre; the rings are of equal width, from the centre (ring 1) out to the farthest object.`,
+});
 
-// "<analysis>:<column>" only where an analysis writes a column under a name
-// another analysis uses for something else (domains' volume_fraction).
-const METRICS: Record<string, MetricInfo> = {
-  // Find rounded structures (domains)
-  n_domains: count("Structures found", "Structures counted in the analysed volume."),
-  n_domains_large: count("Large structures", "Counted by equivalent-sphere diameter."),
-  n_domains_untruncated: count("Structures fully inside", "Structures that do not touch the edge of the stack; the size and shape medians use only these."),
-  density_large_per_mm3: { label: "Large structures per mm³", format: "number", help: "Large structures counted per cubic millimetre of usable gel." },
-  usable_volume_mm3: {
-    label: "Analysed gel volume",
-    unit: "mm³",
-    format: "number",
-    help: "Volume of gel with enough tracer signal to analyse; counts and densities are per this volume.",
-  },
-  depleted_fraction: share("Share of gel darker than around it", "Volume darker than the surrounding gel (tracer kept out), as a share of the analysed gel volume."),
-  volume_weighted_eq_diameter_um: {
-    label: "Volume-weighted diameter",
-    unit: "µm",
-    format: "number",
-    help: "Equivalent-sphere diameter averaged with each structure weighted by its volume, so large structures count more.",
-  },
-  median_elongation: { label: "Elongation", format: "number", digits: 2, help: "Median ratio of each structure's longest to shortest axis: 1 is round, higher is stretched." },
-  median_depth_um: { label: "Typical depth", unit: "µm", format: "number", help: "Median depth of the structures' centres below the gel surface." },
-  volume_weighted_enrichment: {
-    label: "Brightness inside vs outside, volume-weighted",
-    format: "fold",
-    help: "Each structure's mean intensity divided by the gel just around it, averaged with large structures counting more.",
-  },
-  mean_intensity_domain: { label: "Intensity inside structures", format: "number", help: "Mean blank-subtracted intensity of every voxel inside a structure." },
-  mean_intensity_matrix: { label: "Intensity of surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside the structures." },
-  clark_evans_R: {
-    label: "Spacing pattern (Clark–Evans R)",
-    format: "number",
-    digits: 2,
-    help: "Below 1 the structures cluster together, about 1 is random, above 1 they are evenly spaced.",
-  },
-  // one row per structure (domains_per_domain.csv), and inside vs surrounding gel with depth (domains_depth_partition.csv)
-  eq_diameter_um: { label: "Diameter", unit: "µm", format: "number", help: "Equivalent-sphere diameter: the diameter of a sphere with the structure's volume." },
-  volume_um3: num("Volume", "Volume of the structure.", "µm³"),
-  sphericity: ratio("Roundness", "Sphericity: 1 is a perfect sphere, lower is flattened or irregular."),
-  z_um: num("Height in the stack", "Position of the centre along the stack (z), from the first slice.", "µm"),
-  y_um: num("Position down the image", "Position of the centre down the image (y).", "µm"),
-  x_um: num("Position across the image", "Position of the centre across the image (x).", "µm"),
-  "domains:depth_um": num("Depth", "Depth of the centre below the gel surface.", "µm"),
-  mean_inside: num("Intensity inside", "Mean blank-subtracted intensity inside the structure."),
-  mean_shell: num("Intensity just around it", "Mean blank-subtracted intensity of the gel in a thin shell round the structure."),
-  enrichment: { label: "Brightness inside vs around", format: "fold", help: "The structure's mean intensity divided by that of the gel just around it." },
-  mean_domain: { label: "Inside structures", format: "number", help: "Mean blank-subtracted intensity inside structures at this depth." },
-  mean_matrix: { label: "Surrounding gel", format: "number", help: "Mean blank-subtracted intensity of the gel outside structures at this depth." },
-  mean_depleted: { label: "Darker than around it", format: "number", help: "Mean blank-subtracted intensity of gel darker than its surroundings at this depth." },
-  density_per_mm3: { label: "Structures per mm³", format: "number", help: "Structures counted per cubic millimetre of usable gel." },
-  "domains:volume_fraction": { label: "Share of gel volume", format: "percent", help: "Volume inside structures, as a share of the analysed gel volume." },
-  median_eq_diameter_um: {
-    label: "Typical diameter",
-    unit: "µm",
-    format: "number",
-    help: "Median equivalent-sphere diameter of the structures that lie fully inside the stack.",
-  },
-  median_sphericity: { label: "Roundness", format: "number", digits: 2, help: "Median sphericity: 1 is a perfect sphere." },
-  median_enrichment: {
-    label: "Brightness inside vs outside",
-    format: "fold",
-    help: "Median of each structure's mean intensity divided by the gel just around it.",
-  },
-  domain_matrix_ratio: {
-    label: "Domain/matrix intensity ratio",
-    format: "fold",
-    help: "Mean intensity of all structures divided by the mean of all surrounding gel (blank subtracted).",
-  },
-  usable_depth_um: { label: "Usable depth", unit: "µm", format: "number", help: "Deepest slice with enough tracer signal to analyse." },
-  nn_distance_um: {
-    label: "Nearest-neighbour spacing",
-    unit: "µm",
-    format: "number",
-    help: "Mean centre-to-centre distance to the closest other structure.",
-  },
-  // Dye penetration with depth
-  auc_normalized: {
-    label: "Normalised AUC",
-    unit: "µm",
-    format: "number",
-    help: "Area under the surface-normalised curve over this depth window: depth-weighted dye amount, in µm of surface-equivalent signal.",
-    perWindow: true,
-  },
-  lambda_um: {
-    label: "Penetration constant λ",
-    unit: "µm",
-    format: "number",
-    help: "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Missing where the fit was not accepted.",
-  },
-  auc_absolute: {
-    label: "Absolute AUC",
-    format: "number",
-    help: "Area under the background-subtracted curve over this depth window: the total dye signal, in intensity × µm.",
-    perWindow: true,
-  },
-  window_covered_um: { label: "Depth covered", unit: "µm", format: "number", help: "How much of this depth window the stack actually reaches.", perWindow: true },
-  window_complete: { ...record("Window fully imaged", "1 when the stack reaches the end of this depth window, 0 when it stops short."), perWindow: true },
-  lambda_r_squared: {
-    label: "Fit quality (R²)",
-    format: "number",
-    digits: 3,
-    help: "How closely the exponential fit follows the profile: 1 is perfect. Fits below the run's threshold are not accepted.",
-  },
-  lambda_rmse: { label: "Fit error (RMSE)", format: "number", help: "Typical distance between the profile and the exponential fit, in intensity units." },
-  lambda_I0: { label: "Fitted surface intensity", format: "number", help: "The exponential fit's intensity at the surface." },
-  lambda_offset: { label: "Fitted floor", format: "number", help: "The exponential fit's constant floor, when the fit includes one." },
-  lambda_fit_ok: record("Fit accepted", "1 when the exponential fit was accepted, 0 when it was not."),
-  max_depth_um: { label: "Depth imaged", unit: "µm", format: "number", help: "Depth of the deepest slice below the surface." },
-  surface_intensity_subtracted: {
-    label: "Surface intensity",
-    format: "number",
-    help: "Background-subtracted intensity at the surface: the value the normalised curve is divided by.",
-  },
-  surface_offset_um: { label: "Surface offset", unit: "µm", format: "number", help: "How far below the first slice the detected gel surface lies, on average." },
-  surface_censored_fraction: share("Surface not found", "Share of the field where no gel surface was detected; those pixels are left out of the profile."),
-  voxel_z_um: record("Slice spacing", "Distance between z slices.", "µm"),
-  n_slices: record("Slices", "Number of z slices in the stack."),
-  // Live/Dead viability
-  viability_area: { label: "Viability (by area)", format: "percent", help: "Live area as a share of live plus dead area on the projection." },
-  live_cov_frac: { label: "Live coverage", format: "percent", help: "Share of the projected field covered by live signal." },
-  live_density_permm2: { label: "Live cells per mm²", format: "number", help: "Live cells counted per square millimetre of field." },
-  dead_cov_frac: share("Dead coverage", "Share of the projected field covered by dead signal."),
-  viability_count_consensus: share("Viability (by count)", "Live cells as a share of all counted cells, the middle value of the counting methods."),
-  viability_count_spread: share(
-    "Counting disagreement",
-    "Range of viability between the counting methods: a large value means the counting choice matters for these images.",
-  ),
-  n_live: count("Live cells", "Live cells counted with the chosen counting method."),
-  n_dead: count("Dead cells", "Dead cells counted with the chosen counting method."),
-  n_live_cc: count("Live cells (separate blobs)", "Live cells counted as separate connected blobs."),
-  n_dead_cc: count("Dead cells (separate blobs)", "Dead cells counted as separate connected blobs."),
-  viability_cc: share("Viability (separate blobs)", "Viability by count, cells counted as separate connected blobs."),
-  n_live_watershed: count("Live cells (blobs split)", "Live cells counted after splitting touching cells (watershed)."),
-  n_dead_watershed: count("Dead cells (blobs split)", "Dead cells counted after splitting touching cells (watershed)."),
-  viability_watershed: share("Viability (blobs split)", "Viability by count, touching cells split apart (watershed)."),
-  n_live_maxima: count("Live cells (bright peaks)", "Live cells counted as local brightness peaks."),
-  n_dead_maxima: count("Dead cells (bright peaks)", "Dead cells counted as local brightness peaks."),
-  viability_maxima: share("Viability (bright peaks)", "Viability by count, cells counted as local brightness peaks."),
-  live_frac_mip: share("Live coverage, 3D then projected", "Share of the field covered by live cells when the stack is segmented in 3D and then projected."),
-  live_frac_3d: share("Live volume fraction (3D)", "Share of the stack's volume segmented as live."),
-  overestimate_mip: {
-    label: "Projection overstatement",
-    format: "fold",
-    help: "Projected live coverage divided by the 3D live volume fraction: how much a flat projection inflates coverage (1× means not at all).",
-  },
-  regime_snr: {
-    label: "Signal-to-noise",
-    format: "number",
-    digits: 1,
-    help: "Estimated signal-to-noise of the image; the counting method is picked from this and the crowding.",
-  },
-  regime_crowding: { label: "Crowding", format: "number", digits: 2, help: "Brightness peaks per connected blob: well above 1 means cells touch and merge into blobs." },
-  // one row per stack and slice (viability_depth_per_stack.csv), and their condition means (viability_depth_group.csv)
-  live_by_z: share("Live coverage", "Share of the slice's area covered by live signal."),
-  dead_by_z: share("Dead coverage", "Share of the slice's area covered by dead signal."),
-  viability_by_z: share("Viability", "Live area as a share of live plus dead area in the slice; blank where a slice has neither."),
-  px_um: record("Pixel size", "Width of one pixel.", "µm"),
-  n_z: record("Slices", "Number of z slices in the stack."),
-  n_xy: record("Image width", "Width of the image in pixels.", "px"),
-  fov_mm2: record("Field area", "Area of the imaged field.", "mm²"),
-  // 3D network and coverage, 2D coverage
-  volume_fraction: { label: "Volume fraction", format: "percent", help: "Share of the stack's voxels counted as signal." },
-  area_fraction: { label: "Area fraction", format: "percent", help: "Share of the image counted as signal." },
-  n_components: count("Separate pieces", "Separate connected objects found."),
-  largest_component_fraction: {
-    label: "In the largest piece",
-    format: "percent",
-    help: "Share of all signal in the single largest connected object; near 100 % means one network.",
-  },
-  euler_number: count("Euler number", "Topology: pieces minus loops plus cavities. Strongly negative means a highly looped network."),
-  total_length_um: { label: "Network length", unit: "µm", format: "number", help: "Total centre-line (skeleton) length of the network." },
-  n_branches: count("Branches", "Skeleton branches."),
-  n_junction_nodes: count("Junctions", "Branch points where three or more branches meet (as AngioTool and AnalyzeSkeleton count them)."),
-  n_junctions: count("Junction-to-junction branches", "Branches that connect two junctions."),
-  mean_branch_length_um: { label: "Mean branch length", unit: "µm", format: "number", help: "Average skeleton branch length." },
-  coverage_tile_cv: {
-    label: "Coverage unevenness",
-    format: "number",
-    digits: 2,
-    help: "Tile-to-tile coefficient of variation (CV) of coverage: 0 means evenly filled, higher is patchier.",
-  },
-  coverage_morans_i: {
-    label: "Coverage clustering",
-    format: "number",
-    digits: 2,
-    help: "Moran's I of coverage: above 0 is patchy, near 0 is random, below 0 is evenly spread.",
-  },
-  mean_cluster_area_um2: { label: "Mean cluster area", unit: "µm²", format: "number", help: "Average area of one cluster." },
-  // Object counts of the 3D and 2D runs (Count objects)
-  n_objects: count("Objects counted", "Separate objects (for example nuclei) in the signal, after touching ones were split when that was set."),
-  object_density_per_mm3: { label: "Objects per mm³", format: "number", help: "Objects counted per cubic millimetre of the stack." },
-  object_density_per_mm2: { label: "Objects per mm²", format: "number", help: "Objects counted per square millimetre of the image." },
-  "quant3d:median_eq_diameter_um": {
-    label: "Typical object diameter",
-    unit: "µm",
-    format: "number",
-    help: "Median diameter of a sphere with each object's volume.",
-  },
-  "quant2d:median_eq_diameter_um": {
-    label: "Typical object diameter",
-    unit: "µm",
-    format: "number",
-    help: "Median diameter of a circle with each object's area.",
-  },
-  ...QUANT_OPTIONAL,
-  median_cluster_area_um2: { label: "Median cluster area", unit: "µm²", format: "number", help: "Middle value of the cluster areas." },
-  mean_cluster_area_px: { label: "Mean cluster area", unit: "px", format: "number", help: "Average area of one cluster, in pixels." },
-  median_cluster_area_px: { label: "Median cluster area", unit: "px", format: "number", help: "Middle value of the cluster areas, in pixels." },
-  replicate: record("Replicate", "The file's number within its condition."),
+/**
+ * Readouts that compare a stack's 3D segmentation with its 2D shortcuts (a projection, the middle or brightest
+ * slice): on single planes they only repeat the 2D readouts, so they are not shown. The engine's preview leaves out
+ * the same ones (`gui/preview.py` VIABILITY_3D).
+ */
+export const DEPTH_ONLY: ReadonlySet<string> = new Set([
+  "live_frac_mip",
+  "live_frac_3d",
+  "overestimate_mip",
+  "live_frac_midplane",
+  "live_frac_brightest",
+  "viability_3d",
+  "viability_mip",
+  "viability_midplane",
+  "viability_brightest",
+  "viability_mean_slices",
+]);
+
+/**
+ * The words of a column the dictionary does not know: "mean_cluster_area_px" → "Mean cluster
+ * area (px)", "nucleus_vol_um3_median" → "Nucleus volume median (µm³)", "nn_dist" → "NN
+ * distance", "density_per_mm3" → "Density per mm³" (a unit after "per" stays in place).
+ */
+export function humanise(key: string): string {
+  const parts = key.split("_").filter(Boolean);
+  const at = parts.findIndex((w, i) => table().units[w.toLowerCase()] !== undefined && parts[i - 1]?.toLowerCase() !== "per");
+  const unit = at < 0 ? undefined : table().units[parts[at]!.toLowerCase()];
+  const words = parts
+    .filter((_, i) => i !== at)
+    .map((w) => table().words[w.toLowerCase()] ?? table().units[w.toLowerCase()] ?? w)
+    .join(" ");
+  const text = upperFirst(words);
+  return unit ? (text ? `${text} (${unit})` : unit) : text;
+}
+
+/** The per-window metric a column such as "auc_absolute_0_100um" belongs to, if any. */
+const windowBase = (column: string) => Object.keys(table().metrics).find((k) => table().metrics[k]!.perWindow && column.startsWith(`${k}_`));
+
+/** A per-window or per-depth measure's label with its window: "Normalised AUC, 0–100 µm", "Signal left at 240 µm". */
+export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => shownUnits(`${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`);
+
+/** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
+export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
+  return inPixels || inSlices ? pixelUnits(metricInfoAsMeasured(column, analysis)) : metricInfoAsMeasured(column, analysis);
+}
+
+function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): MetricInfo {
+  const known = (analysis && table().metrics[`${analysis}:${column}`]) || table().metrics[column];
+  if (known) return known;
+  const base = windowBase(column);
+  if (base) return { ...table().metrics[base]!, label: windowedLabel(table().metrics[base]!, column.slice(base.length + 1)) };
+  const shell = shellNumber(column);
+  return shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" };
+}
+
+/** How the units show: `true` in pixels (the files record no pixel size: 1 µm per pixel assumed, so lengths, areas and
+    densities are in pixels), `"slices"` for a depth analysis of files that record no z-step
+    (every length along z is in slices, never "px"), `false` as measured (µm). */
+export type PixelUnits = boolean | "slices";
+
+/** The unit depth is shown in for a stack lacking a size on the axes `missing` (its `missing_axes`, or a run's
+    `uncalibrated` note's `axes`): µm while its z-step is known, slices when it is not, whatever the in-plane size: depth
+    runs along z, so only the z-step decides (r37 walk F-3). */
+export const depthUnitsOf = (missing: ReadonlySet<string>): PixelUnits => (missing.has("z") ? "slices" : false);
+
+/** Whether the run shown measured files that record no pixel size (1 µm per pixel assumed): its lengths, areas and
+    densities are then in pixels, and every unit says so. Each view that shows units holds its own answer
+    (`usePixelUnits`); the one mounted last decides, so a view leaving after the next one drew never resets it. */
+let inPixels = false;
+let inSlices = false;
+const held = new Map<string, PixelUnits>();
+const settle = () => {
+  const now = [...held.values()].pop() ?? false;
+  inPixels = now === true;
+  inSlices = now === "slices";
 };
 
-/** "mean_cluster_area_px" → "Mean cluster area (px)": the words of a column the dictionary does not know. */
-export function humanise(key: string): string {
-  const units: Record<string, string> = { um: "µm", um2: "µm²", um3: "µm³", mm3: "mm³", px: "px", pct: "%" };
-  const parts = key.split("_");
-  const last = parts[parts.length - 1] ?? "";
-  const unit = units[last];
-  const words = (unit ? parts.slice(0, -1) : parts).join(" ");
-  const text = words.charAt(0).toUpperCase() + words.slice(1);
-  return unit ? `${text} (${unit})` : text;
+/** A view's answer, held until it lets go (`releasePixelUnits`): the newest view's answer is every unit's. */
+export function holdPixelUnits(view: string, on: PixelUnits): void {
+  held.set(view, on);
+  settle();
 }
 
-/** A column in words: the analysis's own meaning first, then the shared one, else humanised. */
-export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
-  const known = (analysis && METRICS[`${analysis}:${column}`]) || METRICS[column];
-  const shell = shellNumber(column);
-  return known ?? (shell !== null ? shellInfo(shell) : { label: humanise(column), format: "number", help: "" });
+/** A view that no longer shows lets go of its answer; the view before it decides again (µm when none is left). */
+export function releasePixelUnits(view: string): void {
+  held.delete(view);
+  settle();
 }
+
+/** Show every unit in pixels or as measured, whatever views held (a test's or a script's one switch). */
+export function setPixelUnits(on: PixelUnits): void {
+  held.clear();
+  holdPixelUnits("set", on);
+}
+
+/** One of two twin columns of one measure ("mean_cluster_area_px" beside "…_um2") whose twin is shown in its place: the
+    µm² one when the files are calibrated, the pixel one when not (1 µm per pixel assumed, so its µm² twin is the same
+    number, never shown as px²). Each area is listed, tested and trended once (r13 ood M4, r14 walk-4 G2). */
+export const twinShownInstead = (column: string, columns: readonly string[]): boolean => {
+  const [unit, twin] = inPixels ? ["_um2", "_px"] : ["_px", "_um2"];
+  return column.endsWith(unit) && columns.includes(`${column.slice(0, -unit.length)}${twin}`);
+};
+
+// A unit as measured, in the pixels a run of uncalibrated files measured it in (1 µm per pixel was assumed).
+const PIXEL_UNITS: [RegExp, string][] = [
+  [/µm³|µm\^3/g, "voxels"],
+  [/µm²/g, "px²"],
+  [/µm/g, "px"],
+  [/mm³/g, "10⁹ voxels"],
+  [/mm²/g, "10⁶ px²"],
+];
+export const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
+
+/** A length as measured along z in slices (1 µm per slice was assumed): "0–200 µm" → "0–200 slices", "1 µm" → "1 slice".
+    The in-plane units (µm², µm³) are untouched: their size was read. */
+export const inSliceWords = (text: string) => text.replace(/(?<![\d.–-])1 µm(?![²³^])/g, "1 slice").replace(/µm(?![²³^])/g, "slices");
+
+/** Words that name a unit ("Depth (µm)"), in pixels while a run of uncalibrated files shows (`setPixelUnits`), in slices while a depth analysis of files with no z-step does. */
+export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : inSlices ? inSliceWords(text) : text);
+
+/** A measure's words with its units as shown (pixels or slices). */
+function pixelUnits(info: MetricInfo): MetricInfo {
+  return { ...info, label: shownUnits(info.label), ...(info.unit ? { unit: shownUnits(info.unit) } : {}) };
+}
+
+/** Whether the dictionary names `column` a measure under any analysis ("domains:density_per_mm3" too): a table
+    read without its run still never offers it as a grouping. */
+export const isMeasureAnywhere = (column: string): boolean =>
+  isKnownMeasure(column) || Object.entries(table().metrics).some(([key, info]) => key.endsWith(`:${column}`) && !info.bookkeeping && !info.recordedOnly);
+
+/** Whether the dictionary names `column` as a measure (or a measure's window) a run always records, not a record of how it was made nor a part of a fit it may not have made (`recordedOnly`). */
+export const isKnownMeasure = (column: string): boolean => {
+  const info = table().metrics[column] ?? (windowBase(column) ? table().metrics[windowBase(column)!] : undefined);
+  return !!info && !info.bookkeeping && !info.recordedOnly;
+};
 
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
-  if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
-  const base = Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
-  return base ? { info: METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
+  if ((analysis && table().metrics[`${analysis}:${column}`]) || table().metrics[column]) return { info: metricInfo(column, analysis), window: null };
+  const base = windowBase(column);
+  // in pixels as `metricInfo` reads a column (r15 desktop M1)
+  return base ? { info: inPixels || inSlices ? pixelUnits(table().metrics[base]!) : table().metrics[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
+}
+
+/**
+ * The row filters that keep only the valid values of `metrics` (each one's `validWhen` column
+ * is 1, e.g. lambda_fit_ok=1), for the columns `columns` has: the exclusions the run's own
+ * summaries, tests and board apply, which every side run that sends rows applies too.
+ */
+export const validityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
+  [...new Set(metrics.flatMap((m) => columnMetric(m).info.validWhen ?? []))].filter((c) => columns.includes(c)).map((c) => `${c}=1`);
+
+/** `validityFilters` for each measure alone ("lambda_um:lambda_fit_ok=1"): the other measures keep every row. */
+export const measureValidityFilters = (metrics: readonly string[], columns: readonly string[]): string[] =>
+  [...new Set(metrics)].flatMap((m) => {
+    const valid = columnMetric(m).info.validWhen;
+    return valid && columns.includes(valid) ? [`${m}:${valid}=1`] : [];
+  });
+
+/** A depth window's label: the measure, then the window ("Normalised AUC, 0–200 µm", "…, full depth", "Signal left at 240 µm"). */
+const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px|slices)|\d[\d.]* (?:µm|px|slices?)|full depth)$/;
+
+/** A depth window's label split into its measure and the window with its joint; null for any other label. */
+const windowedParts = (label: string): { head: string; tail: string } | null => {
+  const m = WINDOWED.exec(label);
+  return m ? { head: m[1]!, tail: `${m[2]}${m[3]}` } : null;
+};
+
+/** A label and its unit in brackets, "Network length (µm)"; a label that already ends in brackets takes the unit
+    inside them, "Viability (by area, %)", never a second pair ("Viability (by area) (%)"). A depth window's
+    label takes the unit after its measure, so every window reads alike and a window's own µm is never
+    followed by "(µm)" again: "Normalised AUC (µm), 0–200 µm", "Normalised AUC (µm), full depth". */
+export function labelWithUnit(label: string, unit: string | null | undefined): string {
+  if (!unit) return label;
+  const windowed = windowedParts(label);
+  if (windowed) return `${labelWithUnit(windowed.head, unit)}${windowed.tail}`;
+  if (label.includes(unit)) return label;
+  return label.endsWith(")") ? `${label.slice(0, -1)}, ${unit})` : `${label} (${unit})`;
+}
+
+/** A value axis's title: the measure and its unit, "Volume fraction (%)", "Network length (µm)"; never the unit twice ("Normalised AUC, 0–200 µm"). */
+export function axisTitle(info: Pick<MetricInfo, "label" | "format" | "unit">): string {
+  return labelWithUnit(info.label, info.format === "percent" ? "%" : info.format === "fold" ? "×" : info.unit);
 }
 
 /** A value in its metric's format: the number, and the unit to show beside it ("%" for a share). */
 export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: string; unit?: string } {
   const x = asFinite(v);
-  if (info.format === "percent") return { value: fmtPercent(x, info.digits).replace(" %", ""), unit: "%" };
-  if (info.format === "fold") return { value: fmtFold(x, info.digits), unit: info.unit };
-  return { value: fmtNumber(x, info.digits), unit: info.unit };
+  if (info.format === "percent") return { value: fmtPercent(x, info.digits, true).replace(" %", ""), unit: "%" };
+  if (info.format === "fold") return { value: fmtFold(x, info.digits, true), unit: info.unit };
+  return { value: fmtValue(x, info.digits), unit: info.unit };
 }
+
+/**
+ * What a panel says of an angle (`circular`) in place of a ranking or a test: never ranked, compared or tested for a
+ * trend, as the run leaves it untested (`report._NOT_RANKED`: 179° and 1° lie close, ranked far apart) (r13 corr M-new1).
+ */
+export const ANGLE_NOT_RANKED = "An angle: not ranked or tested (179° and 1° lie close)";
 
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
 export function inProse(label: string): string {
+  const prose = table().prose.get(label);
+  if (prose) return prose;
   const second = label.charAt(1);
+  // a measure named after a person keeps the name's capital mid-sentence ("Euler number", "Clark–Evans R")
+  if (EPONYM.test(label)) return label;
   return second && second === second.toUpperCase() && second !== second.toLowerCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
+
+/** A measure named mid-sentence by its column: a label of the catalogue in prose ("penetration constant λ"); a column the
+    catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats") (r15 paper RG2). */
+export function columnInProse(column: string, label: string): string {
+  return isCatalogued(column, label) ? inProse(label) : label;
+}
+
+/** Whether a measure is the catalogue's: its column (a window or shell of one too) or its label is one it knows; a user's own is neither. */
+const isCatalogued = (column: string, label: string): boolean =>
+  !!table().metrics[column] || table().labels.has(label) || Object.keys(table().metrics).some((k) => k.endsWith(`:${column}`)) || !!windowBase(column) || shellNumber(column) !== null;
+
+
+const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;
+
+/** A condition's name in prose: a name of numbers alone ("4", "12", "0.5") quoted so that it reads as a name, never a count; any other as written. */
+export const conditionName = (name: string) => (/^[\s\p{Nd}.,%+−-]+$/u.test(name) && /\p{Nd}/u.test(name) ? `“${name.trim()}”` : name);
+
+/** A condition's name in a sentence: one holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is
+    never read as part of it (r14 ood L14). */
+export const namedCondition = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));

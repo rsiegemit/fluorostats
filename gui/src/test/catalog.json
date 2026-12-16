@@ -1,0 +1,1110 @@
+[
+ {
+  "id": "quant3d",
+  "input": "folder",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [],
+  "group_fields": [],
+  "roles": [],
+  "outputs": {
+   "per_sample": "per_file.csv",
+   "group_summary": "per_condition.csv",
+   "comparisons": "plots/pvalues.csv",
+   "omnibus": "plots/omnibus.csv",
+   "failures": "failures.csv",
+   "objects": "objects.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured",
+   "objects": "Per object"
+  },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": true,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": false,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": "3d",
+  "blank_check": false,
+  "found_classes": [
+   "found"
+  ],
+  "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5,
+   "sd_below_n": 10
+  },
+  "tested_metrics": [
+   "volume_fraction",
+   "n_components",
+   "euler_number",
+   "largest_component_fraction",
+   "total_length_um",
+   "n_junctions",
+   "n_junction_nodes",
+   "mean_branch_length_um",
+   "coverage_tile_cv",
+   "coverage_morans_i"
+  ],
+  "secondary_metrics": [
+   "n_objects",
+   "object_density_per_mm2",
+   "median_eq_diameter_um",
+   "object_density_per_mm3",
+   "length_density_um_per_mm3",
+   "junction_density_per_mm3",
+   "branch_density_per_mm3",
+   "median_elongation",
+   "median_solidity",
+   "median_major_axis_um",
+   "median_minor_axis_um",
+   "object_orientation_order",
+   "nn_mean_distance_um",
+   "nn_median_distance_um",
+   "clark_evans_r",
+   "object_centroid_gini",
+   "object_centroid_cv",
+   "morisita_index",
+   "quadrat_vmr",
+   "lacunarity",
+   "ripley_l_minus_r_um",
+   "clark_evans_field",
+   "radial_mean_norm_radius",
+   "radial_r_max_um",
+   "radial_fraction_shell_1",
+   "radial_fraction_shell_2",
+   "radial_fraction_shell_3",
+   "radial_fraction_shell_4",
+   "radial_fraction_shell_5",
+   "radial_fraction_shell_6",
+   "radial_fraction_shell_7",
+   "radial_fraction_shell_8",
+   "angular_gini",
+   "angular_resultant_length",
+   "assoc_median_distance_um",
+   "assoc_mean_distance_um",
+   "assoc_fraction_within_voxel",
+   "texture_coherence",
+   "mesh_size_um",
+   "lateral_intensity_gini",
+   "lateral_intensity_cv",
+   "depth_span_um",
+   "depth_centroid_um",
+   "depth_p25_um",
+   "depth_p50_um",
+   "depth_p75_um",
+   "ring_outer_area_um2",
+   "ring_lumen_area_um2",
+   "ring_wall_area_um2",
+   "ring_wall_coverage_fraction",
+   "ring_outer_diameter_um",
+   "ring_inner_diameter_um",
+   "ring_wall_thickness_mean_um",
+   "ring_wall_thickness_cv",
+   "ring_lumen_circularity",
+   "ring_concentricity",
+   "ring_lumen_present"
+  ],
+  "secondary_built_in": false,
+  "saves_labels": true,
+  "general": true,
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "channel",
+   "threshold",
+   "threshold_scale",
+   "min_size",
+   "sigma",
+   "bg_radius",
+   "opening",
+   "channel_is_labels",
+   "measure_skeleton",
+   "prune",
+   "min_branch_length",
+   "downsample_xy",
+   "count_objects",
+   "split_min_distance_um",
+   "exclude_border_objects",
+   "tile_grid",
+   "tile_reducer",
+   "densities"
+  ],
+  "params": [
+   {
+    "name": "condition_from",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "no_overlays",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "no_plots",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "no_skeleton",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "prune",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_branch_length",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "count_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "save_labels",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_spacing",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "point_pattern",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_homogeneity",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "radial_centre",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "exclude_border_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "associate_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "texture",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "intensity_morphometry",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_grid",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "densities",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "quant2d",
+  "input": "folder",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [],
+  "group_fields": [],
+  "roles": [],
+  "outputs": {
+   "per_sample": "per_file.csv",
+   "group_summary": "per_condition.csv",
+   "comparisons": "plots/pvalues.csv",
+   "omnibus": "plots/omnibus.csv",
+   "failures": "failures.csv",
+   "objects": "objects.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per image",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Images not measured",
+   "objects": "Per object"
+  },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": true,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": false,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": "2d",
+  "blank_check": false,
+  "found_classes": [
+   "found"
+  ],
+  "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5,
+   "sd_below_n": 10
+  },
+  "tested_metrics": [
+   "area_fraction",
+   "n_components",
+   "largest_component_fraction",
+   "mean_cluster_area_px",
+   "median_cluster_area_px",
+   "coverage_tile_cv",
+   "coverage_morans_i"
+  ],
+  "secondary_metrics": [
+   "n_objects",
+   "object_density_per_mm2",
+   "median_eq_diameter_um",
+   "object_density_per_mm3",
+   "length_density_um_per_mm3",
+   "junction_density_per_mm3",
+   "branch_density_per_mm3",
+   "median_elongation",
+   "median_solidity",
+   "median_major_axis_um",
+   "median_minor_axis_um",
+   "object_orientation_order",
+   "nn_mean_distance_um",
+   "nn_median_distance_um",
+   "clark_evans_r",
+   "object_centroid_gini",
+   "object_centroid_cv",
+   "morisita_index",
+   "quadrat_vmr",
+   "lacunarity",
+   "ripley_l_minus_r_um",
+   "clark_evans_field",
+   "radial_mean_norm_radius",
+   "radial_r_max_um",
+   "radial_fraction_shell_1",
+   "radial_fraction_shell_2",
+   "radial_fraction_shell_3",
+   "radial_fraction_shell_4",
+   "radial_fraction_shell_5",
+   "radial_fraction_shell_6",
+   "radial_fraction_shell_7",
+   "radial_fraction_shell_8",
+   "angular_gini",
+   "angular_resultant_length",
+   "assoc_median_distance_um",
+   "assoc_mean_distance_um",
+   "assoc_fraction_within_voxel",
+   "texture_coherence",
+   "mesh_size_um",
+   "lateral_intensity_gini",
+   "lateral_intensity_cv",
+   "depth_span_um",
+   "depth_centroid_um",
+   "depth_p25_um",
+   "depth_p50_um",
+   "depth_p75_um",
+   "ring_outer_area_um2",
+   "ring_lumen_area_um2",
+   "ring_wall_area_um2",
+   "ring_wall_coverage_fraction",
+   "ring_outer_diameter_um",
+   "ring_inner_diameter_um",
+   "ring_wall_thickness_mean_um",
+   "ring_wall_thickness_cv",
+   "ring_lumen_circularity",
+   "ring_concentricity",
+   "ring_lumen_present"
+  ],
+  "secondary_built_in": false,
+  "saves_labels": true,
+  "general": true,
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "channel",
+   "threshold",
+   "threshold_scale",
+   "min_size",
+   "sigma",
+   "bg_radius",
+   "channel_is_labels",
+   "auto_crop",
+   "count_objects",
+   "split_min_distance_um"
+  ],
+  "params": [
+   {
+    "name": "condition_from",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "sigma",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "bg_radius",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "auto_crop",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "no_overlays",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "no_plots",
+    "group": null,
+    "invert": true
+   },
+   {
+    "name": "count_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "save_labels",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_shape",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_spacing",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "point_pattern",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_homogeneity",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "radial_centre",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "exclude_border_objects",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "associate_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "texture",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "ring",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_grid",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "tile_reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "viability",
+  "input": "manifest",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "data_folder",
+   "live_channel",
+   "dead_channel",
+   "seg",
+   "count_method",
+   "depth_profile",
+   "attenuation_correction",
+   "figures",
+   "shortcuts_2d",
+   "output_dir",
+   "groups",
+   "sweep"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "color_chosen",
+   "control",
+   "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
+  "outputs": {
+   "per_sample": "viability_per_stack.csv",
+   "group_summary": "viability_group_summary.csv",
+   "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
+   "stack_depth_profiles": "viability_depth_per_stack.csv",
+   "depth_profiles": "viability_depth_group.csv",
+   "failures": "failures.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "stack_depth_profiles": "Depth profile per stack",
+   "depth_profiles": "Depth profile per condition",
+   "failures": "Stacks not measured"
+  },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": false,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": true,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": null,
+  "blank_check": false,
+  "found_classes": [
+   "live",
+   "dead"
+  ],
+  "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5,
+   "sd_below_n": 10
+  },
+  "tested_metrics": [
+   "live_cov_frac",
+   "live_density_permm2",
+   "viability_area"
+  ],
+  "secondary_metrics": [
+   "dead_cov_frac"
+  ],
+  "secondary_built_in": true,
+  "saves_labels": false,
+  "general": false,
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "live_channel",
+   "dead_channel",
+   "method",
+   "count_method",
+   "min_diameter_um",
+   "threshold_scale",
+   "opening",
+   "live_is_labels",
+   "dead_is_labels",
+   "attenuation_correction"
+  ],
+  "params": [
+   {
+    "name": "live_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "dead_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "method",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "count_method",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_diameter_um",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "live_is_labels",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "dead_is_labels",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "depth_profile",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "attenuation_correction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "shortcuts_2d",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "depth",
+  "input": "manifest",
+  "uses_blank": true,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "data_folder",
+   "signal_label",
+   "channel",
+   "reducer",
+   "n_surface",
+   "surface",
+   "fit_offset",
+   "fit_r2_threshold",
+   "parametric",
+   "auc_windows_um",
+   "retention_depths_um",
+   "output_dir",
+   "groups",
+   "sweep"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "color_chosen",
+   "background",
+   "control",
+   "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
+  "outputs": {
+   "stack_profiles": "depth_profiles_long.csv",
+   "per_sample": "auc_per_stack.csv",
+   "profiles": "group_depth_summary.csv",
+   "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
+   "failures": "failures.csv"
+  },
+  "output_labels": {
+   "stack_profiles": "Depth profile per stack",
+   "per_sample": "Per stack",
+   "profiles": "Depth profile per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured"
+  },
+  "blank_is_dye": true,
+  "several_blanks": true,
+  "extras_unmeasured": false,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": false,
+  "fits_windows": true,
+  "surface_check": true,
+  "planes": "3d",
+  "blank_check": true,
+  "found_classes": [
+   "found"
+  ],
+  "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5,
+   "sd_below_n": 10
+  },
+  "tested_metrics": [
+   "auc_normalized",
+   "lambda_um"
+  ],
+  "secondary_metrics": [],
+  "secondary_built_in": false,
+  "saves_labels": false,
+  "general": false,
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "channel",
+   "surface",
+   "n_surface",
+   "reducer",
+   "windows",
+   "fit_offset",
+   "fit_r2_threshold"
+  ],
+  "params": [
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "auc_windows_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "retention_depths_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "n_surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "signal_label",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "fit_offset",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "fit_r2_threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "parametric",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "domains",
+  "input": "manifest",
+  "uses_blank": true,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "data_folder",
+   "channel",
+   "surface",
+   "downsample_xy",
+   "params",
+   "large_diameter_um",
+   "channel_is_labels",
+   "figures",
+   "output_dir",
+   "groups",
+   "sweep"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "color_chosen",
+   "background",
+   "control",
+   "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
+  "outputs": {
+   "per_sample": "domains_per_stack.csv",
+   "per_object": "domains_per_domain.csv",
+   "partition": "domains_depth_partition.csv",
+   "group_summary": "domains_group_summary.csv",
+   "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
+   "failures": "failures.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "per_object": "Per structure",
+   "partition": "Depth profile",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured"
+  },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": false,
+  "stack_figures": true,
+  "fits_field_scale": true,
+  "checks_live_dead": false,
+  "fits_windows": false,
+  "surface_check": false,
+  "planes": "3d",
+  "blank_check": false,
+  "found_classes": [
+   "found"
+  ],
+  "trend_min_groups": 3,
+  "test_limits": {
+   "omnibus_min_groups": 3,
+   "exact_max_n": 50,
+   "chi2_min_size": 5,
+   "sd_below_n": 10
+  },
+  "tested_metrics": [
+   "volume_fraction",
+   "density_per_mm3",
+   "median_enrichment"
+  ],
+  "secondary_metrics": [
+   "median_eq_diameter_um"
+  ],
+  "secondary_built_in": true,
+  "saves_labels": false,
+  "general": false,
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "channel",
+   "surface",
+   "downsample_xy",
+   "large_diameter_um",
+   "channel_is_labels",
+   "params"
+  ],
+  "params": [
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "channel_is_labels",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "enrich",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "n_sigma",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "min_signal_fraction",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "min_diameter_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "background_sigma_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "large_diameter_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "smooth_sigma_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ }
+]

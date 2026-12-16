@@ -1,3 +1,4 @@
+import { labelWithUnit } from "@/lib/metrics";
 import { useState } from "react";
 import type { AnalysisId, Table } from "@/api/types";
 import { Field, Segmented, Select } from "@/components";
@@ -8,11 +9,12 @@ import { RoseChart } from "./RoseChart";
 import { ScatterChart } from "./ScatterChart";
 import { SizeHistogram, type HistogramWords } from "./SizeHistogram";
 import { columnSpec, type MetricSpec } from "./summaryModel";
+import type { ChosenColors } from "./board/runFacts";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
 /** Words for a per-object table's things: "objects" (objects.csv) or "structures" (domains). */
-export interface ObjectWords {
+interface ObjectWords {
   /** Plural, in a sentence ("objects"). */
   things: string;
   /** The chart title's first word ("Object"). */
@@ -27,6 +29,10 @@ interface ObjectsViewProps {
   /** The column naming each row's condition. */
   group: string;
   order: string[];
+  /** The control condition, drawn in grey. */
+  control: string | null;
+  /** The colour the user chose for the control, when not the grey. */
+  chosen?: ChosenColors;
   /** The large-size line on the diameter histogram, or null. */
   threshold: number | null;
   words: ObjectWords;
@@ -39,7 +45,7 @@ const histStart = (column: string, groups: readonly SizeGroup[]) =>
   column === "elongation" ? 1 : groups.every((g) => g.values.every((v) => v >= 0)) ? 0 : null;
 
 /** Every per-object measure, picked from a menu named by the metric dictionary: one measure's distribution per condition (a rose for angles), or two against each other. */
-export function ObjectsView({ table, tool, group, order, threshold, words }: ObjectsViewProps) {
+export function ObjectsView({ table, tool, group, order, control, chosen, threshold, words }: ObjectsViewProps) {
   const measures = objectMeasures(table).map((c) => columnSpec(tool, c));
   const columns = measures.map((m) => m.column);
   const [view, setView] = useState<View>("one");
@@ -47,10 +53,10 @@ export function ObjectsView({ table, tool, group, order, threshold, words }: Obj
   const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns[1] ?? ""]);
   const find = (c: string) => measures.find((m) => m.column === c) ?? measures[0]!;
   if (measures.length === 0) return <p className={x.note}>No {words.things} were measured.</p>;
-  const label = (m: MetricSpec) => (m.unit && m.format === "number" ? `${m.label} (${m.unit})` : m.label);
+  const label = (m: MetricSpec) => ((m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label));
   const menu = (value: string, onChange: (v: string) => void, name: string) => (
     <Field label={name}>
-      <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label={name} title={find(value).help}>
         {measures.map((m) => (
           <option key={m.column} value={m.column}>
             {label(m)}
@@ -60,7 +66,8 @@ export function ObjectsView({ table, tool, group, order, threshold, words }: Obj
     </Field>
   );
   return (
-    <div className={s.section}>
+    // inside its section already: no second padding, so the controls start on the section's x
+    <div className={x.stack}>
       <div className={x.controls}>
         {measures.length > 1 && (
           <Segmented label={`${words.thing} view`} size="sm" value={view} onChange={setView} options={[{ value: "one", label: "One measure" }, { value: "two", label: "Two measures" }]} />
@@ -68,10 +75,10 @@ export function ObjectsView({ table, tool, group, order, threshold, words }: Obj
         {(view === "one" || measures.length < 2) && menu(find(one).column, setOne, `${words.thing} measure`)}
       </div>
       {view === "one" || measures.length < 2 ? (
-        <OneMeasure table={table} group={group} order={order} threshold={threshold} words={words} measure={find(one)} />
+        <OneMeasure table={table} group={group} order={order} control={control} chosen={chosen} threshold={threshold} words={words} measure={find(one)} />
       ) : (
         <ScatterChart
-          groups={scatterGroups(countedRows(table), { x: pair[0], y: pair[1], group, label: table.columns.includes("file") ? "file" : "stack" }, order)}
+          groups={scatterGroups(countedRows(table), { x: pair[0], y: pair[1], group, label: table.columns.includes("file") ? "file" : "stack" }, order, undefined, control)}
           x={find(pair[0])}
           y={find(pair[1])}
           title={`${find(pair[1]).label} against ${find(pair[0]).label.toLowerCase()}`}
@@ -90,13 +97,13 @@ export function ObjectsView({ table, tool, group, order, threshold, words }: Obj
 }
 
 /** One measure of every object per condition: a rose for an angle, else small-multiple histograms. */
-function OneMeasure({ table, group, order, threshold, words, measure: m }: Omit<ObjectsViewProps, "tool"> & { measure: MetricSpec }) {
-  const groups = objectGroups(table, m.column, order, group);
+function OneMeasure({ table, group, order, control, chosen, threshold, words, measure: m }: Omit<ObjectsViewProps, "tool"> & { measure: MetricSpec }) {
+  const groups = objectGroups(table, m.column, order, group, control);
   const title = m.column === "eq_diameter_um" && words.diameterTitle ? words.diameterTitle : `${words.thing} ${m.label.toLowerCase()}`;
   if (m.circular) {
     return (
       <RoseChart
-        groups={groups}
+        groups={groups.map((g) => (chosen?.[g.name] ? { ...g, color: chosen[g.name] } : g))}
         period={m.circular}
         title={title}
         help={`${m.help} Each wedge counts the ${words.things} in one 15° slice; the longer the wedge, the more ${words.things}.`}
@@ -105,10 +112,7 @@ function OneMeasure({ table, group, order, threshold, words, measure: m }: Omit<
     );
   }
   return (
-    <div className={s.section}>
-      <p className={s.lede}>
-        {m.help} Each bar counts the {words.things} in one range, every {words.things.replace(/s$/, "")} of every sample of the condition.
-      </p>
+    <div className={x.stack}>
       <div className={s.chartCard}>
         <SizeHistogram
           groups={groups}

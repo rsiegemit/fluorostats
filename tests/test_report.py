@@ -38,6 +38,30 @@ def test_per_file_csv_has_the_mode_columns_in_order(tmp_path):
     assert "volume_fraction" in df3.columns and "area_fraction" not in df3.columns
 
 
+def test_per_condition_csv_has_the_areas_in_um2_of_a_calibrated_run(tmp_path):
+    # r29 real-data N4: a calibrated 2D run's per-condition table had px² columns only, beside a per-file
+    # table (and a board) in µm²; a run with no pixel size has no µm² column anywhere
+    rows = [
+        {
+            **r,
+            "mean_cluster_area_px": 100.0 * i,
+            "mean_cluster_area_um2": 91.4 * i,
+            "voxel_size_source": "y:file,x:file",
+        }
+        for i, r in enumerate(_rows(), 1)
+    ]
+    df = report.write_per_file_csv(rows, tmp_path / "pf.csv", mode="2d")
+    out = report.write_per_condition_csv(df, tmp_path / "pc.csv", mode="2d")
+    summary = out.set_index("condition")
+    assert summary.loc["a", "mean_cluster_area_um2_mean"] == pytest.approx(91.4 * 2)
+    assert summary.loc["a", "mean_cluster_area_px_mean"] == pytest.approx(200.0)
+    bare = [{**r, "voxel_size_source": "y:default,x:default"} for r in rows]
+    df = report.write_per_file_csv(bare, tmp_path / "pf2.csv", mode="2d")
+    assert not any(
+        "um2" in c for c in report.write_per_condition_csv(df, tmp_path / "pc2.csv", "2d")
+    )
+
+
 def test_per_condition_csv_count_mean_std_median(tmp_path):
     df = report.write_per_file_csv(_rows(), tmp_path / "pf.csv", mode="2d")
     summary = report.write_per_condition_csv(df, tmp_path / "pc.csv", mode="2d")
@@ -118,27 +142,6 @@ def _tracked_head(package_dir: Path) -> str | None:
     return run.stdout.strip()
 
 
-def test_git_commit_is_none_outside_a_checkout_and_flags_local_changes(tmp_path, monkeypatch):
-    assert report._git_commit(tmp_path) is None  # not a git checkout
-    monkeypatch.setattr(report.subprocess, "run", _raise(OSError("no git")))
-    assert report._git_commit(Path(report.__file__).parent) is None
-    monkeypatch.setattr(
-        report.subprocess,
-        "run",
-        lambda args, **kw: subprocess.CompletedProcess(
-            args, 0, "M x.py\n" if "status" in args else "abc1234\n"
-        ),
-    )
-    assert report._git_commit(tmp_path) == "abc1234-dirty"
-
-
-def _raise(exc):
-    def run(*args, **kwargs):
-        raise exc
-
-    return run
-
-
 def test_write_run_config_keeps_scalars_and_paths_and_nested(tmp_path):
     params = {
         "input_dir": Path("/data/in"),
@@ -169,6 +172,61 @@ def test_write_run_config_keeps_scalars_and_paths_and_nested(tmp_path):
 def test_write_run_config_records_the_tool_first(tmp_path):
     cfg = json.loads(report.write_run_config(tmp_path, {"a": 1}, tool="depth").read_text())
     assert next(iter(cfg)) == "tool" and cfg["tool"] == "depth"
+
+
+def test_a_run_that_left_a_stack_out_records_itself_incomplete(tmp_path):
+    done = json.loads(report.write_run_config(tmp_path, {}, {"failures": []}, "depth").read_text())
+    assert done["status"] == "complete"
+    failed = {"failures": [{"file": "a.tif", "error": "x"}]}
+    cfg = json.loads(report.write_run_config(tmp_path, {}, failed, "depth").read_text())
+    assert cfg["status"] == "incomplete" and cfg["failures"] == failed["failures"]
+    # a run without the stacks an earlier one could not measure: said after it ran
+    assert report.record_skipped(tmp_path, ["/d/b.tif"])
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["status"] == "incomplete" and cfg["skipped"] == ["/d/b.tif"]
+    assert cfg["tool"] == "depth"  # everything else kept
+    assert not report.record_skipped(tmp_path / "none", ["/d/b.tif"])
+    assert not report.record_skipped(tmp_path, [])
+
+
+def test_a_run_records_the_depth_its_windows_were_fitted_to(tmp_path):
+    report.write_run_config(tmp_path, {}, tool="depth")
+    assert report.record_windows_fitted(tmp_path, 182)
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["auc_windows_fitted_to_um"] == 182.0 and cfg["tool"] == "depth"
+    assert not report.record_windows_fitted(tmp_path, None)
+    assert not report.record_windows_fitted(tmp_path / "none", 182)
+
+
+def test_a_run_records_why_each_stack_was_left_out(tmp_path):
+    report.write_run_config(tmp_path, {}, tool="viability")
+    why = {"/d/b.tif": "no live or dead dye", "/d/c.tif": "left out by you"}
+    assert report.record_left_out_why(tmp_path, why)
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["left_out_why"] == why and cfg["tool"] == "viability"
+    assert cfg["status"] == "complete"  # a choice, not a stack it could not measure
+    assert not report.record_left_out_why(tmp_path, {})
+    assert not report.record_left_out_why(tmp_path / "none", why)
+
+
+def test_a_file_left_out_by_the_run_and_by_the_user_is_recorded_once(tmp_path):
+    """r29 app-real N1: an empty file the run left out by itself and the experiment left out
+    (``left_out_why``, ``skipped``) is in the record once, as the experiment says it."""
+    gone, other = tmp_path / "A" / "zero.tif", tmp_path / "B" / "preview.png"
+    auto = [{"file": str(gone), "why": "empty"}, {"file": str(other), "why": "preview"}]
+    report.write_run_config(tmp_path, {}, {"left_out_auto": auto}, "quant3d")
+    assert report.record_skipped(tmp_path, [str(gone)])
+    assert report.record_left_out_why(
+        tmp_path, {str(gone): "could not be read: the file is empty (0 bytes)"}
+    )
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["left_out_auto"] == [
+        {"file": str(other), "why": "preview"}
+    ]  # the preview is still the run's
+    assert cfg["skipped"] == [str(gone)] and list(cfg["left_out_why"]) == [str(gone)]
+    # nothing left for the run to say by itself: no empty list
+    report.record_left_out_why(tmp_path, {str(other): "left out by you"})
+    assert "left_out_auto" not in json.loads((tmp_path / "run_config.json").read_text())
 
 
 def _record(folder, **cfg):
@@ -290,6 +348,18 @@ def test_group_mean_sem_csv_summarises_numeric_columns_per_group(tmp_path):
     ]
     report.write_group_mean_sem_csv(path, [], ["a"], ("group",))
     assert path.read_text().splitlines() == ["group,n,metric,mean,sem"]
+    # a metric no row measured (NaN or None everywhere) has no rows of n = 0
+    rows = [{"group": "a", "v": 1.0, "u": float("nan"), "w": None}]
+    report.write_group_mean_sem_csv(path, rows, ["a"], ("group",))
+    assert path.read_text().splitlines() == ["group,n,metric,mean,sem", "a,1,v,1,nan"]
+
+
+def test_the_record_names_the_output_folder_written(tmp_path):
+    nested = {"resolved": {"output_dir": "domains_out"}, "files_read": {"output_dir": "/r/o"}}
+    cfg = json.loads(report.write_run_config(tmp_path, {}, nested, "domains").read_text())
+    assert cfg["resolved"]["output_dir"] == "/r/o"
+    plain = json.loads(report.write_run_config(tmp_path, {}, {"resolved": {}}).read_text())
+    assert plain["resolved"] == {}
 
 
 def test_the_stack_line_is_what_the_gui_counts(capsys):
@@ -297,3 +367,90 @@ def test_the_stack_line_is_what_the_gui_counts(capsys):
     out = capsys.readouterr().out
     assert out == "  [Day 1/aux] Day1 #2\n" and report.STACK_LINE.match(out)
     assert not report.STACK_LINE.match("Outputs written to out/")
+
+
+def test_a_runs_folder_names_are_written_once():
+    """The quant run's overlays/, plots/ and labels/ folders are `report`'s constants: no
+    other library module names one as a string (a second copy would drift)."""
+    import re
+
+    from fluorostats.report import QUANT_OUTPUTS
+
+    assert QUANT_OUTPUTS["comparisons"] == f"{report.PLOTS_DIR}/pvalues.csv"
+    pkg = Path(fluorostats.__file__).parent
+    names = "|".join((report.OVERLAYS_DIR, report.PLOTS_DIR, report.LABELS_DIR))
+    literal = re.compile(rf"[\"']({names})[\"'/]")
+    found = [
+        f"{p.name}:{i}"
+        for p in sorted(pkg.glob("*.py"))  # the library (the gui names an input kind "labels")
+        # __init__ lists the plots module; ground_truth's "labels" is a file-name word
+        if p.name not in ("report.py", "__init__.py", "ground_truth.py")
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if literal.search(line)
+    ]
+    assert found == []
+
+
+def test_the_angles_left_unranked_are_the_dictionarys_circular_measures():
+    """The interface never ranks or tests a `circular` measure (an angle), as the run
+    leaves `_NOT_RANKED` untested: one set, kept equal here (r13 corr M-new1)."""
+    table = json.loads(
+        (Path(fluorostats.__file__).parent / "measures.json").read_text(encoding="utf-8")
+    )["measures"]
+    opt_in = {c for columns in report.OPTIONAL_METRICS.values() for c in columns}
+    angles = {c for c in opt_in if table.get(c, {}).get("circular")}
+    assert angles == {c for c in report._NOT_RANKED if not table.get(c, {}).get("bookkeeping")}
+    assert not angles & set(report.SWITCHED_ON_TESTED)
+
+
+def test_per_condition_averages_an_angle_on_the_circle(tmp_path):
+    # r14 corr M-B: 179° and 1° are close axes; their arithmetic mean, 90°, is the other way
+    df = pd.DataFrame(
+        {
+            "condition": ["a", "a", "b", "b", "b", "c"],
+            "file": list("uvwxyz"),
+            "volume_fraction": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "object_mean_orientation_deg": [179.0, 1.0, 10.0, 20.0, np.nan, np.nan],
+            "angular_dominant_deg": [350.0, 10.0, 90.0, 90.0, 90.0, 45.0],
+        }
+    )
+    out = report.write_per_condition_csv(df, tmp_path / "per_condition.csv").set_index("condition")
+    assert out.loc["a", "object_mean_orientation_deg_mean"] == pytest.approx(0.0, abs=1e-9)
+    assert out.loc["a", "object_mean_orientation_deg_std"] == pytest.approx(1.0, abs=0.01)
+    assert out.loc["b", "object_mean_orientation_deg_mean"] == pytest.approx(15.0)
+    assert np.isnan(out.loc["c", "object_mean_orientation_deg_mean"])
+    assert out.loc["a", "angular_dominant_deg_mean"] == pytest.approx(0.0, abs=1e-9)
+    assert out.loc["b", "angular_dominant_deg_mean"] == pytest.approx(90.0)
+    assert np.isnan(out.loc["c", "angular_dominant_deg_std"])  # one angle: no spread
+    assert (
+        out[["object_mean_orientation_deg_median", "angular_dominant_deg_median"]]
+        .isna()
+        .all()
+        .all()
+    )
+    # every other measure as before
+    assert out.loc["b", "volume_fraction_mean"] == pytest.approx(0.4)
+    assert out.loc["b", "volume_fraction_median"] == pytest.approx(0.4)
+
+
+def _failed(condition, file, why):
+    return {"condition": condition, "file": file, "error": why}
+
+
+def test_a_run_that_measured_no_stack_lists_each_stack_that_failed_for_its_own_reason():
+    # the first stack's words alone were read as every stack's cause
+    first = ValueError("a.tif: it is a mask")
+    failures = [
+        _failed("Ctrl", "a.tif", "it is a mask"),
+        _failed("Drug", "b.tif", "it is too small"),
+    ]
+    said = str(report.all_failed(first, failures))
+    assert said.startswith("a.tif: it is a mask. No stack could be measured:")
+    assert said.endswith("\n  Ctrl/a.tif: it is a mask\n  Drug/b.tif: it is too small")
+
+
+def test_a_run_that_measured_no_stack_says_one_cause_once_when_every_stack_has_it():
+    failures = [_failed("Ctrl", "a.tif", "it is a mask"), _failed("Drug", "b.tif", "it is a mask")]
+    said = str(report.all_failed(ValueError("a.tif: it is a mask"), failures))
+    assert said.endswith("or remove them from the manifest.")
+    assert "\n" not in said

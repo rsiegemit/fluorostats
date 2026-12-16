@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from fluorostats import depth_batch, viability_batch
+from fluorostats import depth_batch, domains_batch, viability_batch
 from fluorostats.manifest import check_groups, not_strings
 
 
@@ -10,6 +10,24 @@ def _write(tmp_path, m):
     p = tmp_path / "m.json"
     p.write_text(json.dumps(m))
     return p
+
+
+@pytest.mark.parametrize("driver", [depth_batch, domains_batch, viability_batch])
+def test_a_manifest_says_which_files_are_blanks_and_no_name_is_guessed(tmp_path, driver):
+    # "Control 1", "Control 2" are a Control condition's samples and the blank is the
+    # background the manifest names: no driver decides either from a file name
+    for name in ("Control 1.tif", "Control 2.tif", "blank.tif"):
+        (tmp_path / name).write_bytes(b"")
+    stacks = [{"label": f"Control {i}", "path": f"Control {i}.tif"} for i in (1, 2)]
+    blank = {"background": "blank.tif"} if driver is depth_batch else {}
+    m = driver.load_manifest(
+        _write(tmp_path, {"groups": [{"name": "Control", "stacks": stacks, **blank}]})
+    )
+    (group,) = m["groups"]
+    assert [s["path"] for s in group["stacks"]] == [
+        str(tmp_path / f"Control {i}.tif") for i in (1, 2)
+    ]
+    assert group.get("background") == (str(tmp_path / "blank.tif") if blank else None)
 
 
 def test_check_groups_reports_every_problem(tmp_path):
@@ -123,6 +141,43 @@ def test_check_groups_rejects_duplicate_group_names(tmp_path):
     assert problems == ["group name 'g' is used by more than one group; names must be unique"]
 
 
+def test_check_groups_accepts_one_control_and_refuses_two_or_a_non_boolean(tmp_path):
+    """``control`` marks the reference condition: true or false, on at most one group."""
+    ok = tmp_path / "a.tif"
+    ok.write_bytes(b"")
+    st = [{"path": str(ok), "label": "a"}]
+    keys = ("name", "control", "stacks")
+    one = [
+        {"name": "g", "control": True, "stacks": st},
+        {"name": "h", "control": False, "stacks": st},
+    ]
+    assert check_groups(one, group_keys=keys) == []
+    two = [
+        {"name": "g", "control": True, "stacks": st},
+        {"name": "h", "control": True, "stacks": st},
+    ]
+    assert check_groups(two, group_keys=keys) == [
+        "only one group can be the control, got ['g', 'h']"
+    ]
+    bad = [{"name": "g", "control": "yes", "stacks": st}]
+    assert check_groups(bad, group_keys=keys) == [
+        "group 'g': control must be true or false, got 'yes'"
+    ]
+
+
+@pytest.mark.parametrize("kind", ["domains", "depth", "viability"])
+def test_every_batch_driver_accepts_a_control_group(tmp_path, kind):
+    """Each driver takes the flag (unknown group fields are refused), so a run's record
+    (``run_config.json``: ``resolved.groups``) carries which condition is the control."""
+    from fluorostats.gui.routes import check_manifest
+
+    ok = tmp_path / "a.tif"
+    ok.write_bytes(b"")
+    st = [{"path": str(ok), "label": "a"}]
+    m = {"groups": [{"name": "g", "control": True, "stacks": st}, {"name": "h", "stacks": st}]}
+    assert check_manifest(kind, m)[1] == []
+
+
 def test_check_groups_rejects_duplicate_stack_labels_within_a_group(tmp_path):
     # Regression: two stacks with one label in a group were both analysed and became
     # indistinguishable rows in every table.
@@ -229,3 +284,13 @@ def test_not_strings_names_each_present_field_that_is_not_text():
         "output_dir must be a string, got 5",
         "signal_label must be a string, got None",
     ]
+
+
+def test_stack_roles_are_one_vocabulary():
+    """Every driver's stack roles are `manifest.STACK_ROLES` (the interface's `ROLE`, pinned
+    through the served catalog by roles.test.ts), and a stack without one is a sample."""
+    from fluorostats.manifest import ROLE_AUX, ROLE_PRIMARY, STACK_ROLES
+
+    assert STACK_ROLES == (ROLE_PRIMARY, ROLE_AUX) == ("primary", "aux")
+    assert domains_batch.ROLES == STACK_ROLES
+    assert viability_batch.STACK_ROLES == STACK_ROLES

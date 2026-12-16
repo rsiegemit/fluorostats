@@ -22,8 +22,22 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from . import cli_options, cli_paths, plots, preprocess, pubfig, report
+from . import (
+    cli_options,
+    cli_paths,
+    figure_fit,
+    measures,
+    plots,
+    preprocess,
+    pubfig,
+    report,
+    stats_plots,
+    table_stats,
+)
 from . import io as iq_io
+from .colors import board_colors
+from .natural_order import natural_sorted, run_order
+from .table_io import read_table
 
 # The formats every figure command writes, each at the theme's savefig.dpi.
 FORMATS = ("png", "pdf", "svg")
@@ -111,27 +125,35 @@ def _need(df: pd.DataFrame, cols: Iterable[str], numeric: Iterable[str] = ()) ->
         raise click.UsageError(f"column(s) {', '.join(text)} must hold numbers")
 
 
+def _colors(given: str | None) -> dict[str, str]:
+    """``--colors`` ("A=#5e5a54, B=#3584c9") as group -> colour; empty when unset."""
+    return cli_options.parse_colors(given)
+
+
 def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
-    """The rows of the groups drawn, their order and their colours (`pubfig.group_colors`)."""
+    """The rows of the groups drawn, their order (``--order``, else the board's,
+    `natural_order.run_order`) and their colours (any ``--colors`` given, else the board's
+    in that order, `colors.board_colors`, the ``--control`` group in grey)."""
     if not o["metric"]:
         raise click.UsageError("--metric is required: the column(s) to plot")
     group = o["group"]
     _need(df, [group], numeric=o["metric"])
     df = df[df[group].notna()].assign(**{group: lambda d: d[group].astype(str)})
-    present = sorted(df[group].unique())
-    order = [g.strip() for g in o["order"].split(",")] if o["order"] else present
-    unknown = [g for g in order if g not in present]
+    present = natural_sorted(df[group].unique())  # "Day 2" before "Day 14"
+    control = o["control"]
+    order = cli_options.split_items(o["order"]) if o["order"] else run_order(present, control)
+    unknown = [g for g in [*order, *([control] if control else [])] if g not in present]
     if unknown:
         raise click.UsageError(
-            f"--order: no group {', '.join(unknown)} in column {group}; "
+            f"--order/--control: no group {', '.join(unknown)} in column {group}; "
             f"its groups: {', '.join(present)}"
         )
-    return df[df[group].isin(order)], order, pubfig.group_colors(order)
+    return df[df[group].isin(order)], order, board_colors(order, control, _colors(o["colors"]))
 
 
 def _heatmap(df, o, title, figsize):
     _need(df, [o["rows"]], numeric=[o["value"]])
-    fig = plots.effect_size_heatmap(
+    fig = stats_plots.effect_size_heatmap(
         df,
         row_col=o["rows"],
         col_col=o["columns"],
@@ -149,7 +171,7 @@ def _forest(df, o, title, figsize):
     log = not o["linear"]
     if log and (df[values] <= 0).any().any():
         raise click.UsageError("a log axis needs values above 0: pass --linear")
-    fig = plots.forest_plot(
+    fig = stats_plots.forest_plot(
         df,
         label_col=o["label"],
         center_col=o["value"],
@@ -168,7 +190,7 @@ def _lollipop(df, o, title, figsize):
     _need(df, [o["label"]], numeric=[o["value"], *whiskers])
     df = df.dropna(subset=[o["value"]])
     labels = df[o["label"]].astype(str).tolist()
-    colors = pubfig.group_colors(labels)
+    colors = board_colors(dict.fromkeys(labels), None, _colors(o["colors"]))
     fig, ax = plt.subplots(figsize=figsize or (6, max(2, 0.4 * len(df))))
     pubfig.lollipop(
         ax,
@@ -179,51 +201,90 @@ def _lollipop(df, o, title, figsize):
         his=df[whiskers[1]].tolist() if whiskers else None,
         highlight=None,
     )
-    ax.set_xlabel(o["value"])
+    ax.set_xlabel(measures.label(o["value"]))
     if title:
         ax.set_title(title)
-    fig.tight_layout()
+    pubfig.tight_layout(fig)
     return [("lollipop", fig)]
+
+
+def _scaled(df: pd.DataFrame, o: dict) -> pd.DataFrame:
+    """``df`` with the metrics as percentages when ``--percent`` asks (fractions, ×100)."""
+    return df.assign(**{m: df[m] * 100 for m in o["metric"]}) if o["percent"] else df
+
+
+def _ylabel(o: dict, metric: str) -> str:
+    """A metric's axis title: ``--ylabel``, else the board's name of the measure with its
+    unit (`measures`), in % when ``--percent`` draws it so."""
+    if o["ylabel"]:
+        return o["ylabel"]
+    if o["percent"]:
+        return measures.with_unit(measures.label(metric), "%")
+    return measures.axis_title(metric, percent=False)
 
 
 def _strip(df, o, title, figsize):
     df, order, palette = _groups(df, o)
+    df = _scaled(df, o)
     out = []
     for metric in o["metric"]:
         ax = plt.subplots(figsize=figsize)[1] if figsize else None
-        ax = plots.condition_strip(df, o["group"], metric, ax=ax, palette=palette, order=order)
-        ax.set_xlabel(o["group"])
-        if title:
-            ax.set_title(title)
+        ax = stats_plots.condition_strip(
+            df, o["group"], metric, ax=ax, palette=palette, order=order, center=o["center"]
+        )
+        ax.set_xlabel(o["xlabel"] or measures.label(o["group"]))
+        ax.set_ylabel(_ylabel(o, metric))
+        figure_fit.thousands(ax.yaxis)
+        ax.set_title(title or measures.label(metric))  # titled by the measure, as the board
         fig = figure_of(ax)
-        fig.tight_layout()
+        pubfig.tight_layout(fig)
+        # names that would run into each other are wrapped or angled; names that fit stay as drawn
+        if figure_fit.fit_names(fig, ax):
+            pubfig.tight_layout(fig)
         out.append((f"strip_{report.safe_name(metric)}", fig))
     return out
 
 
 def _box(df, o, title, figsize):
     df, order, palette = _groups(df, o)
-    return [
-        (
-            f"box_{report.safe_name(metric)}",
-            plots.boxplot_by_condition(
-                df,
-                metric,
-                group_col=o["group"],
-                order=order,
-                palette=palette,
-                title=title,
-                figsize=figsize,
-            ),
+    df = _scaled(df, o)
+    out = []
+    for metric in o["metric"]:
+        fig = plots.boxplot_by_condition(
+            df,
+            metric,
+            ylabel=_ylabel(o, metric),
+            group_col=o["group"],
+            order=order,
+            palette=palette,
+            title=title,
+            figsize=figsize,
         )
-        for metric in o["metric"]
-    ]
+        # the group axis takes the group column's name, as the strip's does
+        name = o["xlabel"] or measures.label(o["group"])
+        ax = fig.axes[0]
+        axis = ax.yaxis if len(order) >= figure_fit.ROWS_FROM else ax.xaxis
+        said = axis.get_label_text()  # the words every name started with, if cut off
+        axis.set_label_text(f"{name}: {said}" if said else name)
+        out.append((f"box_{report.safe_name(metric)}", fig))
+    return out
+
+
+def _drawn_counts(df: pd.DataFrame, o: dict) -> dict[str, dict[str, int]]:
+    """Per measure, the values each group drew (the dots of its strip or box, in the order
+    drawn): the n a figure's Methods states, from the table as it was drawn."""
+    df, order, _ = _groups(df, o)
+    return {
+        m: {g: int(df.loc[df[o["group"]] == g, m].notna().sum()) for g in order}
+        for m in o["metric"]
+    }
 
 
 def _modality(df, o, title, figsize):
     df, order, palette = _groups(df, o)
+    df = _scaled(df, o)
     _need(df, [o["modality"]])
-    fig = plots.modality_panel(
+    fig = stats_plots.modality_panel(
         df,
         list(o["metric"]),
         modality_col=o["modality"],
@@ -236,14 +297,26 @@ def _modality(df, o, title, figsize):
     return [("modality", fig)]
 
 
-_HEAT, _FOREST, _MODALITY = plots.effect_size_heatmap, plots.forest_plot, plots.modality_panel
+_HEAT, _FOREST, _MODALITY = (
+    stats_plots.effect_size_heatmap,
+    stats_plots.forest_plot,
+    stats_plots.modality_panel,
+)
 _CI = {
     "label": (_FOREST, "label_col"),
     "value": (_FOREST, "center_col"),
     "low": (_FOREST, "lo_col"),
     "high": (_FOREST, "hi_col"),
 }
-_GROUPED: dict = {"group": (_MODALITY, "group_col"), "metric": None, "order": None}
+_GROUPED: dict = {
+    "group": (_MODALITY, "group_col"),
+    "metric": None,
+    "order": None,
+    "colors": None,
+    "control": None,
+    "percent": None,
+}
+_AXES = {"xlabel": None, "ylabel": None}
 
 # Figure kinds by name: the drawing function and the options it takes, each with the
 # library (function, parameter) whose default it falls back on (None: no default).
@@ -258,11 +331,14 @@ KINDS: dict[str, tuple[Callable, dict]] = {
         },
     ),
     "forest": (_forest, {**_CI, "reference": (_FOREST, "reference"), "linear": None}),
-    "lollipop": (_lollipop, _CI),
-    "strip": (_strip, _GROUPED),
-    "box": (_box, _GROUPED),
+    "lollipop": (_lollipop, {**_CI, "colors": None}),
+    "strip": (_strip, {**_GROUPED, **_AXES, "center": (stats_plots.condition_strip, "center")}),
+    "box": (_box, {**_GROUPED, **_AXES}),
     "modality": (_modality, {**_GROUPED, "modality": (_MODALITY, "modality_col")}),
 }
+
+# The kinds that draw each sample of a group as a dot: their record states how many each group drew.
+_COUNTED = ("strip", "box")
 
 # The options naming a table column (checked against the table whenever given).
 _COLUMN_OPTIONS = ("rows", "columns", "value", "sig", "label", "low", "high", "group", "modality")
@@ -282,11 +358,18 @@ def _resolve(kind: str, given: dict) -> dict:
     }
 
 
-def _read_table(table: Path) -> pd.DataFrame:
+def _read_table(table: Path, where: tuple[str, ...] = ()) -> pd.DataFrame:
+    """The table, only its rows matching every ``--where`` (`table_stats.load_table`)."""
     try:
-        return pd.read_csv(table)
+        df = read_table(table)
     except ValueError as e:  # pandas' parser and decoding errors are ValueErrors
         raise click.ClickException(f"cannot read {table} as a CSV table: {e}") from e
+    if not where:
+        return df
+    try:
+        return table_stats.load_table(table, where)
+    except ValueError as e:
+        raise click.UsageError(str(e)) from e
 
 
 def _taking(name: str) -> str:
@@ -325,7 +408,31 @@ def _col(name: str, text: str):
     multiple=True,
     metavar="COLUMN",
 )
-@_option("order", "Groups to draw, comma-separated, in order (default: all, sorted)")
+@_option(
+    "order",
+    "Groups to draw, comma-separated, in order; quote a name holding a comma "
+    "(default: all, sorted; a base before its doses)",
+)
+@_option(
+    "colors",
+    "Group colours, comma-separated GROUP=#RRGGBB (default: the board's, in order)",
+    metavar="GROUP=COLOR",
+)
+@_option("control", "The control group, drawn in grey as on the board", metavar="GROUP")
+@_option(
+    "percent",
+    "Draw the metric(s) ×100, as percentages (for fractions in 0-1)",
+    is_flag=True,
+    default=False,
+)
+@_option(
+    "center",
+    "The bar across each group: its median or its mean",
+    type=click.Choice(["median", "mean"]),
+)
+@_option("xlabel", "Group axis title (default: the group column's name)")
+@_option("ylabel", "Y-axis title (default: the metric's name and unit)")
+@cli_options.where_option("Draw")
 @_col("modality", "the staining modality, one panel row each")
 @_col("rows", "the heatmap rows")
 @_col("columns", "the heatmap columns (absent from the table: one column)")
@@ -341,7 +448,9 @@ def _col(name: str, text: str):
 @click.option("--height", type=click.FloatRange(min=0, min_open=True), help="Height in inches")
 @cli_options.style_options
 @cli_options.overwrite_option
-def figure(kind, table, output_dir, title, width, height, style, font_scale, overwrite, **given):
+def figure(
+    kind, table, output_dir, where, title, width, height, style, font_scale, overwrite, **given
+):
     """Draw a publication figure from a results table (CSV).
 
     KIND: heatmap (effect sizes, metric x stratum, e.g. contrasts.csv), forest
@@ -356,7 +465,7 @@ def figure(kind, table, output_dir, title, width, height, style, font_scale, ove
         raise click.UsageError("give --width and --height together")
     figsize = (width, height) if width else None
     opts = _resolve(kind, given)
-    df = _read_table(table_path)
+    df = _read_table(table_path, where)
     _need(df, [given[c] for c in _COLUMN_OPTIONS if given[c] is not None], given["metric"])
     use_style(style, font_scale)
     figures = KINDS[kind][0](df, opts, title, figsize)
@@ -367,4 +476,7 @@ def figure(kind, table, output_dir, title, width, height, style, font_scale, ove
         write_figure(fig, out, stem)
     params = {"kind": kind, "table": table_path.resolve(), "output_dir": out.resolve()}
     params.update(title=title, width=width, height=height, style=style, font_scale=font_scale)
-    finish_run(out, "figure", params, {"options": opts}, previous)
+    nested = {"options": opts, "where": list(where)}
+    if kind in _COUNTED:
+        nested["n_per_group"] = _drawn_counts(df, opts)
+    finish_run(out, "figure", params, nested, previous)

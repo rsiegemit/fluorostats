@@ -62,6 +62,12 @@ describe("niceScaleBar", () => {
     expect(niceScaleBar(2.5, 120).um).toBe(200);
     expect(niceScaleBar(0.31, 120).um).toBe(20);
   });
+
+  it("is in pixels for a file that records no pixel size, never in placeholder µm", () => {
+    expect(niceScaleBar(1, 120, true).label).toBe("100 px");
+    expect(niceScaleBar(100, 120, true).label).toBe("10,000 px");
+    expect(niceScaleBar(1, 120).label).toBe("100 µm");
+  });
   it("reports the bar length in screen pixels", () => {
     const b = niceScaleBar(0.5, 120);
     expect(b.px).toBe(100);
@@ -69,19 +75,30 @@ describe("niceScaleBar", () => {
   });
   it("labels in µm, mm or nm", () => {
     expect(niceScaleBar(1, 120).label).toBe("100 µm");
-    expect(niceScaleBar(20, 120).label).toBe("2 mm");
+    expect(niceScaleBar(20, 120).label).toBe("2,000 µm");
+    expect(niceScaleBar(200, 120).label).toBe("20 mm");
     expect(niceScaleBar(0.005, 120).label).toBe("500 nm");
   });
 });
 
 describe("overlayIndex", () => {
-  it("never pools z", () => expect(overlayIndex("z", 17, 4)).toBe(17));
+  it("never pools z", () => expect(overlayIndex("z", 17, 4, 40, 40)).toBe(17));
   it("pools y and x by the scale", () => {
-    expect(overlayIndex("y", 17, 4)).toBe(4);
-    expect(overlayIndex("x", 3, 4)).toBe(0);
-    expect(overlayIndex("x", 8, 4)).toBe(2);
+    expect(overlayIndex("y", 17, 4, 64, 16)).toBe(4);
+    expect(overlayIndex("x", 3, 4, 64, 16)).toBe(0);
+    expect(overlayIndex("x", 8, 4, 64, 16)).toBe(2);
   });
-  it("treats scale 1 as identity", () => expect(overlayIndex("y", 9, 1)).toBe(9));
+  // Regression (r19 N1): "Channels of one image" leaves 1 z while the viewer rests on slice 2: a 400
+  it("stays on the stack: a slice past its last is its last, never a plane that is not there", () => {
+    expect(overlayIndex("z", 1, 1, 1, 5)).toBe(0);
+    expect(overlayIndex("y", 70, 2, 64, 32)).toBe(31);
+  });
+  // Regression (r21 N1): back to z-slices, the stack has 2 z but the overlay on screen is of the earlier 1-plane reading: a 400
+  it("stays on the overlay: the stack's second slice over a one-plane overlay is its plane 0", () => {
+    expect(overlayIndex("z", 1, 1, 2, 1)).toBe(0);
+    expect(overlayIndex("y", 40, 2, 64, 8)).toBe(7);
+  });
+  it("treats scale 1 as identity", () => expect(overlayIndex("y", 9, 1, 64, 64)).toBe(9));
 });
 
 describe("percentileRange", () => {
@@ -148,6 +165,10 @@ describe("describeCalibration", () => {
   });
   it("names partially missing axes", () => {
     expect(describeCalibration("z:default,y:file,x:file").text).toContain("for z");
+  });
+  it("ignores the z of a single plane, which nothing measures", () => {
+    expect(describeCalibration("z:default,y:file,x:file", 1)).toEqual({ text: "Read from the file", calibrated: true });
+    expect(describeCalibration("z:default,y:default,x:default", 1).calibrated).toBe(false);
   });
 });
 

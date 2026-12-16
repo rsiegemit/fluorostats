@@ -1,0 +1,331 @@
+{
+  "_about": "Whether a name says which replicate, batch or day, never what was done: a file name's word (`sample_names._NOT_CONDITION`, `sampleNames.ts isNotCondition`) and a folder level's name (`sample_names.names_a_level`, `fillLevels.ts namesALevel`). Python and the interface hold the same cases. \"mouse 1\" is not a level word: a level of mice is guessed as what was done, as it always was. `session` holds a folder's name that says when or which batch it is (`sample_names.names_a_session`, `sampleNames.ts namesASession`); \"Day 1\" is a condition (a time course), and \"N2a\" a cell line. `sessions` holds a set of sibling folders (`sample_names.names_sessions`, `sampleNames.ts namesSessions`): each by its own name, or a numbered word beside its numbered siblings (\"S1\", \"S2\", \"S3\": units.json words.session_sibling), never one alone (\"S1\" is a common stack name).",
+  "word": [
+    [
+      "rep1",
+      true
+    ],
+    [
+      "Rep2",
+      true
+    ],
+    [
+      "replicate3",
+      true
+    ],
+    [
+      "r4",
+      true
+    ],
+    [
+      "n5",
+      true
+    ],
+    [
+      "7",
+      true
+    ],
+    [
+      "2024-01-15",
+      true
+    ],
+    [
+      "20240115",
+      true
+    ],
+    [
+      "15.01.2024",
+      true
+    ],
+    [
+      "Ctrl",
+      false
+    ],
+    [
+      "WT",
+      false
+    ],
+    [
+      "mouse1",
+      false
+    ],
+    [
+      "run1",
+      false
+    ],
+    [
+      "4h",
+      false
+    ],
+    ["s1", true],
+    ["S2", true],
+    ["s", false],
+    ["sa1", false],
+    ["s1a", false],
+    ["t1", false]
+  ],
+  "level": [
+    [
+      "replicate 2",
+      true
+    ],
+    [
+      "rep_3",
+      true
+    ],
+    [
+      "run 3",
+      true
+    ],
+    [
+      "n1",
+      true
+    ],
+    [
+      "batch 4",
+      true
+    ],
+    [
+      "field_01",
+      true
+    ],
+    [
+      "plate 1",
+      true
+    ],
+    [
+      "7",
+      true
+    ],
+    [
+      "2024-01-15",
+      true
+    ],
+    [
+      "15.01.2024",
+      true
+    ],
+    [
+      "mouse 1",
+      false
+    ],
+    [
+      "donor 2",
+      false
+    ],
+    [
+      "Drug X",
+      false
+    ],
+    [
+      "Ctrl",
+      false
+    ],
+    [
+      "clone 3",
+      false
+    ]
+  ],
+  "session": [
+    [
+      "2026-03-01",
+      true
+    ],
+    [
+      "20260301",
+      true
+    ],
+    [
+      "15.01.2026",
+      true
+    ],
+    [
+      "batch 2",
+      true
+    ],
+    [
+      "Rep_3",
+      true
+    ],
+    [
+      "Plate A",
+      true
+    ],
+    [
+      "plate_B",
+      true
+    ],
+    [
+      "7",
+      true
+    ],
+    [
+      "Plate 1A",
+      true
+    ],
+    [
+      "Plate 1 A",
+      true
+    ],
+    [
+      "plate_2B",
+      true
+    ],
+    [
+      "Well 3C",
+      true
+    ],
+    [
+      "Ctrl",
+      false
+    ],
+    [
+      "Drug A",
+      false
+    ],
+    [
+      "Plate AB",
+      false
+    ],
+    [
+      "Plate 1AB",
+      false
+    ],
+    [
+      "Plate 1A2",
+      false
+    ],
+    [
+      "N2a",
+      false
+    ],
+    [
+      "Day 1",
+      false
+    ],
+    [
+      "Day 2",
+      false
+    ],
+    [
+      "2026-03-01 Ctrl",
+      false
+    ],
+    [
+      "Session 1",
+      true
+    ],
+    [
+      "session_2",
+      true
+    ],
+    [
+      "Round 2",
+      true
+    ],
+    [
+      "Trial 3",
+      true
+    ],
+    [
+      "Dish 2",
+      true
+    ],
+    [
+      "Slide 4",
+      true
+    ],
+    [
+      "Session A",
+      true
+    ],
+    [
+      "S1",
+      false
+    ],
+    ["s1", false],
+    ["Round 1", true],
+    ["Trial 2", true],
+    ["Dish 3", true],
+    ["Slide 4", true]
+  ],
+  "sessions": [
+    [["Round 1", "Round 2"], true],
+    [["Trial 1", "Trial 2", "Trial 3"], true],
+    [["Dish 1", "Dish 2"], true],
+    [["Slide 1", "Slide 2"], true],
+    [
+      [
+        "Session 1",
+        "Session 2",
+        "Session 3"
+      ],
+      true
+    ],
+    [
+      [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      true
+    ],
+    [
+      [
+        "s1",
+        "S2"
+      ],
+      true
+    ],
+    [
+      [
+        "S1"
+      ],
+      false
+    ],
+    [
+      [
+        "S1",
+        "S1"
+      ],
+      false
+    ],
+    [
+      [
+        "S1",
+        "S2",
+        "Day 3"
+      ],
+      false
+    ],
+    [
+      [
+        "S1",
+        "T2"
+      ],
+      false
+    ],
+    [
+      [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      false
+    ],
+    [
+      [
+        "Day 1",
+        "Day 2"
+      ],
+      false
+    ],
+    [
+      [
+        "Ctrl",
+        "Drug"
+      ],
+      false
+    ]
+  ]
+}

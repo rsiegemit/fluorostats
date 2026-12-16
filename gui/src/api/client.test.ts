@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { readBytes } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError, isDataFolderRefusal, readBytes } from "./client";
 
 function streamed(parts: number[][], length: boolean): Response {
   const body = new ReadableStream<Uint8Array>({
@@ -28,5 +28,68 @@ describe("readBytes", () => {
     await readBytes(streamed([[1], [2]], false), (_, t) => seen.push(t));
     expect(seen).toEqual([null, null]);
     expect([...(await readBytes(streamed([[7, 8]], true)))]).toEqual([7, 8]);
+  });
+});
+
+describe("a preview the server refuses (r14 walk-3 L-q)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("asks for the refusal as an answer, so no failed request is logged, and throws it as the refusal it is", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "a.tif: no live or dead dye" }), { headers: { "X-Refusal-As-Answer": "422" } }));
+    vi.stubGlobal("fetch", fetch);
+    const err = await api.preview("viability", { path: "/d/a.tif" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 422, message: "a.tif: no live or dead dye" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
+  // r31 real-data G-3: opening a file that cannot be read logged "422" for the memory estimate
+  it("asks the memory estimate of a stack it cannot read the same way, and throws the reason", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read c.tif: the file is cut short" }), { headers: { "X-Refusal-As-Answer": "422" } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.previewEstimate("quant3d", "/d/c.tif").catch((e: unknown) => e)).toMatchObject({ status: 422, message: "cannot read c.tif: the file is cut short" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
+  it("asks the same of a stack it cannot read and of a run into its data: no failed request logged (r15 quant walk S4)", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read m.oif: its data folder is missing" }), { headers: { "X-Refusal-As-Answer": "422" } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.meta("/d/m.oif").catch((e: unknown) => e)).toMatchObject({ status: 422, message: "cannot read m.oif: its data folder is missing" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+    const detail = { reason: "data_folder", message: "Not started: its folder holds data.", folder: "/d" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { headers: { "X-Refusal-As-Answer": "409" } })));
+    const err = await api.submitJob({} as never).catch((e: unknown) => e);
+    expect(isDataFolderRefusal(err)).toBe(true);
+  });
+
+  it("asks for a folder's run record the same way: a folder of a script's tables has none, and that is no failed request (r29 real-data N-2)", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "/d/tables is not a results folder" }), { headers: { "X-Refusal-As-Answer": "404" } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.run("/d/tables").catch((e: unknown) => e)).toMatchObject({ status: 404, message: "/d/tables is not a results folder" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
+  it("lists a folder since moved as gone the same way: a 404, as the app has always read it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "/d/Copy A does not exist" }), { headers: { "X-Refusal-As-Answer": "404" } })));
+    expect(await api.files("/d/Copy A").catch((e: unknown) => e)).toMatchObject({ status: 404, message: "/d/Copy A does not exist" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ path: "/d", parent: null, entries: [] }))));
+    expect(await api.files("/d")).toEqual({ path: "/d", parent: null, entries: [] });
+  });
+});
+
+describe("a refusal with a reason", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("keeps the engine's reason beside its message", async () => {
+    const detail = { reason: "permission", message: "/Users/me/Downloads could not be read: Operation not permitted" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 403 })));
+    const err = await api.files("/Users/me/Downloads").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 403, reason: "permission", message: detail.message });
+  });
+});
+
+describe("a stack's picture", () => {
+  it("asks for every channel of a stack, and for a saved figure's PNG only its one plane (r12 walk-2 L15)", () => {
+    expect(api.pictureUrl("/d/A/s1.tif", 96)).toContain("all_channels=true");
+    expect(api.pictureUrl("/d/run/fig_auc.PNG", 96)).not.toContain("all_channels");
   });
 });

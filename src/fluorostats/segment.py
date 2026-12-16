@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Callable
 from typing import Any
 
@@ -18,11 +17,18 @@ from skimage.filters import (
 from scipy import ndimage as ndi
 from skimage.morphology import (
     ball,
+    dilation,
     disk,
+    erosion,
 )
 from skimage.morphology import opening as binary_opening
 
+from . import notes
 from .preprocess import background_subtract, denoise
+
+# A size limit (``min_size``) that leaves less than this share of a channel's segmented
+# signal is noted (``size_limit``): at a low magnification a cell is fewer pixels than it.
+SIZE_LIMIT_KEPT = 0.5
 
 # Global thresholding algorithms fluorostats implements (all in-library).
 THRESHOLD_METHODS: dict[str, Callable[..., Any]] = {
@@ -65,18 +71,34 @@ def segment_channel(
     sigma: float = 1.0,
     bg_radius: int = 0,
     opening: str = "ball",
+    valid: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """The full single-channel segmentation the CLI runs: Gaussian denoise,
     optional white-top-hat background subtraction (``bg_radius > 0``), then
-    `binarize` (``opening`` as there: the default 3D opening erases structures
-    thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
+    `binarize` (``opening`` and ``valid`` as there: the default 3D opening erases
+    structures thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
     """
-    img = denoise(img, sigma=sigma)
+    img = denoise(img, sigma=sigma, valid=valid)
     if bg_radius > 0:
-        img = background_subtract(img, radius=bg_radius)
+        img = background_subtract(img, radius=bg_radius, valid=valid)
     return img, binarize(
-        img, method=method, min_size=min_size, threshold_scale=threshold_scale, opening=opening
+        img,
+        method=method,
+        min_size=min_size,
+        threshold_scale=threshold_scale,
+        opening=opening,
+        valid=valid,
     )
+
+
+def finite_region(channel: np.ndarray) -> np.ndarray | None:
+    """The voxels of ``channel`` that hold a number, as a boolean array of its shape, or
+    None when every one does (an integer channel always): a field masked with NaN
+    (stitched, registered or rotated images) has a measured region and an outside."""
+    if channel.dtype.kind != "f":
+        return None
+    finite = np.isfinite(channel)
+    return None if finite.all() else finite
 
 
 def choose_threshold_method(arr: np.ndarray) -> dict:
@@ -105,7 +127,7 @@ def choose_threshold_method(arr: np.ndarray) -> dict:
         try:
             fracs[name] = float((a > fn(a)).mean())
         except (ValueError, IndexError) as exc:  # non-finite or degenerate histogram
-            warnings.warn(
+            notes.warn(
                 f"choose_threshold_method: {name} failed ({type(exc).__name__}: "
                 f"{exc}); its foreground fraction is NaN.",
                 RuntimeWarning,
@@ -118,12 +140,12 @@ def choose_threshold_method(arr: np.ndarray) -> dict:
         method, reason = (
             "li",
             (
-                f"Otsu keeps only {otsu_f:.4f} of pixels while Li finds {li_f:.4f} "
-                f"— dim/sparse foreground Otsu misses"
+                f"Otsu keeps {otsu_f:.4f} of the pixels and Li {li_f:.4f}: the foreground "
+                "is too dim or sparse for Otsu, so Li is used"
             ),
         )
     else:
-        method, reason = "otsu", (f"Otsu foreground {otsu_f:.4f} plausible (skew {skew:.1f})")
+        method, reason = "otsu", f"Otsu keeps {otsu_f:.4f} of the pixels (skew {skew:.1f})"
     return {"method": method, "reason": reason, "skew": skew, "fractions": fracs}
 
 
@@ -131,13 +153,48 @@ def _scaled(thresh: float, threshold_scale: float) -> float:
     """``thresh * threshold_scale``, with a RuntimeWarning when the scale flips
     direction: for a threshold <= 0 a scale > 1 keeps more pixels, not fewer."""
     if thresh <= 0 and threshold_scale != 1.0:
-        warnings.warn(
-            f"binarize: the threshold {thresh:g} is not positive, so threshold_scale="
-            f"{threshold_scale:g} moves it the opposite way (> 1 keeps more pixels)",
+        # in words, as the interface shows it beside the Sensitivity setting (r14 ood L25)
+        notes.warn(
+            f"the automatic threshold ({thresh:g}) is not positive (the data go below "
+            f"zero), so multiplying it by {threshold_scale:g} moves it the opposite way: a "
+            "factor above 1 counts more as signal, not less",
             RuntimeWarning,
             stacklevel=3,
         )
     return thresh * threshold_scale
+
+
+def _threshold(method: str, arr: np.ndarray) -> float:
+    """``THRESHOLD_METHODS[method](arr)``; Otsu's of a z-stack by `otsu_by_slice`."""
+    if method == "otsu" and arr.ndim == 3 and arr.shape[-1] not in (3, 4):
+        return otsu_by_slice(arr)  # (skimage warns on a last axis of 3 or 4: RGB-like)
+    return THRESHOLD_METHODS[method](arr)
+
+
+# The histogram bins of `skimage.filters.threshold_otsu`'s default.
+OTSU_BINS = 256
+# The fewest measured voxels a masked field may hold: a threshold is found from a histogram of
+# OTSU_BINS bins, and a region with fewer voxels than bins gives it no shape.
+MIN_MEASURED = OTSU_BINS
+
+
+def otsu_by_slice(stack: np.ndarray) -> float:
+    """``skimage.filters.threshold_otsu(stack)`` of a finite float (Z, Y, X) stack, with
+    its 256-bin histogram counted one z-slice at a time over the stack's range.
+
+    The same counts, bin centres and so the same threshold (np.histogram bins each value
+    on its own), without the whole-stack copy skimage flattens it into first (8 bytes a
+    voxel, the largest allocation of a default quant3d run)."""
+    lo = min(plane.min() for plane in stack)
+    hi = max(plane.max() for plane in stack)
+    if lo == hi:  # one value throughout: skimage returns it
+        return stack.reshape(-1)[0]
+    counts = np.zeros(OTSU_BINS, np.int64)
+    for plane in stack:
+        n, edges = np.histogram(plane, bins=OTSU_BINS, range=(lo, hi))
+        counts += n
+    centres = (edges[:-1] + edges[1:]) / 2.0
+    return threshold_otsu(hist=(counts, centres))
 
 
 def binarize(
@@ -146,6 +203,7 @@ def binarize(
     min_size: int = 64,
     threshold_scale: float = 1.0,
     opening: str = "ball",
+    valid: np.ndarray | None = None,
 ) -> np.ndarray:
     """Segment fluorescence signal into a binary mask.
 
@@ -171,6 +229,10 @@ def binarize(
         thinner than 3 z-slices (thin sheets, monolayers, vessels on a coarse
         z-step); ``"disk"`` opens each z-slice in 2D and keeps them; ``"none"``
         skips the opening. 2D masks: ``"ball"`` and ``"disk"`` are both disk(1).
+    valid : ndarray[bool], optional
+        The measured region (`finite_region`): the threshold is found from its
+        voxels alone, and the mask is False outside it. ``arr`` must still be finite
+        everywhere (the caller fills what lies outside).
 
     Returns
     -------
@@ -178,22 +240,25 @@ def binarize(
         Binary mask, same shape as input. A NaN or infinite pixel raises
         ValueError (the thresholds are undefined on non-finite data).
     """
-    arr_float = arr.astype(np.float64)
-    if not np.isfinite(arr_float).all():
+    arr_float = np.asarray(arr, dtype=np.float64)  # no copy of an already float64 image
+    # checked a z-slice at a time: no whole-volume boolean copy
+    planes = arr_float if arr_float.ndim == 3 else (arr_float,)
+    if not all(np.isfinite(plane).all() for plane in planes):
         raise ValueError(
             "binarize: the image has NaN or infinite pixels; thresholds need finite data"
         )
 
-    # Global threshold
+    # Global threshold, from the measured region alone
+    seen = arr_float if valid is None else arr_float[valid]
     if method == "consensus":
         votes = np.zeros(arr_float.shape, dtype=np.uint8)
         for name, fn in THRESHOLD_METHODS.items():
             try:
-                votes += (arr_float > _scaled(fn(arr_float), threshold_scale)).astype(np.uint8)
+                votes += (arr_float > _scaled(fn(seen), threshold_scale)).astype(np.uint8)
             except Exception as exc:
                 # A failed method still counts toward the majority, i.e. it votes
                 # background everywhere; say so rather than skipping it silently.
-                warnings.warn(
+                notes.warn(
                     f"consensus threshold: {name} failed ({type(exc).__name__}: "
                     f"{exc}); it counts as a background vote.",
                     RuntimeWarning,
@@ -202,19 +267,31 @@ def binarize(
         mask = votes >= (len(THRESHOLD_METHODS) // 2 + 1)
     else:
         if method == "auto":
-            method = choose_threshold_method(arr_float)["method"]
+            method = choose_threshold_method(seen)["method"]
         if method not in THRESHOLD_METHODS:
             raise ValueError(f"Unknown threshold method: {method!r}")
-        thresh = _scaled(THRESHOLD_METHODS[method](arr_float), threshold_scale)
+        thresh = _scaled(_threshold(method, seen), threshold_scale)
         mask = arr_float > thresh
+    if valid is not None:
+        mask &= valid
 
     if opening not in OPENINGS:
         raise ValueError(f"Unknown opening: {opening!r}; choose from {sorted(OPENINGS)}")
     footprint = OPENINGS[opening](arr.ndim)
     if footprint is not None:
-        mask = binary_opening(mask, footprint=footprint)
+        mask = _open(mask, footprint, valid)
 
     return remove_small(mask, min_size)
+
+
+def _open(mask: np.ndarray, footprint: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+    """The binary opening of ``mask``; with ``valid``, the voxels outside the measured region
+    are foreground to the erosion, as the image border is, so a structure the region's edge
+    cuts is not eroded there, and the dilation sets nothing outside."""
+    if valid is None:
+        return binary_opening(mask, footprint=footprint)
+    eroded = erosion(mask | ~valid, footprint=footprint) & valid
+    return dilation(eroded, footprint=footprint) & valid
 
 
 def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
@@ -228,7 +305,37 @@ def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
     """
     if min_size <= 0:
         return mask
-    return remove_small_labels(ndi.label(mask)[0], min_size)[0] > 0
+    labels, n = label_compact(mask)
+    keep = label_sizes(labels, n) >= min_size
+    keep[0] = False  # background
+    return keep[labels]  # the survivors' voxels, without a relabelled copy
+
+
+# The label image dtypes `label_compact` tries, smallest first.
+_LABEL_DTYPES = (np.uint16, np.int32)
+
+
+def label_compact(mask: np.ndarray) -> tuple[np.ndarray, int]:
+    """``scipy.ndimage.label(mask)`` (face-connected) in the smallest of `_LABEL_DTYPES`
+    that holds its count: the same labels and count, at half the memory of int32 for up
+    to 65,535 objects (a larger count is labelled again in int32)."""
+    for dtype in _LABEL_DTYPES[:-1]:
+        try:
+            return ndi.label(mask, output=dtype)
+        except RuntimeError:  # scipy: "insufficient bit-depth in requested output type"
+            continue
+    return ndi.label(mask, output=_LABEL_DTYPES[-1])
+
+
+def label_sizes(labels: np.ndarray, n: int) -> np.ndarray:
+    """Voxels of each label 0..``n`` of ``labels`` (``np.bincount(labels.ravel())`` with
+    ``n + 1`` bins), counted a z-slice at a time: bincount's int64 copy of a whole
+    volume is never made."""
+    planes = labels if labels.ndim == 3 else (labels,)
+    sizes = np.zeros(n + 1, np.int64)
+    for plane in planes:
+        sizes += np.bincount(plane.ravel(), minlength=n + 1)
+    return sizes
 
 
 def remove_small_labels(labels: np.ndarray, min_size: int) -> tuple[np.ndarray, int]:

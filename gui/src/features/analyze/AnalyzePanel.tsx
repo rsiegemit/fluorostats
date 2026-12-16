@@ -1,25 +1,45 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
-import { FlaskConical, Play } from "lucide-react";
-import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
-import type { Analysis } from "@/api/types";
+import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
+import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
-import { Button, EmptyState, Notice, Section, Skeleton, defaultValues } from "@/components";
+import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
+import { pyG } from "@/lib/windows";
+import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
+import { fieldOf, sizeNotes } from "@/lib/domainScale";
+import { basename, fileStem } from "@/lib/format";
+import { depthUnitsOf, type PixelUnits, shownUnits } from "@/lib/metrics";
+import { usePixelUnits } from "@/lib/usePixelUnits";
+import { useDefaultAnalysis } from "@/features/experiment/useDefaultAnalysis";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import { missingAxesOf } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
-import { analyzeRecord } from "./methods";
+import { analyzeRecord, previewChannels } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest } from "./requests";
+import { buildPreviewRequest, dyeMismatch, stackMismatch } from "./requests";
+import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
+import { RegionNote } from "./RegionNote";
+import { RunCost } from "./RunCost";
 import { SettingsSection } from "./SettingsSection";
 import { uniqueWarnings } from "./labels";
 import { previewErrorText } from "./errors";
 import { useAnalysisPreview } from "./useAnalysisPreview";
 import { useBlankChoice } from "./useBlankChoice";
+import { usePreviewChange } from "./usePreviewChange";
+import { usePreviewBudget, withRegion } from "./usePreviewBudget";
+import { usePreviewKey } from "./usePreviewKey";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
+import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { carriedSettings, exploreGiven, exploreParams, stackDefaults, useFittedDefaults } from "./exploreDefaults";
+import { withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
+import { isBlankName } from "@/lib/names";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -27,81 +47,187 @@ export function AnalyzePanel() {
   const analyses = useAnalyses();
 
   if (!stackPath) {
-    return (
-      <EmptyState icon={<FlaskConical size={20} strokeWidth={1.75} />} title="Open a stack to analyse it">
-        Choose a stack in the library. Then pick an analysis here and adjust its settings while the result updates on your own data.
-      </EmptyState>
-    );
+    return <p className={`${s.pad} ${s.empty}`}>Open a stack from the library to analyse it here.</p>;
   }
-  if (analyses.isPending) {
-    return (
-      <div className={s.pad}>
-        <div className={s.loading} aria-label="Loading analyses">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} height={22} />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (analyses.isPending) return <Loading label="Loading analyses" />;
   if (analyses.isError || !analyses.data?.length) {
     return (
       <div className={s.pad}>
         <Notice tone="error" title="The list of analyses could not be loaded">
-          {analyses.error instanceof Error ? `${analyses.error.message}. ` : ""}Check that FluoroStats is still running, then reload the page.
+          {analyses.error instanceof Error ? `${analyses.error.message}. ` : ""}Check that {APP_NAME} is still running, then reload the page.
         </Notice>
       </div>
     );
   }
-  return <Analyze stackPath={stackPath} analyses={analyses.data} />;
+  return <Opening stackPath={stackPath} analyses={analyses.data} />;
 }
 
-function Analyze({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
+function Loading({ label }: { label: string }) {
+  return (
+    <div className={s.pad}>
+      <div className={s.loading} role="status">
+        <span className="visually-hidden">{label}</span>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Skeleton key={i} height={PLACEHOLDER.settingRow} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The analysis shown: settled once per dataset (`settleAnalysis`): the one chosen for the open stack's dataset, else the
+    data's default (`useDefaultAnalysis`) when the stack and its folder have been read; then kept, so another stack of
+    the same dataset never swaps it, while another dataset opens on its own. */
+function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
+  // the dataset once the engine has said it (or could not): before, it may name another folder
+  const engine = useDataset(stackPath);
+  const datasetOf = useDatasetOf(stackPath);
+  const dataset = engine.isPending ? null : datasetOf;
+  const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
+  const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
+  const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
+  useEffect(() => {
+    if (dataset) settleAnalysis(dataset, opening?.id ?? null);
+  }, [dataset, opening, settleAnalysis]);
+  const analysis = owner === dataset ? analyses.find((a) => a.id === shown) : undefined;
+  if (!analysis) return <Loading label="Reading the stack to choose an analysis" />;
+  return <Analyze stackPath={stackPath} analyses={analyses} analysis={analysis} />;
+}
+
+/** Whose numbers these are: the first pane's when comparing, and the run's settings when opened from a result. */
+function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: boolean; stackPath: string; fromRunName: string | null; blanks: number }) {
+  return (
+    <>
+      {comparing && <p className={s.comparing}>On {fileStem(basename(stackPath))}, the first pane</p>}
+      {fromRunName !== null && (
+        <p className={s.comparing}>
+          Settings from run {fromRunName}
+          {blanks > 1 && `; background: the mean of its ${blanks} blanks, as the run subtracted it`}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The catalog's AUC windows of `analysis`, or undefined for an analysis without them. */
+/** Where windows fitted to a folder came from, as "Set from …" says it. */
+const windowsFrom = (depthUm: number) => shownUnits(`the shallowest stack in this folder (${pyG(depthUm)} µm)`);
+const catalogWindows = (analysis: Analysis) => analysis.params.find((p) => p.name === "auc_windows_um")?.default;
+/** Each channel's name at its index ("" where the stack names none). */
+const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
+
+/** How the open stack's units show while it is open, as a run of it shows them: in pixels when it records no pixel size.
+    An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts: its depth is in slices when
+    the z-step is missing (`depthUnitsOf`), whatever the in-plane size. */
+function useStackUnits(meta: StackMeta | undefined, depthwise = false): PixelUnits {
+  const missing = meta ? missingAxesOf(meta) : new Set<string>();
+  const units = depthwise ? depthUnitsOf(missing) : missing.has("x");
+  usePixelUnits(units);
+  return units;
+}
+
+/** Whether any setting differs from the stack's own. */
+const movedFrom = (values: SettingValues, own: SettingValues) => Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
+
+/** These settings to Experiment, marked changed when they differ from the stack's own (`own`). */
+function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath: string, blank: string | null, own: SettingValues) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
+  const setFillOnArrival = useApp((st) => st.setFillOnArrival);
+  return () => {
+    // the 2D shortcuts left off are not carried: the experiment's stacks decide them (r14 paper L4)
+    const carried = carriedSettings(values, own);
+    setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...carried, blank } : carried, stackPath, changed: movedFrom(values, own) });
+    // the button sets the experiment up: an empty one fills from the dataset at hand, not a choice of three (r13 walk-1 M-g)
+    setFillOnArrival(true);
+    navigate("/experiment");
+  };
+}
+
+/** Said in place of a preview when the open stack is a blank (subtracted from the dye stacks, never measured: its own
+    preview would only fail to normalise). */
+const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
+
+function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyses: Analysis[]; analysis: Analysis }) {
+  const comparing = useApp((st) => st.compare.length > 1);
   const meta = useMeta(stackPath);
   const health = useHealth();
 
-  const { analysis: chosen, setAnalysis, values: allValues, setValues, blanks, setBlank } = useAnalyze();
-  const analysis = analyses.find((a) => a.id === chosen) ?? analyses[0]!;
+  const { setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const id = analysis.id;
-  const values = useMemo(() => allValues[id] ?? defaultValues(analysis.params), [allValues, id, analysis.params]);
+  const { folderDepth, fitted, settled: fitSettled } = useFittedDefaults(analysis, meta.data, stackPath, catalogWindows(analysis) !== undefined);
+  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, fitted), [allValues, id, analysis, meta.data, fitted]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
-  const { folder, blank, blankSettled } = useBlankChoice(stackPath, analysis.uses_blank, blanks);
-  const request = blankSettled ? buildPreviewRequest(analysis, values, stackPath, blank) : null;
-  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis);
+  const { folder, blank, group, averaged, blankSettled, blankWait } = useBlankChoice(stackPath, analysis.uses_blank, !!analysis.several_blanks, blanks);
+  // a stack too large for this computer is previewed on a central region (`RegionNote` says so)
+  const budget = usePreviewBudget(analysis, values, stackPath);
+  // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
+  const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
+  // else, until one is chosen, the folder's blanks that go with the stack, averaged as the Experiment's run of it would (r29 real-data E1)
+  const runBlanks = ofRun?.blanks ?? (averaged ? group : []);
+  const shapeMismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0], meta.data?.picture);
+  // a viability of stains that are none is never computed: why is said instead (r14 walk-2 L-c)
+  const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
+  const ownBlank = analysis.uses_blank && isBlankName(stackPath);
+  const request = withRegion(blankSettled && budget.settled && folderDepth.settled && fitSettled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
+  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
+  const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
+  usePreviewKey(preview.update, analysis.previewable);
 
-  const channels = meta.data?.channels ?? [];
-  const channelNames = Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
-  const record = analyzeRecord(analysis, values, { channelNames, blank, version: health.data?.version ?? null, result: preview.result });
-  const methods = methodsParagraph(record, analyses);
-  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings);
-  const error = preview.error ? previewErrorText(preview.error, analysis.params) : null;
-  const paused = !request ? "Waiting for the folder listing" : null;
-
-  const runOnExperiment = () => {
-    setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });
-    navigate("/experiment");
-  };
+  const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
+  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated, missingAxes: meta.data ? [...missingAxesOf(meta.data)] : undefined, slices: meta.data?.shape[1] ?? null });
+  // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
+  const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
+  // a preview's notes hold the stack's own (the server seeds them from the stack's), less the kinds the analysis raised again in its own words:
+  // the stack's beside them would say the calibration twice, once for a z-stack and once for the 2D image
+  // a stack gone missing keeps none of the notes of the one that was there (r35 real-data N4)
+  const warnings = meta.isError ? [] : uniqueWarnings(preview.result ? preview.result.out.warnings : meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
+  const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
+  const paused = !blankSettled ? blankWait : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;
+  // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one (r13 paper N20)
+  const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), fitted?.[WINDOWS] ?? catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
+  const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, fitted));
 
   return (
     <div className={s.panel}>
       <div className={s.top}>
-        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} />
+        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} picture={meta.data?.picture} />
+        <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
+        <ExplorePlanes path={stackPath} meta={meta.data} analyses={analyses} analysis={analysis} choose={setAnalysis} />
+        {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
+        {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
+        {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
+        <RegionNote budget={budget} analysis={analysis} />
       </div>
-      {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} />}
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} />
-      <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
-      <Section title="Methods">
-        <MethodsNote text={methods} />
-      </Section>
-      <div className={s.foot}>
-        <Button variant="primary" icon={<Play size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={runOnExperiment} className={s.run}>
-          Run on experiment
+      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} blankGroup={group} blankAveraged={averaged} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
+      {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
+      <div className={s.gutter}>
+        {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
+        {analysis.surface_check && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
+      </div>
+      {!ownBlank && <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />}
+      {/* a paragraph of methods for numbers that are not there would describe nothing */}
+      {!error && !ownBlank && (
+        <Section title="Methods">
+          <MethodsNote text={methods} />
+        </Section>
+      )}
+      <Foot kind={id} analysis={analysis} estimate={budget.estimate} planes={meta.data?.shape[1] ?? null} onRun={runOnExperiment} />
+    </div>
+  );
+}
+
+/** The panel's foot: what a run would cost, and the button that takes these settings to Experiment. */
+function Foot({ onRun, ...cost }: { kind: string; analysis: Analysis; estimate: PreviewEstimate | null | undefined; planes: number | null; onRun: () => void }) {
+  return (
+    <div className={s.foot}>
+      <RunCost {...cost} />
+      <Tooltip content="These settings, on every stack of the experiment: choose its conditions next, then run" placement="top">
+        <Button variant="primary" onClick={onRun} className={s.run} data-command="run">
+          Set up the experiment
         </Button>
-        <p className={s.footNote}>Uses these settings for every stack you assign to a condition.</p>
-      </div>
+      </Tooltip>
     </div>
   );
 }

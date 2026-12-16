@@ -1,0 +1,151 @@
+{
+ "config": {
+  "tool": "depth",
+  "status": "complete",
+  "manifest": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/file 1.json",
+  "workers": 7,
+  "resolved": {
+   "title": "Experiment",
+   "output_dir": "/folder11/folder12/folder13/folder14/folder15/folder16",
+   "channel": 0,
+   "surface": "first_slice",
+   "auc_windows_um": [
+    [
+     0,
+     100
+    ],
+    [
+     0,
+     200
+    ],
+    [
+     0,
+     384
+    ],
+    "full"
+   ],
+   "n_surface": 3,
+   "reducer": "mean",
+   "signal_label": "Signal",
+   "fit_offset": false,
+   "fit_r2_threshold": 0.85,
+   "parametric": false,
+   "groups": [
+    {
+     "name": "Condition A",
+     "stacks": [
+      {
+       "label": "Stack 1",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 2.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 2",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 3.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 3",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 4.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 4",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 5.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 5",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 6.oib",
+       "role": "aux"
+      }
+     ],
+     "color": "#3584c9",
+     "background": "/folder11/folder12/folder13/folder14/folder17/folder18/file 7.oib"
+    },
+    {
+     "name": "Condition B",
+     "stacks": [
+      {
+       "label": "Stack 6",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 8.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 7",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 9.oib",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 8",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 10.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 9",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 11.oib",
+       "role": "aux"
+      },
+      {
+       "label": "Stack 10",
+       "path": "/folder11/folder12/folder13/folder14/folder17/folder18/file 12.oib",
+       "role": "aux"
+      }
+     ],
+     "color": "#009e73",
+     "background": "/folder11/folder12/folder13/folder14/folder17/folder18/file 13.oib"
+    }
+   ],
+   "windows": [
+    [
+     0.0,
+     100.0
+    ],
+    [
+     0.0,
+     200.0
+    ],
+    [
+     0.0,
+     384.0
+    ],
+    [
+     "full"
+    ]
+   ]
+  },
+  "files_read": {
+   "stacks": [
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 2.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 3.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 4.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 5.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 6.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 8.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 9.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 10.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 11.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 12.oib"
+   ],
+   "backgrounds": [
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 7.oib",
+    "/folder11/folder12/folder13/folder14/folder17/folder18/file 13.oib"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder19"
+  },
+  "channel_names": [
+   "Alexa Fluor 488"
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null
+ }
+}

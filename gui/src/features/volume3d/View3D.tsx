@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import { Button, Notice, ProgressLine } from "@/components";
 import type { ChannelDisplay, Overlay } from "@/app/store";
 import type { StackMeta } from "@/api/types";
@@ -11,6 +11,9 @@ import { useViewSettings } from "./useViewSettings";
 import { useViewShortcuts } from "./useViewShortcuts";
 import { useVolumeRenderer } from "./useVolumeRenderer";
 import { useFoundMesh, useFoundStatus, useVolumes } from "./useVolumes";
+import { foundClasses, useFoundClassNames, type FoundClass } from "@/features/viewer/overlayDisplay";
+
+const NO_CLASSES: FoundClass[] = [];
 import s from "./Volume3D.module.css";
 
 interface Props {
@@ -41,7 +44,7 @@ function VolumeCanvas({ wrap, canvas, labels, generation, name, onReset }: Canva
       tabIndex={0}
       role="application"
       aria-roledescription="3D view"
-      aria-label={`3D view of ${name}. Drag or use the arrow keys with Shift to rotate; R resets the view; 1, 2 and 3 show top, side and oblique views.`}
+      aria-label={`3D view of ${name}. Drag or use the arrow keys with Shift to rotate; R resets the view; Shift with 1, 2 or 3 shows the top, side or oblique view.`}
       onPointerDown={() => wrap.current?.focus({ preventScroll: true })}
     >
       <canvas key={generation} ref={canvas} className={s.canvas} onDoubleClick={onReset} onContextMenu={(e) => e.preventDefault()} />
@@ -79,15 +82,15 @@ function VolumeNotices({ error, onRetry, lost, onRestart, saveError }: NoticesPr
       {error && (
         <Notice tone="error" title="The volume could not be loaded">
           {error.message}{" "}
-          <Button size="sm" variant="ghost" onClick={onRetry}>
+          <Button size="sm" variant="quiet" onClick={onRetry}>
             Try again
           </Button>
         </Notice>
       )}
       {lost && (
-        <Notice tone="warn" title="The graphics card reset the 3D view">
+        <Notice tone="warn" live title="The graphics card reset the 3D view">
           This can happen when another program needs the graphics card.{" "}
-          <Button size="sm" variant="ghost" onClick={onRestart}>
+          <Button size="sm" variant="quiet" onClick={onRestart}>
             Restart 3D view
           </Button>
         </Notice>
@@ -106,12 +109,15 @@ export function View3D({ meta, channels, drawn, overlay, adaptive = true }: Prop
 
   const { volumes, pending, fraction, error, retry } = useVolumes(meta.path, drawn, QUALITY_SPEC[settings.quality].maxDim);
   const showFound = !!overlay && overlay.visible;
-  const mesh = useFoundMesh(showFound ? overlay.previewId : null);
+  const names = useFoundClassNames(overlay ?? null);
+  const classes = overlay ? foundClasses(names) : NO_CLASSES;
+  const mesh = useFoundMesh(showFound ? overlay.previewId : null, classes);
   const found = useFoundStatus(showFound, mesh);
+  const meshTokens = useMemo(() => classes.map((c) => c.token), [classes]);
 
   const quality = useAdaptiveQuality(settings.quality, adaptive, pending > 0, change);
   const gl = useVolumeRenderer(quality.onFrame, volumes);
-  useRendererSync({ renderer: gl.renderer, ready: gl.ready, channels, drawn, settings, slices, showFound, meshData: mesh.data });
+  useRendererSync({ renderer: gl.renderer, ready: gl.ready, channels, drawn, settings, slices, showFound, meshData: mesh.data, meshTokens });
   useViewShortcuts(root, gl.view);
   const { save, saving, saveError } = useSnapshotSave(gl.renderer, meta.name);
 
@@ -136,6 +142,7 @@ export function View3D({ meta, channels, drawn, overlay, adaptive = true }: Prop
           sliceUm={meta.voxel_size_um[0]}
           qualityNote={quality.qualityNote}
           found={found}
+          foundClasses={classes}
           onView={gl.view}
           onSave={save}
           saving={saving}

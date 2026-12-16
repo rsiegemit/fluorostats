@@ -1,0 +1,143 @@
+{
+ "config": {
+  "tool": "viability",
+  "status": "complete",
+  "manifest": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/file 1.json",
+  "count_seg_method": "otsu",
+  "workers": 7,
+  "resolved": {
+   "title": "Experiment",
+   "count_method": "all",
+   "depth_profile": true,
+   "shortcuts_2d": true,
+   "figures": true,
+   "seg": {
+    "method": "otsu",
+    "min_size": 32,
+    "threshold_scale": 1,
+    "opening": "ball"
+   },
+   "groups": [
+    {
+     "name": "Condition A",
+     "stacks": [
+      {
+       "label": "Stack 1",
+       "path": "/folder11/folder12/folder13/folder14/file 2.oib"
+      },
+      {
+       "label": "Stack 2",
+       "path": "/folder11/folder12/folder13/folder14/file 3.oib"
+      },
+      {
+       "label": "Stack 3",
+       "path": "/folder11/folder12/folder13/folder14/file 4.oib"
+      },
+      {
+       "label": "Stack 4",
+       "path": "/folder11/folder12/folder13/folder14/file 5.oib"
+      },
+      {
+       "label": "Stack 5",
+       "path": "/folder11/folder12/folder13/folder14/file 6.oib"
+      },
+      {
+       "label": "Stack 6",
+       "path": "/folder11/folder12/folder13/folder14/file 7.oib"
+      },
+      {
+       "label": "Stack 7",
+       "path": "/folder11/folder12/folder13/folder14/file 8.oib"
+      }
+     ]
+    },
+    {
+     "name": "Condition B",
+     "stacks": [
+      {
+       "label": "Stack 8",
+       "path": "/folder11/folder12/folder13/folder14/file 9.oib"
+      },
+      {
+       "label": "Stack 9",
+       "path": "/folder11/folder12/folder13/folder14/file 10.oib"
+      },
+      {
+       "label": "Stack 10",
+       "path": "/folder11/folder12/folder13/folder14/file 11.oib"
+      },
+      {
+       "label": "Stack 11",
+       "path": "/folder11/folder12/folder13/folder14/file 12.oib"
+      },
+      {
+       "label": "Stack 12",
+       "path": "/folder11/folder12/folder13/folder14/file 13.oib"
+      },
+      {
+       "label": "Stack 13",
+       "path": "/folder11/folder12/folder13/folder14/file 14.oib"
+      }
+     ]
+    }
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15",
+   "live_channel": null,
+   "dead_channel": null
+  },
+  "mip_columns": {
+   "live_cov_frac": "fraction of the intensity MIP segmented live: each channel is max-projected over z, then thresholded (likewise dead_cov_frac, viability_area and the cell counts)",
+   "live_frac_mip": "fraction of the MIP of the 3D live mask: the stack is thresholded in 3D, then the mask is max-projected (viability.viability_2d_vs_3d; overestimate_mip = live_frac_mip / live_frac_3d)"
+  },
+  "files_read": {
+   "stacks": [
+    "/folder11/folder12/folder13/folder14/file 2.oib",
+    "/folder11/folder12/folder13/folder14/file 3.oib",
+    "/folder11/folder12/folder13/folder14/file 4.oib",
+    "/folder11/folder12/folder13/folder14/file 5.oib",
+    "/folder11/folder12/folder13/folder14/file 6.oib",
+    "/folder11/folder12/folder13/folder14/file 7.oib",
+    "/folder11/folder12/folder13/folder14/file 8.oib",
+    "/folder11/folder12/folder13/folder14/file 9.oib",
+    "/folder11/folder12/folder13/folder14/file 10.oib",
+    "/folder11/folder12/folder13/folder14/file 11.oib",
+    "/folder11/folder12/folder13/folder14/file 12.oib",
+    "/folder11/folder12/folder13/folder14/file 13.oib",
+    "/folder11/folder12/folder13/folder14/file 14.oib"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15"
+  },
+  "figures": [
+   "/folder16/file 15.png",
+   "/folder16/file 16.png",
+   "/folder16/file 17.png",
+   "/folder16/file 18.png",
+   "/folder16/file 19.png",
+   "/folder16/file 20.png",
+   "/folder16/file 21.png",
+   "/folder16/file 22.png",
+   "/folder16/file 23.png",
+   "/folder16/file 24.png",
+   "/folder16/file 25.png",
+   "/folder16/file 26.png",
+   "/folder16/file 27.png",
+   "/folder16/file 28.png",
+   "/folder16/file 29.png",
+   "/folder16/file 30.png",
+   "/folder16/file 31.png"
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [
+   "/folder11/folder12/folder13/folder14/file 32.oib"
+  ],
+  "censored": null
+ }
+}

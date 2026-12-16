@@ -1,0 +1,59 @@
+[package]
+name = "fluorostats-desktop"
+version = "0.10.0"
+description = "FluoroStats as a desktop app: a native window over the FluoroStats engine"
+homepage = "https://github.com/rsiegemit/fluorostats"
+license = "MIT"
+edition = "2021"
+rust-version = "1.77"
+publish = false
+
+[[bin]]
+name = "fluorostats"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+# the app's updates (tauri.conf.json plugins.updater), asked for by the interface, and its relaunch after one
+tauri-plugin-updater = "=2.14.1"
+tauri-plugin-process = "=2.4.0"
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+# engine.rs: pass the app's own termination on to the engine's process group
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKPreferences", "WKWebView", "WKWebViewConfiguration"] }
+# finished.rs: the notification when a run ends unseen (and the snapshot feature)
+block2 = "0.6"
+# close.rs: route Quit through the app delegate's applicationShouldTerminate:
+objc2 = "0.6"
+# engine.rs: end a sheet left over the window when the engine stops (and the snapshot feature); close.rs: the app's delegate
+# choose.rs: the Open sheet for a folder to put results in, its button saying Choose
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSApplication", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString", "NSURL"] }
+# finished.rs: macOS's notifications
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+
+[features]
+# Debug builds only: write PNGs of the whole window on request (src/snapshot.rs), for
+# checking the app's screens without the system's Screen Recording permission.
+snapshot = ["objc2-app-kit/NSBezierPath", "objc2-app-kit/NSBitmapImageRep", "objc2-app-kit/NSButton", "objc2-app-kit/NSControl", "objc2-app-kit/NSGraphicsContext", "objc2-app-kit/NSImage", "objc2-app-kit/NSImageRep", "objc2-app-kit/NSView", "objc2-web-kit/WKSnapshotConfiguration", "objc2-web-kit/block2", "objc2-web-kit/objc2-app-kit"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

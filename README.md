@@ -8,7 +8,7 @@
 
 ---
 
-FluoroStats is a Python CLI tool and library that converts microscopy images — confocal z-stacks, widefield fluorescence, any major microscope format — into the numbers, statistics, and figures needed for publication. No ImageJ macros, no manual thresholding, no spreadsheet wrangling.
+FluoroStats is a Python library and command-line tool, with a point-and-click interface and a desktop app. It reads confocal z-stacks and widefield images in the major microscope formats and writes the measurements, statistics and figures a paper needs, with no ImageJ macros, no manual thresholding and no spreadsheet work.
 
 ## Why FluoroStats?
 
@@ -80,8 +80,12 @@ pip install "fluorostats[all] @ git+https://github.com/rsiegemit/fluorostats.git
 
 TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 
-To reproduce the published benchmarks exactly, install the pinned environment
-first with `pip install -r requirements.lock`.
+`desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
+extra, at the versions the desktop app ships, which the test suite runs on before each
+app build. Install it first with `pip install -r desktop/engine-requirements.txt`. The published
+benchmark numbers were made with the v0.9.1 release (tag `v0.9.1`, DOI
+[10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
+`requirements.lock` reproduces them exactly.
 
 ### Organize Data
 
@@ -119,14 +123,85 @@ fluorostats depth ./my_experiment/manifest.json
 fluorostats figure strip ./results_3d/per_file.csv --metric volume_fraction --output ./figures/
 fluorostats project ./my_experiment/GelMA/sample1.oib --output ./panels/
 fluorostats render ./my_experiment/GelMA/sample1.oib --output ./render/ --mesh stl
+
+# a trend across ordered conditions (a time course, a dose series)
+fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h --output ./trend/
+# with λ, test only accepted fits' λ (other measures keep every row)
+fluorostats stats ./results/auc_per_stack.csv --analysis trend --order 4h,12h,24h,72h \
+  --metric lambda_um --metric auc_normalized_0_200um --measure-where lambda_um:lambda_fit_ok=1 --output ./trend_lambda/
+
+# do two methods agree? (one row per sample, a column per method)
+fluorostats agreement ./counts.csv --a fluorostats --b manual --by condition --output ./agreement/
+
+# manual counts in their own sheet: add them to a run's per-sample table first
+fluorostats join ./results/domains_per_stack.csv ./manual_counts.csv --on group --on stack --output ./joined/
+fluorostats agreement ./joined/joined.csv --a n_domains --b manual --output ./agreement/
+
+# segmentation accuracy against a ground truth (label images or stacks of the same shape)
+fluorostats validate ./pred_labels.tif ./truth_labels.tif --iou 0.5 --output ./validation/
+
+# a whole run's segmentation against a folder of ground truths, matched by name
+fluorostats quant2d --input ./nuclei/ --output ./run/ --count-objects --save-labels
+fluorostats validate ./run/ ./truth/ --batch --output ./scores/
+# ...or against the data folder itself, its label images named apart (image-labels_7 for image-final_7)
+fluorostats validate ./run/ ./data/ --batch --pair-by stem --output ./scores/
+# ...and paired against a second segmentation of the same images
+fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --output ./scores_vs/
 ```
+
+- `stats --analysis trend` writes `trend.csv`: Spearman's ρ between each value and its
+  group's place in `--order`, and the Jonckheere-Terpstra test (two-sided, normal
+  approximation with ties), each Benjamini–Hochberg corrected across the metrics; and
+  `trend_means.csv`, each group's mean and SEM by position.
+- `agreement` writes `agreement.csv`: Bland-Altman bias and 95% limits of agreement
+  (differences are `--a` minus `--b`), Lin's concordance correlation coefficient and
+  ICC(A,1), each with its 95% confidence interval, plus Pearson, Spearman and n, for every
+  row together and, with `--by`, within each value; `agreement_points.csv` (each sample's
+  mean and difference) and the Bland-Altman plot. The intervals: bias ± t·s/√n; each limit
+  ± t·s·√(3/n) (Bland & Altman 1999); the CCC by Fisher's z with Lin's standard error; the
+  ICC by McGraw & Wong's F interval.
+  Opt-in: `--also COLUMN` (repeatable) compares further methods with `--b` the same way
+  (their rows follow the first method's in `agreement.csv`) and writes
+  `agreement_ranking.csv`, every method ranked by mean absolute error against `--b` with
+  its mean bias, residual SD, the two-sided one-sample t-test p of zero bias, the
+  Bonferroni level 0.05 / methods and `unbiased` (p above it), Lin's CCC and Spearman's ρ;
+  `--ratio` writes `agreement_ratio.csv`, Bland-Altman on the log scale for a
+  proportional offset: the geometric mean ratio a/b with its 95% interval and the 95%
+  limits of agreement of the ratio (samples with a value not above 0 are left out and
+  counted).
+- `join` writes `joined.csv`: the rows of the first table that match a row of the second
+  on every `--on` column (compared as text), with the second table's columns added; a
+  column both have is suffixed with the second file's name (`count` from `manual.csv`
+  becomes `count_manual`). Unmatched rows are left out and counted; a key repeated in the
+  second table is refused.
+- `validate` writes `validation.csv` (foreground Dice; instance F1, precision, recall and
+  mean matched IoU at `--iou`; mean average precision over IoU 0.5–0.9; object counts) and
+  `validation_ap.csv` (average precision at each IoU). A binary mask has its connected
+  objects numbered. With `--batch` (opt-in), PRED and TRUTH are folders: every label image
+  of PRED (a folder, or a `quant2d`/`quant3d` run saved with `--save-labels`, whose
+  `labels/` are read) is scored against the TRUTH image of the same name (without its
+  extension and a trailing `_labels`, `_label`, `_mask`, `_masks`, `_gt` or `_truth`) in
+  the same sub-folder of TRUTH (`crowded/img_1.tif` with `truth/crowded/img_1_mask.tif`),
+  else the only TRUTH image of that name, so condition folders may reuse names. Both tables then have a row per image and a `condition` column (the sub-folder of
+  PRED, or its own name; for a run's images saved straight into `labels/`, the condition
+  its `per_file.csv` gives them), and `validation_summary.csv` gives each score's mean with its
+  95% percentile-bootstrap interval (5,000 resamples, seed 0) over every image (`all`)
+  and per condition. Unmatched images are left out and named. A truth that reads as an
+  intensity image is refused. `--pair-by stem` (opt-in) pairs by the part of the names an
+  image and its truth share, without words such as `image`, `final`, `labels`, `mask` or
+  `gt` (`image-final_7` with `image-labels_7`), within the same sub-folder, then the rest
+  by their order in the folder when as many are left on each side; only TRUTH's label
+  images (by name or content) are truths, so TRUTH may be the data folder itself. `--against FOLDER` scores
+  a second segmentation of the same images too (`validation_against.csv`) and writes
+  `validation_paired.csv`: each score's paired mean difference (PRED minus FOLDER) with
+  its bootstrap interval and the Wilcoxon signed-rank p.
 
 Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
 options:
 
 | Option | What it does |
 |---|---|
-| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers` |
+| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto` |
 | `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
 
 ### Review Results
@@ -137,12 +212,14 @@ Then inspect:
 - `per_file.csv` — measurements for every file, plus which channel was measured
   (`channel_used`) and whether each voxel size came from the file or is the 1.0 µm
   placeholder (`voxel_size_source`)
-- `per_condition.csv` — summary statistics grouped by condition
+- `per_condition.csv` — summary statistics grouped by condition, in the order the plots
+  draw them (`--plot-order`, else the conditions' reading order: `5` before `10`, `10 nM`
+  before `1 µM`)
 - `plots/summary_panel.png` — all metrics in one composite figure
 - `plots/pvalues.csv` — statistical comparisons (available when replicates are present):
   two-sided Mann-Whitney U, Cliff's δ and Benjamini–Hochberg q-values, which the
   summary panel's stars use; pairs that cannot be tested are listed with a `reason`.
-  The columns of the opt-in analyses (object shape, spacing, radial position,
+  The columns of the opt-in analyses (object shape, spacing, spread, radial position,
   association, texture, intensity morphometry, ring) are summarised per condition but
   not tested here, so asking for them never moves the q-values of the standard
   metrics; test them with `fluorostats stats per_file.csv --metric COLUMN`
@@ -153,7 +230,41 @@ Then inspect:
   says so and is still recognised as that tool's on rerun. When every file fails, the
   run writes only `failures.csv` and the marker
 - `failures.csv` — only when a file could not be read or measured: the file and the error; the
-  other files are still measured and the command exits with status 1
+  other files are still measured and the command exits with status 1. An empty file, a
+  file that is not a TIFF and a truncated or damaged TIFF are named as such (a cut-short
+  stack is never read as fewer slices), and `quant3d` refuses a 2D image (one plane) with
+  the reason: measure 2D images with `quant2d`
+
+Every file found is measured as a sample, whatever its name: a file is never left out
+because it is called `control` or `blank`, since a Control condition's samples may well be.
+To leave files out, such as blanks (no-dye controls) beside the samples, name each with
+`--leave-out FILE` (repeatable); they are named on the console and recorded under
+`blanks_left_out` in `run_config.json`. A file whose name says it holds no dye (`blank`,
+`unstained`, `no fluo`, `ohne Farbstoff`: the words of `blank_words.json`) is measured all
+the same, and a `blank_named` note in the run record and the log says so, naming
+`--leave-out`; under `--condition-from filename` it stands as a condition of its own, never
+a replicate of another. A name with a word that may say it (`blanco`, `leer`, `NC`: the
+`maybe` list) is measured too, with a `blank_maybe` note. The interface asks before a run whose files look like blanks, and
+passes the answer this way.
+Some layouts would be measured as something else, so the run says so. The files macOS leaves
+in a zip (`._name.tif` forks, the `__MACOSX` folder) are no images and are left out, named on
+the console. A condition that `--condition-from parent` (or `grandparent`) names for
+two or more different folders (`Ctrl/day 1` and `Drug/day 1`) is one condition, and a
+`conditions_pooled` note says which folders it pools. Fields saved one file per channel
+(`Ctrl1_C0.tif`, `Ctrl1_C1.tif`) are refused: each channel would count as a replicate of the
+others; leave out the channels not to measure with `--leave-out`, or name the files with
+`--conditions`. When some files have a pixel size or z-step and some do not, a `mixed_units` note
+says the two cannot be compared: the measures in µm stay in `per_file.csv` (or the
+per-stack table) and are left out of the summaries, plots and tests, while the measures with no
+unit (fractions, counts) are compared; `depth`, whose measures are all in µm, refuses such a
+run. Give the files without one the pixel size (or z-step) they lack to compare them all. A run in which no file has a pixel size has no `_um2`
+columns (`mean_cluster_area_px` holds its areas).
+To name the conditions yourself, for example in a flat folder, give `--conditions FILE`,
+a JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`,
+and optionally `control` and `color`) in place of `--condition-from`: only the files it
+names are measured, the plots follow its order and colours, and the groups are recorded
+under `resolved.groups` in `run_config.json`. The interface writes this file when a
+folder analysis runs on an experiment's conditions.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name
@@ -165,7 +276,7 @@ FluoroStats also has a point-and-click interface that runs in your web browser o
 own computer. Install it with the `gui` extra and start it from a terminal:
 
 ```bash
-pip install "fluorostats[gui]"
+pip install "fluorostats[gui] @ git+https://github.com/rsiegemit/fluorostats.git"
 fluorostats gui
 ```
 
@@ -184,17 +295,36 @@ Your browser opens on the interface. In it you can:
 - compare groups, plan a sample size or make a publication figure from a results table
   ("Compare groups…", "Plan sample size…", "Make a figure…" on a run's tables, or on a
   CSV picked in the file list): `fluorostats stats`, `power` and `figure`
+- test a trend across ordered conditions in "Compare groups…" (the "Trend across ordered
+  groups" test, in the order you type), and check that two methods agree ("Agreement of
+  two methods…", after "Add another table's columns…" for counts kept in another sheet):
+  `fluorostats stats --analysis trend`, `fluorostats agreement` and `fluorostats join`
+- score the open stack, a label image, against a ground truth from the viewer's toolbar
+  ("Score against a ground truth…"): `fluorostats validate`; and a whole 2D or 3D run
+  saved with "Save the objects as label images" against a folder of true labels, from the
+  run ("Score against ground truth…", also in ⌘K), optionally paired against another
+  segmentation: `fluorostats validate --batch` (truths named apart from their images,
+  `image-labels_7` for `image-final_7`, pair with "Pair each image with its truth")
+- repeat a finished depth, Live/Dead or domains run at other values of one number setting
+  (Record, "Repeat at other values…"): one run per value with the same conditions and
+  stacks, each the same command with that setting changed; the run's Sweep tab charts each
+  main measure's mean per condition against the setting, lists the numbers, and says
+  whether the conclusion (the highest condition, and the trend along an ordered series)
+  holds at every value
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
   so the first slice is on top as in the view
 
 The settings are the command-line options and manifest fields, with the same defaults,
-with one exception: a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
+with two exceptions: a Live/Dead run draws its figures (below), and a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
 full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
 runs also take the counting method and, under "More settings", the threshold
 sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (the
 Results then chart live, dead and viability against depth) and `attenuation_correction`.
+A Live/Dead run from the app draws its figures (`figures`, which the manifest leaves off),
+and "Compare 2D shortcuts with 3D" (`shortcuts_2d`) adds the middle- and brightest-slice
+readouts to the Results' "2D shortcuts against 3D" chart.
 The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
 `--split-min-distance-um`); the Results then chart their number, density and typical
 diameter, and every measure of every object (diameter; with `--object-shape` also
@@ -206,8 +336,9 @@ SEM, as the run's condition table (`per_condition.csv`, `*_group_summary.csv`) s
 it; Cliff's δ of every test on −1 to +1 with its size zones shaded (from 0.147, 0.33
 and 0.474) and q < 0.05 drawn as a diamond; Stouffer's Z, Scheirer-Ray-Hare H,
 bootstrap intervals and the samples a power plan needs as dot charts; and any table
-through "Chart this table" in the Tables tab (choose what goes across, the values and
-the colouring; the kind of chart follows the data). Every chart saves as SVG or PNG;
+through Analyse ▸ "Chart this table" in the Tables tab (choose what goes across, the values and
+the colouring; the kind of chart follows the data). Every chart saves as SVG or PNG (a set of
+small multiples as one file); Export also gives the whole run as one .zip;
 the dot, rose and scatter charts also open their numbers as a table ("Show data"). Charts are computed from the run's
 own tables, never re-analysed. The
 opt-in quant measures (object shape and spacing, positions round a centre, texture,
@@ -235,6 +366,80 @@ It stays on your computer: the server listens only on `127.0.0.1`, every launch 
 new access token that is part of the address it opens, and it reads files only inside the
 `--root` folders (and its own work folder). Stop it with Ctrl+C in the terminal.
 
+### Desktop app
+
+The same interface also runs as a desktop app: one window with the platform's menu bar,
+Open and Save dialogs, files and folders dropped onto the window, and Show in Finder.
+It needs no Python: download it from the
+[latest release](https://github.com/rsiegemit/fluorostats/releases/latest).
+
+- **macOS, Apple Silicon (M1 and later):** `FluoroStats_<version>_aarch64.dmg`.
+  **Intel Mac:** `FluoroStats_<version>_x64.dmg`. Open the `.dmg` and drag FluoroStats
+  into Applications.
+- **Windows 10 and 11 (64-bit):** `FluoroStats_<version>_x64-setup.exe`. Run it: it
+  installs for your user only, without asking for an administrator. Uninstall it from
+  Settings › Apps › Installed apps.
+
+The builds are not yet signed, so the first launch needs one more step:
+
+- **macOS:** opening it says *“Apple could not verify ‘FluoroStats’ is free of malware…”*.
+  Click **Done**, open **System Settings › Privacy & Security**, scroll to *“‘FluoroStats’
+  was blocked to protect your Mac”*, click **Open Anyway**, then **Open Anyway** again and
+  enter your password. Later launches open directly.
+- **Windows:** the installer may show *“Windows protected your PC”*. Click **More info**,
+  then **Run anyway**.
+
+The app checks for a newer version when it opens and once a day. When there is one it says
+*“FluoroStats X is available”* with what changed, and installs it only when you click
+**Update now** (**Later** asks again next time). **Check for Updates…** (in the FluoroStats
+menu on a Mac, in Help on Windows, and in Settings) asks at once.
+
+### Desktop app (building from source)
+
+It is a [Tauri](https://tauri.app) shell (`desktop/`) around a frozen copy of the GUI
+server, its engine. To build it you need Node.js, Rust (`cargo`) and
+[uv](https://docs.astral.sh/uv/) (on Windows, run the scripts in Git Bash):
+
+```bash
+desktop/scripts/build-sidecar.sh   # test, build the interface, freeze the engine into desktop/src-tauri/engine/
+cd desktop && npm ci && npx tauri build
+```
+
+The engine is frozen with the library versions pinned in `desktop/engine-requirements.txt`
+(`desktop/scripts/lock-engine.sh` renews the pins), so every build of a checkout is the
+same; they can be newer than your own install's, so `build-sidecar.sh` first runs the test suite against exactly those
+versions (`desktop/scripts/test-engine-deps.sh`, which also runs alone and takes pytest's
+arguments; `SKIP_ENGINE_TESTS=1` skips it). Both first check that the engine's environment
+imports this checkout's `fluorostats`, and stop if it holds another copy or none.
+
+This makes `FluoroStats.app` and a `.dmg` on macOS, and an installer `.exe` on Windows, under
+`desktop/src-tauri/target/release/bundle/`. A build without the updater's signing key needs
+`--config '{"bundle":{"createUpdaterArtifacts":false}}'` on `tauri build`. On macOS, run
+`desktop/scripts/sign-engine.sh` before `tauri build`: it signs the frozen engine, ad hoc
+unless `APPLE_SIGNING_IDENTITY` names a Developer ID, as Apple Silicon will not run unsigned
+code. After it, `desktop/scripts/hide-dmg-files.sh <the .dmg>` takes the volume icon out of
+the DMG's window, where a Finder showing hidden files would show it. Releases are built by `.github/workflows/desktop.yml` ([docs/RELEASING.md](docs/RELEASING.md)).
+
+The app starts its engine on `127.0.0.1` with a fresh token, as `fluorostats gui` does,
+and stops it when you quit. The engine may read your home folder and keeps its runs and
+remembered state (recent stacks, the open stack, the experiment being set up) in the
+app's data folder: `~/Library/Application Support/FluoroStats` on macOS,
+`%APPDATA%\FluoroStats` on Windows. Closing the window while an analysis runs asks
+whether to keep it running in the background or to stop it. Kept running on macOS, the app
+steps into the background (as ⌘H hides it) and does not quit: when the run ends, its Dock
+icon shows a badge and bounces once, and macOS shows a notification (in a signed build, once
+allowed; an unsigned build cannot post one, so it has the badge and bounce only); clicking either brings
+the window back on the results. macOS asks before the app first reads your Downloads,
+Documents or Desktop folder or an external drive; if that was refused, the app says which
+setting to turn on (System Settings › Privacy & Security › Files and Folders) and can open
+it. Help › FluoroStats Help is the app's own help and works offline.
+
+Only one FluoroStats runs at a time: opening it again brings the window forward. Stacks and
+dataset folders open from Finder's Open With, from a drop on the Dock icon, or with
+`open -a FluoroStats <path>`. A debug build (`npm run build:debug` in `desktop/`) is a
+separate app, "FluoroStats Dev", with its own identity and data folder, so trying it never
+touches your own session; `FLUOROSTATS_DATA_DIR` names another data folder for any build.
+
 ## Tuning
 
 Defaults are optimized for typical fluorescence microscopy, but two parameters are worth adjusting for specific datasets:
@@ -253,6 +458,10 @@ fluorostats quant3d --input ./data/ --output ./results/ --threshold-scale 0.8
 
 A recommended workflow: run with defaults, review the overlays, then adjust if needed.
 
+A default that `--help` (or the app's help) marks "(default: a documented choice, not
+benchmarked)" was set by hand, not chosen by a benchmark table or a citation: if your
+results depend on it, say so in your Methods, or check it on your own data.
+
 ## Supported Formats
 
 ```bash
@@ -261,7 +470,8 @@ fluorostats formats   # check availability on the current system
 
 | Format | Microscope | Install |
 |--------|-----------|---------|
-| `.tif` `.tiff` | Universal / OME-TIFF / ImageJ | included |
+| `.tif` `.tiff` | Universal / OME-TIFF / ImageJ (a plain TIFF's resolution counts as its pixel size only in cm, mm or µm, never in inches) | included |
+| `.lsm` `.stk` | Zeiss LSM / MetaMorph | included |
 | `.png` `.jpg` `.bmp` | Exported snapshots | included |
 | `.npy` | NumPy arrays | included |
 | `.oib` `.oif` | Olympus FluoView | `pip install oiffile` (extra `olympus`) |
@@ -269,10 +479,24 @@ fluorostats formats   # check availability on the current system
 | `.nd2` | Nikon NIS-Elements | `pip install nd2` (extra `nikon`) |
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
+| folder of `name_z00_ch00.tif` … planes | A stack saved plane by plane (LAS X, ZEN "export as TIFF") | included |
+
+Olympus `.oir` and Imaris `.ims` files are refused with the export to make
+(OME-TIFF from cellSens or FV31S, TIFF from Imaris): no installed reader opens them.
 
 `quant2d` reads every format above except Keyence folders: a vendor file
 (`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
 reported as a failed file (measure stacks with `quant3d`).
+
+A file holding several images (an OME-TIFF's series, a LIF's images, a CZI's scenes, an
+ND2's positions) is measured image by image, each a sample named by the name the file
+gives it; `--condition-from filename` groups them by those names, and a `--conditions` or
+manifest stack takes one with `"series": n` (counted from 0); a depth, domains or Live/Dead
+manifest stack that names such a file without one is each of its images (one stack per image,
+labelled `"<label> [<image>]"`, and said in the run's notes). A folder holding the planes of
+several stacks (`Series001_z00_ch00.tif`, `Series002_z00_ch00.tif`, ...) is read the same way,
+each stack an image of the folder. Plane files beside other images are refused, never measured
+as separate samples.
 
 Keyence BZ-X exports a z-stack as one OME-TIFF per slice (all channels inside each file) plus an `Image .gci` metadata archive. Load the whole stack — pixel size, z-step, and channel names read from the `.gci` — in one call:
 
@@ -361,6 +585,14 @@ fluorostats depth manifest.json      # or: from fluorostats.depth_batch import r
 
 The JSON manifest lists the groups, stacks, blanks, and AUC windows (fully generic; nothing hardcoded). See [`fluorostats.depth_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/depth_batch.py) for the schema.
 
+Blanks are checked before any stack is analysed: a blank that cannot be read, or that is
+empty or all zero (no background to subtract), refuses the run, naming every such
+condition. Only a blank's per-slice level is subtracted, so a blank imaged at another pixel
+size (Y × X) than its stack (an extra field imaged larger, say) is used all the same; the run
+warns, and `run_config.json` lists each such stack under `blank_size_differs`. A blank
+shorter than its stack is held at its last slice's level below its end; the run warns,
+and `run_config.json` lists each such stack under `blank_shorter_than_stacks`.
+
 **Stacks that start above the sample or image a tilted surface.** Slice 0 is then not the surface, and normalising to it inflates the AUC. Set `"surface": "detect"` in the manifest (or call the functions directly) to find the surface per lateral block and measure depth below the *local* surface:
 
 ```python
@@ -371,6 +603,8 @@ prof = surface.surface_registered_profile(vol, smap.z_index, z_um, exclude=smap.
 ```
 
 `auc_per_stack.csv` then records each stack's median surface depth and the fraction of columns whose surface lies at or above slice 0 (censored).
+
+Opt-in, `"retention_depths_um": [96, 240]` (or the text `"96, 240"`; GUI: "Signal left at depths") adds `retention_96um` and `retention_240um` to the end of `auc_per_stack.csv`: each stack's surface-normalised profile at that depth, the share of its surface signal left there (blank past the stack's depth; `retention_12p5um` for 12.5 µm). Off by default, so the table is otherwise unchanged.
 
 ### Tracer-enriched domains (phase-separated inclusions in a soaked gel)
 
@@ -393,7 +627,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns.
 
 ### Per-object measurements
 
@@ -539,6 +773,16 @@ align = orientation_order(shape["orientation_deg"], reference_deg=net_angle)  # 
 
 ### Multi-group statistics
 
+Every Mann-Whitney p (the CLI's tables, the GUI's and `stats.mann_whitney`) is exact
+by default: the exact permutation distribution of the rank sum, ties included, whenever
+the two groups hold 50 values or fewer together, and the tie-corrected normal
+approximation above that. With ties and few samples the normal approximation can give a
+p below the smallest the sample sizes allow (0.1 for 3 vs 3). To reproduce results made
+before this default (scipy's own choice: exact only without ties and with 8 or fewer per
+group), set `FLUOROSTATS_MWU_METHOD=scipy` in the environment of the `fluorostats`
+command (the run records it as `mwu_method` in `run_config.json`); from Python, call
+`stats.use_mwu_method("scipy")` or pass `method="scipy"` to `stats.mann_whitney`.
+
 ```python
 from fluorostats.stats import (
     stratified_mann_whitney, bootstrap_fold_change_ci,
@@ -592,13 +836,13 @@ reports the smallest n per group that reaches a target power.
 ### Publication styling
 
 ```python
-from fluorostats.pubfig import apply_style, PALETTE, material_color
+from fluorostats.pubfig import apply_style, PALETTE, group_colors
 
 apply_style("house")                # clean typography, spines, grid, palette
-color = material_color("Hybrid")    # consistent per-condition colors
+colors = group_colors(["A", "B"])   # one colour per condition, by its order
 ```
 
-`apply_style("house")` opts every subsequent figure into a modern publication look — call it once at the top of a script. `PALETTE` gives a consistent color story (`group_colors(names)` gives each condition its own color: the exact names in `MATERIAL_COLORS` keep theirs, every other name takes the next unused palette color; a manifest group's `color` overrides), and `DARK_PALETTE` drives the black-background 3D look below.
+`apply_style("house")` opts every subsequent figure into a modern publication look — call it once at the top of a script. `PALETTE` gives a consistent color story (`group_colors(names)` gives each condition its own color by its order, whatever it is named; a manifest group's `color` overrides, and its `control` group is grey), and `DARK_PALETTE` drives the black-background 3D look below.
 
 For compact multi-panel figures, `fluorostats.pubfig` is the kit the benchmark
 figures are built with (and the one figure style of the package): an Okabe–Ito palette, a 5–7 pt type scale, bold panel
@@ -675,6 +919,9 @@ plots and lollipops from a results table (All CLI Options).
 
 ## All CLI Options
 
+`fluorostats --help` lists every command, and `fluorostats <command> --help` lists its
+options and their defaults.
+
 <details>
 <summary>fluorostats quant3d</summary>
 
@@ -682,11 +929,11 @@ plots and lollipops from a results table (All CLI Options).
 |--------|---------|-------------|
 | `--input` | required | Folder containing volume files |
 | `--output` | required | Output folder for results |
-| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
+| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `otsu` | `otsu`, `li`, `isodata`, `triangle`, `yen`, `mean`, `auto` (picked from the histogram) or `consensus` (majority vote) |
 | `--threshold-scale` | `0.9` | Scale threshold, > 0 (lower = more sensitive) |
-| `--min-size` | `64` | Min object size in voxels (smaller objects are removed) |
+| `--min-size` | `64` | Min object size in voxels (smaller objects are removed); counts voxels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `0` | Background subtraction radius (0 = off) |
 | `--opening` | `ball` | Noise opening: `ball` (3D; erases structures thinner than 3 slices), `disk` (per slice) or `none` |
@@ -695,7 +942,10 @@ plots and lollipops from a results table (All CLI Options).
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
+| `--object-homogeneity` | off | Adds `object_centroid_gini` and `object_centroid_cv`: how unevenly the objects' centres spread over an 8 × 8 grid of tiles (0 = even; `objects.centroid_homogeneity`); implies `--count-objects` |
+| `--point-pattern` | off | Adds the classical point-pattern statistics of the objects' centres in the image plane (`point_patterns.pattern_statistics`): `morisita_index` and `quadrat_vmr` over an 8 × 8 grid, the gliding-box `lacunarity`, `ripley_l_minus_r_um` (Ripley's L(r) − r at r a tenth of the shorter side, no edge correction) and `clark_evans_field` (over the field's own area); implies `--count-objects` |
 | `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
 | `--exclude-border-objects` | off | Leave out objects touching any border, including the first and last slice (`objects.clear_border_labels`); implies `--count-objects`; changes the counts |
 | `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
@@ -706,7 +956,21 @@ plots and lollipops from a results table (All CLI Options).
 | `--densities` | off | Zoom-safe densities over the imaged volume: adds `fov_volume_mm3`, `length_density_um_per_mm3`, `junction_density_per_mm3` and `branch_density_per_mm3` (`metrics_3d.normalise_skeleton_metrics`; NaN with `--no-skeleton`) to `per_file.csv` and `per_condition.csv`, after every other column |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--plot-order` | sorted | Conditions in the comparison plots, comma-separated, left to right; conditions not named follow, sorted. Plots only |
+| `--plot-colors` | theme | Condition colours in the comparison plots, comma-separated `CONDITION=#RRGGBB`. Plots only |
+| `--plot-percent` | off | Draw `volume_fraction`, `area_fraction` and `largest_component_fraction` as percentages (0–100, axis "(%)") in the comparison plots; the tables keep fractions |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+
+The input folder is searched recursively. PNG, JPEG and BMP images in a folder that also
+holds a raw stack (a microscope's previews or exported renders of it), and every file
+inside an earlier output folder (one with a `run_config.json`), are left out and named
+on the console; they are never measured as samples. So are label images and masks: a
+TIFF or PNG whose name has the word `label(s)`, `mask(s)`, `gt`, `truth`, `ground truth`
+or `annotation(s)` (`image-labels_7.tif`, `cell_mask.png`), unless its pixels read as an
+intensity image (a condition named "labels" is measured).
+
+The three `--plot-*` options change only the PNGs under `plots/`, never a table or a
+test; the GUI passes them so a run's own plots use the board's order, colours and %.
 
 The options from `--object-spacing` on add columns after the others of `per_file.csv` and
 `per_condition.csv` and change no other value, except `--exclude-border-objects`.
@@ -720,27 +984,29 @@ The options from `--object-spacing` on add columns after the others of `per_file
 |--------|---------|-------------|
 | `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
-| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
+| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `li` | Same choices as quant3d |
 | `--threshold-scale` | `1.0` | Scale threshold, > 0 (lower = more sensitive) |
-| `--min-size` | `64` | Min object size in pixels (smaller objects are removed) |
+| `--min-size` | `64` | Min object size in pixels (smaller objects are removed); counts pixels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
 | `--sigma` | `1.0` | Gaussian blur sigma |
-| `--bg-radius` | `15` | Background subtraction radius (0 = off) |
+| `--bg-radius` | `0` | Background subtraction radius in pixels (0 = off); set it above the largest object's radius at this magnification |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
-| `--object-spacing`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
+| `--object-spacing`, `--object-homogeneity`, `--point-pattern`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
 | `--texture` | off | As quant3d, on the image itself |
 | `--ring` | off | Each image is one tube cross-section, its mask the wall (`ring.ring_morphometry`): adds `ring_outer_area_um2`, `ring_lumen_area_um2`, `ring_wall_area_um2`, `ring_wall_coverage_fraction`, `ring_outer_diameter_um`, `ring_inner_diameter_um`, `ring_wall_thickness_mean_um`, `ring_wall_thickness_cv`, `ring_lumen_circularity`, `ring_concentricity`, `ring_lumen_present` (1/0) |
 | `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
 | `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--plot-order`, `--plot-colors`, `--plot-percent` | | As quant3d: the comparison plots only |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
 
-As in quant3d, the options from `--object-shape` on only add columns, except
+As in quant3d, previews beside a raw stack and earlier outputs are left out, and the options from `--object-shape` on only add columns, except
 `--exclude-border-objects`.
 
 </details>
@@ -767,6 +1033,11 @@ a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) f
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
 `reason` for any comparison that could not be tested.
+
+A depth, Live/Dead or domains manifest may carry `"sweep": {"setting": ..., "value": ...,
+"parent": ...}`, which the interface writes on a run repeated at another value of one
+setting (the setting, its value, and the output folder of the run it repeats); it changes
+nothing the run computes and is copied into `run_config.json`.
 
 Relative paths in a manifest (stack `path`, `background`, `output_dir` and its
 default) are relative to the folder that holds the manifest, so a run gives the same
@@ -819,6 +1090,8 @@ Options of both commands:
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--analysis` | `pairs` | Repeatable; one or more of the analyses below |
+| `--measure-where METRIC:COLUMN=VALUE` | off | Opt-in. Use only matching rows for METRIC alone (repeatable); every other measure keeps all its rows. For λ pass `lambda_um:lambda_fit_ok=1` (or `--where lambda_fit_ok=1`): without a filter, rejected fits' λ values are tested too |
+| `--order` | none | The groups in order, for `trend`; a group that `--where` leaves with no row is left out of the order, with a message |
 | `--stratum` | none | Column to stratify by, for `stratified` (repeatable) |
 | `--factor` | none | Second factor column, for `srh` |
 | `--n-boot` | `5000` | Bootstrap resamples per interval, for `bootstrap` |
@@ -887,7 +1160,13 @@ option and its default.
 
 `--order "GelMA,Hybrid"` draws only those groups, in that order; each group keeps
 the same colour in every figure (`pubfig.group_colors`). `--title`, `--width` and
-`--height` (inches) apply to every kind. A column the table lacks, or an option the
+`--height` (inches) apply to every kind. `--where COLUMN=VALUE` (repeatable;
+`COLUMN!=VALUE` keeps the rows that differ) draws only the matching rows, as in
+`stats`, e.g. `--where role=primary` to leave out extra fields. For `strip`, `box` and
+`modality`, `--percent` draws the metric ×100 (for fractions); `strip` takes `--center
+mean` for a mean bar in place of the median, and `strip` and `box` take `--xlabel` and
+`--ylabel` axis titles. The GUI's figure sheet sends these, so its PDF draws what its
+board shows. A column the table lacks, or an option the
 kind does not use, is refused with the table's column names.
 
 **`fluorostats project STACK --output DIR`** draws maximum-intensity projections of
@@ -915,12 +1194,12 @@ Files: `isosurface.*`, `voxels.*`, `isosurface.obj|stl`.
 ```bash
 pip install -e ".[dev]"
 pytest --cov=fluorostats          # the suite runs at 100% line coverage
-ruff check src tests benchmarks examples
-ruff format --check src tests
+ruff check src tests benchmarks examples scripts gui/scripts desktop/scripts desktop/sidecar
+ruff format --check src tests scripts
 mypy                              # configured in pyproject.toml
 ```
 
-CI runs the same checks on Python 3.10-3.13, plus the test suite with every dependency
+CI runs the same checks on Python 3.11-3.13, plus the test suite with every dependency
 at its declared minimum version.
 
 The file readers also have an optional regression suite on real vendor sample files
@@ -934,6 +1213,8 @@ holding these public files (any layout; check each source's licence before reusi
 [AICS test resources](https://aics-modeling-packages-test-resources.s3.us-west-2.amazonaws.com/aicsimageio/test_resources/resources/),
 and `confocal-series.tif` from the [ImageJ samples](https://imagej.net/images/confocal-series.zip).
 It needs the reader extras: `pip install -e ".[all]"`.
+
+A debug build of the desktop app made with `npx tauri build --debug --features snapshot` saves pictures of its own window on request (`desktop/src-tauri/src/snapshot.rs`); release builds refuse the feature.
 
 ## Citation
 

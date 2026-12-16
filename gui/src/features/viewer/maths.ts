@@ -21,7 +21,7 @@ export function displayValue(v: number, min: number, max: number, gamma: number)
 }
 
 /** A 256-entry lookup of `displayValue` for one channel. */
-export function lookup(min: number, max: number, gamma: number): Float32Array {
+function lookup(min: number, max: number, gamma: number): Float32Array {
   const lut = new Float32Array(256);
   for (let v = 0; v < 256; v++) lut[v] = displayValue(v, min, max, gamma);
   return lut;
@@ -60,7 +60,7 @@ export function composite(
   return out;
 }
 
-export interface ScaleBar {
+interface ScaleBar {
   um: number;
   px: number;
   label: string;
@@ -68,19 +68,30 @@ export interface ScaleBar {
 
 const trim = (v: number) => String(Number(v.toPrecision(6)));
 
+/** Up to this length a scale bar is in µm, the unit every axis, table and sentence of the interface uses
+    (a 1 mm bar beside a 0–1,000 µm depth axis reads as two scales). */
+const MAX_UM_LABEL = 10_000;
+
 /** The longest 1-2-5 × 10ⁿ µm length that fits in `maxPx` screen pixels. */
-export function niceScaleBar(umPerPx: number, maxPx = 120): ScaleBar {
+export function niceScaleBar(umPerPx: number, maxPx = 120, pixels = false): ScaleBar {
   const maxUm = umPerPx * maxPx;
   const pow = Math.pow(10, Math.floor(Math.log10(maxUm)));
   const um = [5, 2, 1].map((m) => m * pow).find((v) => v <= maxUm * (1 + 1e-9)) ?? pow;
-  const label = um >= 1000 ? `${trim(um / 1000)} mm` : um < 1 ? `${trim(um * 1000)} nm` : `${trim(um)} µm`;
+  const label = pixels
+    ? `${Number(trim(um)).toLocaleString("en-US")} px`
+    : um >= MAX_UM_LABEL ? `${trim(um / 1000)} mm` : um < 1 ? `${trim(um * 1000)} nm` : `${Number(trim(um)).toLocaleString("en-US")} µm`;
   return { um, px: um / umPerPx, label };
 }
 
 /** The plane of the preview overlay that matches stack plane `index` along
-    `axis`: the overlay grid is pooled by `scale` in Y and X, never in Z. */
-export function overlayIndex(axis: Axis, index: number, scale: number): number {
-  return axis === "z" ? index : Math.floor(index / Math.max(1, scale));
+    `axis`: the overlay grid is pooled by `scale` in Y and X, never in Z. The plane is held to the
+    stack's `extent` along the axis, as the viewer's index is for a render after the stack changed
+    shape (read as channels, one z) and before it is reset, and to the overlay's own `planes` along it:
+    the overlay on screen may belong to a preview of the earlier reading, and no plane past either is asked for. */
+export function overlayIndex(axis: Axis, index: number, scale: number, extent: number, planes: number): number {
+  const plane = Math.max(0, Math.min(index, extent - 1));
+  const at = axis === "z" ? plane : Math.floor(plane / Math.max(1, scale));
+  return Math.max(0, Math.min(at, planes - 1));
 }
 
 /** The [lo, hi] bins holding the `lowFrac` and `highFrac` quantiles of a histogram. */
@@ -140,13 +151,24 @@ export function planeGeometry(
   return { cols: ny, rows: nz, colAxis: "y", rowAxis: "z", rowAspect: vz / vy, umPerCol: vy };
 }
 
-/** Plain-language summary of a `voxel_size_source` such as "z:file,y:default,x:default". */
-export function describeCalibration(source: string): { text: string; calibrated: boolean } {
+/** The axes ("z", "y", "x") whose size the file does not record (`voxel_size_source` "default"; a bare "default": all). */
+export function uncalibratedAxes(source: string): Set<string> {
+  if (!source.includes(":")) return new Set(source.includes("default") ? ["z", "y", "x"] : []);
+  return new Set(source.split(",").flatMap((p) => (p.trim().endsWith(":default") ? [p.trim().split(":")[0]!] : [])));
+}
+
+/** The axes a stack lacks a size for: its `missing_axes` (`stacks.imaging`: only the axes it has), else those its
+    `voxel_size_source` marks "default" (a server that does not send them). */
+export const missingAxesOf = (meta: { voxel_size_source: string; missing_axes?: readonly string[] }): Set<string> => new Set(meta.missing_axes ?? uncalibratedAxes(meta.voxel_size_source));
+
+/** Plain-language summary of a `voxel_size_source` such as "z:file,y:default,x:default"; for a single plane
+    (`slices` 1) its z, which nothing measures, is left out. */
+export function describeCalibration(source: string, slices?: number): { text: string; calibrated: boolean } {
   const parts = new Map(
     source
       .split(",")
       .map((p) => p.split(":").map((s) => s.trim()))
-      .filter((p): p is [string, string] => p.length === 2),
+      .filter((p): p is [string, string] => p.length === 2 && !(slices === 1 && p[0] === "z")),
   );
   if (parts.size === 0) {
     const calibrated = !source.includes("default");

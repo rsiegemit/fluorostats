@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#15171A"/><circle cx="13" cy="14" r="7" fill="#3FB984" opacity=".9"/><circle cx="20" cy="19" r="5" fill="none" stroke="#5AA2FF" stroke-width="2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="FluoroStats">
+  <title>FluoroStats</title>
+  <rect width="32" height="32" rx="7" fill="#0d1017"/>
+  <g transform="translate(4 4)">
+    <ellipse cx="3.8" cy="17.6" rx="3.8" ry="3.2" fill="#00d673" fill-opacity="0.95"/>
+    <ellipse cx="6.6" cy="6.6" rx="3.1" ry="2.6" fill="#00ff88" fill-opacity="0.8"/>
+    <ellipse cx="1.9" cy="11" rx="1.6" ry="1.4" fill="#03a35a" fill-opacity="0.9"/>
+    <rect x="7" y="11" width="5" height="12" rx="1" fill="#4286c8"/>
+    <rect x="13" y="1" width="5" height="22" rx="1" fill="#3c9d58"/>
+    <rect x="19" y="17" width="5" height="6" rx="1" fill="#c65051"/>
+  </g>
+</svg>

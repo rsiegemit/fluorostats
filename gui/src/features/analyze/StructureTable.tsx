@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { CircleDashed } from "lucide-react";
+import { ICON_SM } from "@/components/icon";
 import { useApp } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import { sliceOf, sortStructures, type Structure } from "./labels";
-import { StructureHead, StructureRow, type StructureSort } from "./StructureColumns";
+import { StructureHead, StructureRow, structureDecimals, type StructureSort } from "./StructureColumns";
 import s from "./Results.module.css";
 
 const PAGE = 100;
@@ -17,6 +18,7 @@ export function StructureTable({ rows, voxelZUm, nSlices }: { rows: Structure[];
   const sorted = useMemo(() => sortStructures(rows, sort.key, sort.desc), [rows, sort]);
   const shown = all ? sorted : sorted.slice(0, PAGE);
   const anyTruncated = rows.some((r) => r.truncated);
+  const decimals = useMemo(() => structureDecimals(rows), [rows]);
 
   const go = (r: Structure) => {
     const z = sliceOf(r.zUm, voxelZUm, nSlices);
@@ -33,7 +35,7 @@ export function StructureTable({ rows, voxelZUm, nSlices }: { rows: Structure[];
           <StructureHead sort={sort} onSort={setSort} />
           <tbody>
             {shown.map((r) => (
-              <StructureRow key={r.label} row={r} slice={sliceOf(r.zUm, voxelZUm, nSlices)} picked={picked === r.label} onChoose={() => go(r)} />
+              <StructureRow key={r.label} row={r} slice={sliceOf(r.zUm, voxelZUm, nSlices)} picked={picked === r.label} onChoose={() => go(r)} decimals={decimals} />
             ))}
           </tbody>
         </table>
@@ -41,7 +43,7 @@ export function StructureTable({ rows, voxelZUm, nSlices }: { rows: Structure[];
       <div className={s.tableFoot}>
         {anyTruncated && (
           <span className={s.legend}>
-            <CircleDashed size={12} strokeWidth={1.75} aria-hidden="true" /> Touches the stack edge: size is a lower bound
+            <CircleDashed {...ICON_SM} aria-hidden="true" /> Touches the stack edge: size is a lower bound
           </span>
         )}
         {rows.length > PAGE && (

@@ -23,12 +23,13 @@ from __future__ import annotations
 import glob
 import re
 import struct
-import warnings
 import zipfile
 from pathlib import Path
 
 import numpy as np
 import tifffile
+
+from . import notes
 
 __all__ = ["parse_gci", "load_keyence_stack", "is_keyence_folder"]
 
@@ -80,7 +81,7 @@ def parse_gci(gci_path: str | Path) -> dict:
             if handler is not None:
                 meta = handler(name, z.read(name).decode("utf-8", "ignore"), meta)
     if meta["z_step_um"] is not None:
-        warnings.warn(
+        notes.warn(
             f"{gci_path.name}: Stack/Pitch read as 0.1-µm units (z step "
             f"{meta['z_step_um']} µm); confirm against the acquisition GUI.",
             RuntimeWarning,
@@ -169,7 +170,7 @@ def _warn_z_gaps(indices: list[int], folder: Path) -> None:
         if found
     ]
     if problems:
-        warnings.warn(
+        notes.warn(
             f"{folder.name}: {'; '.join(problems)}. The stack is built from the files "
             "present in z-index order, so z positions after this are shifted.",
             RuntimeWarning,
@@ -182,12 +183,42 @@ def _warn_slice_count(n_listed: int | None, n_found: int, folder: Path) -> None:
     catches missing slices at either end of the stack (`_warn_z_gaps` sees only
     gaps inside it)."""
     if n_listed is not None and n_listed != n_found:
-        warnings.warn(
+        notes.warn(
             f"{folder.name}: the .gci lists {n_listed} z slices but {n_found} were found; "
             "the stack is built from the files present, so check for missing slices.",
             RuntimeWarning,
             stacklevel=3,
         )
+
+
+def _read_plane(path: str, downsample: int, channel: int | None) -> np.ndarray:
+    """One slice file as (C, Y, X), or (Y, X) for ``channel``, strided by ``downsample``."""
+    a = tifffile.imread(path)  # (C, Y, X) or (Y, X)
+    if a.ndim == 2:
+        a = a[None]
+    a = a[:, ::downsample, ::downsample]
+    return a[channel] if channel is not None else a
+
+
+def _stack_planes(files: list[str], downsample: int, channel: int | None) -> np.ndarray:
+    """The slices stacked along a new z axis (axis 1 of (C, Z, Y, X), or axis 0 for one
+    channel), as ``np.stack`` would give them, but read straight into the result: a
+    full-resolution stack is never held twice (once as planes, once stacked)."""
+    first = _read_plane(files[0], downsample, channel)
+    z_axis = 0 if channel is not None else 1
+    shape = (*first.shape[:z_axis], len(files), *first.shape[z_axis:])
+    arr = np.empty(shape, first.dtype)
+    for z, f in enumerate(files):
+        a = first if z == 0 else _read_plane(f, downsample, channel)
+        if a.shape != first.shape:
+            raise ValueError(
+                f"{Path(f).name}: slice shape {a.shape} differs from the first slice's "
+                f"{first.shape}"
+            )
+        if a.dtype != arr.dtype:  # as np.stack, promote to a type that holds both
+            arr = arr.astype(np.result_type(arr.dtype, a.dtype))
+        np.moveaxis(arr, z_axis, 0)[z] = a
+    return arr
 
 
 def load_keyence_stack(
@@ -228,14 +259,7 @@ def load_keyence_stack(
         raise FileNotFoundError(f"no Keyence per-slice TIFFs (*_CHF*.tif) in {folder}")
     _warn_z_gaps([_z_index(f) for f in files], folder)
 
-    planes = []
-    for f in files:
-        a = tifffile.imread(f)  # (C, Y, X) or (Y, X)
-        if a.ndim == 2:
-            a = a[None]
-        a = a[:, ::downsample, ::downsample]
-        planes.append(a[channel] if channel is not None else a)
-    arr = np.stack(planes, axis=1) if channel is None else np.stack(planes, axis=0)
+    arr = _stack_planes(files, downsample, channel)
 
     gci = next((p for p in folder.glob("*.gci")), None)
     meta = parse_gci(gci) if gci else {**_NO_GCI, "channels": {}}

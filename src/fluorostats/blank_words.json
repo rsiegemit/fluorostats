@@ -1,0 +1,14 @@
+{
+  "_about": "Words in a file's name that say it may be a blank (a no-dye control), in one place: the interface (gui lib/names.ts, lib/blankMatch.ts) reads them to offer a file as a blank, set it aside or ask about it; a run never decides a blank by a name (a manifest's 'background' says it). Add a lab's own word to a list here. Each entry is a case-insensitive JavaScript regular expression (\\p{L}: any letter) matched as a whole word: no letter or digit before it, no letter after it. gui lib/names.test.ts holds the interface to the answers.",
+  "blank": ["blanks?", "background", "bkgd?", "autofluo\\p{L}*", "unstained", "unlabell?ed", "dye[\\s_-]?free", "leerproben?", "hintergrund", "sfondo"],
+  "blank_why": "Words that say a file holds no dye ('blank 2', 'unstained', 'dye-free 1'): such a file is offered as its condition's blank. Joined to a word by a hyphen ('Blank-slate gel 3', 'background-corrected') a word may name something else, so that file is only asked about.",
+  "without": ["no", "minus", "without", "ohne", "sans", "sin", "senza", "sem", "zonder", "bez", "без"],
+  "without_dye": ["fluo\\p{L}*", "dyes?", "stain\\p{L}*", "label\\p{L}*", "farbstoff\\p{L}*", "colorant\\p{L}*", "corante\\p{L}*", "tinci\\p{L}*", "tinte", "kleurstof\\p{L}*", "barwnik\\p{L}*", "красител\\p{L}*"],
+  "without_why": "'without' before 'without_dye' says no dye at all ('no fluo', 'no_dye', 'minus stain'): a blank. Before a dye's own name (dyes.json: 'no-FITC 1', 'minus PI') it may be a blank or a control left without that one stain, so that file is only asked about.",
+  "blank_unspaced": ["空白", "ブランク", "无荧光", "無螢光", "無蛍光", "未染色"],
+  "blank_unspaced_why": "The same in scripts written without spaces between words, matched anywhere in the name: blank (空白, ブランク), no fluorescence (无荧光, 無蛍光), unstained (未染色).",
+  "maybe": ["leer", "leeg", "vide", "vac[ií]o", "blanc", "blanco", "fondo", "bianco", "branco", "pusty", "nc", "neg(?:ative)?[\\s_-]?(?:ctrl|control)"],
+  "maybe_why": "Words that often mean a blank but name other things too ('blanco' is also white, 'fondo' also bottom, 'leer' also to read, 'NC' a negative control or a nanocomposite): such a file is never taken for a blank by its name, only asked about.",
+  "control": ["control", "ctrl"],
+  "control_why": "'Control' names a control group (a condition) as often as a no-dye image: a file named only so is offered first as a blank where one is chosen, and asked about, never taken for one."
+}

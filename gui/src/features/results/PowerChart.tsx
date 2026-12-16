@@ -8,9 +8,11 @@ import { shapePath } from "./ScatterChart";
 import type { PowerSeries } from "./commandModel";
 import { dashFor } from "./summaryModel";
 import s from "./charts.module.css";
+import { AXIS, LABEL_GAP, SWATCH, TICKS, frame } from "./chartMargins";
 
 const H = 240;
-const M = { top: 12, right: 16, bottom: 40, left: 52 };
+const M = frame(52);
+const KEY = SWATCH.markedLine;
 const TITLE = "Chance of detecting the pilot's difference";
 
 /** A power curve's name: the measure in words, and the pair when several pairs were planned. */
@@ -31,7 +33,7 @@ export function PowerChart({ series, target }: { series: PowerSeries[]; target: 
       <div className={s.head}>
         <figcaption className={s.caption}>
           <span className={s.chartTitle}>{TITLE}</span>
-          <span className={s.help}>Each line is a measure; the dashed grey line is the target power.</span>
+          <span className={s.help}>Each line is a measure; the dashed line is the target power.</span>
         </figcaption>
         <ChartActions title={TITLE} />
       </div>
@@ -39,24 +41,28 @@ export function PowerChart({ series, target }: { series: PowerSeries[]; target: 
         {width > 0 && ns.length > 0 && (
           <svg width={width} height={H} role="img" aria-label={label}>
             <PowerAxes x={x} y={y} ns={ns} width={width} />
-            {target !== null && <line className={s.axis} x1={M.left} x2={width - M.right} y1={y(target)} y2={y(target)} strokeDasharray="4 4" />}
-            {series.map((sr, i) => (
-              <g key={`${sr.metric}-${sr.pair}`} style={{ color: seriesVar(i) }}>
-                <polyline className={s.line} style={{ stroke: "currentColor" }} strokeDasharray={dashFor(i) || undefined} points={sr.points.map((p) => `${x(p.n)},${y(p.power)}`).join(" ")} />
-                {sr.points.map((p) => (
-                  <path key={p.n} className={s.end} transform={`translate(${x(p.n)} ${y(p.power)})`} d={shapePath(i, 48)} fill="currentColor" />
-                ))}
-              </g>
-            ))}
+            {target !== null && <TargetLine y={y(target)} from={M.left} to={width - M.right} target={target} />}
+            {series.map((sr, i) => {
+              // lines that coincide (two at 100 %) are set a pixel apart, so none hides another
+              const dy = (i - (series.length - 1) / 2) * 1.5;
+              return (
+                <g key={`${sr.metric}-${sr.pair}`} style={{ color: seriesVar(i) }} transform={`translate(0 ${dy})`}>
+                  <polyline className={s.line} style={{ stroke: "currentColor" }} strokeDasharray={dashFor(i) || undefined} points={sr.points.map((p) => `${x(p.n)},${y(p.power)}`).join(" ")} />
+                  {sr.points.map((p) => (
+                    <path key={p.n} className={s.end} transform={`translate(${x(p.n)} ${y(p.power)})`} d={shapePath(i, 48)} fill="currentColor" />
+                  ))}
+                </g>
+              );
+            })}
           </svg>
         )}
       </div>
       <ul className={s.legend} aria-label="Legend">
         {series.map((sr, i) => (
           <li key={`${sr.metric}-${sr.pair}`}>
-            <svg width={26} height={12} aria-hidden="true" style={{ color: seriesVar(i) }}>
-              <line x1={1} x2={25} y1={6} y2={6} className={s.line} style={{ stroke: "currentColor" }} strokeDasharray={dashFor(i) || undefined} />
-              <path transform="translate(13 6)" d={shapePath(i, 40)} fill="currentColor" />
+            <svg width={KEY.w} height={KEY.h} aria-hidden="true" style={{ color: seriesVar(i) }}>
+              <line x1={1} x2={KEY.w - 1} y1={KEY.h / 2} y2={KEY.h / 2} className={s.line} style={{ stroke: "currentColor" }} strokeDasharray={dashFor(i) || undefined} />
+              <path transform={`translate(${KEY.w / 2} ${KEY.h / 2})`} d={shapePath(i, 40)} fill="currentColor" />
             </svg>
             {seriesName(sr, pairs)}
           </li>
@@ -66,13 +72,25 @@ export function PowerChart({ series, target }: { series: PowerSeries[]; target: 
   );
 }
 
+/** The target power: a dashed ink line over the grid, named at its right end. */
+function TargetLine({ y, from, to, target }: { y: number; from: number; to: number; target: number }) {
+  return (
+    <g className={s.target}>
+      <line x1={from} x2={to} y1={y} y2={y} strokeDasharray="5 4" />
+      <text x={to} y={y - LABEL_GAP} textAnchor="end">
+        target {fmtPercent(target, 0)}
+      </text>
+    </g>
+  );
+}
+
 function PowerAxes({ x, y, ns, width }: { x: ScaleLinear<number, number>; y: ScaleLinear<number, number>; ns: number[]; width: number }) {
   return (
     <>
-      {y.ticks(5).map((t) => (
+      {y.ticks(TICKS.value).map((t) => (
         <g key={t}>
           <line className={s.grid} x1={M.left} x2={width - M.right} y1={y(t)} y2={y(t)} />
-          <text className={s.tick} x={M.left - 6} y={y(t)} dy="0.32em" textAnchor="end">
+          <text className={s.tick} x={M.left - AXIS.yLabelGap} y={y(t)} dy="0.32em" textAnchor="end">
             {fmtPercent(t, 0)}
           </text>
         </g>
@@ -80,11 +98,11 @@ function PowerAxes({ x, y, ns, width }: { x: ScaleLinear<number, number>; y: Sca
       {[...new Set(ns)]
         .sort((a, b) => a - b)
         .map((t) => (
-          <text key={t} className={s.tick} x={x(t)} y={H - M.bottom + 16} textAnchor="middle">
+          <text key={t} className={s.tick} x={x(t)} y={H - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
             {t}
           </text>
         ))}
-      <text className={s.axisLabel} x={(M.left + width - M.right) / 2} y={H - 6} textAnchor="middle">
+      <text className={s.axisLabel} x={(M.left + width - M.right) / 2} y={H - AXIS.titleInset} textAnchor="middle">
         Samples per group
       </text>
     </>

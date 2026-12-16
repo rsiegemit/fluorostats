@@ -16,13 +16,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from .spatial import tile_reduce
+from .spatial import DEFAULT_TILES, tile_reduce
 from .stats import coefficient_of_variation, gini
 
 
 def lateral_homogeneity(
     volume: np.ndarray,
-    tiles: int = 8,
+    tiles: int = DEFAULT_TILES,
     z_axis: int = 0,
 ) -> dict:
     """Spatial uniformity of signal across an XY tile grid.

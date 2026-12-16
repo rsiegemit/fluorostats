@@ -19,6 +19,7 @@ def ring_morphometry(
     mask: np.ndarray,
     voxel_size_um: float | tuple[float, float] = (1.0, 1.0),
     min_lumen_frac: float = 0.005,
+    valid: np.ndarray | None = None,
 ) -> dict:
     """Lumen + wall geometry of an annular (tube cross-section) mask.
 
@@ -32,6 +33,10 @@ def ring_morphometry(
     min_lumen_frac : float
         Minimum enclosed-void area, as a fraction of the outer object area, to
         count as a lumen — rejects tiny interior specks.
+    valid : 2D bool array, optional
+        The measured pixels (`segment.finite_region`) of a field masked with NaN. A
+        tube whose outer boundary reaches a pixel outside them, or the image border, is
+        cut, its lumen and wall are of what is left: a ValueError.
 
     Returns
     -------
@@ -70,6 +75,15 @@ def ring_morphometry(
         return empty
 
     outer = _outer_region(m)
+    region = np.ones_like(m) if valid is None else valid
+    # beyond the image is unmeasured too: a tube that reaches the border is cut by it
+    if (ndi.binary_dilation(np.pad(outer, 1)) & ~np.pad(region, 1)).any():
+        raise ValueError(
+            "the tube cross-section reaches the edge of the measured region (the image border, "
+            "or pixels that are not a number in a masked, stitched or registered image), so its "
+            "wall and lumen would be of what is left: keep the whole tube inside the image "
+            "(widen the field of view, or crop the image to the tube)"
+        )
     wall = m & outer
     outer_area = float(outer.sum()) * pix_area
 

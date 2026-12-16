@@ -1,0 +1,269 @@
+"""Repeat a results folder that no job of this app ran (one opened from disk, run on
+the command line or on another computer) at other values of one setting.
+
+What it ran is read back from its ``run_config.json``: a manifest analysis's resolved
+manifest, or a folder analysis's folder, options and conditions. Every input it read
+must still be there and readable, else the repeat is refused in plain words. Its
+repeats are ordinary runs (`sweeps.repeat_run`), each written in its own folder among
+FluoroStats's runs, never beside the opened folder, whose neighbours may be the user's
+data (`dataguard`).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, cast
+
+import click
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+
+from .. import domains_batch, viability_batch
+from ..cli import cli
+from ..manifest import DEPTH_FIELDS
+from .catalog import click_defaults, inverted
+from .jobs import GROUPED_KINDS, MANIFEST_KINDS, OWN_OPTIONS, Job, Kind, option_args
+from .manifests import blank_problems, check_manifest, confine_manifest
+from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
+from .results import inferred_tool
+from .security import confine
+from .sweeps import (
+    IS_REPEAT,
+    NOT_WHOLE,
+    SweepIn,
+    repeat_run,
+    run_record,
+    setting_value,
+    sweep_param,
+    values_problem,
+    whole_folder,
+)
+
+router = APIRouter(prefix="/api", tags=["sweeps"])
+
+# a folder analysis's recorded options that are not given again: the conditions file of
+# the run's own job (its groups are given instead) and the processes it ran in (the
+# repeat chooses its own)
+NOT_GIVEN = (*OWN_OPTIONS, "conditions", "workers", "leave_out")
+NOT_RECORDED = "this run did not record what it read, so it cannot be repeated"
+NO_TOOL = "this run's record does not say which analysis made it, so it cannot be repeated"
+
+
+def record_spec(
+    folder: Path, readable: tuple[Path, ...], input_dir: str | None = None
+) -> tuple[Kind, dict[str, Any]]:
+    """The analysis the run in ``folder`` was and what it ran, from its record: a
+    manifest analysis's manifest, or a folder analysis's ``{input_dir, params[,
+    groups]}`` as a job keeps them, read from ``input_dir`` when given (the folder it
+    read, since moved). A record from before runs named their analysis has it read from
+    its tables (`results.inferred_tool`). ValueError, in plain words, when it cannot be
+    repeated: no readable record, not an analysis of conditions, itself a repeat, or an
+    input that is missing (`MissingInput` for a folder run's folder) or cannot be read.
+    HTTP 403 for an input outside ``readable``."""
+    record = run_record(folder)
+    tool = record.get("tool") or inferred_tool(folder)
+    if tool is None:
+        raise ValueError(NO_TOOL)
+    if tool not in (*MANIFEST_KINDS, *GROUPED_KINDS):
+        raise ValueError("only an analysis of conditions can be repeated")
+    if record.get("sweep"):
+        raise ValueError(IS_REPEAT)
+    kind = cast(Kind, tool)
+    if kind in MANIFEST_KINDS:
+        return kind, _manifest(kind, record, readable, input_dir)
+    return kind, _folder_spec(kind, record, readable, input_dir)
+
+
+def _manifest(
+    kind: Kind, record: dict, readable: tuple[Path, ...], input_dir: str | None = None
+) -> dict[str, Any]:
+    """A manifest run's manifest as it resolved it, its stacks and blanks checked, read
+    from ``input_dir`` when the folder that held them is gone (`relocated`)."""
+    resolved = record.get("resolved")
+    if not isinstance(resolved, dict) or not isinstance(resolved.get("groups"), list):
+        raise ValueError(NOT_RECORDED)
+    # what the run worked out from the manifest (a depth run's ``windows``) is not one of its fields
+    fields = set(manifest_fields(kind)) - {"output_dir", "sweep"}
+    manifest = relocated({k: v for k, v in resolved.items() if k in fields}, readable, input_dir)
+    loaded, problems = check_manifest(kind, manifest)
+    if loaded is not None:
+        confine_manifest(loaded, readable)
+        problems = blank_problems(kind, loaded)
+    if problems:
+        raise ValueError(f"what it read cannot be read now: {'; '.join(problems)}")
+    return manifest
+
+
+def manifest_fields(kind: str) -> tuple[str, ...]:
+    """The fields a ``kind`` manifest may hold, as its driver checks them."""
+    known = {
+        "depth": DEPTH_FIELDS,
+        "domains": domains_batch.FIELDS,
+        "viability": viability_batch.FIELDS,
+    }
+    return tuple(known[kind])
+
+
+def _folder_spec(
+    kind: Kind, record: dict, readable: tuple[Path, ...], input_dir: str | None
+) -> dict[str, Any]:
+    """A folder run's folder (``input_dir`` when given: where it is now), the options it
+    was given (those not at the command's default, as the interface names them) and its
+    experiment's conditions, if any, each stack found at its place in the folder now."""
+    recorded = record.get("input_dir")
+    if not isinstance(recorded, str):
+        raise ValueError(NOT_RECORDED)
+    folder = confine(input_dir or recorded, readable)
+    if not folder.is_dir():
+        raise MissingInput(folder)
+    params = recorded_options(kind, record)
+    groups = (record.get("resolved") or {}).get("groups") if record.get("conditions") else None
+    spec: dict[str, Any] = {"input_dir": str(folder), "params": params}
+    if isinstance(groups, list):
+        params.pop("label_images", None)  # with conditions, the groups decide
+        groups = [
+            {**g, "stacks": [{**st, "path": moved(st.get("path"), recorded, folder)} for st in g.get("stacks", [])]}
+            for g in groups
+        ]  # fmt: skip
+        for g in groups:
+            for st in g["stacks"]:
+                path = confine(st["path"], readable)
+                if not path.is_file():
+                    raise ValueError(f"{path.name}, a stack it read, is not there")
+        spec["groups"] = groups
+    option_args(kind, params)  # a value the command would refuse: said now
+    return spec
+
+
+def recorded_options(kind: str, record: dict) -> dict[str, Any]:
+    """The options a folder run's record holds that differ from the command's default,
+    as the interface names them (a switch it shows inverted flipped back), and the
+    files it left out (``blanks_left_out``, its --leave-out)."""
+    flipped = inverted(kind)
+    # as click resolves them: newer click holds a flag given no default as an unset marker
+    defaults = click_defaults(kind)
+    out: dict[str, Any] = {}
+    for p in cli.commands[kind].params:
+        if not isinstance(p, click.Option) or p.name in NOT_GIVEN or p.name not in record:
+            continue
+        v = record[p.name]
+        if v is None or v == defaults[p.name]:
+            continue
+        out[str(p.name)] = (not v) if p.name in flipped else v
+    left = record.get("blanks_left_out")
+    if isinstance(left, list) and left:
+        out["leave_out"] = [str(f) for f in left]
+    return out
+
+
+class RecordRepeat(BaseModel):
+    # why the run cannot be repeated (an input gone, no record, …); None when it can
+    why: str | None = None
+    # the folder a folder analysis read whole, which it can be repeated beside
+    folder: str | None = None
+    # why a folder analysis cannot be repeated on other folders
+    folder_why: str | None = None
+    # the folder a folder run read, which is not there now: the user can say where it is
+    missing: str | None = None
+
+
+@router.get("/run/repeat", response_model=RecordRepeat)
+def record_repeat(request: Request, path: str, input: str | None = None) -> RecordRepeat:
+    """Whether the run in ``path`` can be repeated from its record (reading ``input``
+    when given: where its folder is now), or why not; for a folder analysis, the folder
+    it read whole (`sweeps.whole_folder`) or why not."""
+    s = request.app.state.settings
+    folder = confine(path, s.readable)
+    try:
+        kind, held = record_spec(folder, s.readable, input)
+    except (MissingInput, NotInChosen) as e:
+        return RecordRepeat(why=str(e), missing=str(e.folder))
+    except ValueError as e:
+        return RecordRepeat(why=str(e))
+    except HTTPException as e:
+        return RecordRepeat(why=str(e.detail))
+    if kind not in GROUPED_KINDS:
+        return RecordRepeat()
+    if not whole_folder(kind, held):
+        return RecordRepeat(folder_why=NOT_WHOLE)
+    return RecordRepeat(folder=held["input_dir"])
+
+
+class RecordSweepIn(SweepIn):
+    path: str
+    # where the folder the run read is now, when it moved
+    input_dir: str | None = None
+
+
+@router.post("/run/sweep", response_model=list[Job], status_code=201)
+def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
+    """Repeat the run in ``path``, which no job of this app ran, at each of the values of
+    one setting, from its record: each repeat in its own folder among FluoroStats's runs."""
+    s = request.app.state.settings
+    folder = confine(body.path, s.readable)
+    try:
+        kind, held = record_spec(folder, s.readable, body.input_dir)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    # the stacks the run left out stay out of its repeats, with why, as its record says
+    why = run_record(folder).get("left_out_why")
+    why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
+    notes = {"left_out": list(why), "left_out_why": why}
+    # the repeats are named by the run's own title, as its record gives it, never its folder's
+    # name (a script's "depth_surface_registered": r13 walk-1 M-k)
+    title = held.get("title")
+    name = title.strip() if isinstance(title, str) and title.strip() else folder.name
+    return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
+
+
+class SweepCheckIn(BaseModel):
+    setting: str
+    values: list[float | str]
+    # the run: its job's id, or (a run no job ran) its folder
+    job: str | None = None
+    path: str | None = None
+
+
+class SweepCheck(BaseModel):
+    # why the values cannot be run (a bound, the stacks' size), as Start would refuse them
+    problem: str | None = None
+
+
+@router.post("/sweep/check", response_model=SweepCheck)
+def check_sweep(request: Request, body: SweepCheckIn) -> SweepCheck:
+    """Whether the run (``job``, else the one in ``path``) can be repeated at ``values`` of
+    ``setting``, asked as they are typed: the refusal Start would meet, answered, so the
+    dialog never offers to start what is refused (r15 ood N11, L26). A run whose settings
+    cannot be read is left to Start, which says why."""
+    s = request.app.state.settings
+    try:
+        if body.job is not None:
+            jobs = request.app.state.jobs
+            job = jobs.get(body.job)
+            if job is None:  # nothing to check: Start says it is gone
+                return SweepCheck()
+            kind, held = job.kind, jobs.held(job)
+        else:
+            kind, held = record_spec(confine(body.path or "", s.readable), s.readable)
+        param = sweep_param(kind, body.setting)
+    except (OSError, ValueError, HTTPException):
+        return SweepCheck()
+    if param.kind == "folder":  # a folder's own refusals (none beside, gone) are Start's
+        return SweepCheck()
+    current = setting_value(held if kind in MANIFEST_KINDS else held.get("params", {}), param)
+    values = [v for v in dict.fromkeys(body.values) if current is None or v != current]
+    return SweepCheck(problem=values_problem(kind, held, param, values))
+
+
+__all__ = [
+    "MissingInput",
+    "NotInChosen",
+    "RecordRepeat",
+    "gone_folder",
+    "inputs",
+    "moved",
+    "record_spec",
+    "recorded_options",
+    "relocated",
+    "router",
+]

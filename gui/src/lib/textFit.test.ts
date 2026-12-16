@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { canvasFont, fitMiddle } from "./textFit";
+
+describe("canvasFont", () => {
+  it("builds the font from its longhands, as WebKit leaves the `font` shorthand empty (r13 walk-3 H1)", () => {
+    const webkit = { font: "", fontStyle: "normal", fontWeight: "400", fontSize: "13px", fontFamily: "-apple-system, system-ui" };
+    expect(canvasFont(webkit)).toBe("normal 400 13px -apple-system, system-ui");
+  });
+
+  it("skips a longhand the engine leaves empty", () => {
+    expect(canvasFont({ fontStyle: "", fontWeight: "600", fontSize: "12px", fontFamily: "serif" })).toBe("600 12px serif");
+  });
+});
+
+describe("fitMiddle", () => {
+  // one character is one unit wide
+  const within = (n: number) => (text: string) => text.length <= n;
+
+  it("returns a title that fits unchanged", () => {
+    expect(fitMiddle("Run A · Sensitivity 1.3", 7, within(40))).toBe("Run A · Sensitivity 1.3");
+  });
+
+  it("keeps the tail that tells two sweep runs apart when the width is short", () => {
+    const a = fitMiddle("Experiment main run · Sensitivity 0.7", 18, within(26));
+    const b = fitMiddle("Experiment main run · Sensitivity 1.3", 18, within(26));
+    expect(a.endsWith("Sensitivity 0.7")).toBe(true);
+    expect(b.endsWith("Sensitivity 1.3")).toBe(true);
+    expect(a).not.toBe(b);
+    expect(a.length).toBeLessThanOrEqual(26);
+  });
+
+  it("falls back to an ellipsis and the tail when nothing else fits", () => {
+    expect(fitMiddle("Long name · Value 2", 9, within(1))).toBe("…Value 2");
+  });
+});

@@ -97,11 +97,16 @@ def surface_map(
         raise ValueError(f"smooth_slices must be a positive odd integer, got {smooth_slices}")
     nz, ny, nx = volume.shape
     if block_px > min(ny, nx):
-        raise ValueError(f"block_px={block_px} is larger than the image ({ny}x{nx})")
+        raise ValueError(
+            f"the surface is found in squares of {block_px} pixels, larger than the image "
+            f"({ny} × {nx} pixels)"
+        )
     by, bx = -(-ny // block_px), -(-nx // block_px)
-    pad = ((0, 0), (0, by * block_px - ny), (0, bx * block_px - nx))
-    padded = np.pad(volume.astype(np.float32), pad, mode="edge")
-    cols = padded.reshape(nz, by, block_px, bx, block_px).mean(axis=(2, 4), dtype=np.float64)
+    pad = ((0, by * block_px - ny), (0, bx * block_px - nx))
+    cols = np.empty((nz, by, bx))
+    for z in range(nz):  # a slice at a time: no padded float copy of the whole volume
+        padded = np.pad(volume[z].astype(np.float32), pad, mode="edge")
+        cols[z] = padded.reshape(by, block_px, bx, block_px).mean(axis=(1, 3), dtype=np.float64)
     cols = ndi.uniform_filter1d(cols, smooth_slices, axis=0, mode="nearest")
     cmax = cols.max(axis=0)
     z_block = np.argmax(cols >= frac * cmax, axis=0).astype(np.float64)
@@ -171,4 +176,66 @@ def surface_registered_profile(
     )
 
 
-__all__ = ["SurfaceMap", "surface_map", "surface_registered_profile"]
+# A dye front whose depth differs across the field by more than this share of the stack's
+# depth is tilted (r15 walk-6 L3: 0.35 on the one tilted stack of a 26-stack time
+# course, at most 0.09 on the others) ...
+TILT_SHARE = 0.2
+# ... in a profile that falls by at least this share of its peak: a blank, whose signal
+# does not fall, has no front (its quarters' half-fall depths are noise).
+FRONT_FALL = 0.1
+
+
+def _half_fall(profile: np.ndarray) -> int:
+    """The first slice at or after the peak where ``profile`` has fallen halfway to its floor."""
+    top = int(np.argmax(profile))
+    lo, hi = profile[top:].min(), profile[top]
+    return top + int(np.flatnonzero(profile[top:] <= lo + (hi - lo) / 2)[0])
+
+
+def front_spread(vol: np.ndarray, z_um: float) -> tuple[float, float] | None:
+    """The shallowest and deepest depths (from the first slice, in ``z_um`` per slice) at
+    which each quarter of the field's signal falls halfway from its peak to its floor, when
+    they differ by more than `TILT_SHARE` of the stack's depth in a profile that falls
+    (`FRONT_FALL`): one profile then averages fronts at different depths (a tilted
+    sample, or dye that came in from a side). None otherwise, or for a stack (Z, Y, X)
+    too small to split in quarters."""
+    n_z, n_y, n_x = vol.shape
+    if n_z < 3 or n_y < 2 or n_x < 2:
+        return None
+    whole = vol.reshape(n_z, -1).mean(axis=1, dtype=float)
+    top = int(np.argmax(whole))
+    if whole[top] <= 0 or (whole[top] - whole[top:].min()) < FRONT_FALL * whole[top]:
+        return None
+    y, x = n_y // 2, n_x // 2
+    quarters = (vol[:, :y, :x], vol[:, :y, x:], vol[:, y:, :x], vol[:, y:, x:])
+    fronts = [_half_fall(q.reshape(n_z, -1).mean(axis=1, dtype=float)) for q in quarters]
+    if max(fronts) - min(fronts) <= TILT_SHARE * n_z:
+        return None
+    return min(fronts) * float(z_um), max(fronts) * float(z_um)
+
+
+def tilt_note(vol: np.ndarray, meta: dict) -> str | None:
+    """`front_spread` of a stack (Z, Y, X) read with ``meta`` in words, its depths in
+    slices when its file gives no z-step; None when its front is level."""
+    in_slices = "z:default" in str(meta.get("voxel_size_source", "")).split(",")
+    spread = front_spread(vol, 1.0 if in_slices else meta.get("voxel_size_um", (1.0,))[0])
+    if spread is None:
+        return None
+    unit = "slices" if in_slices else "µm"
+    return (
+        f"The dye front lies from {spread[0]:.0f} to {spread[1]:.0f} {unit} deep across the "
+        "field: the sample looks tilted, or the dye came in from a side, so one profile "
+        "averages fronts at different depths. Check the side views; Sample surface › Detect "
+        "automatically follows a tilted surface."
+    )
+
+
+__all__ = [
+    "FRONT_FALL",
+    "TILT_SHARE",
+    "SurfaceMap",
+    "front_spread",
+    "surface_map",
+    "surface_registered_profile",
+    "tilt_note",
+]

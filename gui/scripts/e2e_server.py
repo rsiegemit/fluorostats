@@ -23,7 +23,8 @@ TOKEN = "e2e-token"
 def main(base: Path, port: int) -> None:
     shutil.rmtree(base, ignore_errors=True)
     make_fixtures(base / "data")
-    settings = GuiSettings.create([base / "data"], workdir=base / "work", token=TOKEN)
+    # four browsers at once share this server: keep enough previews that none evicts another's
+    settings = GuiSettings.create([base / "data"], workdir=base / "work", token=TOKEN, previews=64)
     if not (settings.static_dir / "index.html").is_file():
         raise SystemExit(
             f"no built interface in {settings.static_dir}: run `npm run build` in gui/"

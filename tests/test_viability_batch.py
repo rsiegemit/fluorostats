@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import tifffile
 import pytest
 
 from fluorostats import viability_batch
@@ -74,6 +75,13 @@ def test_viability_batch_runs_and_recovers_coverage_gradient(tmp_path):
     for r in rows:
         assert r["viability_count_consensus"] not in ("", "nan")
         assert float(r["viability_area"]) == float(r["viability_area"])  # not NaN
+    # each stack's own reason for the method its images call for, beside that method
+    # (the mode's reason, "every counting method run", is count_reason_*)
+    for r in rows:
+        assert r["regime_reason"] and "every counting method" not in r["regime_reason"]
+        assert f"SNR {float(r['regime_snr']):.1f}" in r["regime_reason"] or (
+            r["regime_reason"] == "no cells detected"
+        )
 
 
 def test_single_count_method_path(tmp_path):
@@ -132,6 +140,26 @@ def _cfg(**kw):
     }
 
 
+@pytest.mark.parametrize("suffix", [".png", ".bmp"])
+def test_a_picture_is_a_single_plane_live_dead_image(tmp_path, suffix):
+    """r15-4: a PNG, JPEG or BMP failed with the reader's "Unsupported volume format"; it
+    is one plane, its red, green and blue channels named by their colour."""
+    import imageio.v3 as iio
+
+    from fluorostats import notes
+
+    img = np.zeros((64, 64, 3), np.uint8)
+    img[8:20, 8:20, 1] = 220  # live: green
+    img[40:52, 40:52, 0] = 220  # dead: red
+    path = tmp_path / f"live{suffix}"
+    iio.imwrite(path, img)
+    with notes.quiet():
+        row = viability_batch.analyse_stack(path, _cfg(live_channel=None, dead_channel=None))
+    assert (row["live_channel_name"], row["dead_channel_name"], row["n_z"]) == ("Green", "Red", 1)
+    assert row["live_cov_frac"] > 0 and row["dead_cov_frac"] > 0
+    assert np.isnan(row["overestimate_mip"])  # one plane: no 3D reading
+
+
 def test_fov_area_uses_y_and_x_pixel_sizes(monkeypatch):
     """Non-square pixels: the field of view is (dx * nx) * (dy * ny)."""
     vol = _blob_stack(5, 5)[:, :, :, :80]  # ny = 96, nx = 80
@@ -140,9 +168,79 @@ def test_fov_area_uses_y_and_x_pixel_sizes(monkeypatch):
         "voxel_size_source": "file",
         "channel_names": ["Ch1", "Ch2"],
     }
-    monkeypatch.setattr(viability_batch, "load_volume", lambda p: (vol, meta))
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
     row = viability_batch.analyse_stack(Path("x.npy"), _cfg())
     assert row["fov_mm2"] == pytest.approx((1.0 * 80) * (0.5 * 96) / 1e6)
+
+
+def _cells_at(px_um, monkeypatch, cell_um=10.0, size=128):
+    """A two-plane Live/Dead stack of 10 µm live and dead cells imaged at ``px_um``."""
+    r = cell_um / 2 / px_um
+    yy, xx = np.mgrid[:size, :size]
+    vol = np.full((2, 2, size, size), 50.0, np.float32)
+    for ch, centres in enumerate(([(30, 30), (30, 90), (90, 30)], [(90, 90)])):
+        for cy, cx in centres:
+            vol[ch, :, (yy - cy) ** 2 + (xx - cx) ** 2 <= r**2] = 2000.0
+    # noise: two clean values would be a mask, read as given (`qc.read_as_mask`), not segmented
+    vol += np.random.default_rng(0).normal(0, 5, vol.shape).astype(np.float32)
+    meta = {
+        "voxel_size_um": (5.0, px_um, px_um),
+        "voxel_size_source": "z:file,y:file,x:file",
+        "channel_names": ["Calcein", "PI"],
+    }
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
+
+
+def test_live_dead_coverage_keeps_cells_at_low_magnification(monkeypatch):
+    """gen-engine M5: at 4x (2.6 µm/px) a 10 µm cell is ~12 px, under the old 32 px default,
+    so every cell left the area masks and nothing said why. The default is now a size in
+    µm, converted per stack and recorded; a size in pixels that drops the cells is said."""
+    from fluorostats import notes
+
+    _cells_at(2.6, monkeypatch)
+    with notes.collecting() as got:
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg=viability_batch.DEFAULT_SEG))
+    assert row["min_size_px"] == 5 and row["viability_area"] == pytest.approx(0.75, abs=0.05)
+    assert not [w for w in got if getattr(w.message, "code", "") == "size_limit"]
+    with notes.collecting() as got:
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_size": 32}))
+    said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
+    assert row["min_size_px"] == 32 and row["live_cov_frac"] == 0
+    assert said and "removed most of the live and dead signal" in str(said[0])
+
+
+def test_the_um_default_is_the_old_pixel_default_at_the_pixel_size_it_was_set_on(monkeypatch):
+    _cells_at(1.06, monkeypatch)
+    row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg=viability_batch.DEFAULT_SEG))
+    assert row["min_size_px"] == viability_batch.viab.AREA_MIN_SIZE
+
+
+def test_a_size_in_um_is_the_same_cells_at_every_pixel_size(monkeypatch):
+    for px_um in (0.5, 2.6):
+        _cells_at(px_um, monkeypatch)
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_diameter_um": 5.0}))
+        assert row["viability_area"] == pytest.approx(0.75, abs=0.05)
+
+
+def test_a_pixel_min_size_still_counts_pixels_and_an_uncalibrated_stack_keeps_the_px_default(
+    monkeypatch,
+):
+    _cells_at(2.6, monkeypatch)
+    row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_size": 7}))
+    assert row["min_size_px"] == 7
+    seg = {"min_diameter_um": 6.8}
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:default,y:default,x:default"}
+    assert viability_batch.resolved_seg(seg, meta) == {
+        "min_size": viability_batch.viab.AREA_MIN_SIZE
+    }
+
+
+def test_manifest_refuses_a_size_in_both_pixels_and_um(tmp_path):
+    seg = {"min_size": 5, "min_diameter_um": 4.0}
+    with pytest.raises(ValueError, match="seg.min_size or seg.min_diameter_um, not both"):
+        viability_batch.load_manifest(_one_stack_manifest(tmp_path, seg=seg))
+    with pytest.raises(ValueError, match="seg.min_diameter_um must be a non-negative number"):
+        viability_batch.load_manifest(_one_stack_manifest(tmp_path, seg={"min_diameter_um": -1}))
 
 
 def _one_stack_manifest(tmp_path, **over):
@@ -161,13 +259,45 @@ def _one_stack_manifest(tmp_path, **over):
     return mp
 
 
-def test_manifest_rejects_aux_role(tmp_path):
+def test_manifest_rejects_an_unknown_role(tmp_path):
     mp = _one_stack_manifest(tmp_path)
     man = json.loads(mp.read_text())
-    man["groups"][0]["stacks"][0]["role"] = "aux"
+    man["groups"][0]["stacks"][0]["role"] = "extra"
     mp.write_text(json.dumps(man))
     with pytest.raises(ValueError, match="role must be one of"):
         viability_batch.load_manifest(mp)
+
+
+def test_an_aux_stack_is_measured_but_kept_out_of_the_statistics(tmp_path):
+    # H2: a stack the run should not count (e.g. the wrong stains) is written, as aux,
+    # and left out of the group summary and the contrasts.
+    mp = _manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    man["groups"][1]["stacks"][2]["role"] = "aux"
+    man["depth_profile"] = True
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    per = pd.read_csv(out / "viability_per_stack.csv")
+    assert list(per.columns[:3]) == ["group", "stack", "role"]
+    assert per["role"].tolist() == ["primary"] * 5 + ["aux"]
+    summary = pd.read_csv(out / "viability_group_summary.csv")
+    assert summary.loc[summary.group == "dense", "n"].max() == 2
+    contrasts = pd.read_csv(out / "contrasts.csv")
+    assert set(contrasts["n_b"]) == {2} and set(contrasts["n_a"]) == {3}
+    depth = pd.read_csv(out / "viability_depth_group.csv")
+    assert set(depth.loc[depth.group == "dense", "n_stacks"]) == {2}
+
+
+def test_every_stack_of_a_group_aux_leaves_the_group_out(tmp_path):
+    mp = _manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    for st in man["groups"][1]["stacks"]:
+        st["role"] = "aux"
+    man["depth_profile"] = True
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    assert set(pd.read_csv(out / "viability_group_summary.csv")["group"]) == {"sparse"}
+    assert set(pd.read_csv(out / "viability_depth_group.csv")["group"]) == {"sparse"}
 
 
 @pytest.mark.parametrize(
@@ -213,6 +343,8 @@ def test_count_segmentation_follows_seg_method(tmp_path, monkeypatch):
     out = viability_batch.run(_one_stack_manifest(tmp_path, seg={"method": "li", "min_size": 5}))
     cfg = json.loads((out / "run_config.json").read_text())
     assert seen == ["li"] and cfg["count_seg_method"] == "li"
+    # stacks at once given, never chosen by the run: the record says so (r15 walk-6 L20)
+    assert cfg["workers"] == 1 and cfg["workers_auto"] is False
 
 
 def test_two_group_contrast_reports_effect_size_and_bh(tmp_path, capsys):
@@ -220,7 +352,8 @@ def test_two_group_contrast_reports_effect_size_and_bh(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "Cliff's delta" in text and "BH-FDR" in text
     lines = [ln for ln in text.splitlines() if "sparse vs dense" in ln]
-    assert len(lines) == 3
+    # the three tested measures, then the dead coverage in its own family
+    assert len(lines) == 4 and "dead_cov_frac" in lines[-1]
     assert all("delta=" in ln and "q=" in ln for ln in lines)
 
 
@@ -237,10 +370,16 @@ def test_three_groups_contrast_every_pair(tmp_path, capsys):
     man["groups"].append({"name": "mid", "stacks": mid})
     mp.write_text(json.dumps(man))
     out = viability_batch.run(mp)
-    con = pd.read_csv(out / "contrasts.csv")
+    every = pd.read_csv(out / "contrasts.csv")
     per = pd.read_csv(out / "viability_per_stack.csv").to_dict("records")
     pairs = [("sparse", "dense"), ("sparse", "mid"), ("dense", "mid")]
     metrics = viability_batch.CONTRAST_METRICS
+    side = every[every["family"] == "secondary"]
+    assert list(zip(side["metric"], side["group_a"], side["group_b"])) == [
+        (mk, a, b) for mk in viability_batch.SECONDARY_METRICS for a, b in pairs
+    ]
+    assert side["q"].tolist() == pytest.approx(list(stats.bh_fdr(side["p"].tolist())), rel=1e-5)
+    con = every[every["family"] == "main"]
     assert list(zip(con["metric"], con["group_a"], con["group_b"])) == [
         (mk, a, b) for mk in metrics for a, b in pairs
     ]
@@ -251,7 +390,17 @@ def test_three_groups_contrast_every_pair(tmp_path, capsys):
     assert con["q"].tolist() == pytest.approx(list(stats.bh_fdr(con["p"].tolist())), rel=1e-5)
     assert set(con["correction"]) == {"Benjamini-Hochberg FDR across 9 metric x group-pair tests"}
     text = capsys.readouterr().out
-    assert "Contrasts of every pair of groups" in text and text.count("dense vs mid:") == 3
+    assert "Contrasts of every pair of groups" in text and text.count("dense vs mid:") == 4
+    # and whether any group differs at all, as the board shows it
+    from fluorostats import stats_omnibus
+
+    omni = pd.read_csv(out / viability_batch.OUTPUT_FILES["omnibus"])
+    primary = [r for r in per if r["role"] == "primary"]
+    ref = stats_omnibus.omnibus_table(pd.DataFrame(primary), list(metrics), "group")
+    assert list(omni["metric"]) == [*metrics, *viability_batch.SECONDARY_METRICS]
+    main = omni[omni["family"] == "main"]
+    assert main["p"].tolist() == pytest.approx(ref["p"].tolist(), nan_ok=True)
+    assert main["q"].tolist() == pytest.approx(ref["q"].tolist(), nan_ok=True)
 
 
 def test_contrast_skipped_notice_for_one_group(tmp_path, capsys):
@@ -285,7 +434,7 @@ def test_the_two_mip_columns_are_the_documented_definitions(tmp_path):
     out = viability_batch.run(_one_stack_manifest(tmp_path))
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     vol = _blob_stack(3, 3)
-    seg = viability_batch.DEFAULT_SEG
+    seg = {"method": "otsu", "min_size": viability.AREA_MIN_SIZE}  # the default, uncalibrated
     live = vol[0].astype(np.float32)
     intensity_mip = viability.live_dead_fractions(live.max(0), **seg)["live_fraction"]
     mask_mip = binarize(live, **seg).max(0).mean()
@@ -300,13 +449,13 @@ def test_channels_resolved_from_names_and_recorded(tmp_path, monkeypatch):
     # reverse order) and both names are written to the table.
     import csv
 
-    real = viability_batch.load_volume
+    real = viability_batch.load_volume_or_image
 
     def swapped(path):
         vol, meta = real(path)
         return vol[::-1], {**meta, "channel_names": ["PI", "Calcein-AM"]}
 
-    monkeypatch.setattr(viability_batch, "load_volume", swapped)
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", swapped)
     mp = _one_stack_manifest(tmp_path)
     man = json.loads(mp.read_text())
     del man["live_channel"], man["dead_channel"]
@@ -314,14 +463,14 @@ def test_channels_resolved_from_names_and_recorded(tmp_path, monkeypatch):
     out = viability_batch.run(mp)
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     assert (row["live_channel_name"], row["dead_channel_name"]) == ("Calcein-AM", "PI")
-    monkeypatch.setattr(viability_batch, "load_volume", real)
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", real)
     (tmp_path / "r").mkdir()
     ref_out = viability_batch.run(_one_stack_manifest(tmp_path / "r"))
     ref = next(csv.DictReader(open(ref_out / "viability_per_stack.csv")))
     assert row["live_cov_frac"] == ref["live_cov_frac"]  # the same live signal measured
 
 
-def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path):
+def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path, capsys):
     import csv
 
     mp = _one_stack_manifest(tmp_path)
@@ -332,6 +481,17 @@ def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path):
         out = viability_batch.run(mp)
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     assert (row["live_channel_name"], row["dead_channel_name"]) == ("Ch1", "Ch2")
+    # H2: never silent: the table, the log and the record each say so
+    assert row["channel_note"].startswith("no channel name shows a live or dead dye")
+    assert "=== Channels to check ===" in capsys.readouterr().out
+    flags = json.loads((out / "run_config.json").read_text())["channel_flags"]
+    assert flags == [{"group": "g", "stack": "s", "role": "primary", "note": row["channel_note"]}]
+
+
+def test_named_or_given_channels_raise_no_flag(tmp_path):
+    out = viability_batch.run(_one_stack_manifest(tmp_path))  # indices given
+    assert pd.read_csv(out / "viability_per_stack.csv")["channel_note"].isna().all()
+    assert "channel_flags" not in json.loads((out / "run_config.json").read_text())
 
 
 def test_manifest_rejects_duplicate_labels_and_unknown_fields(tmp_path):
@@ -359,11 +519,14 @@ def test_contrasts_csv_has_the_depth_columns(tmp_path):
     import csv
 
     out = viability_batch.run(_manifest(tmp_path))
-    rows = list(csv.DictReader(open(out / "contrasts.csv")))
+    every = list(csv.DictReader(open(out / "contrasts.csv")))
     per = list(csv.DictReader(open(out / "viability_per_stack.csv")))
     hdr = tmp_path / "hdr.csv"
     write_contrasts_csv(hdr, [])
-    assert list(rows[0]) == hdr.read_text().strip().split(",")
+    # the depth run's columns, then each row's family (the dead coverage tested apart)
+    assert list(every[0]) == [*hdr.read_text().strip().split(","), "family"]
+    assert [(r["metric"], r["family"]) for r in every][-1] == ("dead_cov_frac", "secondary")
+    rows = [r for r in every if r["family"] == "main"]
     assert [r["metric"] for r in rows] == ["live_cov_frac", "live_density_permm2", "viability_area"]
     ps = []
     for r in rows:
@@ -522,3 +685,238 @@ def test_a_failed_run_leaves_no_new_output_folder(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="unreadable stack"):
         viability_batch.run(_one_stack_manifest(tmp_path))
     assert not (tmp_path / "o").exists()
+
+
+def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path, monkeypatch):
+    # P9: "488 nm" is how the microscope names the channel, not a live dye: the record says
+    # the live channel was a guess by that line, and nothing else is flagged
+    vol = _blob_stack(3, 3)
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file"}
+    names = {"a": ["488 nm", "PI"], "b": ["Calcein", "PI"]}
+    monkeypatch.setattr(
+        viability_batch,
+        "load_volume_or_image",
+        lambda p: (vol, {**meta, "channel_names": names[Path(str(p)).stem]}),
+    )
+    for stem in names:
+        np.save(tmp_path / f"{stem}.npy", vol)
+    man = {
+        "count_method": "cc",
+        "output_dir": str(tmp_path / "o"),
+        "groups": [
+            {
+                "name": "g",
+                "stacks": [{"label": s, "path": str(tmp_path / f"{s}.npy")} for s in names],
+            }
+        ],
+    }
+    mp = tmp_path / "m.json"
+    mp.write_text(json.dumps(man))
+    cfg = json.loads((viability_batch.run(mp) / "run_config.json").read_text())
+    assert cfg["channel_guesses"] == [
+        {"group": "g", "stack": "a", "role": "primary", "guessed": {"live": "488 nm"}}
+    ]
+    assert "channel_flags" not in cfg
+    assert cfg["n_slices"] == {"min": 4, "max": 4}
+    assert cfg["contrast_rows"] == {
+        "table": "viability_per_stack.csv",
+        "where": ["role=primary"],
+        "measure_where": [],
+    }
+    per = pd.read_csv(tmp_path / "o" / "viability_per_stack.csv")
+    assert "imaged_as_only" not in per.columns
+
+
+def test_counting_every_way_writes_no_empty_single_count_rows(tmp_path):
+    # carry-over: count_method "all" has no single count, so the group summary has no
+    # n_live / n_dead rows of n = 0 and NaN means; each method's counts are summarised
+    out = viability_batch.run(_one_stack_manifest(tmp_path, count_method="all"))
+    summary = pd.read_csv(out / "viability_group_summary.csv")
+    assert not {"n_live", "n_dead"} & set(summary["metric"])
+    assert {"n_live_cc", "n_dead_watershed"} <= set(summary["metric"])
+    assert (summary["n"] > 0).all()
+
+
+def test_the_record_names_the_folder_the_run_wrote(tmp_path):
+    # carry-over: an output folder given at the command line is the one recorded
+    out = viability_batch.run(_one_stack_manifest(tmp_path), str(tmp_path / "elsewhere"))
+    cfg = json.loads((out / "run_config.json").read_text())
+    assert cfg["resolved"]["output_dir"] == str((tmp_path / "elsewhere").resolve())
+
+
+def _named_by_path(monkeypatch, odd: str):
+    """Stacks read with Live/Dead dye names, but ``odd`` (a path's stem) with a nuclear
+    stain and a far-red one: no live or dead dye, the nuclear stain left for dead."""
+    real = viability_batch.load_volume_or_image
+
+    def named(path):
+        vol, meta = real(path)
+        names = ["DAPI", "Alexa Fluor 647"] if Path(path).stem == odd else ["Calcein AM", "PI"]
+        return vol, {**meta, "channel_names": names}
+
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", named)
+
+
+def _thirteen_and_one(tmp: Path, with_odd: bool) -> Path:
+    """Two days of 7 and 6 good stacks (+ one DAPI / far-red stack on day 5), no channels set."""
+    groups = []
+    for g, (n, base) in {"Day 1": (7, 5), "Day 5": (6, 40)}.items():
+        stacks = []
+        for i in range(n):
+            p = tmp / f"{g[-1]}_{i}.npy"
+            np.save(p, _blob_stack(base + i, 4, seed=10 * len(groups) + i))
+            stacks.append({"label": f"{g} ({i + 1})", "path": str(p)})
+        groups.append({"name": g, "stacks": stacks})
+    if with_odd:
+        p = tmp / "odd.npy"
+        np.save(p, _blob_stack(30, 30, seed=99))
+        groups[1]["stacks"].insert(0, {"label": "Day 5 (odd)", "path": str(p)})
+    man = {
+        "seg": {"method": "otsu", "min_size": 5},
+        "output_dir": str(tmp / "out"),
+        "groups": groups,
+    }
+    mp = tmp / "manifest.json"
+    mp.write_text(json.dumps(man))
+    return mp
+
+
+def test_a_stack_with_no_live_or_dead_dye_is_skipped_not_the_run(tmp_path, monkeypatch):
+    # a DAPI / far-red stack among Live/Dead stacks has no dead channel to measure (the
+    # nuclear stain is refused): it is skipped and named, the other 13 are measured
+    _named_by_path(monkeypatch, "odd")
+    (tmp_path / "a").mkdir()
+    with pytest.raises(ValueError, match=r"^1 of 14 file\(s\) could not be measured") as e:
+        viability_batch.run(_thirteen_and_one(tmp_path / "a", with_odd=True))
+    assert "Day 5/odd.npy: no channel name identifies the dead channel" in str(e.value)
+    out = tmp_path / "a" / "out"
+    rows = pd.read_csv(out / "viability_per_stack.csv")
+    assert len(rows) == 13 and "Day 5 (odd)" not in set(rows["stack"])
+    failed = pd.read_csv(out / "failures.csv")
+    assert failed[["file", "condition", "stack"]].values.tolist() == [
+        ["odd.npy", "Day 5", "Day 5 (odd)"]
+    ]
+    assert "nuclear stain" in failed["error"][0]
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["status"] == "incomplete"
+    assert [f["stack"] for f in record["failures"]] == ["Day 5 (odd)"]
+    # every table holds the numbers of the same run without that stack
+    (tmp_path / "b").mkdir()
+    ref = viability_batch.run(_thirteen_and_one(tmp_path / "b", with_odd=False))
+    for name in ("viability_per_stack.csv", "viability_group_summary.csv", "contrasts.csv"):
+        pd.testing.assert_frame_equal(pd.read_csv(out / name), pd.read_csv(ref / name))
+    assert not (ref / "failures.csv").exists()
+    assert json.loads((ref / "run_config.json").read_text())["status"] == "complete"
+
+
+def test_every_stack_refused_fails_on_the_first_stacks_own_error(tmp_path, monkeypatch):
+    _named_by_path(monkeypatch, "s")  # the one stack is DAPI / far-red
+    mp = _one_stack_manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    del man["live_channel"], man["dead_channel"]
+    mp.write_text(json.dumps(man))
+    with pytest.raises(ValueError, match="no channel name identifies the dead channel"):
+        viability_batch.run(mp)
+
+
+def test_an_extra_field_it_cannot_measure_is_noted_and_the_run_completes(tmp_path, monkeypatch):
+    # the DAPI / far-red stack as an extra field (aux): never in the statistics, so not
+    # measuring it leaves the run complete, its numbers those of the 13, and says why
+    _named_by_path(monkeypatch, "odd")
+    (tmp_path / "a").mkdir()
+    mp = _thirteen_and_one(tmp_path / "a", with_odd=True)
+    man = json.loads(mp.read_text())
+    man["groups"][1]["stacks"][0]["role"] = "aux"
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["status"] == "complete" and "failures" not in record
+    [noted] = record[viability_batch.AUX_NOT_MEASURED]
+    assert (noted["stack"], noted["file"]) == ("Day 5 (odd)", "odd.npy")
+    assert "nuclear stain" in noted["error"]
+    assert not (out / "failures.csv").exists()
+    (tmp_path / "b").mkdir()
+    ref = viability_batch.run(_thirteen_and_one(tmp_path / "b", with_odd=False))
+    for name in ("viability_per_stack.csv", "viability_group_summary.csv", "contrasts.csv"):
+        pd.testing.assert_frame_equal(pd.read_csv(out / name), pd.read_csv(ref / name))
+
+
+def test_single_planes_write_no_3d_readouts(tmp_path, capsys):
+    """Regression (r14 walk-3 R14-4): a single-plane image has no 3D reading to flatten,
+    yet its "3D" columns repeated its one plane (a projection "overstating" by 1.00x).
+    They are NaN (not applicable), and the console lists none; stacks keep theirs."""
+    groups = []
+    for name, z in (("flat", 1), ("deep", 4)):
+        entries = []
+        for seed in (1, 2):
+            p = tmp_path / f"{name}_{seed}.npy"
+            np.save(p, _blob_stack(6, 3, z=z, seed=seed))
+            entries.append({"label": f"{name} {seed}", "path": str(p)})
+        groups.append({"name": name, "stacks": entries})
+    man = {"count_method": "cc", "shortcuts_2d": True, "output_dir": str(tmp_path / "o")}
+    mp = tmp_path / "m.json"
+    mp.write_text(json.dumps({**man, "groups": groups}))
+    per = pd.read_csv(viability_batch.run(mp) / "viability_per_stack.csv")
+    three_d = sorted(viability_batch.THREE_D_COLUMNS)
+    assert set(three_d) <= set(per.columns)
+    flat, deep = per[per["n_z"] == 1], per[per["n_z"] == 4]
+    assert flat[three_d].isna().all().all()
+    assert deep[["live_frac_3d", "live_frac_mip", "live_frac_midplane"]].notna().all().all()
+    assert flat["live_cov_frac"].notna().all()
+    # one-plane images only: the console's 3D line is left out, the 2D ones kept
+    capsys.readouterr()
+    mp.write_text(json.dumps({**man, "groups": groups[:1], "output_dir": str(tmp_path / "f")}))
+    viability_batch.run(mp)
+    printed = capsys.readouterr().out
+    assert "overestimate_mip" not in printed and "live_cov_frac" in printed
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_stacks_that_mix_units_are_not_compared_in_um(tmp_path):
+    mp = _manifest(tmp_path)
+    m = json.loads(mp.read_text())
+    m["figures"] = True
+    for g in m["groups"]:
+        for i, st in enumerate(g["stacks"]):  # the first of each group has no pixel size
+            vol = np.swapaxes(np.load(st["path"]), 0, 1)
+            cal = {"unit": "um", "spacing": 2.0} if i else {}
+            st["path"] = str(tmp_path / f"{g['name']}{i}.tif")
+            tifffile.imwrite(
+                st["path"], vol, imagej=True, metadata={"axes": "ZCYX", **cal},
+                **({"resolution": (2.0, 2.0)} if i else {}),
+            )  # fmt: skip
+    mp.write_text(json.dumps(m))
+    with pytest.warns(RuntimeWarning) as seen:
+        out = viability_batch.run(mp)
+    assert "live_density_permm2" in pd.read_csv(out / "viability_per_stack.csv").columns
+    tested = set(pd.read_csv(out / "contrasts.csv")["metric"])
+    assert tested >= {"live_cov_frac", "viability_area"} and "live_density_permm2" not in tested
+    summ = pd.read_csv(out / "viability_group_summary.csv")
+    assert "live_density_permm2" not in set(summ["metric"])
+    assert [w for w in seen if getattr(w.message, "code", "") == "mixed_units"]
+
+
+def test_manifest_seg_label_switches_must_be_true_or_false():
+    from fluorostats import viability_manifest
+
+    assert viability_manifest._check_seg({"live_is_labels": True, "dead_is_labels": False}) == []
+    problems = viability_manifest._check_seg({"live_is_labels": "yes", "dead_is_labels": 1})
+    assert "seg.live_is_labels must be true or false" in problems[0]
+    assert "seg.dead_is_labels must be true or false" in problems[1]
+
+
+def test_a_manifest_with_the_old_single_label_switch_reads_it_for_both_channels(tmp_path):
+    # Regression (r31 synthetic N38): the one switch is now one per channel; an old manifest keeps its meaning
+    import json
+
+    from fluorostats import notes, viability_manifest
+
+    (tmp_path / "a.tif").write_bytes(b"")
+    path = tmp_path / "m.json"
+    stack = {"label": "a", "path": "a.tif"}
+    seg = {"method": "otsu", "channel_is_labels": True}
+    path.write_text(json.dumps({"seg": seg, "groups": [{"name": "A", "stacks": [stack]}]}))
+    with notes.collecting() as said:
+        m = viability_manifest.load_manifest(path)
+    assert m["seg"] == {"live_is_labels": True, "dead_is_labels": True, "method": "otsu"}
+    assert any("both live_is_labels and dead_is_labels" in str(w.message) for w in said)

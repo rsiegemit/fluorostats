@@ -59,7 +59,7 @@ def _mesh(mask, voxel_size_um, o: dict):
         raise click.ClickException(f"no mesh to export: {e}") from e
 
 
-@click.command("render")
+@click.command("render", short_help="3D render of one z-stack")
 @click.argument("stack", type=click.Path(exists=True))
 @click.option("--output", "output_dir", required=True, type=click.Path(), help="Output folder")
 @cli_options.segmentation_options

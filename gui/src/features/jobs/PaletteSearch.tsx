@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { ICON_LG } from "@/components/icon";
 import { Kbd } from "@/components";
 import s from "./CommandPalette.module.css";
 
@@ -15,7 +16,7 @@ interface PaletteSearchProps {
 export function PaletteSearch({ query, onQueryChange, listId, activeId }: PaletteSearchProps) {
   return (
     <div className={s.searchRow}>
-      <Search size={16} strokeWidth={1.75} className={s.searchIcon} aria-hidden="true" />
+      <Search {...ICON_LG} className={s.searchIcon} aria-hidden="true" />
       <input
         className={s.input}
         autoFocus

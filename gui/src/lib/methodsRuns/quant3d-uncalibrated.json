@@ -1,0 +1,97 @@
+{
+ "config": {
+  "tool": "quant3d",
+  "status": "complete",
+  "input_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10",
+  "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder11/folder12/folder13/folder14",
+  "condition_from": "parent",
+  "conditions": null,
+  "channel": null,
+  "threshold": "otsu",
+  "threshold_scale": 0.9,
+  "min_size": 64,
+  "sigma": 1.0,
+  "bg_radius": 0,
+  "opening": "ball",
+  "downsample_xy": 1,
+  "no_overlays": false,
+  "no_plots": false,
+  "no_skeleton": false,
+  "prune": false,
+  "min_branch_length": 5.0,
+  "count_objects": false,
+  "split_min_distance_um": 0.0,
+  "save_labels": false,
+  "object_spacing": false,
+  "object_homogeneity": false,
+  "point_pattern": false,
+  "radial_centre": "off",
+  "exclude_border_objects": false,
+  "associate_channel": null,
+  "texture": false,
+  "intensity_morphometry": false,
+  "tile_grid": "5,5",
+  "tile_reducer": "mean",
+  "densities": false,
+  "plot_order": null,
+  "plot_colors": null,
+  "plot_percent": false,
+  "overwrite": false,
+  "workers": 6,
+  "pruning": false,
+  "input_path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10",
+  "output_path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder11/folder12/folder13/folder14",
+  "ch_override": null,
+  "condition_of": "parent",
+  "files_read": {
+   "files": [
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15/file 1.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15/file 2.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder16/file 3.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder16/file 4.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder16/file 5.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder16/file 6.tif"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder11/folder12/folder13/folder14"
+  },
+  "blanks_left_out": [
+   "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder15/file 7.tif"
+  ],
+  "notes": [
+   {
+    "code": "uncalibrated",
+    "text": "folder16/file 6.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   }
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [
+  {
+   "condition": "Condition A",
+   "file": "file 5.tif"
+  },
+  {
+   "condition": "Condition A",
+   "file": "file 6.tif"
+  }
+ ],
+ "facts": {
+  "leftOut": [],
+  "censored": null,
+  "conditions": [
+   [
+    "Condition B",
+    2
+   ],
+   [
+    "Condition A",
+    2
+   ]
+  ]
+ }
+}

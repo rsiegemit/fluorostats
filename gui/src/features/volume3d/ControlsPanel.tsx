@@ -1,9 +1,12 @@
 import { ChevronDown, Download, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { Button, IconButton, Kbd, Segmented, Slider, Spinner } from "@/components";
+import { ICON, ICON_SM } from "@/components/icon";
+import { Button, IconButton, Kbd, Segmented, Slider, Spinner, Tooltip } from "@/components";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { DepthRange } from "./DepthRange";
 import type { ViewPreset } from "./geometry";
 import { QUALITIES, QUALITY_LABEL, type Quality } from "./quality";
 import type { RenderMode, SurfaceStyle } from "./renderer";
+import type { FoundClass } from "@/features/viewer/overlayDisplay";
 import s from "./Volume3D.module.css";
 
 export interface Settings {
@@ -13,7 +16,12 @@ export interface Settings {
   depth: [number, number];
   surface: SurfaceStyle;
   surfaceOpacity: number;
+  /** Depth drawn this many times its true length; the axes keep true µm. */
+  zStretch: number;
 }
+
+/** How far the depth can be stretched: true proportions, or a deep stack over a small field drawn deeper. */
+const Z_STRETCHES = [1, 2, 5, 10] as const;
 
 interface Props {
   open: boolean;
@@ -26,6 +34,8 @@ interface Props {
   qualityNote: string | null;
   /** What the analysis overlay is doing; absent when there is none. */
   found: { state: "loading" | "ready" | "empty" | "error"; message?: string } | null;
+  /** The classes the surfaces are drawn in (live and dead apart); one class is just "Found". */
+  foundClasses?: readonly FoundClass[];
   onView: (preset: ViewPreset | "reset") => void;
   onSave: () => void;
   saving: boolean;
@@ -65,6 +75,17 @@ function RenderRows({ settings: st, onChange, slices, sliceUm, qualityNote }: Ro
         />
       </div>
       {qualityNote && <p className={s.note}>{qualityNote}</p>}
+      <div className={s.row}>
+        <span className={s.rowLabel}>Depth drawn</span>
+        <Segmented
+          size="sm"
+          label="Depth drawn"
+          value={String(st.zStretch)}
+          onChange={(v) => onChange({ zStretch: Number(v) })}
+          options={Z_STRETCHES.map((z) => ({ value: String(z), label: z === 1 ? "True" : `×${z}` }))}
+        />
+      </div>
+      {st.zStretch !== 1 && <p className={s.note}>{`Depth drawn ${st.zStretch} times its length; the axes give true µm.`}</p>}
       <div className={s.rowStack}>
         <span className={s.rowLabel}>Depth shown</span>
         <DepthRange value={st.depth} onChange={(depth) => onChange({ depth })} slices={slices} stepUm={sliceUm} />
@@ -73,17 +94,29 @@ function RenderRows({ settings: st, onChange, slices, sliceUm, qualityNote }: Ro
   );
 }
 
-type FoundProps = Pick<Props, "settings" | "onChange"> & { found: NonNullable<Props["found"]> };
+type FoundProps = Pick<Props, "settings" | "onChange" | "foundClasses"> & { found: NonNullable<Props["found"]> };
 
 /** How the analysis's found structures are drawn, and what the overlay is doing. */
-function FoundBlock({ settings: st, onChange, found }: FoundProps) {
+function FoundBlock({ settings: st, onChange, found, foundClasses = [] }: FoundProps) {
+  const named = foundClasses.filter((c) => c.name);
   return (
     <div className={s.foundBlock}>
       <div className={s.row}>
-        <span className={s.rowLabel}>
-          <span className={s.foundSwatch} aria-hidden="true" />
-          Found
-        </span>
+        {named.length > 1 ? (
+          <span className={s.rowLabel}>
+            {named.map((c) => (
+              <span key={c.token} className={s.foundKey}>
+                <span className={s.foundSwatch} style={{ background: `var(${c.token})` }} aria-hidden="true" />
+                {c.name}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className={s.rowLabel}>
+            <span className={s.foundSwatch} aria-hidden="true" />
+            Found
+          </span>
+        )}
         <Segmented
           size="sm"
           label="Found structures drawn as"
@@ -103,7 +136,7 @@ function FoundBlock({ settings: st, onChange, found }: FoundProps) {
       )}
       {found.state === "loading" && (
         <p className={s.note}>
-          <Spinner size={12} /> Building the surface…
+          <Spinner size={ICON_SM.size} /> Building the surface…
         </p>
       )}
       {found.state === "empty" && <p className={s.note}>The analysis found nothing to draw with these settings.</p>}
@@ -117,18 +150,24 @@ function PanelFoot({ onView, onSave, saving, canSave }: Pick<Props, "onView" | "
   return (
     <footer className={s.panelFoot}>
       <div className={s.views} role="group" aria-label="Preset views">
-        <Button size="sm" variant="ghost" onClick={() => onView("top")} title="Top view (1)">
-          Top
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => onView("side")} title="Side view (2)">
-          Side
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => onView("oblique")} title="Oblique view (3)">
-          Oblique
-        </Button>
-        <IconButton size="sm" label="Reset view (R)" icon={<RotateCcw size={14} strokeWidth={1.75} />} onClick={() => onView("reset")} />
+        <Tooltip content={SHORTCUTS.view3dTop.label} shortcut="view3dTop">
+          <Button size="sm" variant="quiet" onClick={() => onView("top")}>
+            Top
+          </Button>
+        </Tooltip>
+        <Tooltip content={SHORTCUTS.view3dSide.label} shortcut="view3dSide">
+          <Button size="sm" variant="quiet" onClick={() => onView("side")}>
+            Side
+          </Button>
+        </Tooltip>
+        <Tooltip content={SHORTCUTS.view3dOblique.label} shortcut="view3dOblique">
+          <Button size="sm" variant="quiet" onClick={() => onView("oblique")}>
+            Oblique
+          </Button>
+        </Tooltip>
+        <IconButton size="sm" label={SHORTCUTS.view3dReset.label} shortcut="view3dReset" icon={<RotateCcw {...ICON} />} onClick={() => onView("reset")} />
       </div>
-      <Button size="sm" icon={<Download size={14} strokeWidth={1.75} />} onClick={onSave} loading={saving} disabled={!canSave}>
+      <Button size="sm" icon={<Download {...ICON} />} onClick={onSave} loading={saving} disabled={!canSave}>
         Save PNG
       </Button>
     </footer>
@@ -140,7 +179,7 @@ export function ControlsPanel(p: Props) {
   if (!p.open) {
     return (
       <button type="button" className={s.panelPill} onClick={() => p.onOpen(true)} aria-expanded={false}>
-        <SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+        <SlidersHorizontal {...ICON} aria-hidden="true" />
         <span>View settings</span>
       </button>
     );
@@ -149,12 +188,12 @@ export function ControlsPanel(p: Props) {
     <section className={s.panel} aria-label="3D view settings">
       <header className={s.panelHead}>
         <h3 className={s.panelTitle}>View settings</h3>
-        <IconButton size="sm" label="Hide view settings" icon={<ChevronDown size={14} strokeWidth={1.75} />} onClick={() => p.onOpen(false)} aria-expanded={true} />
+        <IconButton size="sm" label="Hide view settings" icon={<ChevronDown {...ICON} />} onClick={() => p.onOpen(false)} aria-expanded={true} />
       </header>
 
       <div className={s.rows}>
         <RenderRows settings={p.settings} onChange={p.onChange} slices={p.slices} sliceUm={p.sliceUm} qualityNote={p.qualityNote} />
-        {p.found && <FoundBlock settings={p.settings} onChange={p.onChange} found={p.found} />}
+        {p.found && <FoundBlock settings={p.settings} onChange={p.onChange} found={p.found} foundClasses={p.foundClasses} />}
       </div>
 
       <PanelFoot onView={p.onView} onSave={p.onSave} saving={p.saving} canSave={p.canSave} />

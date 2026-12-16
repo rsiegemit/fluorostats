@@ -3,7 +3,7 @@
 .host {
   position: absolute;
   inset: 0;
-  background: var(--surface-canvas);
+  background: var(--sunk);
   overflow: hidden;
 }
 .center {
@@ -23,7 +23,6 @@
 .stage {
   position: absolute;
   inset: 0;
-  outline: none;
   cursor: grab;
   touch-action: none;
 }
@@ -58,7 +57,7 @@
 .loadingText {
   display: inline-block;
   margin: var(--space-2) var(--space-3);
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
@@ -70,9 +69,9 @@
   display: grid;
   gap: var(--space-2);
   width: min(460px, calc(100% - 2 * var(--space-4)));
-  background: var(--surface-panel);
+  background: var(--paper);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--e2);
 }
 
 /* Settings: bottom-right, compact */
@@ -88,10 +87,10 @@
   width: 300px;
   max-height: 100%;
   overflow-y: auto;
-  background: var(--surface-panel);
-  border: 1px solid var(--line-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float), var(--highlight);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--e3);
   cursor: default;
 }
 .panelPill {
@@ -100,40 +99,40 @@
   gap: var(--space-2);
   height: 30px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-panel);
-  color: var(--text-2);
+  background: var(--paper);
+  color: var(--ink-2);
   font-size: var(--text-sm);
-  box-shadow: var(--shadow-pop), var(--highlight);
+  box-shadow: var(--e2);
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
 .panelPill:hover {
-  background: var(--surface-raised);
-  color: var(--text-1);
+  background: var(--paper);
+  color: var(--ink);
 }
 .panelPill:active {
-  background: var(--surface-overlay);
+  background: var(--raise);
 }
 .panelPill:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }
 .panelHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
+  height: var(--tab-h);
   padding: 0 var(--space-2) 0 var(--space-3);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
 }
 .panelTitle {
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
-  color: var(--text-1);
+  color: var(--ink);
 }
 .rows {
   display: grid;
@@ -148,39 +147,45 @@
 }
 .rowStack {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .rowLabel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--text-2);
+  gap: var(--space-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   white-space: nowrap;
 }
 .note {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin-top: calc(-1 * var(--space-1));
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-xs);
-  line-height: 1.4;
+  line-height: var(--leading-xs);
 }
 .noteError {
-  color: var(--error);
+  color: var(--err);
   font-size: var(--text-xs);
 }
 .foundBlock {
   display: grid;
   gap: var(--space-3);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
+}
+/* one class of a two-class finding: its ink and its name */
+.foundKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 .foundSwatch {
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--found);
 }
 .panelFoot {
@@ -189,7 +194,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
 }
 .views {
   display: flex;
@@ -198,10 +203,10 @@
 }
 .hint {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   padding: 0 var(--space-3) var(--space-3);
-  line-height: 1.7;
-  color: var(--text-3);
+  line-height: var(--leading-prose);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .frame {
@@ -218,28 +223,28 @@
 .depthValue {
   min-width: 84px;
   text-align: right;
-  color: var(--text-1);
+  color: var(--ink);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
 .rangeTrack {
   position: relative;
   height: 18px;
-  margin: 0 7px;
-  cursor: pointer;
+  margin: 0 var(--space-2);
+  cursor: default;
   touch-action: none;
 }
 .rangeRail,
 .rangeFill {
   position: absolute;
-  top: 7px;
-  height: 4px;
-  border-radius: 2px;
+  top: calc(var(--space-2) - 1px);
+  height: var(--space-1);
+  border-radius: var(--radius-hair);
 }
 .rangeRail {
-  left: -7px;
-  right: -7px;
-  background: var(--line-border);
+  left: calc(-1 * var(--space-2) + 1px);
+  right: calc(-1 * var(--space-2) + 1px);
+  background: var(--line);
 }
 .rangeFill {
   background: var(--accent);
@@ -249,13 +254,13 @@
 }
 .rangeThumb {
   position: absolute;
-  top: 2px;
+  top: var(--space-half);
   width: 14px;
   height: 14px;
-  margin-left: -7px;
-  border-radius: var(--radius-pill);
-  background: var(--text-1);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  margin-left: calc(-1 * var(--space-2));
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  box-shadow: var(--knob-shadow);
   cursor: grab;
   transition:
     transform var(--dur-fast) var(--ease-out),
@@ -269,6 +274,6 @@
   transform: scale(1.15);
 }
 .rangeThumb:focus-visible {
-  outline: none;
+  outline: var(--focus-outline);
   box-shadow: var(--focus-ring);
 }

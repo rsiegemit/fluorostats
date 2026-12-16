@@ -17,28 +17,64 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import threading
 import time
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal
 
-import click
 from pydantic import BaseModel
 
-from ..report import STACK_LINE
+from ..gui_defaults import APP_NAME
+from ..report import (
+    LABELS_DIR,
+    RUN_RECORD,
+    STACK_LINE,
+    record_left_out_why,
+    record_skipped,
+    record_windows_fitted,
+)
+from ..run_record import read_record
 from .commands import COMMAND_KINDS
+from .job_spec import (  # re-exported: callers import these from here
+    GROUPED_KINDS,
+    MANIFEST_FILE,
+    MANIFEST_KINDS,
+    OWN_OPTIONS,
+    Kind,
+    cli_args,
+    count_stacks,
+    count_workers,
+    job_env,
+    job_key,
+    job_source,
+    option_args,
+    rerun_spec,
+    unique_output_dir,
+)
 
-Kind = Literal[
-    "quant3d", "quant2d", "depth", "viability", "domains", "stats", "power", "figure", "project", "render"
-]  # fmt: skip
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
-MANIFEST_KINDS = ("depth", "viability", "domains")
+SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
+JOB_ID = re.compile(r"[\w-]+")  # a job's id: one plain name, its folder's (`JobManager.dir`)
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
+# why a run failed when it ended on a Python traceback (an error inside FluoroStats, not a
+# problem with the data or settings, which the CLI states on an "Error:" line)
+TRACEBACK_LINE = "Traceback (most recent call last):"
+INTERNAL_ERROR = (
+    f"{APP_NAME} stopped on an error of its own, not one in your data or settings. "
+    "Run it again. If it fails again, report it with the log."
+)
+# matplotlib's notice when it indexes the system's fonts (once per cache folder): about
+# the app's start, not the run, so it is kept out of the run's log
+FONT_CACHE_NOTICE = "Matplotlib is building the font cache"
+
+
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
 
@@ -53,92 +89,54 @@ class Job(BaseModel):
     returncode: int | None = None
     output_dir: str  # the folder the run writes (may differ from the one requested)
     total: int | None = None  # stacks to analyse, when known
+    # the images a folder run's record says it measured (a container once per image it
+    # holds, as `files_read.files` lists them), once it has run: its lists count these, not
+    # the files `total` counts
+    measured: int | None = None
     done: int = 0
+    # processes the stacks are analysed in side by side, when known (as the run will
+    # choose them, `parallel.resolve_workers`): how long is left depends on it
+    workers: int | None = None
     error: str | None = None
     # the run recorded itself (run_config.json): a failed one may still have results
     record: bool = False
+    # it saved its objects as label images (`--save-labels`): another run can be scored
+    # against it
+    labels: bool = False
+    # what it read: a manifest's data folder, a folder analysis's folder, a command's file
+    source: str | None = None
+    # the run whose outputs a table or stack command read (a side run of that run)
+    parent: str | None = None
+    # what it ran (kind, input, settings, output asked for): a job sent with ``reuse``
+    # and the same key is this one (`JobManager.submit`)
+    key: str | None = None
+    # what an experiment records beyond its manifest: possible extra fields it still
+    # counted as samples (by label), and the stacks the user left out (by path)
+    flagged: list[str] = []
+    left_out: list[str] = []
+    # the stacks left out because they could not be measured (by path, among
+    # ``left_out``): the run's record then says it is incomplete
+    skipped: list[str] = []
+    # why each stack of ``left_out`` was left out (by path): "left out by you", "could not
+    # be read: …"; its record says so once it has run. Empty for a job from before.
+    left_out_why: dict[str, str] = {}
+    # a depth run's AUC windows fitted to its shallowest counted stack, this deep (µm):
+    # its record says so once it has run, for its Methods
+    windows_fitted_um: float | None = None
+    # a run repeated at another value of one setting (its manifest's ``sweep``:
+    # setting, value, and the output folder of the run it repeats)
+    sweep: dict[str, Any] | None = None
+    # the job this one waits for (a repeat's score waits for the repeat): it starts once
+    # that one has ended, and is cancelled with it when that one did not finish
+    after: str | None = None
 
 
-def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) -> list[str]:
-    """The command-line arguments of a job (after ``fluorostats``)."""
-    if kind in MANIFEST_KINDS:
-        manifest = job_dir / "manifest.json"
-        manifest.write_text(json.dumps(spec["manifest"], indent=2), encoding="utf-8")
-        return [kind, str(manifest), "--output", str(output_dir)]
-    if kind in COMMAND_KINDS:  # [figure KIND] INPUT: a table or a stack
-        args = [kind, *([spec["variant"]] if spec.get("variant") else []), str(spec["input"])]
-        return [*args, "--output", str(output_dir), *option_args(kind, spec.get("params", {}))]
-    args = [kind, "--input", str(spec["input_dir"]), "--output", str(output_dir)]
-    return args + option_args(kind, spec.get("params", {}))
-
-
-def unique_output_dir(requested: Path, taken: set[str]) -> Path:
-    """``requested`` when it is free, else its first free sibling ``<name> 2``,
-    ``<name> 3``, …; free means absent or an empty folder, and not in ``taken``."""
-
-    def free(p: Path) -> bool:
-        return str(p) not in taken and (not p.exists() or (p.is_dir() and not any(p.iterdir())))
-
-    n, out = 2, requested
-    while not free(out):
-        out = requested.with_name(f"{requested.name} {n}")
-        n += 1
-    return out
-
-
-def option_args(kind: str, params: dict[str, Any]) -> list[str]:
-    """Click options for the GUI's settings of a folder, table or stack command
-    (switches that the catalog shows inverted, e.g. "Save overlay images" for
-    ``--no-overlays``, flip back; a list is repeated for a repeatable option and
-    spread over a several-value one). ValueError for a setting the command does not
-    have or a value of the wrong shape."""
-    from ..cli import cli
-    from .catalog import catalog
-
-    inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
-    every = cli.commands[kind].params
-    unknown = sorted(set(params) - {p.name for p in every})
-    if unknown:
-        raise ValueError(f"{kind} has no setting(s) {', '.join(unknown)}")
-    out: list[str] = []
-    for p in every:  # the input, output folder and --overwrite are the GUI's own
-        if p.name in params and isinstance(p, click.Option) and p.name not in _OWN:
-            out += _option(p, params[p.name], p.name in inverted)
-    return out
-
-
-_OWN = ("input_dir", "output_dir", "overwrite")
-
-
-def _option(p: click.Option, v: Any, inverted: bool) -> list[str]:
-    """The arguments of one option's value (none for an unset one)."""
-    if p.is_flag:
-        on = (not v) if inverted else bool(v)
-        if p.secondary_opts:
-            return [p.opts[0] if on else p.secondary_opts[0]]
-        return [p.opts[0]] if on else []
-    if v is None or v == "" or v == []:
-        return []
-    if p.multiple and isinstance(v, list) and all(map(_single, v)):
-        return [a for x in v for a in (p.opts[0], str(x))]
-    if p.nargs > 1 and isinstance(v, list) and len(v) == p.nargs and all(map(_single, v)):
-        return [p.opts[0], *map(str, v)]
-    if p.multiple or p.nargs > 1:
-        shape = "a list of values" if p.multiple else f"{p.nargs} values"
-        raise ValueError(f"setting {p.name} must be {shape}, got {v!r}")
-    if not _single(v):
-        raise ValueError(f"setting {p.name} must be a single value")
-    return [p.opts[0], str(v)]
-
-
-def _single(v: Any) -> bool:
-    return isinstance(v, (str, int, float)) and not isinstance(v, bool)
-
-
-def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
-    if kind in MANIFEST_KINDS:
-        return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
-    return None
+def _reusable(job: Job) -> bool:
+    """Whether a job can stand in for a new one: queued, running, or succeeded with its
+    output still on disk."""
+    if job.status == "succeeded":
+        return Path(job.output_dir).is_dir()
+    return job.status in ("queued", "running")
 
 
 class JobManager:
@@ -165,17 +163,63 @@ class JobManager:
             if job.status not in FINAL:
                 job = job.model_copy(update={"status": "interrupted", "finished": time.time()})
                 f.write_text(job.model_dump_json(indent=2), encoding="utf-8")
+            if job.source is None:  # a run from before jobs named their source
+                job = job.model_copy(update={"source": _manifest_source(job, f.parent)})
             self._jobs[job.id] = job
 
     def dir(self, job_id: str) -> Path:
+        """Job ``job_id``'s folder; ValueError for an id that is no plain name ("../x"), so
+        an id a request gives never names a path outside the jobs folder."""
+        if not JOB_ID.fullmatch(job_id):
+            raise ValueError(f"no job {job_id}")
         return self.root / job_id
 
-    def submit(self, kind: Kind, spec: dict[str, Any], output_dir: Path | None, label: str) -> Job:
+    def free_output(self, requested: Path, taken: Iterable[Path] = ()) -> Path:
+        """The folder `submit` writes for ``requested`` now (`unique_output_dir`), not one of
+        ``taken`` either: what the data guard asks about is the very folder written."""
+        with self._lock:
+            pending = {j.output_dir for j in self._jobs.values() if j.status not in FINAL}
+        return unique_output_dir(requested, pending | {str(t) for t in taken})
+
+    def submit(
+        self,
+        kind: Kind,
+        spec: dict[str, Any],
+        output_dir: Path | None,
+        label: str,
+        reuse: bool = False,
+        notes: dict[str, Any] | None = None,
+        after: str | None = None,
+    ) -> Job:
         """Queue a job writing to ``output_dir`` (or a free sibling of it; default
-        ``<job dir>/output``)."""
+        ``<job dir>/output``). With ``reuse``, an earlier job with the same kind, spec
+        and output folder that is queued, running or finished with its output still on
+        disk is given back instead. ``notes``: the ``flagged`` and ``left_out`` stacks an
+        experiment records (and why each was left out). ``after``: the job it waits for (`Job.after`)."""
+        key = job_key(kind, spec, output_dir)
+        if reuse:
+            with self._lock:
+                same = [j for j in self._jobs.values() if j.key == key and _reusable(j)]
+            if same:
+                return max(same, key=lambda j: j.created)
         job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         job_dir = self.dir(job_id)
         job_dir.mkdir(parents=True)
+        # what it ran, so it can be run again without some of its stacks (`rerun_spec`);
+        # ``args``: its settings as the command takes them, as its run_config.json says
+        # them (a switch the interface shows inverted, e.g. no_skeleton, flipped back)
+        kept = {**spec, "args": option_args(kind, spec.get("params", {}))}
+        (job_dir / SPEC_FILE).write_text(json.dumps(kept, indent=2), encoding="utf-8")
+        # what reads the stacks (their headers, on a network share for seconds) is done
+        # before the lock, which every request asking for a job waits on
+        source = job_source(kind, spec)
+        # the folder the experiment was filled from names the run when it holds what it reads
+        held = (notes or {}).get("dataset")
+        if held and source and Path(source).is_relative_to(held):
+            source = str(held)
+        # what a waiting job reads is not written yet: counted when it starts
+        total = None if after else count_stacks(kind, spec)
+        workers = count_workers(kind, spec)
         with self._lock:
             if output_dir is None:
                 out = job_dir / "output"
@@ -188,12 +232,32 @@ class JobManager:
                 label=label,
                 created=time.time(),
                 output_dir=str(out),
-                total=count_stacks(kind, spec),
+                total=total,
+                workers=workers,
+                source=source,
+                parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
+                key=key,
+                flagged=(notes or {}).get("flagged", []),
+                left_out=(notes or {}).get("left_out", []),
+                skipped=(notes or {}).get("skipped", []),
+                left_out_why=(notes or {}).get("left_out_why", {}),
+                windows_fitted_um=(notes or {}).get("windows_fitted_um"),
+                sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
+                after=after,
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)
         self._schedule()
         return self._jobs[job_id]
+
+    def _parent_of(self, source: str | None) -> str | None:
+        """The newest run whose output folder holds ``source``, if any."""
+        holders = [
+            j
+            for j in self._jobs.values()
+            if source and Path(source).is_relative_to(Path(j.output_dir))
+        ]
+        return max(holders, key=lambda j: j.created).id if holders else None
 
     def list(self) -> list[Job]:
         with self._lock:
@@ -202,6 +266,12 @@ class JobManager:
     def get(self, job_id: str) -> Job | None:
         with self._lock:
             return self._jobs.get(job_id)
+
+    def held(self, job: Job) -> dict[str, Any]:
+        """What ``job`` ran: the manifest an analysis of one kept, else its spec. OSError or
+        ValueError when it is gone or cannot be read."""
+        kept = MANIFEST_FILE if job.kind in MANIFEST_KINDS else SPEC_FILE
+        return json.loads((self.dir(job.id) / kept).read_text(encoding="utf-8"))
 
     def log(self, job_id: str, offset: int = 0) -> tuple[str, int]:
         """Console output from byte ``offset``; returns the text and the new offset."""
@@ -247,40 +317,71 @@ class JobManager:
 
     def _schedule(self) -> None:
         """Start queued jobs, oldest first, while a slot is free. Every job with a
-        process (a cancelled one too, until it has exited) occupies a slot."""
+        process (a cancelled one too, until it has exited) occupies a slot. A job
+        waiting for another (`Job.after`) starts once that one has ended, and is
+        cancelled when that one was cancelled or interrupted (or is gone)."""
         with self._lock:
             queued = sorted(
                 (j for j in self._jobs.values() if j.status == "queued"), key=lambda j: j.created
             )
             for job in queued:
+                first = self._jobs.get(job.after) if job.after else None
+                if job.after and (first is None or first.status in ("cancelled", "interrupted")):
+                    error = "the run it waited for did not finish"
+                    self._save(
+                        job.model_copy(
+                            update={"status": "cancelled", "finished": time.time(), "error": error}
+                        )
+                    )
+                    continue
+                if first is not None and (first.status not in FINAL or first.id in self._procs):
+                    continue
                 if len(self._procs) >= self.max_jobs:
                     break
                 self._start(job)
 
     def _start(self, job: Job) -> None:
-        """Start a job's process; one that cannot start fails with the reason."""
-        cmd = [
-            self.python,
-            "-c",
-            "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
-            *self._args.pop(job.id),
-        ]
-        # exception CFG-3: the analysis inherits the user's environment; nothing here reads it
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg"}
+        """Start a job's process; one that cannot start (no interpreter, no log, no
+        command) fails with the reason, and never stays queued to break later schedules."""
+        args = self._args.pop(job.id, None)
+        proc = None
         try:
+            if args is None:
+                raise ValueError("its command was lost")
+            cmd = [
+                self.python,
+                "-c",
+                "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
+                *args,
+            ]
+            env = job_env(os.environ)
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, **_GROUP
             )
-        except (OSError, ValueError) as e:  # e.g. the interpreter is gone
+            log = open(self.dir(job.id) / "log.txt", "wb")
+        except Exception as e:  # e.g. the interpreter is gone, or the log cannot be written
+            if proc is not None:
+                _terminate(proc, _SIGKILL)
+                proc.wait()
             error = f"could not start the analysis: {e}"
             self._save(
                 job.model_copy(update={"status": "failed", "finished": time.time(), "error": error})
             )
             return
-        log = open(self.dir(job.id) / "log.txt", "wb")
         self._procs[job.id] = proc
-        self._save(job.model_copy(update={"status": "running", "started": time.time()}))
+        total = job.total if job.total is not None or not job.after else self._count(job)
+        self._save(
+            job.model_copy(update={"status": "running", "started": time.time(), "total": total})
+        )
         threading.Thread(target=self._pump, args=(job.id, proc, log), daemon=True).start()
+
+    def _count(self, job: Job) -> int | None:
+        """The stacks a waiting job reads, now that the job it waited for wrote them."""
+        try:
+            spec = json.loads((self.dir(job.id) / SPEC_FILE).read_text(encoding="utf-8"))
+            return count_stacks(job.kind, spec)
+        except (OSError, ValueError):  # the command itself says what is wrong
+            return None
 
     def _pump(self, job_id: str, proc: subprocess.Popen, log) -> None:
         """Follow a job to its end: whatever goes wrong here, its final state is
@@ -291,7 +392,7 @@ class JobManager:
         except Exception as e:
             # exception ERR-2: whatever breaks the follow (e.g. a full disk), the job must
             # end recorded with the reason and its slot freed, never hang as "running"
-            error = f"the GUI lost track of the analysis: {e}"
+            error = f"{APP_NAME} lost track of the analysis: {e}"
             _terminate(proc, _SIGKILL)
         finally:
             log.close()
@@ -301,12 +402,19 @@ class JobManager:
         """Copy output to the log and count analysed stacks; the CLI's last error."""
         assert proc.stdout is not None
         last_error = None
+        crashed = False
         for raw in iter(proc.stdout.readline, b""):
+            line = raw.decode("utf-8", errors="replace")
+            if line.startswith(FONT_CACHE_NOTICE):
+                continue
             log.write(raw)
             log.flush()
-            line = raw.decode("utf-8", errors="replace")
+            crashed = crashed or line.startswith(TRACEBACK_LINE)
             if line.startswith("Error:"):
                 last_error = line[len("Error:") :].strip()
+            elif last_error is not None and line.startswith("  ") and line.strip():
+                # the error's own lines (each file a quant run could not measure, and why)
+                last_error += "\n" + line.strip()
             if STACK_LINE.match(line):  # report.print_stack_line, once per analysed stack
                 with self._lock:
                     job = self._jobs[job_id]
@@ -314,7 +422,7 @@ class JobManager:
                     # stacks are analysed (depth's λ lines): never count past the total
                     if job.total is None or job.done < job.total:
                         self._save(job.model_copy(update={"done": job.done + 1}))
-        return last_error
+        return last_error or (INTERNAL_ERROR if crashed else None)
 
     def _finish(self, job_id: str, code: int, error: str | None) -> None:
         """Record how a job ended (a run that completed counts as succeeded even when
@@ -327,6 +435,12 @@ class JobManager:
                 else ("cancelled" if job.status == "cancelled" else "failed")
             )
             error = None if status != "failed" else (error or f"exited with status {code}")
+            out = Path(job.output_dir)
+            if status == "succeeded" and job.skipped:  # the record says what it left out
+                record_skipped(out, job.skipped)
+            if status == "succeeded":  # the depth its windows were fitted to, why stacks left
+                record_windows_fitted(out, job.windows_fitted_um)
+                record_left_out_why(out, job.left_out_why)
             self._save(
                 job.model_copy(
                     update={
@@ -334,12 +448,37 @@ class JobManager:
                         "finished": time.time(),
                         "returncode": code,
                         "error": error,
-                        "record": (Path(job.output_dir) / "run_config.json").is_file(),
+                        "record": (out / RUN_RECORD).is_file(),
+                        "labels": (out / LABELS_DIR).is_dir(),
+                        "measured": _measured(out) if status == "succeeded" else None,
                     }
                 )
             )
             self._procs.pop(job_id, None)
         self._schedule()
+
+
+def _measured(out: Path) -> int | None:
+    """The images a folder run's record lists as read, as its Methods counts them (files
+    left out before the run were never read, so no part of them); None for a run whose
+    record lists no files."""
+    try:
+        read = read_record(out)["files_read"]["files"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return len(read)
+
+
+def _manifest_source(job: Job, job_dir: Path) -> str | None:
+    """The source of an earlier manifest run, from the manifest it kept; None for
+    any other run or a manifest that cannot be read."""
+    f = job_dir / MANIFEST_FILE
+    if job.kind not in MANIFEST_KINDS or not f.is_file():
+        return None
+    try:
+        return job_source(job.kind, {"manifest": json.loads(f.read_text(encoding="utf-8"))})
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return None
 
 
 # each job leads its own process group, so cancelling stops everything it started
@@ -369,11 +508,21 @@ def _kill(proc: subprocess.Popen) -> None:
 
 __all__ = [
     "FINAL",
-    "KILL_AFTER",
+    "GROUPED_KINDS",
     "Job",
     "JobManager",
+    "KILL_AFTER",
     "Kind",
+    "MANIFEST_FILE",
+    "MANIFEST_KINDS",
+    "OWN_OPTIONS",
     "cli_args",
+    "count_stacks",
+    "count_workers",
+    "job_env",
+    "job_key",
+    "job_source",
     "option_args",
+    "rerun_spec",
     "unique_output_dir",
 ]

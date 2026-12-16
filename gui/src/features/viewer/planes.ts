@@ -63,10 +63,10 @@ async function fetchPlane(url: string): Promise<Plane> {
 }
 
 /** A decoded plane if it is already cached. */
-export const peekPlane = (url: string) => cache.get(url);
+const peekPlane = (url: string) => cache.get(url);
 
 /** A decoded plane, from the cache or the server (one request per URL at a time). */
-export function loadPlane(url: string): Promise<Plane> {
+function loadPlane(url: string): Promise<Plane> {
   const hit = cache.get(url);
   if (hit) return Promise.resolve(hit);
   let p = inflight.get(url);
