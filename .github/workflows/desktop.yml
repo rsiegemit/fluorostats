@@ -282,7 +282,12 @@ jobs:
           uv run --no-project --python 3.13 python -m http.server "$ROUND_TRIP_PORT" --bind 127.0.0.1 --directory "$ROUND_TRIP/serve" &
           server=$!
           trap 'kill "$server"' EXIT
-          sleep 3
+          # uv may first fetch a Python, so wait for the server itself, not a fixed time
+          for _ in $(seq 120); do
+            curl -sf -o /dev/null "http://127.0.0.1:$ROUND_TRIP_PORT/latest.json" && break
+            sleep 1
+          done
+          curl -sf -o /dev/null "http://127.0.0.1:$ROUND_TRIP_PORT/latest.json"
           app="$ROUND_TRIP/old/FluoroStats Dev.app"
           plist() { /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist"; }
           [[ "$(plist)" == "$VERSION" ]]
@@ -297,7 +302,9 @@ jobs:
         run: |
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FluoroStats Dev'
           $server = Start-Process -PassThru -NoNewWindow -FilePath uv -ArgumentList 'run', '--no-project', '--python', '3.13', 'python', '-m', 'http.server', $env:ROUND_TRIP_PORT, '--bind', '127.0.0.1', '--directory', "$env:ROUND_TRIP\serve"
-          Start-Sleep 3
+          foreach ($i in 1..120) {
+            try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$env:ROUND_TRIP_PORT/latest.json" | Out-Null; break } catch { Start-Sleep 1 }
+          }
           Start-Process -Wait -FilePath (Get-Item "$env:ROUND_TRIP\old\*-setup.exe") -ArgumentList '/S'
           if ((Get-ItemProperty $key).DisplayVersion -ne $env:VERSION) { throw "the older version did not install" }
           $exe = Join-Path (Get-ItemProperty $key).InstallLocation.Trim('"') 'FluoroStats.exe'
