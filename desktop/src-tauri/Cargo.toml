@@ -1,6 +1,6 @@
 [package]
 name = "fluorostats-desktop"
-version = "0.9.1"
+version = "0.10.0"
 description = "FluoroStats as a desktop app: a native window over the FluoroStats engine"
 homepage = "https://github.com/rsiegemit/fluorostats"
 license = "MIT"
