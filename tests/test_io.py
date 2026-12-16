@@ -215,6 +215,16 @@ class TestSupportedFormatsAndDirs:
 # ---------------------------------------------------------------------------
 
 
+def test_the_note_names_the_pixel_size_and_the_z_step_when_both_are_missing(tmp_path):
+    # r37 real-data N2: "Check the pixel size" alone, though the z-step is missing too
+    p = tmp_path / "plain.tif"
+    tifffile.imwrite(p, np.zeros((3, 8, 8), np.uint16), photometric="minisblack")
+    with pytest.warns(DataNote) as caught:
+        load_volume(p)
+    said = next(str(w.message) for w in caught if "no z/y/x calibration" in str(w.message))
+    assert said.endswith("Check the pixel size and z-step the microscope saved with the file.")
+
+
 def test_voxel_size_source_records_defaulted_axes_and_warns(tmp_path):
     # A plain TIFF carries no calibration:
     # the defaulted axes are recorded and announced, never silently taken as microns.
