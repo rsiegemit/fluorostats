@@ -1,0 +1,46 @@
+{
+ "config": {
+  "tool": "stats",
+  "status": "complete",
+  "table": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.csv",
+  "group": "day",
+  "factor": null,
+  "n_boot": 5000,
+  "seed": 0,
+  "analyses": [
+   "pairs",
+   "trend"
+  ],
+  "metrics": [
+   "auto_count"
+  ],
+  "groups": [
+   "Condition A",
+   "Condition B",
+   "Condition C"
+  ],
+  "strata": [],
+  "where": [],
+  "rows_used": 15,
+  "order": [
+   "Condition A",
+   "Condition B",
+   "Condition C"
+  ],
+  "files_read": {
+   "table": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.csv",
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder10/folder11/folder12/folder13"
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": null
+ }
+}

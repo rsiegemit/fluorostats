@@ -1,0 +1,123 @@
+{
+ "config": {
+  "tool": "depth",
+  "status": "complete",
+  "manifest": "/folder1/folder2/folder3/file 1.json",
+  "workers": 4,
+  "resolved": {
+   "title": "Experiment",
+   "channel": 0,
+   "surface": "first_slice",
+   "auc_windows_um": [
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     5
+    ],
+    "full"
+   ],
+   "n_surface": 3,
+   "reducer": "mean",
+   "signal_label": "Signal",
+   "fit_offset": false,
+   "fit_r2_threshold": 0.85,
+   "parametric": false,
+   "groups": [
+    {
+     "name": "Condition A",
+     "stacks": [
+      {
+       "label": "Stack 1",
+       "path": "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/file 2.tif",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 2",
+       "path": "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/file 3.tif",
+       "role": "primary"
+      }
+     ],
+     "color": "#3584c9"
+    },
+    {
+     "name": "Condition B",
+     "stacks": [
+      {
+       "label": "Stack 3",
+       "path": "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder15/file 2.tif",
+       "role": "primary"
+      },
+      {
+       "label": "Stack 4",
+       "path": "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder15/file 3.tif",
+       "role": "primary"
+      }
+     ],
+     "color": "#009e73"
+    }
+   ],
+   "output_dir": "/folder4/folder5/folder6/folder7/folder8/folder9/folder16/folder1/folder2/folder3/folder17",
+   "retention_depths_um": [],
+   "windows": [
+    [
+     0.0,
+     4.0
+    ],
+    [
+     0.0,
+     5.0
+    ],
+    [
+     "full"
+    ]
+   ]
+  },
+  "files_read": {
+   "stacks": [
+    "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/file 2.tif",
+    "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/file 3.tif",
+    "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder15/file 2.tif",
+    "/folder4/folder5/folder6/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder15/file 3.tif"
+   ],
+   "backgrounds": [],
+   "output_dir": "/folder4/folder5/folder6/folder7/folder8/folder9/folder16/folder18/folder19"
+  },
+  "channel_names": [
+   "Ch1"
+  ],
+  "blank_shorter_than_stacks": [],
+  "blank_size_differs": [],
+  "notes": [
+   {
+    "code": "uncalibrated",
+    "text": "folder14/file 2.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder14/file 3.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder15/file 2.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   },
+   {
+    "code": "uncalibrated",
+    "text": "folder15/file 3.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along it are in pixel units. Check voxel_size_um."
+   }
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [],
+ "facts": {
+  "leftOut": [],
+  "censored": 1
+ }
+}

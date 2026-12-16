@@ -1,0 +1,79 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FluoroStats",
+  "mainBinaryName": "FluoroStats",
+  "version": "../package.json",
+  "identifier": "org.fluorostats.app",
+  "build": {
+    "frontendDist": "../splash"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "img-src": "'self' data:",
+        "connect-src": "ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "frame-ancestors": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis"],
+    "createUpdaterArtifacts": true,
+    "category": "Education",
+    "shortDescription": "Quantify fluorescence microscopy stacks",
+    "longDescription": "FluoroStats measures fluorescence microscopy stacks: explore a stack, set up an experiment across conditions, and read its results as tables, statistics and figures.",
+    "copyright": "MIT License",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": ["engine/"],
+    "fileAssociations": [
+      { "ext": ["tif", "tiff"], "name": "TIFF / OME-TIFF", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["png"], "name": "PNG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["jpg", "jpeg"], "name": "JPEG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["bmp"], "name": "BMP", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["npy"], "name": "NumPy array", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["oib"], "name": "Olympus FluoView (OIB)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["oif"], "name": "Olympus FluoView (OIF)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["czi"], "name": "Zeiss ZEN (CZI)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["nd2"], "name": "Nikon NIS-Elements (ND2)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["lif"], "name": "Leica LAS X (LIF)", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["lsm"], "name": "Zeiss LSM", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["stk"], "name": "MetaMorph STK", "role": "Viewer", "rank": "Alternate" },
+      { "ext": [], "contentTypes": ["public.folder"], "name": "Folder", "role": "Viewer", "rank": "Alternate" }
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "dmg": {
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 180, "y": 190 },
+        "applicationFolderPosition": { "x": 480, "y": 190 }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU3QkNDNzYwRTcxRUY1MTUKUldRVjlSN25ZTWU4VnlGeWNSdmlTS1dhTm83Zy84R1ZuOTJpZ20ycStwTHVULzg4WXhmYkpFV0gK",
+      "endpoints": ["https://github.com/rsiegemit/fluorostats/releases/latest/download/latest.json"]
+    }
+  }
+}

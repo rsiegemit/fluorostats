@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FluoroStats</title>
+    <link rel="stylesheet" href="splash.css" />
+    <script src="shell.js" defer></script>
+    <script src="splash.js" defer></script>
+  </head>
+  <body>
+    <header class="bar" data-tauri-drag-region></header>
+    <main class="center">
+      <img class="lockup" src="logo-on-dark.svg" alt="FluoroStats" draggable="false" />
+      <p class="line" id="starting">Starting…</p>
+      <div class="stopped" id="stopped" hidden>
+        <p class="line">The engine stopped.</p>
+        <p class="line" id="why" hidden></p>
+        <p class="line">A run still going stopped with it; finished runs and their results are kept.</p>
+        <button type="button" id="restart">Restart engine</button>
+      </div>
+    </main>
+  </body>
+</html>

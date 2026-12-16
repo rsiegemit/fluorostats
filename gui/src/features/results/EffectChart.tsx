@@ -1,14 +1,15 @@
-import { formatNumber } from "./tableModel";
+import { SIGNIFICANT, deltaText } from "./board/words";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem } from "./DotChart";
 import { fmtP, notTested } from "./ContrastsTable";
 import { DELTA_ZONES, effectRows, severalPairs } from "./statsRows";
 import { DELTA_THRESHOLDS, contrastLabel, deltaSize, type Contrast, type MetricSpec } from "./summaryModel";
 import s from "./charts.module.css";
+import { MISSING } from "@/lib/format";
 
-const signed = (d: number | null) => (d === null ? "—" : `${d > 0 ? "+" : ""}${formatNumber(d)}`);
+const signed = deltaText;
 
-/** Cliff's δ of every test as a dot on −1 … +1, the size zones shaded, significance (q < 0.05) as a diamond. */
+/** Cliff's δ of every test as a dot on −1 … +1, the size zones shaded, q < 0.05 as a filled dot. */
 export function EffectChart({ tests, metrics, title = "How far apart the conditions are (Cliff's δ)" }: { tests: Contrast[]; metrics: readonly MetricSpec[]; title?: string }) {
   const rows = effectRows(tests, metrics);
   const pairs = severalPairs(tests);
@@ -24,9 +25,9 @@ export function EffectChart({ tests, metrics, title = "How far apart the conditi
     rows: tests.map((t) => [
       contrastLabel(t, metrics),
       `${t.a} vs ${t.b}`,
-      `${t.nA ?? "—"} vs ${t.nB ?? "—"}`,
+      `${t.nA ?? MISSING} vs ${t.nB ?? MISSING}`,
       signed(t.delta),
-      t.p === null ? notTested(t) : t.delta === null ? "—" : deltaSize(t.delta),
+      t.p === null ? notTested(t) : t.delta === null ? MISSING : deltaSize(t.delta),
       fmtP(t.p),
       fmtP(t.q),
     ]),
@@ -38,11 +39,9 @@ export function EffectChart({ tests, metrics, title = "How far apart the conditi
       data={data}
       legend={
         <ul className={s.keys} aria-label="Key">
-          <KeyItem mark="diamond">significant (q &lt; 0.05)</KeyItem>
-          <KeyItem mark="hollow">not significant</KeyItem>
-          <li>
-            Shading, lighter to darker: small, medium, large difference (|δ| from {DELTA_THRESHOLDS.join(", ")})
-          </li>
+          <KeyItem mark="filled">{`q < ${SIGNIFICANT}`}</KeyItem>
+          <KeyItem mark="hollow">{`q ≥ ${SIGNIFICANT}`}</KeyItem>
+          <li title={`|δ| from ${DELTA_THRESHOLDS.join(", ")}`}>Faint bands: small, medium, large δ</li>
         </ul>
       }
     >

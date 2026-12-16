@@ -1,0 +1,249 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { keys } from "@/api/hooks";
+import type { Job, Sweep } from "@/api/types";
+import { Button, Notice, Skeleton } from "@/components";
+import { useDataAsk } from "@/features/commands/useDataAsk";
+import { resultsHref } from "@/features/jobs/jobModel";
+import { conditionColors, conditionSeries } from "@/lib/color";
+import { axisTitle, labelWithUnit, metricInfo } from "@/lib/metrics";
+import { isAnalysisId } from "@/lib/analyses";
+import { DotChart, type DotRow } from "../DotChart";
+import { ProfileChart, type LegendItem, type XAxis } from "../ProfileChart";
+import type { ProfileSeries } from "../summaryModel";
+import { ScoresSweep } from "./ScoresSweep";
+import { SweepTable } from "./SweepTable";
+import { valueText } from "../board/words";
+import { fmtSig, sigFigureDecimals } from "@/lib/format";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import s from "./Sweep.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { orderedSeries } from "@/lib/series";
+
+/** How often a sweep whose exact trend counts are still being made is read again. */
+const PENDING_POLL_MS = 3000;
+
+interface Props {
+  /** The run on screen: the repeated run or one of its repeats. */
+  path: string;
+  /** The conditions in the run's order (their colours), and its control. */
+  order: string[];
+  control: string | null;
+  jobs: readonly Job[];
+}
+
+/** A run repeated at other values of one setting: each main measure against the setting, and whether the conclusion holds. */
+export function SweepView({ path, order, control, jobs }: Props) {
+  // a dose or time series is read along its order (a base gel first), so its trend is the series'
+  const series = orderedSeries(order, control);
+  const along = series ?? order;
+  // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile, and
+  // while an exact trend count is being made in the background, until it is (r13 corr M7)
+  const q = useQuery({
+    queryKey: ["sweep", path, along, sweepJobs(jobs, path)],
+    queryFn: () => api.sweep(path, along),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.pending ? PENDING_POLL_MS : false),
+  });
+  if (q.isPending) return <Skeleton height={PLACEHOLDER.sweep} />;
+  if (q.isError)
+    return (
+      <Notice tone="error" title="The sweep could not be read">
+        {q.error.message}
+      </Notice>
+    );
+  const sw = q.data;
+  const unit = sw.unit ? ` ${sw.unit}` : "";
+  const progress = progressText(sw);
+  const parentValue = sw.runs.find((r) => r.parent)?.value ?? null;
+  const ordered = series !== null;
+  const apart = sw.separate ?? [];
+  const one = (m: string) => <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} />;
+  const jobOf = (p: string, id: string | null) => id ?? jobs.find((j) => j.output_dir === p)?.id ?? null;
+  return (
+    <div className={s.view}>
+      <div className={s.lead}>
+        <h2 className={s.leadTitle}>{sw.kind === "folder" ? `The same analysis on ${sw.runs.length} folders` : `${sw.runs.length} values of “${sw.label}”`}</h2>
+        <ul className={s.values} aria-label="The runs of this sweep">
+          {sw.runs.map((r) => {
+            const id = jobOf(r.path, r.job);
+            const text = runText(nameOf(sw, r.value), unit, r.parent);
+            return (
+              <li key={r.path}>
+                {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
+              </li>
+            );
+          })}
+        </ul>
+        {progress && <p className={s.note}>{progress}</p>}
+        <RunMissing sweep={sw} parentJob={jobOf(sw.parent, null)} />
+        <p className={s.note}>{SWEEP_CAVEAT}</p>
+      </div>
+      {scoreMeasures(sw).length > 0 && <ScoresSweep sweep={sw} parentValue={parentValue} />}
+      {sw.measures.filter((m) => !apart.includes(m)).map(one)}
+      {/* the run's secondary or switched-on measures, corrected in their own family: shown too, so a conclusion they reverse is seen (r14 walk-3 R14-1) */}
+      {apart.length > 0 && (
+        <>
+          <h2 className={s.leadTitle}>Tested separately</h2>
+          <p className={s.note}>{separateNote(sw)}</p>
+          {apart.map(one)}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "Run the missing values": the repeats that ended without results, started again at their own values (scored again when they were). */
+function RunMissing({ sweep, parentJob }: { sweep: Sweep; parentJob: string | null }) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { attempt, asking } = useDataAsk((e) => setError(e instanceof Error ? e.message : String(e)));
+  const missing = missingRuns(sweep);
+  if (!missing.length || !parentJob) return null;
+  const again = async () => {
+    setBusy(true);
+    setError(null);
+    await attempt(async (answer) => {
+      await api.startSweep(parentJob, sweep.setting, missing.map((r) => r.setting_value!), missing.some((r) => r.score), undefined, answer);
+      await queryClient.invalidateQueries({ queryKey: keys.jobs });
+      await queryClient.invalidateQueries({ queryKey: ["sweep"] });
+    });
+    setBusy(false);
+  };
+  return (
+    <div className={s.again}>
+      <Button size="sm" variant="secondary" loading={busy} onClick={() => void again()}>
+        Run the missing {missing.length === 1 ? "value" : `${missing.length} values`}
+      </Button>
+      {asking}
+      {error && (
+        <p className={s.error} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface MeasureProps {
+  sweep: Sweep;
+  measure: string;
+  parentValue: number | null;
+  ordered: boolean;
+  control: string | null;
+  order: string[];
+}
+
+/** One measure: its mean per condition against the setting, the verdict, and the values behind them. */
+function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: MeasureProps) {
+  const info = metricInfo(measure, isAnalysisId(sweep.tool) ? sweep.tool : null);
+  const rs = readings(sweep, measure);
+  const values = rs.map((r) => r.value);
+  const v = parentValue === null ? null : verdict(rs, parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length });
+  const id = `sweep-${measure}`;
+  // a measure the setting cannot change: said in one line, never a chart of flat lines and a table of the same rows
+  if (unchangedBySetting(sweep, measure))
+    return (
+      <section className={s.measure} aria-labelledby={id}>
+        <h3 id={id} className={s.measureTitle}>
+          {info.label}
+        </h3>
+        <p className={s.note}>Not changed by “{sweep.label}”: the same in every condition at {finishedText(values.length, waitingFor(sweep))}.</p>
+      </section>
+    );
+  // the chart's SVG and PNG always shown, as on the trend charts (charts.module.css data-actions-shown)
+  return (
+    <section className={s.measure} aria-labelledby={id} data-actions-shown="">
+      <h3 id={id} className={s.measureTitle}>
+        {info.label}
+      </h3>
+      {v && (
+        <p className={s.verdict} data-broken={v.broken}>
+          {v.sentence}
+        </p>
+      )}
+      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
+      <SweepTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
+    </section>
+  );
+}
+
+interface ChartProps {
+  sweep: Sweep;
+  measure: string;
+  values: number[];
+  info: ReturnType<typeof metricInfo>;
+  colours: number[];
+  /** Each condition's colour, as the board and Experiment draw it (`conditionColors`); "" where the palette is unread. */
+  hex: string[];
+}
+
+/** Each of the sweep's conditions in its colour on the board: picked among every condition of the run, in its order. */
+function sweepColors(conditions: readonly string[], order: readonly string[], ordered: boolean, control: string | null): string[] {
+  const all = [...order, ...conditions.filter((c) => !order.includes(c))];
+  const hex = conditionColors(all, ordered, control);
+  return conditions.map((c) => hex[all.indexOf(c)] ?? "");
+}
+
+/** A number setting's values as a line per condition; a choice's or folder's, which have no order between them, as dots with ± SEM. */
+function MeasureChart({ sweep, measure, values, info, colours, hex }: ChartProps) {
+  const format = info.format === "percent" ? "percent" : "number";
+  if (sweep.names?.length) {
+    const rows = categoryRows(sweep, measure, values, info, colours);
+    return <DotChart rows={rows} axis={{ title: `${axisTitle(info)}, mean ± SEM`, format }} ariaLabel={`${info.label} at each ${inSentence(sweep.label)}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />;
+  }
+  const series: ProfileSeries[] = sweep.conditions.map((c, i) => {
+    const means = sweep.means.filter((mn) => mn.measure === measure && mn.condition === c && mn.mean !== null);
+    return { name: c, series: colours[i]!, ...(hex[i] && { color: hex[i] }), n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem, n: mn.n })) };
+  });
+  return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} />;
+}
+
+/** Each value and condition as a dot with ± SEM, grouped by value: the values a choice or folder sweep tried side by side. */
+function categoryRows(sweep: Sweep, measure: string, values: readonly number[], info: ChartProps["info"], colours: readonly number[]): DotRow[] {
+  return values.flatMap((value) =>
+    sweep.conditions.flatMap((c, i) => {
+      const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
+      if (!mn || mn.mean === null) return [];
+      const sem = mn.sem ?? null;
+      // its SEM at the mean's decimals, without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
+      const k = info.format === "percent" ? 100 : 1;
+      const spread = sem === null ? "" : ` ± ${fmtSig(sem * k, sigFigureDecimals(mn.mean * k))}`;
+      return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${valueText(mn.mean, info)}${spread} (n = ${mn.n})` }];
+    }),
+  );
+}
+
+/**
+ * The legend: each condition with its samples when every value has the same number; "n varies" (the table gives each)
+ * when not; and the independent files when the runs counted a time-lapse's time points as samples.
+ */
+function legendOf(sweep: Sweep, measure: string, series: readonly ProfileSeries[]): LegendItem[] {
+  return series.map((sr) => {
+    const own = { series: sr.series, ...(sr.color && { color: sr.color }) };
+    const files = sweep.untested ? sweep.files?.[sr.name] : undefined;
+    if (files !== undefined) return { name: `${sr.name} (${files} ${files === 1 ? "file" : "files"})`, ...own };
+    // a condition whose every value lies beyond the depths sampled has none to draw: said so, never "0 samples"
+    const beyond = Math.max(0, ...sweep.means.filter((m) => m.measure === measure && m.condition === sr.name).map((m) => m.censored ?? 0));
+    if (sr.n === 0 && beyond > 0) return { name: `${sr.name} (${beyond} beyond the depths sampled)`, ...own };
+    const ns = new Set(sweep.means.filter((m) => m.measure === measure && m.condition === sr.name && m.mean !== null).map((m) => m.n));
+    return ns.size > 1 ? { name: `${sr.name} (n varies, see the table)`, ...own } : { name: sr.name, ...own, n: sr.n };
+  });
+}
+
+/** The sweep's x axis: its setting against its values. */
+function sweepAxis(sweep: Sweep, values: number[]): XAxis {
+  // the unit once, though the setting's own name says it ("Live threshold (%)")
+  const setting = labelWithUnit(sweep.label, sweep.unit);
+  return {
+    title: setting,
+    // the setting as it is named, in its own case: "against “Accept a fit from R²”"
+    noun: `“${sweep.label}”`,
+    read: (v) => `${sweep.label} ${nameOf(sweep, v)}${sweep.unit ? ` ${sweep.unit}` : ""}`,
+    ticks: values,
+    domain: values.length > 1 ? [values[0]!, values[values.length - 1]!] : undefined,
+  };
+}

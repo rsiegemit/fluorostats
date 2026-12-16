@@ -1,0 +1,23 @@
+/* Docked to the bottom edge of the sheet while stacks are selected, edge to edge on a
+   hairline like a native action bar, never a card floating over the rows; at the end of
+   the list it sits under the last row (its negative margins take the sheet's padding). */
+.bar {
+  position: sticky;
+  z-index: var(--z-bar);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* at the sheet's foot when the rows are short (the sheet is a column: ExperimentWorkspace.module.css), never in mid-pane */
+  order: 1;
+  margin: auto calc(-1 * var(--space-8)) 0;
+  padding: var(--space-2) var(--space-8);
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper);
+}
+.count {
+  margin-right: var(--space-2);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}

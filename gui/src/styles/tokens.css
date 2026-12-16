@@ -1,106 +1,251 @@
 /* FluoroStats design tokens: the single source for colour, type, space, radius,
    elevation and motion. Components read only these variables.
-   World: a dark docked microscopy workstation,
-   the category's layout finished above the category. */
+   World: a dark, warm desktop workstation in the platform's own UI face. The image
+   or the result is the content; everything else is quiet. Regions dock edge to
+   edge on hairlines; only things that float get a shadow.
+   Reference: .omc/redesign/design-spec.md, with its 2026-12-09 type-and-spacing override. */
 
 :root {
-  /* Surfaces: graphite, lightest on top. The image canvas itself is pure black. */
-  --surface-app: #15171a;
-  --surface-panel: #1c1f23;
-  --surface-raised: #24282d;
-  --surface-overlay: #2b3036;
-  --surface-sunken: #111316;
-  --surface-canvas: #000000;
-  --surface-hover: rgb(255 255 255 / 0.045);
-  --surface-active: rgb(255 255 255 / 0.08);
+  color-scheme: dark;
 
-  /* Lines: hairline seams divide docks; borders frame controls */
-  --line-seam: #2a2f35;
-  --line-border: #363c44;
-  --line-strong: #4a515a;
+  /* Surfaces, darkest to lightest. Each sits on the one before it. */
+  --sunk: #100f0e; /* behind the image, behind result panels */
+  --chrome: #141311; /* top bar, rails, index columns */
+  --bg: #171614; /* the workspace */
+  --paper: #1e1c1a; /* inspector, panels, sheets, popovers */
+  --raise: #2a2724; /* hovered control, selected segment or row, secondary button */
+  --press: #34302b; /* pressed control, slider and switch track, key caps */
+  --tooltip: #22201d; /* tooltips and floating bars */
+  --scrim: rgb(8 7 6 / 0.58); /* behind a sheet */
+  --scrim-drawer: rgb(8 7 6 / 0.8); /* beside the library drawer: the page behind it dims whole (a sheet dims, never blurs), so no half line reads through */
+  --knob: #f3efe7; /* a slider's knob */
+  --knob-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  --on-image: #ffffff; /* scale bars and labels drawn over the image */
+  --on-image-shadow: 0 1px 2px rgb(0 0 0 / 0.9);
+  --image-ground: #000000; /* behind an image or a 3D volume: true black, so dark data reads as dark */
+  --image-halo: rgb(0 0 0 / 0.75); /* the dark halo around a label drawn over bright data */
+  --image-scrim: rgb(0 0 0 / 0.6); /* a label's plate laid over an image or a figure */
+  --image-edge: rgb(0 0 0 / 0.4); /* the dark hairline that keeps a swatch or a knob apart from any colour */
+  --tile-scrim: rgb(20 19 17 / 0.6); /* --chrome at alpha: a quiet plate on a thumbnail */
+  --tile-scrim-strong: rgb(20 19 17 / 0.86); /* the same plate, hovered or holding text */
+  --mat: #3a3732; /* the contact sheet's mat under a figure's print: a mid tone, so white paper does not glare */
+  --print-dim: brightness(0.82); /* a print on the contact sheet, held under full white; hovered, and in the lightbox, it shows as written */
 
-  /* Text */
-  --text-1: #e8ebef;
-  --text-2: #a2abb5;
-  --text-3: #727b86;
-  --text-on-accent: #071223;
+  /* Rules */
+  --line: #35312c; /* a rule that must be seen: popover border, focused-panel ring */
+  --line-soft: #2b2926; /* hairlines between docked regions and between rows */
+  --line-input: #7d776e; /* an input's boundary and a selected segment's edge: 3.8:1 on paper, 4.3 on sunk (WCAG 1.4.11) */
 
-  /* The one accent: primary action, selection, focus */
-  --accent: #5aa2ff;
-  --accent-hover: #78b4ff;
-  --accent-press: #4690f0;
-  --accent-soft: rgb(90 162 255 / 0.14);
-  --accent-line: rgb(90 162 255 / 0.45);
+  /* Text. Contrast on --paper: ink 14.0, ink-2 6.8, ink-3 3.7 (tertiary: 15 px and up, or non-essential). */
+  --ink: #ece9e4;
+  --ink-2: #a8a39b;
+  --ink-3: #78746d;
+  --ink-off: #6b655c; /* disabled controls and drag grips only, never readable text */
 
-  /* Reserved: what an analysis found. Never used for chrome. */
-  --found: #ff4fc4;
-  --found-soft: rgb(255 79 196 / 0.22);
+  /* The one interaction colour: pale brass */
+  --accent: #dcc89c;
+  --accent-hover: #e8d8b2;
+  --accent-press: #c9b386;
+  --accent-subtle: rgb(220 200 156 / 0.12); /* the running row, an accent-selected row */
+  --accent-line: rgb(220 200 156 / 0.4); /* underline of links and sentence-picker choices */
+  --accent-ink: #1a1714; /* text and icons on the accent */
+  --focus: #f0e0bb;
 
-  /* States */
-  --ok: #46c08c;
-  --ok-soft: rgb(70 192 140 / 0.14);
-  --warn: #e8ad43;
-  --warn-soft: rgb(232 173 67 / 0.14);
-  --error: #f2726f;
-  --error-soft: rgb(242 114 111 / 0.14);
+  /* Only what an analysis found. Never a control, link or selection. A magenta and, for the
+     second class of a two-class finding, a pale mint (live is the mint and dead the magenta, as
+     the dyes glow; a pixel in both alternates the two): each CIELAB ΔE ≥ 15 from
+     every condition colour, as seen and under simulated deuteranopia, protanopia and tritanopia
+     (Machado 2009), and ΔE ≥ 50 from each other under all four (styles/found.test.ts). */
+  --found: #e048b8;
+  --found-2: #b0f8b8;
+  --found-area: rgb(224 72 184 / 0.22); /* depth-chart area, hovered structure */
 
-  /* Conditions: Okabe-Ito order, lifted for a dark ground (colour-vision safe) */
-  --series-1: #e69f00;
-  --series-2: #56b4e9;
-  --series-3: #2fbf8f;
-  --series-4: #f0e442;
-  --series-5: #4c8fd6;
-  --series-6: #e2703a;
-  --series-7: #d58bb5;
-  --series-8: #a2abb5;
+  /* Brand: the logo's own colours (logo.png at the repository root), for the FluoroStats mark
+     only. Never a control, a state or a chart colour. */
+  --brand-ground: #0d1017; /* the logo's ground */
+  --brand-blue: #4286c8;
+  --brand-green: #3c9d58;
+  --brand-red: #c65051;
+  --brand-drop: #00d673; /* the large droplet */
+  --brand-glow: #00ff88; /* the bright droplet and "Fluoro" */
+  --brand-drop-deep: #03a35a; /* the small, deeper droplet */
 
-  /* Type: one self-hosted family; tabular figures for every number */
-  --font: "Geist Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* code and logs only */
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-md: 13px;
-  --text-lg: 14.5px;
-  --text-xl: 17px;
-  --text-2xl: 21px;
-  --leading: 1.45;
-  --weight-regular: 420;
-  --weight-medium: 520;
-  --weight-strong: 620;
+  /* States: a small mark plus a sentence in body colour, never coloured paragraphs */
+  --ok: #8fbf9a;
+  --warn: #e0b066;
+  --err: #e58a7a;
 
-  /* Space: 4 px grid */
+  /* Conditions: the control is always neutral grey; ten colours for the others (each slot's name: lib/color.ts SERIES):
+     sky blue, green, reddish purple, vermillion, mustard, olive, then crimson, brown, teal and slate. No violet or indigo:
+     that is every web framework's default accent, and a third condition is on almost every board. One palette for the
+     board and every figure: each colour is ≥ 3:1 on white and on --paper, every two are CIELAB ΔE 2000 ≥ 20 apart on
+     white and ≥ 12 apart under simulated deuteranopia, protanopia and tritanopia (Machado 2009), and each has a hue
+     family of its own (≥ 18° apart). The reddish purple never meets --found: conditions are charted where no analysis
+     outline is. The values, --c-1 to --c-10, --c-ctrl and the ramp's --ramp-1 to --ramp-4, live in
+     src/fluorostats/condition_colors.json, which the engine's figures read too; lib/conditionTokens.ts sets them on the
+     root before the interface shows. */
+  /* The control's greys as runs before the palettes changed wrote them into their files: the screen grey and the paper
+     grey (--fig-c-ctrl before its 2026-12 contrast check). Read from old run files to know a control, never drawn. */
+  --legacy-control: #a39e95;
+  --legacy-paper-grey: #5e5a54;
+  /* Past 10 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES).
+     An ordered series of conditions (a dose or time course): a sequential ramp through four stops,
+     gold, green, teal and blue, every step between evenly in sRGB (lib/color.ts rampHex, colors.py
+     ordered_ramp), each step ≥ 3:1 on white and ≥ 4.5:1 on --paper. */
+
+  /* Exported figures: light paper, the conditions in their screen colours. */
+  --fig-paper: #ffffff;
+  --fig-ink: #111111;
+  --fig-grid: #e3e1dc;
+  --fig-muted: #555555;
+  /* an effect-size heatmap's two ends (δ −1 and +1), the command's RdBu_r: blue below 0, red above, white at 0 */
+  --fig-div-neg: #2166ac;
+  --fig-div-pos: #b2182b;
+
+  /* Channel look-up colours: what each channel of a stack is painted in, on the image ground */
+  --lut-green: #3fdc6a;
+  --lut-cyan: #3fd2ff;
+  --lut-yellow: #ffd43f;
+  --lut-red: #ff5a4f;
+  --lut-blue: #4f7dff;
+  --lut-orange: #ff9a3c;
+  /* far red: a lavender, never the magenta of --found */
+  --lut-violet: #b49cff;
+  --lut-gray: #ffffff;
+
+  /* The 3D view's lights: the sky and ground colours of its hemisphere light, and the key and
+     fill lights the camera carries */
+  --light-sky: #ffffff;
+  --light-ground: #404048;
+  --light-key: #ffffff;
+
+  /* Type: the platform's own UI face (SF Pro on macOS, Segoe UI Variable on Windows).
+     Nothing to download: works offline. No serif, no monospace. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* Exported figures: the face journals expect, the list the figure code draws with
+     (pubfig.FIGURE_FONTS), then its fallbacks for CJK and emoji (figure_text.FALLBACK_FONTS);
+     tests/test_pubfig.py holds them equal */
+  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Arial Unicode MS", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* The only sizes. Pair each with its line height. */
+  --text-xs: 11px; /* axis ticks and chart annotations only */
+  --leading-xs: 14px;
+  --text-sm: 12px; /* secondary text, captions, units, hints */
+  --leading-sm: 16px;
+  --text-md: 13px; /* body, rows, control labels and values: the default */
+  --leading-md: 18px;
+  --text-lg: 15px; /* panel and inspector section titles (600) */
+  --leading-lg: 20px;
+  --text-xl: 20px; /* screen titles: stack name, run title, analysis name (600, -0.01em) */
+  --leading-xl: 24px;
+  --text-2xl: 28px; /* readout numbers (500, tabular); unit at 13 px secondary */
+  --leading-2xl: 32px;
+  --weight-regular: 400;
+  /* 13 px text has only regular and strong (L-8): "medium" reads as regular; 500 is for readout numbers only */
+  --weight-medium: 400;
+  --weight-readout: 500;
+  --weight-strong: 600;
+  --tracking-title: -0.01em;
+  /* Line heights besides the pairs above: one line exactly, and reading paragraphs and logs */
+  --leading-none: 1;
+  --leading-prose: 1.55;
+
+  /* Space: an 8-point grid, 4 for fine adjustment. Never more than 24 inside a dock. */
+  --space-half: 2px; /* optical nudges only: a segmented control's inset, a caption under its label */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
+  --space-8: 32px; /* between regions only, never inside a dock */
+  --space-12: 48px; /* a full page's top margin (Recent) */
+  --page-gutter-max: 120px; /* a full page's widest side margin */
 
-  /* Radius: controls small, floating surfaces larger; docks are square */
-  --radius-sm: 5px;
-  --radius-md: 7px;
-  --radius-lg: 10px;
-  --radius-pill: 999px;
+  /* Control metrics */
+  --control-sm: 24px; /* compact: toolbars, tables */
+  --control: 28px; /* default: inputs, selects, segmented, buttons */
+  --control-lg: 32px; /* the primary call to action only */
+  --row: 28px; /* list and settings rows */
+  --row-dense: 24px; /* dense tables */
 
-  /* Elevation: offset, soft blur, plus a 1 px top highlight */
-  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.045);
-  --shadow-pop: 0 10px 28px -6px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
-  --shadow-float: 0 18px 48px -12px rgb(0 0 0 / 0.65), 0 4px 12px rgb(0 0 0 / 0.35);
+  /* Radius: controls 4, floating surfaces 6, docks / panels / canvas 0 */
+  --radius-xs: 3px; /* thumbnails, the inner segment of a segmented control */
+  --radius-sm: 4px; /* controls */
+  --radius-md: 6px; /* popovers, menus, tooltips, sheets */
+  --radius-round: 50%; /* dots, knobs, the "?" button */
+  --radius-hair: 2px; /* a 4 px track or bar, a hairline marker */
+  --radius-pill: 999px; /* a pill: fully rounded ends at any height */
 
-  /* Motion: short, exponential ease-out; reduced motion removes it */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 120ms;
-  --dur: 180ms;
-  --dur-slow: 260ms;
+  /* Elevation: surfaces separate by lightness; shadows only for things that float */
+  --e1: 0 1px 2px rgb(0 0 0 / 0.4); /* the selected segment */
+  --e2: 0 8px 24px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.03); /* tooltips, popovers, menus */
+  --e3: 0 24px 64px rgb(0 0 0 / 0.55); /* sheets, floating bars, a dragged tile */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-settle: cubic-bezier(0.3, 0, 0, 1);
+  --dur-fast: 120ms; /* hover backgrounds, a switch knob */
+  --dur: 220ms; /* a panel moving, a sheet sliding in */
+  --dur-slow: 320ms; /* a readout number cross-fading */
+  --hint-delay: 400ms; /* before a hover tooltip appears (Tooltip reads it) */
+  /* Loops: what keeps moving while something is under way */
+  --dur-spin: 0.8s; /* one turn of a spinner */
+  --dur-spin-calm: 2.4s; /* the same turn under reduced motion */
+  --dur-pulse: 1.4s; /* a placeholder's shimmer, a thumbnail breathing */
+  --dur-travel: 1.5s; /* an indeterminate progress line's sweep */
 
   /* Layout */
   --topbar-h: 44px;
-  --statusbar-h: 26px;
-  --dock-left-w: 272px;
-  --dock-right-w: 348px;
-  --focus-ring: 0 0 0 2px var(--surface-app), 0 0 0 4px var(--accent);
+  --traffic-lights-w: 84px; /* the desktop app on macOS: the top bar's start past the window's three buttons (main.rs TRAFFIC_LIGHTS) */
+  --dock-left-w: 320px; /* the library */
+  --home-card-min: 340px; /* a Home folder row's narrowest: two side by side from about 1000 px, three on a wide window */
+  --dock-right-w: 320px; /* the inspector */
+  --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */
+  --index-w: 264px; /* the run index beside a Results board */
+  --panel-head-h: 40px; /* a docked panel's title bar */
+  --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
+  --tile: 96px; /* a stack's thumbnail tile */
+  --tile-short: 72px; /* a dense tile: Experiment's stacks, a Home folder's preview */
+  --tile-compact: 56px; /* Experiment's stacks in a short window (below 900 px tall), the caption on the tile */
+  --thumb-sm: 56px; /* a stack's picture in Explore's rail and the Library's list: the size at which a channel overlay still reads */
+  --thumb-xs: 24px; /* a stack's picture as the mark of its row in a file list */
+  --home-max-w: 1200px; /* Home's content at its widest: three columns of folders */
+  --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
+  --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
+  --card-w: 320px; /* the narrowest a card in a grid of cards gets */
+  --contact-w: 232px; /* the narrowest a print on a contact sheet gets (a QC strip: half as much again) */
+  --menu-w: 280px; /* a menu or picker list hanging from a button */
+  --key-w: 88px; /* the key column of a key / value table */
+  --input-col: 50%; /* a typed value's box in an inspector row: the same share of every row, so boxes stacked in a form share both edges */
+  --log-max-h: 320px; /* a run's log, open, before it scrolls */
+  --slide-in: 40px; /* how far a sheet travels as it slides in */
+  --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
+  --narrow-stage-min: 280px; /* the least height the stage keeps when the docks stack under it */
+  --phone-stage-min: 440px; /* the same at 300 % and 400 % zoom, where the stage's tools wrap over the image */
+  /* Breakpoints. A media query cannot read a variable, so these are written in the
+     queries themselves; styles/literals.test.ts allows no other widths:
+       1440px  wide: Home's folders go to three columns
+       899px   short (a height): Experiment's rows go compact, seven conditions to a 1280 x 800 window
+       699px   low (a height), a 1024 x 640 window: Experiment's notebook scrolls as one, Run at its end
+       1279px  laptop: the Results board and Experiment rows go to one column
+       999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
+       480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's
+               workspaces and tools fold into its menu, toolbars and strips scroll or wrap */
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
+  --focus-outline: 2px solid transparent; /* invisible normally; forced colours paint it, where shadows vanish */
+  --focus-ring-inset: inset 0 0 0 2px var(--focus); /* the ring drawn inside a box that clips its edge (a scrolling region) */
+
+  /* Stacking: one scale for everything that floats. Inside one component, 1 to 4 only. */
+  --z-raised: 1; /* a sticky table header, a hovered mark above its neighbours */
+  --z-sticky: 5; /* a sticky footer, an overlay docked over its own panel */
+  --z-bar: 10; /* a floating bar over the workspace */
+  --z-sheet: 20; /* a sheet sliding in over the workspace */
+  --z-menu: 40; /* a menu anchored inside a panel */
+  --z-indicator: 50; /* the jobs list hanging from the top bar */
+  --z-toast: 60; /* toasts */
+  --z-popover: 900; /* portalled popovers and menus */
+  --z-tooltip: 1000; /* tooltips, above everything */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -108,5 +253,41 @@
     --dur-fast: 0ms;
     --dur: 0ms;
     --dur-slow: 0ms;
+    --hint-delay: 0ms;
+    --dur-pulse: 0s;
+    --dur-travel: 0s;
+  }
+}
+
+/* More contrast (macOS "Increase contrast", Windows contrast themes' first step): every
+   rule, boundary and quiet surface steps up so states read without fine shading. */
+@media (prefers-contrast: more) {
+  :root {
+    --line: #8a847a;
+    --line-soft: #4a4540;
+    --line-input: #a8a39b;
+    --raise: #3a3631;
+    --press: #4a4540;
+    --sunk: #0b0a09;
+    --ink-2: #c9c4bb;
+    --ink-3: #a8a39b;
+    --ink-off: #8a847a;
+    --accent-subtle: rgb(220 200 156 / 0.22);
+  }
+}
+
+/* Forced colours (Windows High Contrast and its successors): the system paints text and
+   surfaces; these keep the few things drawn with shadows or fills visible in its colours. */
+@media (forced-colors: active) {
+  :root {
+    --focus-ring: none;
+    --focus-ring-inset: none;
+    --focus-outline: 2px solid Highlight;
+    --line: CanvasText;
+    --line-soft: GrayText;
+    --line-input: CanvasText;
+    --e1: none;
+    --e2: none;
+    --e3: none;
   }
 }

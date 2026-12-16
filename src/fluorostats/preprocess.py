@@ -2,28 +2,48 @@
 
 from __future__ import annotations
 
+import json
+import math
 import re
-import warnings
+import shutil
+import tempfile
+from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 from skimage.filters import gaussian
-from skimage.morphology import disk, white_tophat
+from skimage.morphology import dilation, disk, erosion, white_tophat
+
+from . import notes
 
 
-# `auto_crop`: a row or column whose intensity variance is below this fraction of
-# the median row/column variance is a blank border. Hand-set; no benchmark table
-# chose it.
-AUTO_CROP_VAR_FRACTION = 0.05
+# `auto_crop`: an edge row or column is padding only when its intensity SD is below this
+# fraction of the image's line noise (the median, over rows and columns with any, of the
+# noise measured from neighbouring-pixel differences), i.e. flatter than any real sample
+# background. Hand-set; no benchmark table chose it.
+AUTO_CROP_FLAT_FRACTION = 0.1
 
-# Real dye/fluorophore names that indicate the green / F-actin channel. Deliberately
-# NOT a positional token like "ch2": the loader pads missing channel names with
-# placeholders "Ch1", "Ch2", … (always placeholders for Leica), so a "ch2" pattern would
-# match invented metadata as if it were a real dye. The "channel 2 is green" convention is
-# instead handled by the positional fallback below (n_ch == 2 → index 1).
-_GREEN_PATTERNS = re.compile(
-    r"(alexa.*488|fitc|gfp|green|factin|f-actin|488)",
-    re.IGNORECASE,
-)
+# `auto_crop`: a strip is never padding when the sample inside holds a square of this many
+# pixels a side all at the strip's value: empty sample between or around objects (a
+# background clipped to 0), which padding cannot be told from. Random dark texture (a
+# 15 %-occupied 8-bit sample) holds no such square; the gaps between cells do. Hand-set.
+AUTO_CROP_SAMPLE_PATCH = 9
+
+# A denoised stack larger than this many bytes is kept in an unnamed temporary file
+# that the system pages in and out (`scratch_array`), not in memory: a real-size
+# Keyence BZ-X tube channel (2748 x 3664 x 106) is 8.5 GB of float64.
+DISK_BACKED_BYTES = 2**30
+
+# Real dye/fluorophore names that indicate the green / F-actin channel: dyes.json's
+# "signal", the vocabulary the interface reads too. Deliberately NOT a positional token
+# like "ch2": the loader pads missing channel names with placeholders "Ch1", "Ch2", …
+# (always placeholders for Leica), so a "ch2" pattern would match invented metadata as
+# if it were a real dye. The "channel 2 is green" convention is instead handled by the
+# positional fallback below (n_ch == 2 → index 1).
+_DYES = json.loads(Path(__file__).with_name("dyes.json").read_text(encoding="utf-8"))
+_GREEN_PATTERNS = re.compile("|".join(_DYES["signal"]), re.IGNORECASE)
+# Nuclear stains and transmitted light (dyes.json): never the signal while another is left.
+_NOT_SIGNAL = re.compile("|".join(_DYES["nuclear_or_transmitted"]), re.IGNORECASE)
 
 
 def green_channel_index(
@@ -31,30 +51,66 @@ def green_channel_index(
     n_channels: int,
     override: int | str | None = None,
 ) -> int:
-    """Index of the green / F-actin channel among ``n_channels``.
+    """Index of the signal (green / F-actin / dye) channel among ``n_channels``.
 
     Resolution order: an explicit ``override`` (index or name substring); else the
-    first channel whose name matches a green dye; else a positional convention
-    (1 channel -> 0; 2, 3 or 4 channels -> 1, i.e. the green of RGB/RGBA or the
-    usual confocal second channel; otherwise 0). The positional fallback is a
-    guess and is announced with a RuntimeWarning.
+    first channel whose name matches a signal dye (dyes.json ``signal``; a note when
+    several do); else the one
+    channel that is no nuclear stain or transmitted light (DAPI beside a TRITC
+    tracer); else a positional convention (1 channel -> 0; 2, 3 or 4 channels -> 1,
+    i.e. the green of RGB/RGBA or the usual confocal second channel; otherwise 0),
+    passing over a nuclear stain or transmitted light to the first channel that is
+    neither. The positional fallback is a guess and is announced with a RuntimeWarning.
     """
     if override is not None:
         return _resolve_override(override, channel_names, n_channels)
-    for i, name in enumerate(channel_names):
-        if _GREEN_PATTERNS.search(name):
-            return i
+    if green := [i for i, name in enumerate(channel_names) if _GREEN_PATTERNS.search(name)]:
+        if len(green) > 1:
+            dyes = ", ".join(channel_names[i] for i in green)
+            places = ", ".join(str(i + 1) for i in green[:-1]) + f" and {green[-1] + 1}"
+            notes.note(
+                f"channels {places} ({dyes}) {'both' if len(green) == 2 else 'all'} name a "
+                f"green dye; measured channel "
+                f"{green[0] + 1}, the first. Choose the channel to measure if that is not "
+                "the signal.",
+                "channel_first_of_several",
+                stacklevel=2,
+            )
+        return green[0]
     if n_channels == 1:
         return 0
+    named = [*channel_names, *[""] * n_channels][:n_channels]
+    stained = [i for i in range(n_channels) if not _NOT_SIGNAL.search(named[i])]
+    if len(stained) == 1:
+        i = stained[0]
+        others = ", ".join(n for j, n in enumerate(named) if j != i)
+        notes.note(
+            f"channel {i + 1} ({named[i] or 'unnamed'}) measured: the other "
+            f"channel{'s are' if n_channels > 2 else ' is'} a nuclear stain or transmitted "
+            f"light ({others}). Choose the channel to measure if that is not the signal.",
+            "channel_by_elimination",
+            stacklevel=2,
+        )
+        return i
     idx = 1 if n_channels in (2, 3, 4) else 0
-    warnings.warn(
-        f"no channel name identifies the green channel among {n_channels} channels "
-        f"{channel_names}; using channel {idx} by position. Pass an explicit channel "
-        "(e.g. --channel) if that is not the signal to measure.",
-        RuntimeWarning,
-        stacklevel=3,
+    if stained and idx not in stained:
+        idx = stained[0]
+    name = f" ({channel_names[idx]})" if idx < len(channel_names) else ""
+    names = ", ".join(channel_names) or "no names"
+    notes.note(
+        f"no channel name shows which of the {n_channels} channels ({names}) to measure; "
+        f"measured channel {idx + 1}{name}, taken by position. Choose the channel to "
+        "measure if that is not the signal.",
+        "channel_position",
+        stacklevel=2,
     )
     return idx
+
+
+def measured_channel(index: int, names: list[str]) -> str:
+    """The measured channel as ``"<index> (<name>)"`` for a run's per-stack record
+    (``channel_used``)."""
+    return f"{index} ({names[index]})" if index < len(names) else str(index)
 
 
 def select_green_channel(
@@ -94,13 +150,30 @@ def _resolve_override(override: int | str, channel_names: list[str], n_ch: int) 
     raise ValueError(f"No channel matching '{override}' in {channel_names}")
 
 
-def denoise(arr: np.ndarray, sigma: float = 1.0) -> np.ndarray:
+def denoise(arr: np.ndarray, sigma: float = 1.0, valid: np.ndarray | None = None) -> np.ndarray:
     """Gaussian denoise a 2D image or a 3D (Z, Y, X) stack.
 
     A 3D stack is blurred in-plane, one z-slice at a time (no cross-slice
     blur) — cheap on memory and matched to confocal sampling, where the
-    in-plane PSF dominates. Pass a single channel, not a (C, Z, Y, X) volume.
+    in-plane PSF dominates; its float64 result is a `scratch_array`. Pass a
+    single channel, not a (C, Z, Y, X) volume.
+
+    ``valid`` is the measured region (`segment.finite_region`): each measured voxel is then
+    the Gaussian-weighted mean of the measured voxels around it (normalised convolution),
+    so the region's edge is not darkened by what lies outside it. ``arr`` must be finite
+    everywhere; the voxels outside the region keep its value there.
     """
+    if valid is None:
+        return _blur(arr, sigma)
+    weight = _blur(valid.astype(np.float64), sigma)
+    out = _blur(np.where(valid, arr, 0.0), sigma)
+    np.divide(out, weight, out=out, where=valid)
+    out[~valid] = arr[~valid]
+    return out
+
+
+def _blur(arr: np.ndarray, sigma: float) -> np.ndarray:
+    """`denoise` of a whole array."""
     if arr.ndim not in (2, 3):
         raise ValueError(
             f"denoise expects a 2D (Y, X) image or a 3D (Z, Y, X) stack, got "
@@ -110,13 +183,30 @@ def denoise(arr: np.ndarray, sigma: float = 1.0) -> np.ndarray:
         return gaussian(arr, sigma=sigma, preserve_range=True)
 
     # 3D: per-slice
-    out = np.empty_like(arr, dtype=np.float64)
+    out = scratch_array(arr.shape, np.float64)
     for z in range(arr.shape[0]):
         out[z] = gaussian(arr[z], sigma=sigma, preserve_range=True)
     return out
 
 
-def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
+def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
+    """An uninitialised array, in memory up to `DISK_BACKED_BYTES` and above that in an
+    unnamed temporary file (removed when the array is freed) that the system pages in and
+    out, so that one large intermediate does not have to fit in memory beside the stack.
+    It holds the same numbers either way. Falls back to memory when the temporary
+    folder has less than twice the array's size free."""
+    nbytes = math.prod(shape) * np.dtype(dtype).itemsize
+    if nbytes > DISK_BACKED_BYTES:
+        folder = tempfile.gettempdir()
+        if shutil.disk_usage(folder).free > 2 * nbytes:
+            backing = tempfile.TemporaryFile(dir=folder)
+            return np.memmap(backing, dtype=dtype, mode="w+", shape=shape).view(np.ndarray)
+    return np.empty(shape, dtype)
+
+
+def background_subtract(
+    arr: np.ndarray, radius: int = 15, valid: np.ndarray | None = None
+) -> np.ndarray:
     """White top-hat background subtraction.
 
     Removes slowly varying background illumination. Applied per-slice
@@ -124,24 +214,61 @@ def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
 
     ``radius`` is the disk structuring-element (footprint) radius in pixels
     for the white top-hat; it should exceed the largest foreground feature.
+    ``valid`` is the measured region (`segment.finite_region`): the voxels outside it are
+    neutral to the opening, as the image border is, so its edge is not read as dark.
     """
     selem = disk(radius)
 
     if arr.ndim == 2:
-        return white_tophat(arr, footprint=selem)
+        return _tophat(arr, selem, valid)
 
-    out = np.empty_like(arr)
+    out = scratch_array(arr.shape, arr.dtype)
     for z in range(arr.shape[0]):
-        out[z] = white_tophat(arr[z], footprint=selem)
+        out[z] = _tophat(arr[z], selem, None if valid is None else valid[z])
     return out
 
 
-def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, int, int, int]]:
-    """Crop away dark/gray borders added by microscope software.
+def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+    """The white top-hat of one plane; with ``valid``, the erosion sees the voxels outside it
+    as the plane's highest value and the dilation as its lowest, so neither takes anything
+    from them (the same as at the image border)."""
+    if valid is None:
+        return white_tophat(plane, footprint=selem)
+    eroded = erosion(np.where(valid, plane, plane.max()), footprint=selem)
+    return plane - dilation(np.where(valid, eroded, plane.min()), footprint=selem)
 
-    Detects uniform/low-variance border strips (gray padding) by checking
-    if edge rows/columns have very low variance compared to the image
-    interior.
+
+def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:
+    """Say how much of an ``h`` × ``w`` image `auto_crop` cut away as a border (none: silent)."""
+    y0, y1, x0, x1 = box
+    kept = (y1 - y0) * (x1 - x0)
+    if kept == h * w:
+        return
+    share = round(100 * (1 - kept / (h * w)))
+    notes.note(
+        f"cropped {share} % of the image as a uniform border "
+        f"(kept rows {y0}–{y1}, columns {x0}–{x1} of {h} × {w}); turn off cropping "
+        "if that was the sample.",
+        "cropped",
+        stacklevel=3,
+        cropped_pct=share,
+    )
+
+
+def _leading(flat: np.ndarray) -> int:
+    """How many lines from the start of ``flat`` are flat, without a break."""
+    return int(np.argmin(flat)) if not flat.all() else len(flat)
+
+
+def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, int, int, int]]:
+    """Crop away constant padding that microscope software added around an image.
+
+    A side is cropped only when the strip along it reaches the edge and is one value
+    throughout: its SD is below `AUTO_CROP_FLAT_FRACTION` of the image's typical line
+    noise (from neighbouring-pixel differences). Empty sample between sparse or clustered
+    objects carries that noise, so it is never taken for a border; and a strip with the
+    value of a line of the sample that is as flat (noise-free background between objects)
+    is kept, since padding cannot be told from that sample.
 
     Parameters
     ----------
@@ -156,41 +283,54 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
         Cropped array and the crop coordinates applied.
     """
     has_channel = arr.ndim == 3
-    if has_channel:
-        work = arr.mean(axis=0)
-    else:
-        work = arr.copy()
-
+    work = arr.mean(axis=0) if has_channel else arr.astype(np.float64)
     h, w = work.shape
-
-    # Compute per-row and per-column variance
-    row_var = np.var(work, axis=1)
-    col_var = np.var(work, axis=0)
-
-    # rows/columns with variance < AUTO_CROP_VAR_FRACTION of the median are borders
-    median_row_var = np.median(row_var[row_var > 0]) if np.any(row_var > 0) else 1.0
-    median_col_var = np.median(col_var[col_var > 0]) if np.any(col_var > 0) else 1.0
-    row_thresh = median_row_var * AUTO_CROP_VAR_FRACTION
-    col_thresh = median_col_var * AUTO_CROP_VAR_FRACTION
-
-    # Find first/last non-border row and column
-    active_rows = np.where(row_var > row_thresh)[0]
-    active_cols = np.where(col_var > col_thresh)[0]
-
-    if len(active_rows) == 0 or len(active_cols) == 0:
-        # No clear border detected, return unchanged
+    if min(h, w) < 2:  # one row or column: no neighbouring pixels to measure line noise from
         return arr, (0, h, 0, w)
 
-    # apply the inward margin only on edges where a border was actually found,
-    # so a borderless image is not silently trimmed by `margin` on every side
-    y0 = active_rows[0] + margin if active_rows[0] > 0 else 0
-    y1 = active_rows[-1] + 1 - margin if active_rows[-1] < h - 1 else h
-    x0 = active_cols[0] + margin if active_cols[0] > 0 else 0
-    x1 = active_cols[-1] + 1 - margin if active_cols[-1] < w - 1 else w
+    # candidate border: edge lines flatter than the lines' typical noise (each line's
+    # robust SD from its median neighbouring-pixel difference, which objects do not move)
+    noise = np.concatenate([np.median(np.abs(np.diff(work, axis=a)), axis=a) for a in (1, 0)]) * (
+        1.4826 / math.sqrt(2)
+    )
+    noisy = noise[noise > 0]  # NaN (a masked line) is neither: a mask's lines may all be flat
+    tol = AUTO_CROP_FLAT_FRACTION * float(np.median(noisy)) if noisy.size else 0.0
+    top, bottom = _leading(work.std(axis=1) <= tol), _leading(work.std(axis=1)[::-1] <= tol)
+    left, right = _leading(work.std(axis=0) <= tol), _leading(work.std(axis=0)[::-1] <= tol)
+    if top + bottom >= h or left + right >= w:  # flat throughout: nothing to keep apart
+        return arr, (0, h, 0, w)
+
+    # the values of the sample's own flat lines: empty, noise-free background between its
+    # objects, which a strip of the same value cannot be told from
+    inside = work[top : h - bottom, left : w - right]
+    flat_in = [inside.mean(axis=a)[inside.std(axis=a) <= tol] for a in (1, 0)]
+    sample_flat = np.concatenate(flat_in)
+    square = np.ones((AUTO_CROP_SAMPLE_PATCH, AUTO_CROP_SAMPLE_PATCH), bool)
+
+    def sample_has(value: float) -> bool:
+        """Whether the sample itself has empty patches of ``value``: a flat line, or a
+        square of `AUTO_CROP_SAMPLE_PATCH` pixels (the gaps around clipped-to-0 cells)."""
+        at = np.abs(inside - value) <= tol
+        return bool((np.abs(sample_flat - value) <= tol).any()) or bool(
+            ndimage.binary_erosion(at, square, border_value=0).any()
+        )
+
+    def padding(strip: np.ndarray) -> bool:
+        """One value throughout (not one per line), and not a value of the sample's own
+        empty background."""
+        return strip.size > 0 and float(strip.std()) <= tol and not sample_has(float(strip.mean()))
+
+    # the inward margin applies only on sides with padding, so a borderless image is
+    # not trimmed by `margin` on every side
+    y0 = top + margin if padding(work[:top]) else 0
+    y1 = h - bottom - margin if padding(work[h - bottom :]) else h
+    x0 = left + margin if padding(work[:, :left]) else 0
+    x1 = w - right - margin if padding(work[:, w - right :]) else w
 
     if y1 <= y0 or x1 <= x0:
         return arr, (0, h, 0, w)
 
+    _note_crop((y0, y1, x0, x1), h, w)
     if has_channel:
         return arr[:, y0:y1, x0:x1], (y0, y1, x0, x1)
     return arr[y0:y1, x0:x1], (y0, y1, x0, x1)

@@ -11,8 +11,12 @@ def test_qc_overlay_writes_png(tmp_path):
     mask = np.zeros((32, 32), bool)
     mask[8:24, 8:24] = True
     qc.overlay_2d(img, mask, tmp_path / "ov.png")
-    rgb = iio.imread(tmp_path / "ov.png")[..., :3].astype(int)
-    assert rgb.shape == (32, 32, 3)
+    # a small field is written enlarged by a whole factor, each pixel a block (W38)
+    big = iio.imread(tmp_path / "ov.png")[..., :3].astype(int)
+    assert big.shape == (qc.OVERLAY_MIN_PX, qc.OVERLAY_MIN_PX, 3)
+    factor = qc.OVERLAY_MIN_PX // 32
+    rgb = big[::factor, ::factor]
+    assert (np.repeat(np.repeat(rgb, factor, 0), factor, 1) == big).all()
     outside, inside = rgb[~mask], rgb[mask]
     assert (outside[:, 0] == outside[:, 1]).all() and (outside[:, 1] == outside[:, 2]).all()
     assert (inside[:, 0] > inside[:, 1]).all() and (inside[:, 2] > inside[:, 1]).all()  # magenta

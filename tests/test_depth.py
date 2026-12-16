@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -188,6 +190,20 @@ def test_fit_rejects_lambda_beyond_acquired_range():
     assert np.isnan(fit.lambda_um)  # unreliable lambda is NaN'd
     assert np.isnan(fit.I0)
     assert np.isfinite(fit.r_squared)  # r_squared kept (fit was attempted)
+    # M1: right-censored, not missing: lambda lies beyond the 96 um the stack spans
+    assert (fit.censored, fit.bound_um) == ("above", pytest.approx(96.0))
+    # a poor fit (R² below the threshold) is rejected, not censored: it shows nothing about λ
+    noisy = fit_penetration_depth(z, y + np.where(np.arange(z.size) % 2, 3.0, -3.0))
+    assert noisy.r_squared < 0.85 and not noisy.fit_ok
+    assert (noisy.censored, noisy.bound_um) == ("", None)
+
+
+def test_a_lambda_shorter_than_a_step_is_censored_below_and_a_good_fit_not_at_all():
+    z = np.arange(0, 100.0, 10.0)
+    short = fit_penetration_depth(z, np.where(z == 0, 100.0, 0.0) + 1e-3 * z)
+    assert (short.censored, short.bound_um) == ("below", pytest.approx(10.0))
+    good = fit_penetration_depth(z, 100.0 * np.exp(-z / 30.0))
+    assert good.fit_ok and good.censored == "" and good.bound_um is None
 
 
 def test_fit_accepts_lambda_at_edge_of_range():
@@ -464,3 +480,54 @@ def test_normalize_refuses_a_nan_surface_reference():
     prof = intensity_depth_profile(_ramp([np.nan, 5.0, 5.0, 4.0]), 1.0)
     with pytest.raises(ValueError, match="near-surface reference is nan"):
         normalize_to_surface(prof, n_surface=2)
+
+
+def test_every_fit_without_an_accepted_lambda_says_why():
+    # cells U2: "Not measured" for λ comes with its reason and what to do
+    from fluorostats.depth import lambda_reason
+
+    z = np.arange(20.0)
+    good = fit_penetration_depth(z, 100 * np.exp(-z / 5))
+    assert good.fit_ok and lambda_reason(good) == ""
+    few = fit_penetration_depth(z[:3], [3.0, 2.0, 1.0])
+    assert "has 3 slices; a decay needs 4 or more" in lambda_reason(few)
+    flat = fit_penetration_depth(z, 100 * np.exp(-z / 5000))
+    assert flat.censored == "above" and "beyond the stack" in lambda_reason(flat)
+    steep = fit_penetration_depth(z, np.r_[100.0, np.zeros(19)])
+    assert steep.censored == "below" and "finer z-steps" in lambda_reason(steep)
+    noisy = fit_penetration_depth(z, np.random.default_rng(0).random(20))
+    assert not noisy.fit_ok and not noisy.censored
+    assert "below the 0.85 required" in lambda_reason(noisy)
+    failed = dataclasses.replace(noisy, r_squared=float("nan"))
+    assert "no single exponential could be fitted" in lambda_reason(failed)
+
+
+def test_a_fit_of_no_use_says_its_r_squared_is_zero_not_minus_zero():
+    # r33 real-data W-1: "The fit's R² -0.00 is below the 0.85 required" for a fit of -8.4e-07
+    from fluorostats.depth import lambda_reason
+
+    z = np.arange(20.0)
+    noisy = fit_penetration_depth(z, np.random.default_rng(0).random(20))
+    assert "R² 0.00 is below" in lambda_reason(dataclasses.replace(noisy, r_squared=-8.4e-07))
+    assert "R² -0.31 is below" in lambda_reason(dataclasses.replace(noisy, r_squared=-0.31))
+
+
+def test_the_full_window_keyword_is_one_constant():
+    """`FULL_WINDOW` is the keyword every reader takes, the interface's, and the one the
+    settings form's example and the GUI's default windows name."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import depth
+    from fluorostats.gui.catalog import GUI_AUC_WINDOWS, catalog
+
+    assert depth.parse_window("FULL") == depth.FULL == (depth.FULL_WINDOW,)
+    assert depth.window_label(depth.FULL) == depth.FULL_WINDOW
+    windows = Path(__file__).parents[1] / "gui" / "src" / "lib" / "windows.ts"
+    ts = re.search(r'export const FULL_WINDOW = "(\w+)";', windows.read_text(encoding="utf-8"))
+    assert ts is not None and ts.group(1) == depth.FULL_WINDOW
+    assert depth.FULL_WINDOW in GUI_AUC_WINDOWS
+    help_text = next(p.help for a in catalog() for p in a.params if p.name == "auc_windows_um")
+    assert f"; {depth.FULL_WINDOW} is each stack's whole depth" in help_text
+    # no example depth that suits only some stacks: the windows end within the shallowest stack
+    assert "each ending within the shallowest stack" in help_text and "e.g." not in help_text

@@ -8,16 +8,18 @@ checks (complementary to intensity-based `morphometry.lateral_homogeneity`).
 
 from __future__ import annotations
 
-import warnings
 
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.morphology import local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
+from . import notes
+from ._numpy_compat import quiet_shape_setting
+from .distance import distance_transform
 from .metrics_3d import density_per_mm3
-from .segment import remove_small_labels
-from .spatial import tile_point_density
+from .segment import label_sizes, remove_small_labels
+from .spatial import DEFAULT_TILES, tile_point_density, tile_reduce
 from .stats import coefficient_of_variation, gini
 
 
@@ -42,6 +44,55 @@ def label_3d(mask: np.ndarray, min_size: int = 0) -> tuple[np.ndarray, int]:
     if min_size <= 0 or n == 0:
         return labels, int(n)
     return remove_small_labels(labels, min_size)
+
+
+# `h_reconstruction` reconstructs objects together while their joint bounding box holds
+# at most this many voxels (one larger object is reconstructed alone).
+RECONSTRUCTION_BOX_VOXELS = 2**22
+
+
+def h_reconstruction(dist: np.ndarray, m: np.ndarray, h: float) -> np.ndarray:
+    """``skimage.morphology.reconstruction(dist - h, dist, method="dilation")`` of the
+    distance transform ``dist`` of the mask ``m`` (0 off it): the same values, computed
+    over the objects' bounding boxes instead of the whole volume (skimage's sort takes
+    about 85 bytes a voxel).
+
+    Exact because reconstruction by dilation only selects values: a voxel of a
+    26-connected object of ``m`` reaches another object only through background, whose
+    mask value is 0, so it is its own object's reconstruction (in a box around it, the
+    other objects made background) or the background's value ``min(G, 0)``, whichever is
+    higher, where ``G`` is the largest seed; every background voxel has that value.
+    Objects are taken in label order, as many together as fit in
+    `RECONSTRUCTION_BOX_VOXELS`."""
+    top = dist.max() - h  # the largest seed, (max dist) - h, as dist - h is monotone
+    floor = 0.0 if top >= 0 else top
+    rec = np.full(dist.shape, floor)
+    objects, _ = ndi.label(m, structure=np.ones((3,) * m.ndim))
+    for first, last, box in _object_groups(ndi.find_objects(objects)):
+        part = objects[box]
+        own = (part >= first) & (part <= last)
+        d = np.where(own, dist[box], 0.0)
+        with quiet_shape_setting():
+            local = reconstruction(d - h, d, method="dilation")
+        rec[box][own] = np.maximum(local[own], floor)
+    return rec
+
+
+def _object_groups(boxes: list):
+    """``(first, last, box)`` runs of consecutive labels (from 1) whose joint bounding box,
+    grown by a voxel each way, holds at most `RECONSTRUCTION_BOX_VOXELS` (or is one object)."""
+    group: list | None = None
+    for label, b in enumerate(boxes, start=1):
+        grown = [(max(s.start - 1, 0), s.stop + 1) for s in b]
+        if group is not None:
+            joint = [(min(a0, b0), max(a1, b1)) for (a0, a1), (b0, b1) in zip(group[2], grown)]
+            if np.prod([hi - lo for lo, hi in joint]) <= RECONSTRUCTION_BOX_VOXELS:
+                group = [group[0], label, joint]
+                continue
+            yield group[0], group[1], tuple(slice(lo, hi) for lo, hi in group[2])
+        group = [label, label, grown]
+    if group is not None:
+        yield group[0], group[1], tuple(slice(lo, hi) for lo, hi in group[2])
 
 
 def watershed_split(
@@ -93,10 +144,10 @@ def watershed_split(
     m = mask > 0
     if not m.any():
         return np.zeros(m.shape, int), 0
-    dist = ndi.distance_transform_edt(m, sampling=sampling)
+    dist = distance_transform(m, sampling)
     # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
     # peaks joined above their saddle by less than h merge into one plateau, one seed.
-    rec = reconstruction(dist - min_distance / 2, dist, method="dilation")
+    rec = h_reconstruction(dist, m, min_distance / 2)
     peaks = local_maxima(rec, connectivity=m.ndim) & m
     markers, _ = ndi.label(peaks, structure=np.ones((3,) * m.ndim))
     components, n_comp = ndi.label(m)
@@ -115,12 +166,23 @@ def watershed_split(
     return labels, int(labels.max())
 
 
+def relative_sampling(sampling: tuple[float, ...] | None) -> tuple[float, ...] | None:
+    """Each axis's voxel size over the finest axis's (``(5, 0.6, 0.6)`` µm → ``(8.33, 1,
+    1)``), so a distance in voxels of the finest axis is that many fewer voxels on a coarser
+    one; None when ``sampling`` is None or the same on every axis (nothing to scale)."""
+    if sampling is None or len(set(sampling)) == 1:
+        return None
+    finest = min(sampling)
+    return tuple(float(s) / finest for s in sampling)
+
+
 def count_local_maxima(
     intensity: np.ndarray,
     min_distance: int = 3,
     threshold_rel: float = 0.15,
     mask: np.ndarray | None = None,
     smooth_sigma: float = 0.0,
+    sampling: tuple[float, ...] | None = None,
 ) -> dict:
     """Count intensity local maxima — one peak per cell (skimage ``peak_local_max``).
 
@@ -155,19 +217,33 @@ def count_local_maxima(
     smooth_sigma : float
         If > 0, gaussian-smooth before peak finding (suppresses plateau/noise
         over-counting). Recommended ~ cell radius / 1.5 for flat or noisy cells.
+    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). ``min_distance``
+        and ``smooth_sigma`` are then in voxels of the finest axis, and proportionally
+        fewer on a coarser one (`relative_sampling`); without it every axis counts alike.
 
     Returns dict: {'count', 'coords'} where coords is (n, ndim).
     """
     from skimage.feature import peak_local_max
 
     img = np.asarray(intensity, dtype=float)
+    scale = relative_sampling(sampling)
     if smooth_sigma > 0:
-        img = ndi.gaussian_filter(img, smooth_sigma)
+        img = ndi.gaussian_filter(
+            img, smooth_sigma if scale is None else [smooth_sigma / s for s in scale]
+        )
     if mask is not None:
         img = np.where(np.asarray(mask) > 0, img, 0.0)
     if img.size == 0 or img.max() <= 0:
         return {"count": 0, "coords": np.empty((0, img.ndim), dtype=int)}
-    coords = peak_local_max(img, min_distance=min_distance, threshold_abs=img.max() * threshold_rel)
+    floor = img.max() * threshold_rel
+    if scale is None:
+        coords = peak_local_max(img, min_distance=min_distance, threshold_abs=floor)
+    else:  # the min_distance neighbourhood, in voxels of each axis
+        half = tuple(max(1, round(min_distance / s)) for s in scale)
+        footprint = np.ones([2 * h + 1 for h in half], bool)
+        coords = peak_local_max(
+            img, footprint=footprint, min_distance=1, exclude_border=half, threshold_abs=floor
+        )
     return {"count": int(len(coords)), "coords": coords}
 
 
@@ -189,8 +265,8 @@ def object_volumes_voxels(labels: np.ndarray) -> np.ndarray:
     """Per-object volume in voxels (excluding background label 0)."""
     if labels.max() == 0:
         return np.array([], dtype=np.int64)
-    sizes = np.bincount(labels.ravel())[1:]
-    return sizes[sizes > 0].astype(np.int64)  # drop gaps from non-contiguous label images
+    sizes = label_sizes(labels, int(labels.max()))[1:]
+    return sizes[sizes > 0]  # drop gaps from non-contiguous label images
 
 
 def equivalent_diameters_um(
@@ -327,7 +403,7 @@ def nearest_neighbor_stats(
         expected = 0.55396 / lam ** (1.0 / 3.0)
     else:
         if d_eff < 2:
-            warnings.warn(
+            notes.warn(
                 f"nearest_neighbor_stats: the points span fewer than 2 axes "
                 f"({d_eff}); clark_evans_R is NaN.",
                 RuntimeWarning,
@@ -410,7 +486,8 @@ def object_density_per_mm3(
 def centroid_homogeneity(
     centroids: np.ndarray,
     shape_zyx: tuple[int, int, int],
-    tiles: int = 8,
+    tiles: int = DEFAULT_TILES,
+    valid: np.ndarray | None = None,
 ) -> dict:
     """Spatial uniformity of object centroids over an XY tile grid.
 
@@ -419,16 +496,24 @@ def centroid_homogeneity(
     (Z, Y, X) or (Y, X) shape; only the last two axes are tiled. Same Gini/CV
     summary as
     `morphometry.lateral_homogeneity`, but computed on object *counts per
-    tile* rather than intensity per tile.
+    tile* rather than intensity per tile. With ``valid`` (2D, the measured pixels of a
+    field masked with NaN: `segment.finite_region`) only the tiles it covers wholly are
+    counted, a tile partly outside it would read low by what it lacks; fewer than two
+    such tiles give NaN.
 
     Returns dict with keys: centroid_gini, centroid_cv, n_objects.
     """
     n_obj = centroids.shape[0]
+    nan = {"centroid_gini": float("nan"), "centroid_cv": float("nan"), "n_objects": int(n_obj)}
     if n_obj == 0:
-        return {"centroid_gini": float("nan"), "centroid_cv": float("nan"), "n_objects": 0}
-    counts = tile_point_density(
-        centroids, (shape_zyx[-2], shape_zyx[-1]), grid=(tiles, tiles)
-    ).ravel()
+        return nan
+    counts = tile_point_density(centroids, (shape_zyx[-2], shape_zyx[-1]), grid=(tiles, tiles))
+    if valid is not None:
+        measured = tile_reduce(valid, lambda t: bool(t.all()), grid=(tiles, tiles))
+        counts = counts[measured == 1]
+        if counts.size < 2:
+            return nan
+    counts = counts.ravel()
     return {
         "centroid_gini": float(gini(counts)),
         "centroid_cv": float(coefficient_of_variation(counts)),

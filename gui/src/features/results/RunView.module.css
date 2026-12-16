@@ -1,88 +1,210 @@
+/* A run: the index docked on the left (chrome), the board on the right (sunk). */
+
 .view {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--index-w) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
-.header {
-  flex: none;
-  padding: var(--space-4) var(--space-6) var(--space-3);
-  border-bottom: 1px solid var(--line-seam);
-  background: var(--surface-panel);
-}
-.titleRow {
+.index {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.title {
-  overflow: hidden;
-  font-size: var(--text-xl);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cancel {
-  margin-left: auto;
-}
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-6);
-  margin: var(--space-2) 0 0;
-}
-.facts div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.facts dt {
-  color: var(--text-3);
-  font-size: var(--text-sm);
-}
-.facts dd {
-  margin: 0;
-  color: var(--text-1);
-}
-.num {
-  font-variant-numeric: tabular-nums;
-}
-.pathFact {
-  flex: 1 1 320px;
-}
-.path {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.path span {
-  overflow: hidden;
-  color: var(--text-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cancelError {
-  margin-top: var(--space-2);
-  color: var(--error);
-  font-size: var(--text-sm);
-}
-.body {
-  display: flex;
-  flex: 1;
   flex-direction: column;
   min-height: 0;
+  border-right: 1px solid var(--line-soft);
+  background: var(--chrome);
 }
+.indexBody {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-4);
+}
+.indexFoot {
+  display: flex;
+  flex-wrap: wrap; /* Export, Record and Repeat… in one row; on a narrower index a second line, never cut */
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-top: 1px solid var(--line-soft);
+}
+/* the footer's buttons a step tighter than elsewhere, so the three fit the index's width (r12 aes N19) */
+.indexFoot button {
+  padding-inline: var(--space-2);
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--sunk);
+}
+
+.runs {
+  display: grid;
+  padding: var(--space-2) var(--space-2) 0;
+}
+.runsToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-1);
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.runsToggle:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.runsToggle:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.flip {
+  transform: rotate(180deg);
+}
+.runsList {
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-title);
+  /* breaks at the <wbr> after an underscore or before a dot, and inside a word only when one alone is too wide */
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+/* Focus is put here only as a landing place (it does nothing), so it draws no ring. */
+.title:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+.sentence {
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+}
+.status {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.fact {
+  display: block;
+}
+.cancel {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+.cancelError {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.exportWrap {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: var(--z-sheet);
+  display: grid;
+  min-width: 220px;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--e2);
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menuRule {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--line-soft);
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--raise);
+  outline: var(--focus-outline);
+}
+
 .loading {
   display: grid;
+  /* one column no wider than the pane: a placeholder's own width (the title's 320 px) never
+     widens it past a narrow window, so the pane never scrolls sideways while the run loads */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-6);
 }
 .pad {
-  padding: var(--space-4) var(--space-6) 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.oneLine {
+  padding: var(--space-4);
+  color: var(--ink-2);
+}
+/* a one-line state's action: a word in ink at the end of its sentence, as a native list's empty view offers one */
+.lineAction {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-hair);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+.lineAction:hover {
+  text-decoration-color: currentColor;
+}
+.lineAction:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .tabBody {
+  /* holds the visually hidden data tables (absolutely placed): they never grow the window */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -90,10 +212,129 @@
 .tabLabel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .count {
-  color: var(--text-3);
-  font-size: var(--text-xs);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* The index's fold button, only below 1280 px */
+.indexToggle {
+  display: none;
+}
+
+/* Below 1280 px the board takes the width in one column, and the index folds to its
+   button; opened, it lies over the board's left edge until a result is chosen. */
+@media (max-width: 1279px) {
+  .view {
+    position: relative;
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .main {
+    grid-column: 2;
+  }
+  .indexToggle {
+    display: flex;
+    padding: var(--space-2) var(--space-3);
+  }
+  .index:not(.indexOpen) > :not(.indexToggle, header) {
+    display: none;
+  }
+  /* folded, the run's title stays the page's heading for assistive technology (a11y L3), its controls gone */
+  .index:not(.indexOpen) > header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .index:not(.indexOpen) > header > :not(h1) {
+    display: none;
+  }
+  .indexOpen {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: var(--z-sticky);
+    width: var(--index-w);
+    box-shadow: var(--e2);
+  }
+}
+/* At 200 % zoom and beyond the run's notices scroll away with its results, only the tab bar staying pinned: pinned
+   above the results they took two thirds of a 300 % window (r13 walk-2 M6). */
+@media (max-width: 999px) {
+  .main {
+    overflow-y: auto;
+  }
+  .main > [role="tablist"] {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-raised);
+    background: var(--sunk);
+  }
+  .tabBody {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+}
+/* what the run counted or left out beyond its manifest: said where the run is named */
+/* A one-line warning under the run's facts; the stacks it names open below it. */
+.stackNote {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.stackNote summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: default;
+  list-style: none;
+}
+.stackNote summary::-webkit-details-marker {
+  display: none;
+}
+.stackNote summary::marker {
+  content: "";
+}
+.stackNote p,
+.stackList {
+  margin-top: var(--space-1);
+  padding-left: var(--space-4);
+}
+.stackList {
+  margin-bottom: 0;
+  list-style: none;
+}
+.warnGlyph {
+  flex: none;
+  color: var(--warn);
+}
+/* a stack left out by choice: noted, not warned of */
+.noteGlyph {
+  flex: none;
+  color: var(--ink-2);
+}
+
+/* A 2D or 3D run that saved its objects: scoring them against a ground truth (ScoreRun). */
+.scoreBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* the Methods of a run's charted figures, read as their legend */
+.legend {
+  margin: 0;
+  max-width: 80ch;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }

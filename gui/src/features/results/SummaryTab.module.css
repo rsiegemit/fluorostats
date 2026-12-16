@@ -1,12 +1,117 @@
+/* The results board and every docked section on it: panels sit edge to edge on
+   hairlines (a 1 px gap over the rule colour), never as floating cards. */
+
 .page {
   display: grid;
-  gap: var(--space-6);
-  max-width: 1280px;
-  padding: var(--space-5) var(--space-6) var(--space-10);
+  gap: 1px;
+  min-height: 100%;
+  align-content: start;
+  background: var(--sunk);
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--board-cols, 2), minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 1px;
+}
+@media (max-width: 1279px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The board's one header line (BoardBar): the run's caveat, the ordered series with its
+   trend button, and the hollow dot's key at the right, each a short phrase between gaps;
+   it wraps rather than clip in a narrow window. The caveat's reason opens under it. */
+.bar {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.barLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-6);
+  min-height: var(--control-sm);
+}
+.barText {
+  max-width: 72ch;
+  margin: 0;
+  text-wrap: pretty;
+}
+.barItem {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.barLink {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-hair);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+.barLink:hover {
+  text-decoration-color: currentColor;
+}
+.barLink:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.barKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.hollow {
+  color: var(--ink-2);
+}
+.barWhy {
+  max-width: 72ch;
+}
+.empty {
+  padding: var(--space-4);
+  background: var(--paper);
+  color: var(--ink-2);
+}
+/* a notice above a run's sections, on the content's edge as the sections' own text is */
+.noticeInset {
+  padding: var(--space-3) var(--space-4) 0;
+  background: var(--paper);
 }
 .section {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--paper);
+}
+/* the run's views beyond the board, one at a time behind a switch (MoreViews) */
+.more {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.moreBar {
+  display: flex;
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+/* many views in a narrow window (or at 400 % zoom): the switch wraps onto a second row, never scrolls sideways */
+.moreBar > [role="radiogroup"] {
+  flex-wrap: wrap;
 }
 .sectionHead {
   display: flex;
@@ -17,50 +122,36 @@
 }
 .h2 {
   font-size: var(--text-lg);
-  letter-spacing: -0.005em;
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
 }
 .lede {
   max-width: 72ch;
-  color: var(--text-2);
+  color: var(--ink-2);
+}
+/* A side analysis's answer in one line, above its method and charts (as Compare's verdict). */
+/* a verdict (trend, agreement) at the body's size, as a board card's finding reads (r10 walk-5 P23, cells A-c) */
+/* a section's lead: body weight, as the board's leads (ld A-c): never a semibold paragraph */
+.verdict {
+  max-width: 72ch;
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+}
+/* each measure's verdict under the headline: body text, one line each */
+.verdicts {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 72ch;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  list-style: none;
 }
 .chartCard {
-  padding: var(--space-4);
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
+  min-width: 0;
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
   gap: var(--space-4);
-}
-.key {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-3);
-  font-size: var(--text-sm);
-}
-.keyDot,
-.keyHollow {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-left: var(--space-2);
-  border-radius: 50%;
-}
-.keyDot {
-  background: var(--text-2);
-}
-.keyHollow {
-  border: 1.75px solid var(--text-2);
-}
-.keyBar {
-  display: inline-block;
-  width: 16px;
-  height: 2px;
-  margin-left: var(--space-2);
-  border-radius: 1px;
-  background: var(--text-1);
 }

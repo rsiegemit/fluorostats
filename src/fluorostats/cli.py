@@ -5,19 +5,22 @@ cli_project and cli_render)."""
 from __future__ import annotations
 
 import functools
+import importlib
+import os
+from collections.abc import Iterable
 from pathlib import Path
 
 import click
 import matplotlib
-import pandas as pd
 
-from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats
+from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
-from . import parallel, plots, pubfig, report, segment, skeleton, stats
+from . import notes, parallel, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
+from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
-# open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
+# open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1); the
@@ -44,19 +47,47 @@ _condition_option = click.option(
     type=click.Choice(list(CONDITION_FROM)),
     default="parent",
     show_default=True,
-    help="How to assign condition labels",
+    help="How to assign condition labels: the folder a file is in, the folder above it, or "
+    "the file names, replicates of one name together (GelA_1, GelA_2: GelA)",
 )
 _channel_option = cli_options.channel_option
+_leave_out_option = click.option(
+    "--leave-out",
+    "leave_out",
+    multiple=True,
+    type=click.Path(exists=True, path_type=Path),
+    help="A file under --input not to measure as a sample, e.g. a blank (no-dye control); "
+    "repeatable. Recorded under blanks_left_out in run_config.json",
+)
 
 # The metrics quant3d plots and tests between conditions (pvalues.csv): every reported
 # metric except n_branches, as in earlier releases. quant2d's are report.METRICS_2D.
 QUANT3D_TESTED = tuple(m for m in report.METRICS_3D if m != "n_branches")
 
 
+def quant_inputs(
+    kind: str, root: Path, leave_out: Iterable[str] = (), label_mode: str = "beside"
+) -> list[Path]:
+    """The samples quant3d or quant2d (``kind``) measures under ``root``
+    (`cli_paths.find_samples` with ``label_mode``, said nothing about), less the files
+    ``leave_out`` names (``--leave-out``): the GUI counts these too."""
+    gone = {Path(p).resolve() for p in leave_out}
+    found, _, _ = cli_paths.find_samples(root, kind == "quant3d", echo=False, label_mode=label_mode)
+    return [f for f in found if f.resolve() not in gone]
+
+
 @click.group()
-def cli():
-    """FluoroStats — Universal fluorescence microscopy image quantification."""
+@click.pass_context
+def cli(ctx):
+    """FluoroStats: measure fluorescence microscopy images and compare conditions."""
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
+    try:  # the Mann–Whitney p method of the whole run, recorded in run_config.json
+        stats.use_mwu_method(os.environ.get(stats.MWU_METHOD_ENV))
+    except ValueError as exc:
+        raise click.UsageError(f"{stats.MWU_METHOD_ENV}: {exc}") from exc
+    # what a run must disclose about its data, recorded in its run_config.json
+    ctx.with_resource(notes.recording())
+    ctx.with_resource(notes.plain_warnings())  # a log line says the note, not our source
 
 
 @cli.command()
@@ -73,78 +104,64 @@ def formats():
 
 
 # ---------------------------------------------------------------------------
-# depth — probe-penetration / permeability analysis (manifest driven)
+# depth, viability, domains: the manifest-driven analyses
 # ---------------------------------------------------------------------------
 
+# Each manifest command: its name, its driver module (whose ``run`` it calls) and its help.
+MANIFEST_COMMANDS = (
+    (
+        "depth",
+        "depth_batch",
+        """Depth-penetration analysis from a JSON manifest.
 
-@cli.command("depth")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.workers_option
-def depth_cmd(manifest, output_dir, overwrite, workers):
-    """Depth-penetration analysis from a JSON manifest.
+Compares how far a fluorescent probe penetrates a material in each condition:
+mean intensity against depth (blank-subtracted, and normalised to the surface)
+and the area under it in each depth window. Writes CSV tables and figures.
+Manifest fields: README, Depth-penetration profiling.""",
+    ),
+    (
+        "viability",
+        "viability_batch",
+        """Live/Dead viability analysis from a JSON manifest.
 
-    Compares how far a fluorescent probe penetrates a material across
-    conditions: blank-subtracted and surface-normalised mean-intensity-vs-
-    depth profiles plus AUC over one or more depth windows. Writes tidy CSVs
-    (for Prism/replotting) and publication figures. See
-    ``fluorostats.depth_batch`` for the manifest schema.
-    """
-    from . import depth_batch  # on use: the other commands never load the batch driver
+Measures two-channel Live/Dead z-stacks grouped by condition: live and dead
+coverage, viability by area and by cell count (connected components, watershed
+and maxima, with their consensus and spread), the counting regime of each stack,
+cells per mm², and how far the 2D projection overstates 3D coverage. Writes CSV
+tables. Manifest fields: README, Live/Dead viability quantification.""",
+    ),
+    (
+        "domains",
+        "domains_batch",
+        """Bright regions in a material, from a JSON manifest.
 
-    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
-
-
-# ---------------------------------------------------------------------------
-# viability — Live/Dead viability analysis (manifest driven)
-# ---------------------------------------------------------------------------
-
-
-@cli.command("viability")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.workers_option
-def viability_cmd(manifest, output_dir, overwrite, workers):
-    """Live/Dead viability analysis from a JSON manifest.
-
-    Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
-    coverage and count-based viability (cc/watershed/maxima consensus and
-    spread), transparent regime detection, per-FOV cell density, and 2D-MIP-
-    vs-3D coverage bias. Writes tidy CSVs. See ``fluorostats.viability_batch``
-    for the manifest schema.
-    """
-    from . import viability_batch  # on use: the other commands never load the batch driver
-
-    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+Finds regions brighter than the material around them (tracer-enriched domains)
+in tracer-soaked z-stacks, e.g. FITC-dextran in a hydrogel blend, grouped by
+condition: count, density, volume fraction, size, shape, depth and enrichment
+inside vs outside, with QC overlays and 3D renders. Manifest fields: README,
+Tracer-enriched domains.""",
+    ),
+)
 
 
-# ---------------------------------------------------------------------------
-# domains — tracer-enriched domain segmentation (manifest driven)
-# ---------------------------------------------------------------------------
+def _manifest_command(name: str, module: str, doc: str) -> None:
+    """Register ``fluorostats <name> MANIFEST``: the ``module`` driver's ``run``, imported
+    on use, so the other commands never load it. The driver says where its outputs went."""
+
+    @cli.command(name, help=doc)
+    @click.argument("manifest", type=click.Path(exists=True))
+    @_manifest_output_option
+    @_overwrite_option
+    @cli_measure.reading_options
+    @cli_measure.workers_option
+    def command(manifest, output_dir, overwrite, workers):
+        driver = importlib.import_module(f".{module}", __package__)
+        _run_driver(driver.run, manifest, output_dir, overwrite, workers)
+        click.echo("Done.")
 
 
-@cli.command("domains")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.workers_option
-def domains_cmd(manifest, output_dir, overwrite, workers):
-    """Tracer-enriched domain analysis from a JSON manifest.
-
-    Segments phase-separated inclusions brighter than the matrix around them
-    in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
-    by condition: count, density, volume fraction, size, shape, depth and
-    inside-vs-matrix enrichment, with QC overlays and 3D renders. See
-    ``fluorostats.domains_batch`` for the manifest schema.
-    """
-    from . import domains_batch  # on use: the other commands never load the batch driver
-
-    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+for _spec in MANIFEST_COMMANDS:
+    _manifest_command(*_spec)
 
 
 # ---------------------------------------------------------------------------
@@ -152,7 +169,7 @@ def domains_cmd(manifest, output_dir, overwrite, workers):
 # ---------------------------------------------------------------------------
 
 
-@cli.command("gui")
+@cli.command("gui", short_help="Open the local interface in a browser")
 @click.option(
     "--root",
     "roots",
@@ -168,9 +185,24 @@ def domains_cmd(manifest, output_dir, overwrite, workers):
     "--workdir",
     type=click.Path(file_okay=False),
     default=None,
-    help="Where jobs keep their logs and default outputs; default: ~/.fluorostats/gui",
+    help=f"Where jobs keep their logs and default outputs; default: ~/{WORKDIR_IN_HOME}",
 )
-def gui_cmd(roots, port, no_browser, workdir):
+@click.option(
+    "--max-jobs",
+    type=click.IntRange(min=1),
+    default=DEFAULT_MAX_JOBS,
+    show_default=True,
+    help="Analyses that run at once; the others wait in the queue",
+)
+@click.option(
+    "--previews",
+    type=click.IntRange(min=1),
+    default=DEFAULT_PREVIEWS,
+    show_default=True,
+    help="Live previews kept in memory for their overlays and 3D views (more for a server "
+    "that several browsers share)",
+)
+def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
     """Open the FluoroStats interface in your browser (runs locally only)."""
     try:
         # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
@@ -183,17 +215,20 @@ def gui_cmd(roots, port, no_browser, workdir):
             f"the interface needs the gui extra ({e.name} is missing): "
             'pip install "fluorostats[gui]"'
         ) from e
-    settings = GuiSettings.create(list(roots) or None, workdir)
+    settings = GuiSettings.create(
+        list(roots) or None, workdir, max_jobs=max_jobs, previews=previews
+    )
     serve(settings, port=port, open_browser=not no_browser)
 
 
 def _run_driver(run, manifest: str, *args) -> Path:
     """A batch driver's ``run``. A problem with the manifest or the data it names (a
-    ValueError, which JSON syntax errors and file-format errors are too) is printed as
-    ``Error: <message>`` with exit status 1, not as a traceback."""
+    ValueError, which JSON syntax errors are too, or a file that cannot be read:
+    `io.READ_ERRORS`) is printed as ``Error: <message>`` with exit status 1, not as a
+    traceback."""
     try:
         return run(Path(manifest), *args)
-    except ValueError as e:
+    except iq_io.READ_ERRORS as e:
         raise click.ClickException(str(e)) from e
 
 
@@ -202,7 +237,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 # ---------------------------------------------------------------------------
 
 
-@cli.command()
+@cli.command(short_help="Measure a folder of z-stacks")
 @click.option(
     "--input",
     "input_dir",
@@ -212,7 +247,11 @@ def _run_driver(run, manifest: str, *args) -> Path:
 )
 @_quant_output_option
 @_condition_option
+@cli_options.conditions_option
+@_leave_out_option
+@cli_options.label_images_option
 @cli_options.segmentation_options
+@cli_options.downsample_xy_option
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @click.option(
@@ -225,26 +264,32 @@ def _run_driver(run, manifest: str, *args) -> Path:
     default=False,
     show_default=True,
     help="Prune short skeleton spurs before counting (field-standard branch/junction counts, "
-    "matching Fiji AnalyzeSkeleton / AngioTool / REAVER); off = raw skeleton (CAN AFFECT RESULTS)",
+    f"matching Fiji AnalyzeSkeleton / AngioTool / REAVER); off = raw skeleton {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--min-branch-length",
     type=click.FloatRange(min=0),
     default=skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM,
     show_default=True,
-    help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
+    help=f"Minimum branch length in µm for spur pruning when --prune is set {report.CHANGES_RESULTS}",
 )
 @cli_measure.object_options
+@cli_measure.save_labels_option
 @cli_objects.options(3)
 @cli_field.options(3)
 @cli_options.coverage_tiling_options
 @cli_options.densities_option
+@cli_options.plot_look_options
 @_overwrite_option
+@cli_measure.reading_options
 @cli_measure.workers_option
 def quant3d(
     input_dir,
     output_dir,
     condition_from,
+    conditions,
+    leave_out,
+    label_images,
     channel,
     threshold,
     threshold_scale,
@@ -252,6 +297,8 @@ def quant3d(
     sigma,
     bg_radius,
     opening,
+    channel_is_labels,
+    downsample_xy,
     no_overlays,
     no_plots,
     no_skeleton,
@@ -259,7 +306,10 @@ def quant3d(
     min_branch_length,
     count_objects,
     split_min_distance_um,
+    save_labels,
     object_spacing,
+    object_homogeneity,
+    point_pattern,
     radial_centre,
     exclude_border_objects,
     associate_channel,
@@ -268,6 +318,9 @@ def quant3d(
     tile_grid,
     tile_reducer,
     densities,
+    plot_order,
+    plot_colors,
+    plot_percent,
     overwrite,
     workers,
 ):
@@ -283,12 +336,23 @@ def quant3d(
     ch_override = _parse_channel(channel)
 
     # Find volume files
-    files = cli_paths.find_files(input_path, iq_io.VOLUME_SUFFIXES, iq_io.DIRECTORY_FORMATS)
+    # --conditions names every file it measures: a label image it names is measured, one it
+    # does not is named as not measured (`cli_paths.condition_groups`)
+    label_images = "none" if conditions else label_images
+    found, labels_out, auto_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
+    cli_paths.refuse_planes(found, input_path)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
+    cli_paths.refuse_channel_files(files, input_path)
+    cli_paths.note_blank_names(files)
+    files = cli_measure.each_time_point(files)
     if not files:
-        raise click.UsageError(f"No volume files found in {input_path}")
-    workers = parallel.resolve_workers(workers, files)
+        raise cli_paths.nothing_found(input_path, True, auto_out)
+    workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
-    previous = cli_paths.claim_output(output_path, "quant3d", overwrite, not no_overlays)
+    previous = cli_paths.claim_output(
+        output_path, "quant3d", overwrite, not no_overlays or save_labels
+    )
 
     click.echo(f"Found {len(files)} volume file(s)")
 
@@ -298,9 +362,11 @@ def quant3d(
         sigma=sigma,
         bg_radius=bg_radius,
         opening=opening,
+        channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
         min_size=min_size,
+        downsample_xy=downsample_xy,
         no_skeleton=no_skeleton,
         prune=prune,
         min_branch_length=min_branch_length,
@@ -310,24 +376,11 @@ def quant3d(
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
         densities=densities,
-        overlay_dir=None if no_overlays else output_path / "overlays",
+        overlay_dir=None if no_overlays else output_path / report.OVERLAYS_DIR,
+        labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
-    rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing volumes", measure, workers
-    )
-
-    report.mark_output_dir(output_path, "quant3d")  # before the first table
-    if rows:  # no file measured: no tables, and the marker stays (_finish)
-        _report_and_plot(
-            rows,
-            output_path,
-            "3d",
-            list(QUANT3D_TESTED),
-            no_plots,
-            "3D Confocal Quantification Summary",
-        )
-    _finish(output_path, config, previous, "quant3d", failures, len(files))
+    cli_quant.measure_and_report("quant3d", config, measure, previous, list(QUANT3D_TESTED))
 
 
 # ---------------------------------------------------------------------------
@@ -335,7 +388,7 @@ def quant3d(
 # ---------------------------------------------------------------------------
 
 
-@cli.command()
+@cli.command(short_help="Measure a folder of 2D images")
 @click.option(
     "--input",
     "input_dir",
@@ -345,73 +398,93 @@ def quant3d(
 )
 @_quant_output_option
 @_condition_option
+@cli_options.conditions_option
+@_leave_out_option
+@cli_options.label_images_option
 @_channel_option
 @click.option(
     "--threshold",
     type=click.Choice(segment.METHODS),
     default="li",
     show_default=True,
-    help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
+    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--threshold-scale",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
     show_default=True,
-    help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
+    help=f"Scale threshold by this factor; lower = more sensitive {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--min-size",
     type=click.IntRange(min=0),
     default=64,
     show_default=True,
-    help="Remove objects smaller than this, in pixels (CAN AFFECT RESULTS)",
+    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
     default=1.0,
     show_default=True,
-    help="Gaussian blur sigma in pixels (CAN AFFECT RESULTS)",
+    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--bg-radius",
     type=click.IntRange(min=0),
-    default=15,
+    default=0,
     show_default=True,
-    help="Background subtraction disk radius in pixels (0=off; CAN AFFECT RESULTS)",
+    help="Background subtraction disk radius in pixels; 0 = off. Set it above the radius of "
+    "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
+    f"{report.CHANGES_RESULTS}",
 )
+@cli_options.channel_is_labels_option
 @click.option(
     "--auto-crop/--no-auto-crop",
     default=True,
     show_default=True,
-    help="Auto-crop microscope borders before measuring (CAN AFFECT RESULTS)",
+    help="Crop constant padding the microscope software added at image edges; empty "
+    "sample between objects is not cropped, a uniform dark margin beside dense sample "
+    f"cannot be told from padding (the crop is reported) {report.CHANGES_RESULTS}",
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @cli_measure.object_options
+@cli_measure.save_labels_option
 @cli_objects.options(2)
 @cli_field.options(2)
 @cli_options.coverage_tiling_options
+@cli_options.plot_look_options
 @_overwrite_option
+@cli_measure.image_reading_options
 @cli_measure.workers_option
 def quant2d(
     input_dir,
     output_dir,
     condition_from,
+    conditions,
+    leave_out,
+    label_images,
     channel,
     threshold,
     threshold_scale,
     min_size,
     sigma,
     bg_radius,
+    channel_is_labels,
     auto_crop,
     no_overlays,
     no_plots,
     count_objects,
     split_min_distance_um,
+    save_labels,
     object_shape,
     object_spacing,
+    object_homogeneity,
+    point_pattern,
     radial_centre,
     exclude_border_objects,
     associate_channel,
@@ -419,6 +492,9 @@ def quant2d(
     ring,
     tile_grid,
     tile_reducer,
+    plot_order,
+    plot_colors,
+    plot_percent,
     overwrite,
     workers,
 ):
@@ -429,15 +505,23 @@ def quant2d(
 
     ch_override = _parse_channel(channel)
 
-    files = cli_paths.find_files(input_path, iq_io.IMAGE_SUFFIXES)
+    # --conditions names every file it measures: a label image it names is measured, one it
+    # does not is named as not measured (`cli_paths.condition_groups`)
+    label_images = "none" if conditions else label_images
+    found, labels_out, auto_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
+    cli_paths.refuse_planes(found, input_path)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
+    cli_paths.refuse_channel_files(files, input_path)
+    cli_paths.note_blank_names(files)
+    files = cli_measure.each_time_point(files)
     if not files:
-        raise click.UsageError(
-            f"No image files found in {input_path} "
-            f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)})."
-        )
-    workers = parallel.resolve_workers(workers, files)
+        raise cli_paths.nothing_found(input_path, False, auto_out)
+    workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
-    previous = cli_paths.claim_output(output_path, "quant2d", overwrite, not no_overlays)
+    previous = cli_paths.claim_output(
+        output_path, "quant2d", overwrite, not no_overlays or save_labels
+    )
 
     click.echo(f"Found {len(files)} image file(s)")
 
@@ -446,6 +530,7 @@ def quant2d(
         ch_override=ch_override,
         sigma=sigma,
         bg_radius=bg_radius,
+        channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
         min_size=min_size,
@@ -455,105 +540,11 @@ def quant2d(
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
-        overlay_dir=None if no_overlays else output_path / "overlays",
+        overlay_dir=None if no_overlays else output_path / report.OVERLAYS_DIR,
+        labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
-    rows, failures = cli_measure.quantify_files(
-        files, condition_from, "Processing images", measure, workers
-    )
-    report.mark_output_dir(output_path, "quant2d")  # before the first table
-    if rows:  # no file measured: no tables, and the marker stays (_finish)
-        _report_and_plot(
-            rows, output_path, "2d", list(report.METRICS_2D), no_plots, "2D Coverage Summary"
-        )
-    _finish(output_path, config, previous, "quant2d", failures, len(files))
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title) -> None:
-    """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
-    df = report.write_per_file_csv(rows, output_path / "per_file.csv", mode=mode)
-    summary = report.write_per_condition_csv(df, output_path / "per_condition.csv", mode=mode)
-
-    if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
-        report.write_objects_csv(rows, output_path / "objects.csv")
-    click.echo(f"\nPer-file results: {output_path / 'per_file.csv'}")
-    click.echo(f"Per-condition summary: {output_path / 'per_condition.csv'}")
-
-    click.echo("\n--- Per-condition summary ---")
-    click.echo(summary.to_string(index=False))
-
-    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title=summary_title)
-
-
-def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title):
-    """Shared quant2d/quant3d tail: per-metric plots, summary panel, p-values.
-
-    Draws only when plots are enabled and there is more than one condition.
-    """
-    if not no_plots and len(df["condition"].unique()) > 1:
-        _draw_plots_and_pvalues(df, metrics, output_path / "plots", summary_title)
-
-
-def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
-    """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
-    unless all failed, record the run and the absolute paths it read (last: the
-    record replaces the "incomplete" marker); name the earlier outputs it removed and
-    did not write again; then exit 1 naming the failed files."""
-    if failures:
-        pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
-            output_path / "failures.csv", index=False
-        )
-    if len(failures) < n:
-        read = {
-            "files": [str(f.resolve()) for f in config["files"]],
-            "output_dir": str(output_path.resolve()),
-        }
-        report.write_run_config(output_path, config, {"files_read": read}, tool=tool)
-    for line in report.stale_notices(previous):
-        click.echo(line)
-    if failures:
-        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
-        raise click.ClickException(
-            f"{len(failures)} of {n} file(s) could not be measured (failures.csv):{listed}"
-        )
-
-
-def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title) -> None:
-    """Draw the per-metric plots, the summary panel and pvalues.csv into ``plot_dir``,
-    in the house figure theme."""
-    pubfig.apply_style("house")
-    has_replicates = any(len(df[df["condition"] == c]) > 1 for c in df["condition"].unique())
-    # unmeasured metrics (e.g. skeleton columns under --no-skeleton) are neither
-    # plotted nor listed as untestable pairs in pvalues.csv
-    metrics = [m for m in metrics if m in df.columns and df[m].notna().any()]
-
-    for metric in metrics:
-        if has_replicates:
-            plots.bar_mean_sem(df, metric, plot_dir / f"{metric}_bar.png")
-        plots.boxplot_by_condition(df, metric, plot_dir / f"{metric}_box.png")
-
-    # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
-    pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
-    plots.summary_panel(
-        df,
-        metrics,
-        plot_dir / "summary_panel.png",
-        title=summary_title,
-        show_pvalues=has_replicates,
-        pvalues=pvals,
-    )
-
-    if pvals is not None:
-        if len(pvals) > 0:
-            pvals.to_csv(str(plot_dir / "pvalues.csv"), index=False)
-            click.echo(f"\nStatistical comparisons: {plot_dir / 'pvalues.csv'}")
-
-    click.echo(f"Plots saved to {plot_dir}")
+    cli_quant.measure_and_report("quant2d", config, measure, previous, list(report.METRICS_2D))
 
 
 def _analyses(config: dict) -> dict:
@@ -580,3 +571,9 @@ from .cli_render import render  # noqa: E402
 cli.add_command(figure)
 cli.add_command(project)
 cli.add_command(render)
+
+from .cli_methods import agreement_cmd, join_cmd, validate_cmd  # noqa: E402
+
+cli.add_command(agreement_cmd)
+cli.add_command(validate_cmd)
+cli.add_command(join_cmd)

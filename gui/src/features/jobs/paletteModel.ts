@@ -1,6 +1,8 @@
 // Command palette logic: fuzzy matching and ranking, grouping, and the recent
 // stacks list kept in the browser.
 
+import type { ReactNode } from "react";
+
 export interface Match {
   score: number;
   /** Indices in the text of the matched characters (for highlighting). */
@@ -20,10 +22,25 @@ function isSubsequence(q: string, t: string, from: number): boolean {
 }
 
 /**
+ * The fuzzy match's scoring. A substring: a base, a bonus per character and for starting a
+ * word, less its offset up to a cap. A scattered match: a point per character, a bonus for
+ * continuing a run and for a word start, less half a point per skipped character (capped
+ * per gap), less a quarter point per character before the first (capped); initials score as
+ * a word-start substring. A match only in the detail or keywords counts at a share of its score.
+ */
+export const SCORE = {
+  substring: { base: 60, perChar: 6, wordStart: 40, offsetCap: 30 },
+  scattered: { perChar: 1, run: 5, wordStart: 12, gapPenalty: 0.5, gapCap: 6, leadPenalty: 0.25, leadCap: 20, initials: 60 },
+  detailShare: 0.6,
+} as const;
+
+/**
  * Subsequence fuzzy match. Every query character (spaces ignored) must appear in
- * order. A substring starting a word ranks first, then initials ("rr" for
- * "Recent runs") and substrings inside words; runs of consecutive characters,
- * word starts and an early first match score higher. Null when the text does not match.
+ * order, and each run of them that is not a substring of the text must start a word
+ * ("plsa" for "Plan sample size"; never "plan" strewn through "Hydrogel permeability").
+ * A substring starting a word ranks first, then initials ("rr" for "Recent runs") and
+ * substrings inside words; runs of consecutive characters, word starts and an early
+ * first match score higher. Null when the text does not match.
  */
 export function fuzzyMatch(query: string, text: string): Match | null {
   const q = query.toLowerCase().replace(/\s+/g, "");
@@ -34,9 +51,11 @@ export function fuzzyMatch(query: string, text: string): Match | null {
   const at = t.indexOf(q);
   if (at >= 0) {
     const indices = Array.from({ length: q.length }, (_, k) => at + k);
-    return { score: 60 + q.length * 6 + (isBoundary(text, at) ? 40 : 0) - Math.min(at, 30), indices };
+    const s = SCORE.substring;
+    return { score: s.base + q.length * s.perChar + (isBoundary(text, at) ? s.wordStart : 0) - Math.min(at, s.offsetCap), indices };
   }
 
+  const sc = SCORE.scattered;
   const indices: number[] = [];
   let score = 0;
   let from = 0;
@@ -53,18 +72,20 @@ export function fuzzyMatch(query: string, text: string): Match | null {
           break;
         }
       }
+      // a run that starts mid-word is letters strewn through the text, not what was typed
+      if (!isBoundary(text, i)) return null;
     }
     const last = indices[indices.length - 1];
-    score += 1;
-    if (last !== undefined && i === last + 1) score += 5;
-    if (isBoundary(text, i)) score += 12;
-    if (last !== undefined) score -= Math.min(i - last - 1, 6) * 0.5;
+    score += sc.perChar;
+    if (last !== undefined && i === last + 1) score += sc.run;
+    if (isBoundary(text, i)) score += sc.wordStart;
+    if (last !== undefined) score -= Math.min(i - last - 1, sc.gapCap) * sc.gapPenalty;
     indices.push(i);
     from = i + 1;
   }
   // Initials ("rr" for "Recent runs") rank with a word-start substring.
-  const initials = q.length > 1 && indices.every((i) => isBoundary(text, i)) ? 60 : 0;
-  return { score: score + initials - Math.min(indices[0]!, 20) * 0.25, indices };
+  const initials = q.length > 1 && indices.every((i) => isBoundary(text, i)) ? sc.initials : 0;
+  return { score: score + initials - Math.min(indices[0]!, sc.leadCap) * sc.leadPenalty, indices };
 }
 
 export interface PaletteItem {
@@ -82,14 +103,31 @@ export interface Ranked<T extends PaletteItem> {
   match: Match;
 }
 
-/** The items matching a query, best first (ties keep their given order). */
+/**
+ * A query against an item's hidden words (its detail and keywords): every word of the query must start a word
+ * there ("lambda", "volume fraction"), never letters scattered through a long list, which would match nearly anything.
+ */
+export function wordsMatch(query: string, text: string, whole = false): Match | null {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return { score: 0, indices: [] };
+  const t = ` ${text.toLowerCase().replace(/[\s/\\_\-.()[\],;:]+/g, " ")} `;
+  return words.every((w) => t.includes(whole ? ` ${w} ` : ` ${w}`)) ? { score: SCORE.substring.base + words.join("").length * SCORE.substring.perChar, indices: [] } : null;
+}
+
+/**
+ * The items matching a query, best first (ties keep their given order). Once some item's name matches, the
+ * others' hidden words must hold the query's words whole: "plan" finds Plan sample size, never an analysis
+ * because its help mentions "planes"; with no name matching, a word's start is enough ("lamb" for λ).
+ */
 export function rank<T extends PaletteItem>(items: readonly T[], query: string): Ranked<T>[] {
   const out: (Ranked<T> & { order: number })[] = [];
+  const titles = items.map((item) => fuzzyMatch(query, item.title));
+  const named = titles.some((m) => m !== null && m.indices.length > 0);
   items.forEach((item, order) => {
-    const title = fuzzyMatch(query, item.title);
-    const extra = fuzzyMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`);
+    const title = titles[order];
+    const extra = wordsMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`, named);
     if (title) out.push({ item, match: title, order });
-    else if (extra) out.push({ item, match: { score: extra.score * 0.6, indices: [] }, order });
+    else if (extra) out.push({ item, match: { score: extra.score * SCORE.detailShare, indices: [] }, order });
   });
   return out.sort((a, b) => b.match.score - a.match.score || a.order - b.order).map(({ item, match }) => ({ item, match }));
 }
@@ -97,20 +135,26 @@ export function rank<T extends PaletteItem>(items: readonly T[], query: string):
 export interface Group<T extends PaletteItem> {
   name: string;
   entries: Ranked<T>[];
+  /** How many items matched in the group, shown or not ("8 of 12"). */
+  total: number;
 }
 
 /**
- * Ranked items as groups. With no query, groups keep the given order and each is
- * capped at `perGroup`; with one, groups are ordered by their best match.
+ * Ranked items as groups, each capped at `PALETTE_ROWS`. With no query, groups keep the given order; with
+ * one, groups are ordered by their best match. A group the
+ * user asked to see whole (`whole`, by name) is never capped.
  */
-export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, perGroup = 6): Group<T>[] {
+/** Rows a group shows before its "and N more" row: fewer with no query (every group in view), more for a query. */
+const PALETTE_ROWS = { idle: 5, query: 8 } as const;
+
+export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, whole: ReadonlySet<string> = new Set()): Group<T>[] {
   const groups = new Map<string, Ranked<T>[]>();
   for (const r of ranked) {
     const g = groups.get(r.item.group) ?? [];
     groups.set(r.item.group, [...g, r]);
   }
-  const limit = query.trim() ? 8 : perGroup;
-  return [...groups.entries()].map(([name, entries]) => ({ name, entries: entries.slice(0, limit) }));
+  const limit = query.trim() ? PALETTE_ROWS.query : PALETTE_ROWS.idle;
+  return [...groups.entries()].map(([name, entries]) => ({ name, entries: whole.has(name) ? entries : entries.slice(0, limit), total: entries.length }));
 }
 
 /** Text split into plain and highlighted runs for the matched indices. */
@@ -130,29 +174,17 @@ export function highlight(text: string, indices: readonly number[]): { text: str
 export const step = (index: number, delta: number, count: number) =>
   count === 0 ? -1 : (((index + delta) % count) + count) % count;
 
-// --- recent stacks -------------------------------------------------------------
-
-export const RECENT_KEY = "fluorostats.recentStacks";
-export const RECENT_MAX = 12;
-
-/** A recent list with `path` moved to the front (deduplicated, capped). */
-export const withRecent = (list: readonly string[], path: string, max = RECENT_MAX) =>
-  [path, ...list.filter((p) => p !== path)].slice(0, max);
-
-export function readRecent(storage: Pick<Storage, "getItem"> | undefined, key = RECENT_KEY): string[] {
-  try {
-    const raw = storage?.getItem(key);
-    const value: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
+/** One row of the palette: what it shows and what choosing it does. */
+export interface Command extends PaletteItem {
+  icon: ReactNode;
+  run: () => void;
+  keys?: string[];
+  badge?: ReactNode;
+  /** Why it cannot be done here (an analysis of 2D images on a z-stack): listed, said, never run. */
+  disabled?: string;
+  /** Choosing it keeps the palette open (the "and N more" row). */
+  keepOpen?: boolean;
 }
 
-export function writeRecent(storage: Pick<Storage, "setItem"> | undefined, list: readonly string[], key = RECENT_KEY) {
-  try {
-    storage?.setItem(key, JSON.stringify(list));
-  } catch {
-    /* storage full or blocked: the list just is not remembered */
-  }
-}
+/** A route change as a command's action. */
+export type Go = (to: string) => () => void;

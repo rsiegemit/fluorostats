@@ -1,0 +1,17 @@
+{
+  "_about": "File names and whether each names a label image (ground truth): the engine's ground_truth.named_as_labels (LABEL_WORDS) and the interface's libraryModel.isLabelName must agree. Checked by tests/test_ground_truth.py and gui features/library/labelNames.test.ts.",
+  "names": [
+    {"name": "X 1 mask.tif", "label": true},
+    {"name": "labels_2.tif", "label": true},
+    {"name": "gt.png", "label": true},
+    {"name": "cells_ground_truth.tif", "label": true},
+    {"name": "GroundTruth-3.tiff", "label": true},
+    {"name": "Annotations.tif", "label": true},
+    {"name": "stack.ome.tif", "label": false},
+    {"name": "labels2.tif", "label": false},
+    {"name": "masking_test.tif", "label": false},
+    {"name": "Gt5.tif", "label": false},
+    {"name": "blank.tif", "label": false},
+    {"name": "Probe 1.tif", "label": false}
+  ]
+}

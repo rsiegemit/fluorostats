@@ -1,11 +1,23 @@
 .picker {
+  user-select: none;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  box-shadow: var(--highlight), var(--shadow-pop);
-  overflow: hidden;
+  background: var(--paper);
+  box-shadow: var(--e2);
+  /* clip (not hidden) to its rounded corners: it stays at its own height, so a
+     height-limited parent such as a dialog's body scrolls instead of crushing it */
+  overflow: clip;
+  flex-shrink: 0;
+}
+/* part of the dialog it is in: a hairline frame, never a raised window inside a window */
+.inDialog {
+  box-shadow: none;
+}
+.inDialog .head {
+  min-height: var(--control-sm);
+  padding-bottom: var(--space-1);
 }
 .head {
   display: flex;
@@ -21,9 +33,9 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3) var(--space-2) var(--space-2);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
   font-size: var(--text-sm);
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .crumbs {
   display: flex;
@@ -31,50 +43,70 @@
   min-width: 0;
 }
 .sep {
-  padding: 0 2px;
+  padding: 0 var(--space-half);
+}
+/* a folder's name in the trail is cut at its end, never broken inside a word across two lines */
+.crumb,
+.here {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .crumb {
-  padding: 1px 3px;
+  padding: 1px var(--space-1);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .crumb:hover {
-  color: var(--text-1);
-  background: var(--surface-hover);
+  color: var(--ink);
+  background: var(--raise);
 }
 .here {
-  padding: 1px 3px;
-  color: var(--text-1);
+  padding: 1px var(--space-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .list {
+  max-height: calc(var(--row) * 8 + var(--space-4)); /* about eight folders */
   overflow-y: auto;
-  background: var(--surface-panel);
+  background: var(--paper);
+}
+/* a picker with room to spare (no notes above it): about twelve */
+.listTall {
+  max-height: calc(var(--row) * 12 + var(--space-6));
 }
 .pad {
   padding: var(--space-3);
 }
 .skeletons {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
 .tick {
   color: var(--accent);
 }
+/* wraps rather than pushing a long "Save in “…”" past the sidebar (r12 a11y N7) */
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--line-seam);
+  border-top: 1px solid var(--line-soft);
 }
-.foot > :last-child {
+/* Cancel and the action sit together at the right */
+.cancel {
   margin-left: auto;
 }
+.foot > * {
+  min-width: 0;
+  max-width: 100%;
+}
 .hint {
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }

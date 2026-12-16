@@ -1,0 +1,130 @@
+{
+ "config": {
+  "tool": "depth",
+  "status": "complete",
+  "manifest": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 1.json",
+  "workers": 7,
+  "resolved": {
+   "channel": 0,
+   "groups": [
+    {
+     "name": "Condition A",
+     "stacks": [
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 2.tif",
+       "label": "Stack 1"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 3.tif",
+       "label": "Stack 2"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 4.tif",
+       "label": "Stack 3"
+      }
+     ],
+     "background": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 5.tif"
+    },
+    {
+     "name": "Condition B",
+     "stacks": [
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 6.tif",
+       "label": "Stack 4"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 7.tif",
+       "label": "Stack 5"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 8.tif",
+       "label": "Stack 6"
+      },
+      {
+       "path": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 9.tif",
+       "label": "Stack 7"
+      }
+     ],
+     "background": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 5.tif"
+    }
+   ],
+   "auc_windows_um": [
+    [
+     0,
+     20
+    ],
+    "full"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder10",
+   "title": "Experiment",
+   "signal_label": "Signal",
+   "reducer": "mean",
+   "n_surface": 3,
+   "surface": "first_slice",
+   "fit_offset": false,
+   "fit_r2_threshold": 0.85,
+   "parametric": false,
+   "retention_depths_um": [],
+   "windows": [
+    [
+     0.0,
+     20.0
+    ],
+    [
+     "full"
+    ]
+   ]
+  },
+  "files_read": {
+   "stacks": [
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 2.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 3.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 4.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 6.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 7.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 8.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 9.tif"
+   ],
+   "backgrounds": [
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 5.tif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder9/file 5.tif"
+   ],
+   "output_dir": "/folder1/folder2/folder3/folder4/folder5/folder6/folder7/folder8/folder10"
+  },
+  "channel_names": [
+   "Ch1"
+  ],
+  "blank_shorter_than_stacks": [],
+  "blank_size_differs": [],
+  "failures": [
+   {
+    "file": "file 9.tif",
+    "condition": "Condition B",
+    "stack": "Stack 7",
+    "error": "not a TIFF file (it has no TIFF header)"
+   }
+  ],
+  "notes": [
+   {
+    "code": "no_contrast",
+    "text": "folder9/file 5.tif: every voxel holds 50: there is no contrast to measure."
+   }
+  ],
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [
+  {
+   "condition": "Condition B",
+   "file": "file 9.tif"
+  }
+ ],
+ "facts": {
+  "leftOut": [],
+  "censored": 0
+ }
+}

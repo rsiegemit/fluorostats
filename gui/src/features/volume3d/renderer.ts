@@ -11,16 +11,32 @@ import { addLights, outlineMaterial, solidMaterial, volumeMaterial } from "./sce
 import type { Window } from "./transfer";
 
 export type RenderMode = "mip" | "translucent";
+export type FoundToken = "--found" | "--found-2";
+
+/** The theme's ink of each found class's token (--found-2 is the second ink; any other, the first). */
+export const foundInks = (theme: Pick<Theme, "found" | "found2">, tokens: readonly FoundToken[]): string[] =>
+  tokens.map((t) => (t === "--found-2" ? theme.found2 : theme.found));
 export type SurfaceStyle = "surface" | "outline";
 
 export interface Theme {
+  /** What an analysis found (dead, of live and dead), and the second ink (live). */
   found: string;
+  found2: string;
   line: string;
   label: string;
   font: string;
+  /** Behind the volume (--image-ground). */
+  ground: string;
+  /** The axis labels' size and the dark halo around them. */
+  size: string;
+  halo: string;
+  /** The lights' colours: the hemisphere's sky and ground, and the camera's key and fill. */
+  sky: string;
+  lightGround: string;
+  key: string;
 }
 
-export interface ChannelLook {
+interface ChannelLook {
   rgb: [number, number, number];
   window: Window;
 }
@@ -47,12 +63,13 @@ export class VolumeRenderer {
   private dummy = new THREE.Data3DTexture(new Uint8Array(1), 1, 1, 1);
   private textures: { data: Uint8Array; tex: THREE.Data3DTexture }[] = [];
   private axes: AxesFrame | null = null;
-  private mesh: THREE.Mesh | null = null;
-  private solid: THREE.MeshPhysicalMaterial;
-  private outline: THREE.ShaderMaterial;
+  /** What the analysis found, one surface per class (live and dead apart), each in its own ink. */
+  private meshes: { mesh: THREE.Mesh; solid: THREE.MeshPhysicalMaterial; outline: THREE.ShaderMaterial }[] = [];
   private clipPlanes = [new THREE.Plane(), new THREE.Plane()];
   private extent: Vec3 = [1, 1, 1];
   private origin: Vec3 = [0, 0, 0];
+  /** Depth drawn this many times its true length (a thin field over a deep stack is a needle at 1); axes stay in µm. */
+  private zStretch = 1;
   private clip: [number, number] = [0, 1];
   private steps = { full: 288, preview: 115 };
   private meshStyle: SurfaceStyle = "surface";
@@ -72,21 +89,18 @@ export class VolumeRenderer {
     private onFrame: (ms: number) => void,
   ) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-    this.gl.setClearColor(0x000000, 1);
+    this.gl.setClearColor(new THREE.Color(theme.ground), 1);
     this.gl.localClippingEnabled = true;
 
     this.camera.up.set(0, 0, 1);
     this.scene.add(this.camera);
-    addLights(this.scene, this.camera);
+    addLights(this.scene, this.camera, theme);
 
     this.box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), volumeMaterial(this.dummy));
     this.box.visible = false;
     this.box.renderOrder = 0;
     this.group.add(this.box);
     this.scene.add(this.group);
-
-    this.solid = solidMaterial(theme.found, this.clipPlanes);
-    this.outline = outlineMaterial(theme.found, this.clipPlanes);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.zoomToCursor = true;
@@ -147,13 +161,14 @@ export class VolumeRenderer {
   private layout() {
     const [lx, ly, lz] = this.extent;
     const [ox, oy, oz] = this.origin;
-    const k = worldScale(this.extent);
-    // image y runs down and slices run into the sample: flip both (a proper rotation)
-    this.group.scale.set(k, -k, -k);
-    this.group.position.set(-(ox + lx / 2) * k, (oy + ly / 2) * k, (oz + lz / 2) * k);
+    const s = this.zStretch;
+    const k = worldScale(this.drawnExtent());
+    // image y runs down and slices run into the sample: flip both (a proper rotation); depth drawn s times
+    this.group.scale.set(k, -k, -k * s);
+    this.group.position.set(-(ox + lx / 2) * k, (oy + ly / 2) * k, (oz + lz / 2) * k * s);
     this.box.scale.set(lx, ly, lz);
     this.box.position.set(ox + lx / 2, oy + ly / 2, oz + lz / 2);
-    (this.uniforms.uSize!.value as THREE.Vector3).set(lx * k, ly * k, lz * k);
+    (this.uniforms.uSize!.value as THREE.Vector3).set(lx * k, ly * k, lz * k * s);
     if (this.axes) {
       this.group.remove(this.axes.object);
       this.axes.dispose();
@@ -207,14 +222,14 @@ export class VolumeRenderer {
     this.clipPlanes[1]!.set(new THREE.Vector3(0, 0, -1), z1).applyMatrix4(m);
   }
 
-  /** Draw what the analysis found (vertices in µm, x y z), or nothing. */
-  setMesh(data: MeshData | null) {
-    if (this.mesh) {
-      this.group.remove(this.mesh);
-      this.mesh.geometry.dispose();
-      this.mesh = null;
-    }
-    if (data && data.indices.length > 0) {
+  /** Draw what the analysis found (vertices in µm, x y z), one surface per class, each in
+      its class's found ink (`tokens`, in the parts' order: live in --found-2, dead in
+      --found), or nothing. */
+  setMesh(parts: readonly MeshData[] | null, tokens: readonly FoundToken[] = []) {
+    this.clearMeshes();
+    const inks = foundInks(this.theme, tokens);
+    (parts ?? []).forEach((data, i) => {
+      if (data.indices.length === 0) return;
       const geom = new THREE.BufferGeometry();
       geom.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
       // vertices arrive with their axes reversed (z y x → x y z), a mirror: restore the winding
@@ -226,12 +241,24 @@ export class VolumeRenderer {
       }
       geom.setIndex(new THREE.BufferAttribute(idx, 1));
       geom.computeVertexNormals();
-      this.mesh = new THREE.Mesh(geom, this.solid);
-      this.mesh.renderOrder = 1;
-      this.group.add(this.mesh);
-      this.applyMeshStyle();
-    }
+      const ink = inks[i] ?? this.theme.found;
+      const part = { mesh: new THREE.Mesh(geom), solid: solidMaterial(ink, this.clipPlanes), outline: outlineMaterial(ink, this.clipPlanes) };
+      part.mesh.renderOrder = 1;
+      this.group.add(part.mesh);
+      this.meshes.push(part);
+    });
+    this.applyMeshStyle();
     this.invalidate();
+  }
+
+  private clearMeshes() {
+    for (const { mesh, solid, outline } of this.meshes) {
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+      solid.dispose();
+      outline.dispose();
+    }
+    this.meshes = [];
   }
 
   setMeshStyle(style: SurfaceStyle, opacity: number) {
@@ -243,13 +270,13 @@ export class VolumeRenderer {
 
   private applyMeshStyle() {
     const o = this.meshOpacity;
-    this.solid.opacity = o;
-    this.solid.transparent = o < 0.999;
-    this.solid.depthWrite = o > 0.5;
-    this.outline.uniforms.uOpacity!.value = o;
-    if (this.mesh) {
-      this.mesh.material = this.meshStyle === "surface" ? this.solid : this.outline;
-      this.mesh.visible = o > 0.001;
+    for (const { mesh, solid, outline } of this.meshes) {
+      solid.opacity = o;
+      solid.transparent = o < 0.999;
+      solid.depthWrite = o > 0.5;
+      outline.uniforms.uOpacity!.value = o;
+      mesh.material = this.meshStyle === "surface" ? solid : outline;
+      mesh.visible = o > 0.001;
     }
   }
 
@@ -263,10 +290,24 @@ export class VolumeRenderer {
     return () => this.controls.removeEventListener("change", listener);
   }
 
+  /** The box as drawn (µm, x y z): its depth stretched `zStretch` times. */
+  private drawnExtent(): Vec3 {
+    return [this.extent[0], this.extent[1], this.extent[2] * this.zStretch];
+  }
+
+  /** Draw the depth `factor` times its true length (1: true proportions), framing the box again. */
+  setZStretch(factor: number) {
+    if (factor === this.zStretch) return;
+    this.zStretch = factor;
+    this.layout();
+    this.view("oblique");
+  }
+
   /** Look at the box from a preset direction, framed to fit. */
   view(preset: ViewPreset) {
-    const k = worldScale(this.extent);
-    const size: Vec3 = [this.extent[0] * k, this.extent[1] * k, this.extent[2] * k];
+    const drawn = this.drawnExtent();
+    const k = worldScale(drawn);
+    const size: Vec3 = [drawn[0] * k, drawn[1] * k, drawn[2] * k];
     const d = fitDistance(size, FOV, this.camera.aspect);
     const [x, y, z] = presetDirection(preset);
     this.controls.target.set(0, 0, 0);
@@ -343,7 +384,7 @@ export class VolumeRenderer {
         v.copy(p).applyMatrix4(this.group.matrixWorld).project(this.camera);
         return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
       },
-      { color: this.theme.label, font: this.theme.font, scale: this.size.dpr },
+      { color: this.theme.label, font: this.theme.font, size: this.theme.size, halo: this.theme.halo, scale: this.size.dpr },
       endOn,
     );
   }
@@ -355,7 +396,7 @@ export class VolumeRenderer {
     out.width = this.canvas.width;
     out.height = this.canvas.height;
     const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#000";
+    ctx.fillStyle = this.theme.ground;
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(this.canvas, 0, 0);
     ctx.drawImage(this.labels, 0, 0);
@@ -373,9 +414,7 @@ export class VolumeRenderer {
     this.box.geometry.dispose();
     this.box.material.dispose();
     this.axes?.dispose();
-    this.mesh?.geometry.dispose();
-    this.solid.dispose();
-    this.outline.dispose();
+    this.clearMeshes();
     this.gl.dispose();
   }
 }

@@ -7,7 +7,7 @@ import json
 import pytest
 from click.testing import CliRunner
 
-from fluorostats import cli_options, cli_render, render3d
+from fluorostats import cli_options, cli_render, notes, render3d
 from fluorostats.cli import cli
 from gui_data import XY_UM, Z_UM
 from test_cli_figures import MAGIC, assert_figure
@@ -26,16 +26,19 @@ def stack(tmp_path):
 
 def test_isosurface_voxels_and_mesh_are_written(tmp_path, stack):
     out = tmp_path / "r"
-    res = run(
-        "render", stack, "--output", out, "--draw", "voxels", "--draw", "isosurface",
-        "--mesh", "obj", "--scalebar", 50, "--downsample", 1, 2, 2,
-    )  # fmt: skip
+    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    with pytest.warns(notes.DataNote, match="taken by position"):
+        res = run(
+            "render", stack, "--output", out, "--draw", "voxels", "--draw", "isosurface",
+            "--mesh", "obj", "--scalebar", 50, "--downsample", 1, 2, 2,
+        )  # fmt: skip
     assert res.exit_code == 0, res.output
     assert_figure(out, "isosurface")
     assert_figure(out, "voxels")
     obj = (out / "isosurface.obj").read_text().splitlines()
     assert obj[0].startswith("#") and any(ln.startswith("f ") for ln in obj)
-    written = [line.removeprefix("Wrote ") for line in res.output.splitlines()]
+    lines = res.output.splitlines()
+    written = [line.removeprefix("Wrote ") for line in lines if line.startswith("Wrote ")]
     assert written == [str(out / f"{k}.{e}") for k in ("isosurface", "voxels") for e in MAGIC] + [
         str(out / "isosurface.obj"),
         str(out / "run_config.json"),

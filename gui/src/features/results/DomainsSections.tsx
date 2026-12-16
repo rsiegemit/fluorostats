@@ -1,21 +1,33 @@
+import { useState } from "react";
+import { PLACEHOLDER } from "./chartMargins";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
-import { Skeleton } from "@/components";
-import { inProse, metricInfo } from "@/lib/metrics";
-import { largeThreshold, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
+import { Notice, Skeleton, Switch } from "@/components";
+import { conditionSeries } from "@/lib/color";
+import { largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups, type PartitionColumn, type SizeGroup } from "./domainsModel";
 import { ObjectsView } from "./ObjectsView";
-import { ProfileChart } from "./ProfileChart";
+import { blankUse, chosenColors } from "./board/runFacts";
+import { ChartActions } from "./ChartFrame";
+import { ProfileChart, profileDomains } from "./ProfileChart";
 import { fileNamed, groupOrder, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
-const excludedNote = (groups: readonly SizeGroup[]) => {
-  const n = groups.reduce((a, g) => a + g.excluded, 0);
-  return n ? ` ${n} structure${n === 1 ? "" : "s"} cut by the edge of a stack, or in an extra field, are left out, as in the medians.` : "";
-};
+/** The structures the charts leave out, as how many of how many and why; a warning when they are most of them. */
+function LeftOutNote({ groups }: { groups: readonly SizeGroup[] }) {
+  const note = leftOut(groups, "structures");
+  if (!note) return null;
+  return note.most ? (
+    <Notice tone="warn" title="Most structures are left out">
+      {note.text}
+    </Notice>
+  ) : (
+    <p className={s.lede}>{note.text}</p>
+  );
+}
 
 /** Every structure's measures (diameter first, with the run's large-structure size marked), per condition. */
-export function SizesSection({ run, tool, spec, order }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[] }) {
+export function SizesSection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.perObject ? fileNamed(run.files, spec.perObject) : null;
   const table = useTable(file?.path ?? null);
   if (!file) return null;
@@ -25,9 +37,9 @@ export function SizesSection({ run, tool, spec, order }: { run: Run; tool: Analy
       <h2 id="sizes-title" className={s.h2}>
         Structures
       </h2>
-      {excludedNote(groups) && <p className={s.lede}>{excludedNote(groups).trim()}</p>}
+      <LeftOutNote groups={groups} />
       {table.isPending ? (
-        <Skeleton height={200} />
+        <Skeleton height={PLACEHOLDER.objects} />
       ) : table.isError ? (
         <p>{table.error.message}</p>
       ) : (
@@ -36,50 +48,70 @@ export function SizesSection({ run, tool, spec, order }: { run: Run; tool: Analy
           tool={tool}
           group="group"
           order={order}
+          control={control}
+          chosen={chosenColors(run.config)}
           threshold={largeThreshold(run.config)}
           words={{ things: "structures", thing: "Structure", diameterTitle: "Structure diameters" }}
         />
       )}
-      {table.data?.truncated && <p className={x.note}>Only the first {table.data.rows.length} structures are counted.</p>}
     </section>
   );
 }
 
-/** Mean intensity inside structures and in the surrounding gel against depth, per condition. */
-export function PartitionSection({ run, spec, order }: { run: Run; spec: SummarySpec; order: string[] }) {
+/** What the intensity is, by whether the run subtracted a blank from all, some or none of the conditions. */
+const INTENSITY_WORDS = {
+  all: "Mean blank-subtracted intensity",
+  some: "Mean intensity (less the blank, in the conditions that have one)",
+  none: "Mean intensity (no blank subtracted)",
+} as const;
+
+/** The compartments as a panel's end labels name them. */
+const SHORT: Record<PartitionColumn, string> = { mean_domain: "inside", mean_matrix: "surrounding", mean_depleted: "darker" };
+
+/** Mean intensity inside structures and in the surrounding material against depth: one panel per condition on one shared scale,
+    the compartment as the line pattern; "darker than around it" on request. */
+export function PartitionSection({ run, spec, order, control }: { run: Run; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.partition ? fileNamed(run.files, spec.partition) : null;
   const table = useTable(file?.path ?? null);
+  const [depleted, setDepleted] = useState(false);
   if (!file) return null;
-  const label = (c: PartitionColumn) => metricInfo(c).label;
-  const series = table.data ? partitionSeries(table.data, (c) => inProse(label(c)), order) : [];
+  // each panel is one condition, so its lines need only the compartment, in a word
+  const label = (c: PartitionColumn) => SHORT[c];
+  const hasDepleted = !!table.data && partitionCompartments(table.data).some((c) => c.column === "mean_depleted");
+  const shown = (c: PartitionColumn) => (c === "mean_depleted" ? depleted : true);
+  const kept = table.data ? partitionSeries(table.data, label, order, control, shown) : [];
   const groupCol = table.data?.columns.indexOf("group") ?? -1;
   const groups = groupOrder(
     (table.data?.rows ?? []).map((r) => String(r[groupCol] ?? "")),
     order,
   );
-  // Colour names the condition, the line pattern the compartment (a neutral key).
-  const legend = [
-    ...groups.map((name, i) => ({ name, series: i })),
-    ...(table.data ? partitionCompartments(table.data) : []).map(({ column, dash }) => ({ name: label(column), series: -1, dash })),
-  ];
+  const domains = kept.length ? profileDomains(kept) : undefined;
   return (
-    <section className={s.section} aria-labelledby="partition-title">
-      <h2 id="partition-title" className={s.h2}>
-        Inside structures and surrounding gel, by depth
-      </h2>
-      <p className={s.lede}>
-        Mean blank-subtracted intensity at each depth below the surface, inside structures and in the gel around them; the line pattern
-        tells them apart, the colour the condition. Shaded: ± one standard error over the condition's primary stacks.
-      </p>
-      <div className={s.chartCard}>
-        {table.isPending ? (
-          <Skeleton height={300} />
-        ) : table.isError ? (
-          <p>{table.error.message}</p>
-        ) : (
-          <ProfileChart series={series} axis="Mean intensity (blank subtracted)" legend={legend} />
-        )}
+    <section className={s.section} aria-labelledby="partition-title" data-chart-set="">
+      <div className={x.headRow}>
+        <h2 id="partition-title" className={s.h2}>
+          Inside structures and surrounding material, by depth
+        </h2>
+        {/* one SVG / PNG for the whole set of panels, each named by its condition */}
+        <span className={x.headTools}>
+          <ChartActions title="Inside structures and surrounding material, by depth" set />
+          {hasDepleted && <Switch label="Darker than around it" showLabel checked={depleted} onChange={setDepleted} />}
+        </span>
       </div>
+      <p className={s.lede}>{INTENSITY_WORDS[blankUse(run.config)]} inside structures (solid) and in the material around them (dashed), shaded ± SEM.</p>
+      {table.isPending ? (
+        <Skeleton height={PLACEHOLDER.profiles} />
+      ) : table.isError ? (
+        <p>{table.error.message}</p>
+      ) : (
+        <div className={x.multiples}>
+          {groups.map((g, i) => {
+            const mine = kept.filter((sr) => sr.name.startsWith(`${g}, `)).map((sr) => ({ ...sr, name: sr.name.slice(g.length + 2) }));
+            const legend = [{ name: g, series: conditionSeries(groups, control, order)[i]!, n: mine[0]?.n }];
+            return mine.length > 0 && <ProfileChart key={g} series={mine} axis="Mean intensity" legend={legend} domains={domains} />;
+          })}
+        </div>
+      )}
     </section>
   );
 }

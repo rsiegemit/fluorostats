@@ -113,7 +113,8 @@ def test_compute_pvalues_skips_missing_metric():
     assert result.empty
 
 
-def test_compute_pvalues_reports_a_nan_p_as_not_computable():
+def test_compute_pvalues_reports_a_nan_p_as_not_computable(monkeypatch):
+    monkeypatch.setitem(stats._MWU_DEFAULT, "method", "scipy")  # scipy's p can be NaN
     df = pd.DataFrame({"condition": ["a", "a", "b", "b"], "metric": [1.0, 2.0, 3.0, 4.0]})
     with patch("scipy.stats.mannwhitneyu", return_value=(1.0, float("nan"))):
         result = stats.compute_pvalues(df, ["metric"])
@@ -128,3 +129,76 @@ def test_compute_pvalues_leaves_out_unlabelled_rows_and_sorts_mixed_labels():
     with pytest.warns(RuntimeWarning, match="left out 1 row\\(s\\) with no condition label"):
         result = stats.compute_pvalues(df, ["metric"])
     assert (result.condition_a[0], result.condition_b[0], result.n_a[0]) == (1, "b", 2)
+
+
+def test_switched_on_measures_are_tested_in_their_own_labelled_family():
+    # Regression (paper 2, ld U-k): measures switched on for a run were never tested;
+    # they are, corrected only among themselves, and the main family's q are unchanged
+    rng = np.random.default_rng(4)
+    df = pd.DataFrame({"condition": np.repeat(["a", "b", "c"], 5)})
+    for m in ("m1", "m2", "extra1", "extra2"):
+        df[m] = rng.normal(np.repeat([0.0, 1.0, 2.0], 5), 0.5)
+    main = stats.compute_pvalues(df, ["m1", "m2"])
+    both = stats.compute_pvalues(df, ["m1", "m2"], secondary=["extra1", "extra2", "m1", "absent"])
+    first = both[both["family"] == "main"].drop(columns="family").reset_index(drop=True)
+    # its correction names the main measures beside the second family (r13 corr, r12 L3)
+    assert set(first["correction"]) == {stats.MAIN_PAIRS_CORRECTION}
+    pd.testing.assert_frame_equal(first.drop(columns="correction"), main.drop(columns="correction"))
+    extra = both[both["family"] == "secondary"]
+    assert list(dict.fromkeys(extra["metric"])) == ["extra1", "extra2"]
+    alone = stats.compute_pvalues(df, ["extra1", "extra2"])
+    assert np.allclose(extra["q_value"], alone["q_value"])
+    assert set(extra["correction"]) == {stats.SECONDARY_PAIRS_CORRECTION}
+    # no switched-on measure: the table as before, without a family column
+    assert "family" not in stats.compute_pvalues(df, ["m1"], secondary=["m1"]).columns
+
+
+# BH over 7 measures makes p = 1/70 at rank 2 exactly 0.05, stored a hair below it (r14 corr H-A).
+_PS_AT_LEVEL = [1 / 70, 1 / 70, 0.5, 0.6, 0.7, 0.8, 0.9]
+_Q_AT_LEVEL = stats.bh_fdr(_PS_AT_LEVEL)[1]
+
+
+def test_a_q_of_exactly_the_level_is_not_clear():
+    assert _Q_AT_LEVEL < stats.ALPHA  # the floating-point residue the rule absorbs
+    assert not stats.below_alpha(_Q_AT_LEVEL)
+    assert stats.significance_stars(_Q_AT_LEVEL) == "ns"
+    assert stats.stat_text(_Q_AT_LEVEL) == "0.0500"
+    assert stats.below_alpha(0.0499) and not stats.below_alpha(0.0501)
+    assert stats.significance_stars(0.0499) == "*"
+    assert stats.significance_stars(0.0501) == "ns"
+    assert stats.below_alpha([0.0499, _Q_AT_LEVEL, np.nan]).tolist() == [True, False, False]
+
+
+def _seven_measures():
+    # distinct values each: a measure with the very values of another is tested once (r15 correctness N4)
+    return pd.DataFrame(
+        {"condition": ["a", "b"] * 3, **{f"m{i}": range(i, i + 6) for i in range(7)}}
+    )
+
+
+def _mw_with(ps):
+    it = iter(ps)
+    return lambda a, b, **kw: {
+        "u": 1.0,
+        "p": next(it),
+        "cliffs_delta": 1.0,
+        "n_x": 3,
+        "n_y": 3,
+        "reason": "",
+    }
+
+
+def test_tables_do_not_flag_a_q_of_exactly_the_level(monkeypatch):
+    cols = [f"m{i}" for i in range(7)]
+    monkeypatch.setattr(stats, "mann_whitney", _mw_with(_PS_AT_LEVEL))
+    grid = stats.stratified_mann_whitney(_seven_measures(), cols, "condition", "a", "b")
+    assert grid["q"].iloc[1] == _Q_AT_LEVEL
+    assert not grid["sig_q05"].any()
+    monkeypatch.setattr(stats, "mann_whitney", _mw_with(_PS_AT_LEVEL))
+    table = stats.compute_pvalues(_seven_measures(), cols)
+    assert (table["significance"] == "ns").all()
+    # 0.0499 is clear, 0.0501 is not
+    for p, clear in ((0.0499, True), (0.0501, False)):
+        monkeypatch.setattr(stats, "mann_whitney", _mw_with([p]))
+        grid = stats.stratified_mann_whitney(_seven_measures(), ["m0"], "condition", "a", "b")
+        assert grid["sig_q05"].tolist() == [clear]

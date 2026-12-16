@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
+from fluorostats.colors import board_colors  # noqa: E402
 from fluorostats import agreement, pubfig  # noqa: E402
 
 
@@ -24,6 +25,58 @@ def test_apply_style_sets_compact_rcparams():
     plt.rcdefaults()
 
 
+def test_the_figure_typeface_is_one_list():
+    """The themes draw with `FIGURE_FONTS` (the compact one bundled-first), and the
+    interface's exported figures (`--fig-font`) name the same list, then the CJK and
+    emoji fallbacks a figure's text gets here (`figure_text.FALLBACK_FONTS`)."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import figure_text
+
+    assert pubfig._HOUSE_RC["font.sans-serif"] == list(pubfig.FIGURE_FONTS)
+    assert pubfig._compact_rc(1.0)["font.sans-serif"] == ["DejaVu Sans", "Arial", "Helvetica"]
+    names = dict.fromkeys([*pubfig.FIGURE_FONTS, *figure_text.FALLBACK_FONTS])
+    stack = ", ".join(f'"{n}"' if " " in n else n for n in names) + ", sans-serif"
+    tokens = Path(__file__).parents[1] / "gui" / "src" / "styles" / "tokens.css"
+    css = re.search(r"--fig-font:\s*([^;]+);", tokens.read_text(encoding="utf-8"))
+    assert css is not None and css.group(1) == stack
+
+
+def test_the_export_resolution_is_the_interfaces():
+    """The PNG resolution the library exports at is the interface's figures' too."""
+    import re
+    from pathlib import Path
+
+    figure = Path(__file__).parents[1] / "gui/src/features/results/board/figure.ts"
+    ts = re.search(r"export const EXPORT_DPI = (\d+);", figure.read_text(encoding="utf-8"))
+    assert ts is not None and int(ts.group(1)) == pubfig.EXPORT_DPI
+    assert pubfig._compact_rc(1.0)["savefig.dpi"] == pubfig.EXPORT_DPI
+
+
+def test_the_print_geometry_is_the_interfaces():
+    """A journal's column widths and the units per inch are the board's (figure.ts), so a
+    run's own figures and the board's export of the same chart come out one width."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import plots
+
+    ts = (Path(__file__).parents[1] / "gui/src/features/results/board/figure.ts").read_text(
+        encoding="utf-8"
+    )
+    columns = re.search(r"const COLUMN_MM = \{([^}]*)\}", ts)
+    assert columns is not None
+    pairs = dict(re.findall(r"(\w+):\s*(\d+)", columns[1]))
+    assert {k: int(v) for k, v in pairs.items()} == pubfig.COLUMN_MM
+    mm = re.search(r"export const MM_PER_INCH = ([\d.]+);", ts)
+    pt = re.search(r"export const PT_PER_INCH = (\d+);", ts)
+    assert mm is not None and float(mm[1]) == pubfig.MM_PER_INCH
+    assert pt is not None and int(pt[1]) == pubfig.PT_PER_INCH
+    assert plots._MAX_WIDTH_IN * pubfig.MM_PER_INCH == pytest.approx(pubfig.COLUMN_MM["two"])
+    assert pubfig._compact_rc(1.0)["figure.dpi"] == pubfig.SCREEN_DPI
+
+
 def test_unknown_theme_is_refused():
     with pytest.raises(ValueError, match="theme must be one of \\('compact', 'house'\\)"):
         pubfig.apply_style("poster")
@@ -41,6 +94,20 @@ def test_save_figure_writes_each_path_at_its_dpi_and_closes(tmp_path):
     assert Image.open(tmp_path / "f2.png").size == (100, 100)
     assert out.with_suffix(".pdf").exists()
     assert not plt.fignum_exists(fig.number)
+
+
+def test_save_figure_writes_vector_files_without_a_creation_date(tmp_path):
+    def draw(name: str) -> bytes:
+        fig = plt.figure(figsize=(1, 1))
+        fig.gca().plot([0, 1], [0, 1])
+        pubfig.save_figure(fig, {tmp_path / name: None})
+        return (tmp_path / name).read_bytes()
+
+    pdf = draw("a.pdf")
+    assert b"/CreationDate" not in pdf
+    # the same figure is the same bytes, whenever and wherever it is drawn
+    assert draw("b.pdf") == pdf
+    assert b"<dc:date>" not in draw("a.svg")
 
 
 @pytest.mark.parametrize("xanchor", [None, 0.03])
@@ -145,31 +212,18 @@ def test_palette_keys():
     assert {"mesh", "background"} <= set(pubfig.DARK_PALETTE)
 
 
-def test_material_color_exact_name_else_fallback():
-    assert pubfig.material_color("GelMA") == pubfig.MATERIAL_COLORS["GelMA"]
-    # GEN-1: a substring match gave "GelMA-CMCMA" GelMA's colour
-    assert pubfig.material_color("GelMA-CMCMA") == pubfig.PALETTE["muted"]
-    assert pubfig.material_color("totally unknown", "#123456") == "#123456"
-
-
-def test_group_colors_keep_known_names_and_give_every_other_group_its_own_colour():
-    names = ["GelMA", "GelMA-CMCMA", "PEG", "Alginate", "Hybrid", "Collagen"]
+def test_group_colors_are_the_boards_whatever_the_names():
+    # H4: one condition palette for every figure path (scripts included)
+    names = ["Sample A", "Control", "Gel 2", "Alginate", "Hollow", "Collagen"]
     colors = pubfig.group_colors(names)
     assert list(colors) == names
-    assert colors["GelMA"] == pubfig.MATERIAL_COLORS["GelMA"]
-    assert colors["Hybrid"] == pubfig.MATERIAL_COLORS["Hybrid"]
-    assert len(set(colors.values())) == len(names)  # all distinct
-
-
-def test_group_colors_overrides_win_and_are_not_reused():
-    colors = pubfig.group_colors(["A", "B"], {"A": pubfig.GROUP_CYCLE[0], "B": None})
-    assert colors["A"] == pubfig.GROUP_CYCLE[0]
-    assert colors["B"] != colors["A"]
-
-
-def test_group_colors_beyond_the_cycle_stay_distinct():
-    names = [f"g{i}" for i in range(len(pubfig.GROUP_CYCLE) + 5)]
-    assert len(set(pubfig.group_colors(names).values())) == len(names)
+    assert colors == board_colors(names)
+    assert list(pubfig.group_colors(["x", "y"]).values()) == list(
+        pubfig.group_colors(["Hollow", "Glass"]).values()
+    )  # no name is special
+    grey = pubfig.group_colors(["Day 1", "Day 3", "Day 7"], control="Day 3")
+    assert grey == board_colors(["Day 1", "Day 3", "Day 7"], "Day 3")
+    assert pubfig.group_colors(["A"], {"A": "#123456"}, control="A") == {"A": "#123456"}
 
 
 def test_darken_and_lighten_move_away_from_the_colour():
@@ -207,6 +261,11 @@ def test_composite2ch_colours_gamma_and_background_are_parameters():
     n = pubfig.imnorm(live, 0, 100) ** 0.5
     np.testing.assert_allclose(rgb[..., 1], np.clip(n + (1 - n) * 0.2, 0, 1))
     np.testing.assert_allclose(rgb[..., 0], (1 - n) * 0.2)
+    # a display range given per channel replaces the percentiles
+    fixed = pubfig.composite2ch(live, dead, levels=((0.25, 0.75), (0.0, 0.5)))
+    np.testing.assert_allclose(fixed[..., 1], np.clip((live - 0.25) / 0.5, 0, 1), atol=1e-6)
+    r = np.clip(dead / 0.5, 0, 1)
+    np.testing.assert_allclose(fixed[..., 2], r, atol=1e-6)
 
 
 def test_caption_is_written_as_utf8(tmp_path):
@@ -227,3 +286,23 @@ def test_caption_is_written_as_utf8(tmp_path):
     )
     assert res.returncode == 0, res.stderr[-2000:]
     assert (tmp_path / "f.txt").read_bytes() == "λ in µm\n".encode("utf-8")
+
+
+def test_a_figure_is_laid_out_alike_on_a_screen_of_any_pixel_ratio():
+    # a macOS window canvas doubles the figure's dpi on a Retina screen; laid out there a
+    # figure drawn in this process differed by a pixel from one drawn in a worker
+    def laid_out(ratio):
+        fig, grid = plt.subplots(2, 2, figsize=(4.4, 4.9))
+        fig.canvas._set_device_pixel_ratio(ratio)
+        for ax in grid.flat:
+            ax.imshow(np.zeros((8, 8)))
+            ax.set_title("z = 10 µm")
+        fig.suptitle("a title")
+        dpi = fig.dpi
+        pubfig.tight_layout(fig)
+        assert fig.dpi == dpi and fig._original_dpi == dpi / ratio  # the screen's own again
+        boxes = [ax.get_position().bounds for ax in grid.flat]
+        plt.close(fig)
+        return boxes
+
+    assert laid_out(2) == laid_out(1)

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged by Tauri into the app's own Info.plist (it reads an Info.plist beside tauri.conf.json).
+     macOS shows these when it first asks whether FluoroStats may read a protected place. -->
+<plist version="1.0">
+<dict>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>FluoroStats opens the microscopy stacks and dataset folders you choose in your Downloads folder.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>FluoroStats opens the microscopy stacks and dataset folders you choose in your Documents folder.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>FluoroStats opens the microscopy stacks and dataset folders you choose on your Desktop.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>FluoroStats opens the microscopy stacks and dataset folders you choose on external drives.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>FluoroStats opens the microscopy stacks and dataset folders you choose on network drives.</string>
+</dict>
+</plist>

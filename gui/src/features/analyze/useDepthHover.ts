@@ -18,6 +18,12 @@ export function useDepthHover(points: Point[], x: ScaleLinear<number, number>, w
     setHover(nearestIndex(points, x, px));
   };
   const onKey = (e: KeyboardEvent) => {
+    // a slider's keys: ← / → step a slice, Home and End go to the first and the last
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      setHover(e.key === "Home" ? 0 : points.length - 1);
+      return;
+    }
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const d = e.key === "ArrowRight" ? 1 : -1;
@@ -26,5 +32,5 @@ export function useDepthHover(points: Point[], x: ScaleLinear<number, number>, w
 
   const point = hover !== null ? points[hover] : undefined;
   const handlers = { onPointerMove: onMove, onPointerLeave: () => setHover(null), onKeyDown: onKey, onBlur: () => setHover(null) };
-  return { svg, point, handlers };
+  return { svg, index: hover, point, handlers };
 }

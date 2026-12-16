@@ -4,17 +4,36 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { test as base, expect, request, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { BASE_URL, E2E_BASE, TOKEN } from "./env";
 
 const TOKEN_HEADER = "X-Fluorostats-Token";
 
+/** Where the interface remembers the analysis chosen last (lib/defaultAnalysis.ts). */
+const LAST_ANALYSIS_KEY = "fluorostats.lastAnalysis";
+
 export { expect };
+
+/** In Results › Tables, open the table named `words` ("Per stack", or a file name the app has no words for):
+    a segment of the toolbar while the run's tables fit in one, else an option of its pop-up button;
+    a run of one table shows its name alone, with nothing to choose. */
+export async function chooseTable(scope: Page | Locator, words: string): Promise<void> {
+  const segments = scope.getByRole("radiogroup", { name: "Tables" });
+  const popup = scope.getByRole("combobox", { name: "Tables" });
+  const alone = scope.getByText(words, { exact: true });
+  await segments.or(popup).or(alone).first().waitFor();
+  if (await segments.count()) await segments.getByRole("radio", { name: words, exact: true }).click();
+  else if (await popup.count()) await popup.selectOption({ label: words });
+}
 
 /** The fixture folder the server may read, as the server reports paths (symlinks resolved). */
 export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 
 /** Open the launch URL so the server sets the token cookie, then land on `to`. */
 export async function login(page: Page, to = "/"): Promise<void> {
+  // the fixtures are tracer stacks: these specs start as a user who last chose "Bright regions in a material"
+  // (a fresh profile opens on the general analysis instead: generalize.spec)
+  await page.addInitScript((key) => localStorage.getItem(key) ?? localStorage.setItem(key, "domains"), LAST_ANALYSIS_KEY);
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
   if (to === "/") return;
@@ -33,9 +52,14 @@ export function waitForApi(page: Page, apiPath: string): Promise<Response> {
  * What Firefox and WebKit log when a navigation cancels a request still in flight
  * (the jobs list refreshes every 2 s, so a navigation can always meet one). The app
  * is same-origin, so WebKit's "access control checks" wording cannot be a real CORS
- * failure. Chromium logs nothing for these.
+ * failure. Firefox also logs a running job's event stream that a navigation or the
+ * test's end closes as a connection it "can't establish". Chromium logs nothing for these.
  */
-const CANCELLED_BY_NAVIGATION = [/was interrupted while the page was loading/, /due to access control checks/];
+export const CANCELLED_BY_NAVIGATION = [
+  /was interrupted while the page was loading/,
+  /due to access control checks/,
+  /can’t establish a connection to the server at \S+\/api\/jobs\/[^/]+\/events\./,
+];
 
 /**
  * Every test fails if its page logged a console error or threw an uncaught
@@ -60,32 +84,70 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
   ],
 });
 
+/** Explore's image: the viewer's keys act while it (or the viewer's toolbar) has focus, so press them here. */
+export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("group", { name: /Arrow keys step a slice/ });
+
+/** Choose `item` (e.g. "Make a figure…") from a result panel's "⋯" menu, as a click on it would. */
+export async function panelAction(panel: Locator, item: string): Promise<void> {
+  await panel.getByRole("button", { name: /^More for / }).click();
+  const menu = panel.page().getByRole("menu");
+  await menu.getByRole("menuitem", { name: item }).or(menu.getByRole("menuitemcheckbox", { name: item })).click();
+}
+
 /** The Explore library's file list (its name is "Files in <folder>"). */
 export const libraryList = (page: Page, folder: string) => page.getByRole("listbox", { name: `Files in ${folder}` });
+
+/** On Summary, show the view `name` of those beyond the board (one at a time behind the "More views" switch). */
+export async function showView(page: Page, name: string): Promise<void> {
+  const choice = page.getByRole("radiogroup", { name: "More views" }).getByRole("radio", { name, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+}
 
 /** The row of `name` in a file list. */
 export const fileRow = (list: Locator, name: string) =>
   list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
 
+/** In the library, list the files it keeps back (a CSV beside stacks, outside a run: it may be any download); a folder
+    of tables lists its tables already. */
+export async function showOtherFiles(page: Page): Promise<void> {
+  const sheet = page.getByRole("dialog", { name: "Library" });
+  await sheet.getByRole("listbox").first().waitFor();
+  const more = sheet.getByRole("button", { name: /^Show (1 other file|\d+ other files)$/ });
+  if (await more.count()) await more.click();
+}
+
+/** In Explore, slide the library in: "Open a folder…" with nothing open, "Library" from the rail with a stack open. */
+export async function showLibrary(page: Page): Promise<Locator> {
+  const sheet = page.getByRole("dialog", { name: "Library" });
+  // asked again if a click lands while the screen is still settling (a busy server can delay it)
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await page.getByRole("button", { name: "Open a folder…" }).or(page.getByRole("button", { name: "Library" })).click();
+    await expect(sheet).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  return sheet;
+}
+
 /**
- * In Explore, browse from the allowed folder ("data") into `folders` and open the stack `file`;
- * resolves once the status bar names it.
+ * In Explore, open the library, browse from the allowed folder ("data") into `folders` and open the
+ * stack `file`; resolves once the stage names it. (The library opens on a fresh session's first folder.)
  */
 export async function openStack(page: Page, folders: string[], file: string): Promise<void> {
+  await showLibrary(page);
   let here = "data";
   for (const folder of folders) {
     await fileRow(libraryList(page, here), folder).dblclick();
     here = folder;
   }
   await fileRow(libraryList(page, here), file).click();
-  await expect(page.getByRole("contentinfo")).toContainText(file);
+  await expect(page.getByRole("heading", { level: 1, name: file.replace(/\.[^.]+$/, ""), exact: true })).toBeVisible();
 }
 
 /** An API client signed in with the token header (for set-up outside the page). */
 export const apiClient = (): Promise<APIRequestContext> =>
   request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { [TOKEN_HEADER]: TOKEN } });
 
-/** The two-condition fixture experiment as a "Find rounded structures" manifest. */
+/** The two-condition fixture experiment as a "Bright regions in a material" manifest. */
 export function experimentManifest(): Record<string, unknown> {
   const dir = path.join(dataRoot(), "experiment");
   const group = (name: string, labels: string[]) => ({
@@ -134,3 +196,33 @@ export async function runExperimentJob(label: string, timeoutMs = 120_000): Prom
     await api.dispose();
   }
 }
+
+/** Serious and critical axe violations on the page as it is, as "rule: target" lines; `skip` names rules owned elsewhere. */
+export async function violations(page: Page, skip: string[] = []): Promise<string[]> {
+  const { violations: found } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).disableRules(skip).analyze();
+  return found.filter((v) => v.impact === "serious" || v.impact === "critical").flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
+}
+
+/** Whether focusing `target` by the keyboard visibly changes the pixels around it. */
+export async function focusShows(page: Page, target: Locator, pad = 6): Promise<boolean> {
+  // WebKit, like Safari, tabs to every control only with Option held
+  const tab = page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
+  await target.evaluate((el) => (el as HTMLElement).blur());
+  const box = (await target.boundingBox())!;
+  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad };
+  const before = await page.screenshot({ clip, animations: "disabled" });
+  // there by the keyboard (Tab off it and back), so it is keyboard focus (:focus-visible) in every engine
+  await target.focus();
+  await page.keyboard.press(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(target).toBeFocused();
+  expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  const after = await page.screenshot({ clip, animations: "disabled" });
+  return !before.equals(after);
+}
+
+/** A run's result view tab (Summary, Tables, Figures, Record), by name. */
+export const resultTab = (page: Page, name: RegExp) => page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name });
+
+/** The open result view. */
+export const resultPanel = (page: Page) => page.getByRole("region", { name: "Run" }).getByRole("tabpanel");

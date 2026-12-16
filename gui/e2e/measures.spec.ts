@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, runJob, test } from "./fixtures";
+import { dataRoot, expect, login, runJob, showView, test } from "./fixtures";
 
 test.describe.configure({ mode: "default" });
 
@@ -25,22 +25,27 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
     await expect(page.getByRole("region", { name: "Run" }).locator("header")).toContainText("3D network and coverage");
   });
 
-  test("offers spacing, texture and densities in the measure picker, in words", async ({ page }) => {
+  test("offers spacing, texture and densities in the results list, in words", async ({ page }) => {
     const panel = summary(page);
-    await panel.getByText(/^Choose measures/).click();
-    const picker = panel.getByRole("group", { name: "Measures to chart" });
-    const names = ["Nearest-neighbour distance (µm)", "Spacing pattern (Clark–Evans R)", "Mesh size (µm)", "Signal alignment", "Network length per mm³ (µm/mm³)", "Junctions per mm³"];
-    for (const name of names) await expect(picker.getByRole("checkbox", { name, exact: true })).toBeVisible();
+    const list = page.getByRole("navigation", { name: "Results" });
+    await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
+    const names = ["Nearest-neighbour distance", "Spacing pattern (Clark–Evans R)", "Mesh size", "Signal alignment", "Network length per mm³", "Junctions per mm³"];
+    // the opt-in measures the run turned on lead the board (named with their test), the rest are offered to add
+    // not a variant ("… (median)"); the unit the list names it with ("… (µm)") is no variant
+    const named = (name: string) => new RegExp(`^${name.replace(/[()]/g, "\\$&")}(?! \\(\\p{Ll}{4,}\\))`, "u");
+    for (const name of names) await expect(list.getByRole("button", { name: named(name) }).first()).toBeAttached();
     // a record of the run is not a measure
-    await expect(picker.getByRole("checkbox", { name: /^Imaged volume/ })).toHaveCount(0);
-    await picker.getByRole("checkbox", { name: "Spacing pattern (Clark–Evans R)" }).check();
-    await expect(panel.getByRole("img", { name: /^Spacing pattern \(Clark–Evans R\)\. Day1: mean .*; Day5: mean/ })).toBeVisible();
+    await expect(list.getByRole("button", { name: /^Imaged volume/ })).toHaveCount(0);
+    await list.getByRole("button", { name: named("Spacing pattern (Clark–Evans R)") }).first().click();
+    await expect(panel.getByRole("group", { name: /^Spacing pattern \(Clark–Evans R\)\. Day1: mean .*; Day5: mean/ })).toBeVisible();
   });
 
   test("shows every object's diameter per condition, and where the objects sit ring by ring", async ({ page }) => {
     const panel = summary(page);
+    await showView(page, "Objects");
     await expect(panel.getByRole("heading", { name: "Objects", exact: true })).toBeVisible();
-    await expect(panel.getByRole("img", { name: /^Object diameter\. Day1: \d+ objects, median [\d.,]+ µm; Day5: \d+ objects/ })).toBeVisible();
+    await expect(panel.getByRole("img", { name: /^Object diameter\. Day1: \d+ objects, median of all objects [\d.,]+ µm; Day5: \d+ objects/ })).toBeVisible();
+    await showView(page, "Rings");
     await expect(panel.getByRole("heading", { name: "Where objects sit, inner to outer" })).toBeVisible();
     await expect(panel.getByRole("img", { name: "Share of objects against ring for Day1, Day5" })).toBeVisible();
   });
@@ -61,12 +66,13 @@ test.describe("a Live/Dead run with live and dead by depth", () => {
   test("charts viability against depth per condition, and each stack's own line", async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
     const panel = summary(page);
+    await showView(page, "By depth");
     const section = panel.getByRole("region", { name: "Live and dead by depth" });
     await expect(section.getByRole("img", { name: "Viability against depth for Day1, Day5" })).toBeVisible();
     await section.getByRole("radio", { name: "Dead coverage" }).click();
     await expect(section.getByRole("img", { name: "Dead coverage against depth for Day1, Day5" })).toBeVisible();
     await section.getByRole("radio", { name: "Each stack" }).click();
     await expect(section.getByRole("img", { name: /^Dead coverage against depth for d1_1 \(Day1\), d1_2 \(Day1\), d5_1 \(Day5\), d5_2 \(Day5\)$/ })).toBeVisible();
-    await expect(section.getByRole("list", { name: "Legend" }).getByRole("listitem").filter({ hasText: "Day5" })).toContainText("n = 2");
+    await expect(section.getByRole("list", { name: "Legend" }).getByRole("listitem").filter({ hasText: "Day5" })).toContainText("2 samples");
   });
 });

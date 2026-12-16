@@ -73,6 +73,32 @@ def test_load_stack_single_channel_and_downsample(keyence_folder):
     assert meta["voxel_size_um"] == pytest.approx((2.5, 0.8, 0.8))
 
 
+def _slices(folder):
+    return [tifffile.imread(f) for f in sorted(folder.glob("*_CHF*.tif"))]
+
+
+@pytest.mark.parametrize("downsample, channel", [(1, None), (2, None), (1, 1), (3, 0)])
+def test_slices_are_read_into_the_stack_exactly_as_np_stack_gives_them(
+    keyence_folder, downsample, channel
+):
+    planes = [p[:, ::downsample, ::downsample] for p in _slices(keyence_folder)]
+    want = np.stack(planes, axis=1) if channel is None else np.stack([p[channel] for p in planes])
+    arr, _ = keyence.load_keyence_stack(keyence_folder, downsample=downsample, channel=channel)
+    assert arr.dtype == want.dtype
+    np.testing.assert_array_equal(arr, want)
+
+
+def test_a_slice_of_another_shape_is_refused_and_a_wider_type_is_kept(tmp_path):
+    tifffile.imwrite(tmp_path / "Image _Z001_CHF.tif", np.ones((2, 4, 4), np.uint8))
+    tifffile.imwrite(tmp_path / "Image _Z002_CHF.tif", np.full((2, 4, 4), 300, np.uint16))
+    arr, _ = keyence.load_keyence_stack(tmp_path)
+    assert arr.dtype == np.uint16  # promoted, as np.stack would
+    assert arr[:, 0].max() == 1 and arr[:, 1].min() == 300
+    tifffile.imwrite(tmp_path / "Image _Z003_CHF.tif", np.ones((2, 4, 5), np.uint16))
+    with pytest.raises(ValueError, match="Image _Z003_CHF.tif: slice shape"):
+        keyence.load_keyence_stack(tmp_path)
+
+
 def test_voxel_size_without_gci_is_the_placeholder(keyence_folder):
     (keyence_folder / "Image .gci").unlink()
     _, meta = keyence.load_keyence_stack(keyence_folder, downsample=2)

@@ -1,7 +1,6 @@
 import clsx from "clsx";
 import { Kbd } from "@/components";
-import type { Command } from "./paletteCommands";
-import { highlight, type Group, type Match } from "./paletteModel";
+import { highlight, type Group, type Match, type Command } from "./paletteModel";
 import s from "./CommandPalette.module.css";
 
 export const optionId = (listId: string, index: number) => `${listId}-opt-${index}`;
@@ -19,13 +18,17 @@ interface PaletteResultsProps {
 export function PaletteResults({ groups, query, listId, activeIndex, onHover, onChoose }: PaletteResultsProps) {
   // Options are numbered across groups, in the order the arrow keys walk them.
   const firstIndex = (gi: number) => groups.slice(0, gi).reduce((n, g) => n + g.entries.length, 0);
+  const count = firstIndex(groups.length);
   return (
-    <div className={s.list} id={listId} role="listbox" aria-label="Commands">
-      {groups.every((g) => g.entries.length === 0) ? (
-        <p className={s.none}>Nothing matches “{query}”. Try the name of a stack, a run, or a workspace such as Results.</p>
-      ) : (
-        groups.map((g, gi) => (
+    <>
+      {/* the count, or why there is none, said politely as the query changes; outside the listbox, which holds options only */}
+      <p className={count ? "visually-hidden" : s.none} role="status" aria-live="polite">
+        {count ? `${count} ${count === 1 ? "result" : "results"}` : query ? `Nothing matches “${query}”. Try the name of a stack, a run, or a workspace such as Results.` : ""}
+      </p>
+      <div className={s.list} id={listId} role="listbox" aria-label="Commands" hidden={!count}>
+        {groups.map((g, gi) => (
           <div key={g.name} role="group" aria-labelledby={`${listId}-g${gi}`} className={s.group}>
+            {/* a group cut short ends in its "and N more" row: never a list that silently stops */}
             <div className={s.groupName} id={`${listId}-g${gi}`}>
               {g.name}
             </div>
@@ -44,9 +47,9 @@ export function PaletteResults({ groups, query, listId, activeIndex, onHover, on
               );
             })}
           </div>
-        ))
-      )}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -62,7 +65,15 @@ interface PaletteOptionProps {
 /** One command: icon, title with the matched letters marked, detail, badge and shortcut. */
 function PaletteOption({ id, item, match, on, onHover, onChoose }: PaletteOptionProps) {
   return (
-    <div id={id} role="option" aria-selected={on} className={clsx(s.option, on && s.optionOn)} onMouseMove={() => !on && onHover()} onClick={onChoose}>
+    <div
+      id={id}
+      role="option"
+      aria-selected={on}
+      aria-disabled={item.disabled ? true : undefined}
+      className={clsx(s.option, on && s.optionOn, item.disabled && s.optionOff, item.keepOpen && s.optionMore)}
+      onMouseMove={() => !on && onHover()}
+      onClick={onChoose}
+    >
       <span className={s.icon}>{item.icon}</span>
       <span className={s.text}>
         <span className={s.title}>
@@ -76,7 +87,7 @@ function PaletteOption({ id, item, match, on, onHover, onChoose }: PaletteOption
             ),
           )}
         </span>
-        {item.detail && <span className={s.detail}>{item.detail}</span>}
+        {(item.disabled ?? item.detail) && <span className={s.detail}>{item.disabled ?? item.detail}</span>}
       </span>
       {item.badge}
       {item.keys && (

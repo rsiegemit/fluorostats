@@ -1,85 +1,157 @@
-// Explore: browse the library, open a stack, step through depth, adjust the display.
+// Explore: the Recent screen, the library sliding in, the rail of the folder's stacks,
+// stepping through depth in the column beside the image, the view keys and the display.
 
+import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, test } from "./fixtures";
+import { dataRoot, expect, fileRow, login, openStack, showLibrary, test, image } from "./fixtures";
 
-const statusBar = (page: Page) => page.getByRole("contentinfo");
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
-const inspectorTab = (page: Page, name: string) =>
-  page.getByRole("tablist", { name: "Inspector" }).getByRole("tab", { name, exact: true });
+const rail = (page: Page, folder: string) => page.getByRole("navigation", { name: "Stacks" }).getByRole("list", { name: `Stacks in ${folder}` });
+const title = (page: Page) => viewer(page).getByRole("heading", { level: 1 });
+/** The inspector's word that the open stack's preview is in (the view then settles on its plane with the most found). */
+const settled = (page: Page) => page.getByRole("complementary", { name: "Inspector" }).getByText("Up to date", { exact: true });
+/** The display settings, in their popover above the image. */
+async function openDisplay(page: Page) {
+  await viewer(page).getByRole("toolbar", { name: "View" }).getByRole("button", { name: "Display" }).click();
+  const display = page.getByRole("dialog", { name: "Display" });
+  await expect(display).toBeVisible();
+  return display;
+}
 
 test.beforeEach(async ({ page }) => login(page));
 
-test("opening b1.tif shows it on a canvas and the status bar names it with its size and voxel size", async ({ page }) => {
-  await openStack(page, ["B"], "b1.tif");
+test("a first launch is not called Recent, and Open a folder… opens the library", async ({ page }) => {
+  // runs other specs started may already list their datasets (Datasets), else the roots (Folders); a fresh browser has opened no stack
+  await expect(page.getByRole("heading", { level: 1, name: /^(Datasets|Folders)$/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Stacks opened recently" })).toHaveCount(0);
+  // no folders it was never asked about, no paragraph of guidance, no status bar
+  await expect(page.getByRole("list", { name: "Recent" }).getByRole("button", { name: /^B\b/ })).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
 
-  await expect(page.getByRole("navigation", { name: "Folder path" })).toContainText("B");
-  await expect(viewer(page).locator("canvas").first()).toBeVisible();
-  // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; opens at the middle plane.
-  await expect(statusBar(page)).toContainText("b1.tif");
-  await expect(statusBar(page)).toContainText("96 × 96 × 24 px");
-  await expect(statusBar(page)).toContainText("2.5 × 2.5 × 4.8 µm per voxel");
-  await expect(statusBar(page)).not.toContainText("not calibrated");
-  await expect(statusBar(page)).toContainText("z 57.6 µm");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "12");
+  await page.getByRole("button", { name: "Open a folder…" }).click();
+  const sheet = page.getByRole("dialog", { name: "Library" });
+  await expect(sheet.getByRole("listbox", { name: "Files in data" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 });
 
-test("↑ and ↓ step one plane and the slider jumps to a depth; the status bar follows", async ({ page }) => {
+test("opening b1.tif names it over the image, places it in its folder and gives its size under it", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
-  await expect(statusBar(page)).toContainText("z 57.6 µm");
+  await expect(page.getByRole("dialog", { name: "Library" })).toBeHidden();
+  await expect(viewer(page).locator("canvas").first()).toBeVisible();
+  await expect(title(page)).toHaveText("b1");
+  await expect(viewer(page).getByText("B · 1 of 2", { exact: true })).toBeVisible();
+  // 96 × 96 px, 24 planes, 2.5 µm in x and y, 4.8 µm between planes; once its preview is in,
+  // it shows the first plane with the most structures found (slice 7), not the middle one.
+  await expect(viewer(page).getByText("96 × 96 × 24 px, 2.5 µm per pixel, 4.8 µm between slices", { exact: true })).toBeVisible();
+  await expect(settled(page)).toBeVisible({ timeout: 30_000 });
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "6");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "28.8 µm, slice 7 of 24");
+  // The depth is shown once, in the column beside the image; there is no status bar.
+  await expect(viewer(page).getByText("28.8 µm", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  // The rail lists the folder's stacks with this one current.
+  await expect(rail(page, "B").getByRole("button", { name: "b1" })).toHaveAttribute("aria-current", "true");
+});
+
+test("↑ and ↓ step one plane and a click on the depth column jumps to a depth", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  // the preview in, the view has settled on the plane with the most found
+  await expect(settled(page)).toBeVisible({ timeout: 30_000 });
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "6");
 
   // Keys act once the viewer has the focus (a click on the image gives it).
   const image = (await viewer(page).locator("canvas").first().boundingBox())!;
   await page.mouse.click(image.x + image.width / 2, image.y + image.height / 2);
   await page.keyboard.press("ArrowDown");
-  await expect(statusBar(page)).toContainText("z 62.4 µm");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "13");
-  await expect(viewer(page).getByText("z 14 of 24, 62.4 µm")).toBeVisible();
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "33.6 µm, slice 8 of 24");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(statusBar(page)).toContainText("z 52.8 µm");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "11");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "5");
 
-  // A click at the top of the slider is the first plane, at the bottom the last.
+  // A click at the top of the column is the first plane, at the bottom the last.
   const box = (await depthSlider(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 1);
   await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "0");
-  await expect(statusBar(page)).toContainText("z 0 µm");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1);
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuenow", "23");
-  await expect(statusBar(page)).toContainText("z 110.4 µm");
-  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, plane 24 of 24");
+  await expect(depthSlider(page)).toHaveAttribute("aria-valuetext", "110.4 µm, slice 24 of 24");
 });
 
-test("the Display tab shows the stack's facts, its channel and the contrast controls", async ({ page }) => {
+test("K and J step through the folder's stacks, another folder unfolds in the rail, and Library brings the library back", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
-  await inspectorTab(page, "Display").click();
-  await expect(inspectorTab(page, "Display")).toHaveAttribute("aria-selected", "true");
+  await image(page).press("k");
+  await expect(title(page)).toHaveText("b2");
+  await expect(rail(page, "B").getByRole("button", { name: "b2" })).toHaveAttribute("aria-current", "true");
+  await image(page).press("j");
+  await expect(title(page)).toHaveText("b1");
 
-  const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByText("96 × 96 × 24")).toBeVisible();
-  await expect(inspector.getByRole("switch", { name: "Show Ch1" })).toHaveAttribute("aria-checked", "true");
-  await expect(inspector.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(1);
+  // the folders beside it wait behind one counted line
+  await page.getByRole("navigation", { name: "Stacks" }).getByText(/^Other folders \(\d+\)$/).click();
+  await page.getByRole("navigation", { name: "Stacks" }).getByRole("button", { name: "A", exact: true }).click();
+  await rail(page, "A").getByRole("button", { name: "a1" }).click();
+  await expect(title(page)).toHaveText("a1");
+
+  const sheet = await showLibrary(page);
+  await expect(sheet.getByRole("listbox", { name: "Files in A" })).toBeVisible();
+});
+
+test("Q, W and E choose the view, and the tools name their keys", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  const mode = viewer(page).getByRole("radiogroup", { name: "View mode" });
+  await image(page).press("w");
+  await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
+  await image(page).press("q");
+  await expect(mode.getByRole("radio", { name: "Slice" })).toHaveAttribute("aria-checked", "true");
+
+  await viewer(page).getByRole("button", { name: "Fit to window" }).hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("Fit to window");
+  await expect(tip.locator("kbd")).toHaveText("F");
+
+  // The tools keep their places from one view to the next.
+  await page.mouse.move(0, 0);
+  const display = viewer(page).getByRole("button", { name: "Display" });
+  const x = (await display.boundingBox())!.x;
+  await image(page).press("w");
+  await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
+  expect((await display.boundingBox())!.x).toBe(x);
+});
+
+test("Display shows the stack's facts, its channel and the contrast controls", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  const display = await openDisplay(page);
+  // the stack's size and calibration stay under the image
+  await expect(page.getByText(/^96 × 96 × 24 px/)).toBeVisible();
+  // calibrated from the file: nothing to say about it here
+  await expect(display.getByText("Calibration", { exact: true })).toHaveCount(0);
+  await expect(display.getByText(/^Channels/)).toHaveText("Channels");
+  await expect(display.getByText("96 × 96 × 24")).toHaveCount(0);
+  await expect(display.getByRole("switch", { name: "Show Channel 1" })).toHaveAttribute("aria-checked", "true");
+  await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(1);
   // A single channel is shown in grey.
-  await expect(inspector.getByRole("radiogroup", { name: "Colour of Ch1" }).getByRole("radio", { name: "Gray" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(inspector.getByRole("button", { name: "Auto" })).toBeEnabled();
-  const gamma = inspector.getByRole("slider", { name: "Gamma of Ch1" });
+  // its colour is one swatch, opening the palette
+  const swatch = display.getByRole("button", { name: "Colour of Channel 1: Grey" });
+  await expect(swatch).toHaveAttribute("aria-expanded", "false");
+  await swatch.click();
+  await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" }).getByRole("radio", { name: "Grey" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" })).toHaveCount(0);
+  await expect(swatch).toBeFocused();
+  await expect(display.getByRole("button", { name: "Auto" })).toBeEnabled();
+  const gamma = display.getByRole("slider", { name: "Gamma of Channel 1" });
   await expect(gamma).toHaveValue("1");
 
   // The contrast window over the histogram, in raw intensities.
-  await expect(inspector.getByRole("slider", { name: "Ch1 minimum" })).toBeVisible();
-  await expect(inspector.getByRole("slider", { name: "Ch1 maximum" })).toBeVisible();
-  await expect(inspector.getByText(/^Min /)).toBeVisible();
-  await expect(inspector.getByText(/^Max /)).toBeVisible();
+  await expect(display.getByRole("slider", { name: "Channel 1 minimum" })).toBeVisible();
+  await expect(display.getByRole("slider", { name: "Channel 1 maximum" })).toBeVisible();
+  await expect(display.getByText(/^Min /)).toBeVisible();
+  await expect(display.getByText(/^Max /)).toBeVisible();
 
   // A changed gamma enables Reset; Reset restores gamma 1.
-  const reset = inspector.getByRole("button", { name: "Reset" });
+  const reset = display.getByRole("button", { name: "Reset" });
   await expect(reset).toBeDisabled();
-  const gammaValue = inspector.getByRole("textbox", { name: "Gamma of Ch1 value" });
+  const gammaValue = display.getByRole("textbox", { name: "Gamma of Channel 1 value" });
   await gammaValue.fill("2");
   await gammaValue.press("Enter");
   await expect(gamma).toHaveValue("2");
@@ -89,28 +161,75 @@ test("the Display tab shows the stack's facts, its channel and the contrast cont
   await expect(reset).toBeDisabled();
 
   // Hiding the only channel says how to bring it back.
-  await inspector.getByRole("switch", { name: "Show Ch1" }).click();
-  await expect(viewer(page).getByText("All channels are hidden. Turn one on in the Display tab.")).toBeVisible();
+  await display.getByRole("switch", { name: "Show Channel 1" }).click();
+  await expect(viewer(page).getByText("All channels are hidden. Turn one on in Display, above the image.")).toBeVisible();
 });
 
 test("a 2-channel stack shows two channels and offers the colour-blind-safe pair", async ({ page }) => {
   await openStack(page, ["B"], "b2.tif");
-  await inspectorTab(page, "Display").click();
-  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const display = await openDisplay(page);
 
-  await expect(inspector.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(2);
-  const colour = (ch: number, name: string) =>
-    inspector.getByRole("radiogroup", { name: `Colour of Ch${ch + 1}` }).getByRole("radio", { name });
+  await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(2);
+  const colour = (ch: number, name: string) => display.getByRole("button", { name: `Colour of Channel ${ch + 1}: ${name}` });
   // Two channels open as green + cyan; magenta is reserved for what an analysis finds.
-  await expect(colour(0, "Green")).toHaveAttribute("aria-checked", "true");
-  await expect(colour(1, "Cyan")).toHaveAttribute("aria-checked", "true");
-  await expect(inspector.getByRole("radio", { name: "Magenta" })).toHaveCount(0);
-  const safe = inspector.getByRole("button", { name: "Colour-blind safe (cyan + yellow)" });
-  await expect(safe).toBeVisible();
+  await expect(colour(0, "Green")).toBeVisible();
+  await expect(colour(1, "Cyan")).toBeVisible();
+  await colour(0, "Green").click();
+  await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" }).getByRole("radio")).toHaveCount(8);
+  await expect(display.getByRole("radio", { name: "Magenta" })).toHaveCount(0);
+  await colour(0, "Green").click();
 
-  // Choosing it sets the pair every common colour-vision difference keeps apart.
+  // The channels' menu sets the pair every common colour-vision difference keeps apart.
+  await display.getByRole("button", { name: "Channel colours" }).click();
+  const safe = display.getByRole("menuitemcheckbox", { name: "Colour-blind safe (cyan + yellow)" });
+  await expect(safe).toHaveAttribute("aria-checked", "false");
   await safe.click();
-  await expect(colour(0, "Cyan")).toHaveAttribute("aria-checked", "true");
-  await expect(colour(1, "Yellow")).toHaveAttribute("aria-checked", "true");
-  await expect(safe).toHaveCount(0);
+  await expect(colour(0, "Cyan")).toBeVisible();
+  await expect(colour(1, "Yellow")).toBeVisible();
+  await display.getByRole("button", { name: "Channel colours" }).click();
+  await expect(safe).toHaveAttribute("aria-checked", "true");
+});
+
+test("after a reload, Recent lists the folder of the stacks opened and opens the last one", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
+  const card = page.getByRole("list", { name: "Recent" }).getByRole("button", { name: /^B\b/ });
+  await expect(card).toContainText("2 stacks, 1 opened before");
+  await card.click();
+  await expect(title(page)).toHaveText("b1");
+});
+
+test("the library names the allowed folder once, and that name goes back to it", async ({ page }) => {
+  const sheet = await showLibrary(page);
+  await sheet.getByRole("listbox", { name: "Files in data" }).getByRole("option").filter({ has: page.getByText("B", { exact: true }) }).dblclick();
+  await expect(sheet.getByRole("listbox", { name: "Files in B" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "B", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("navigation", { name: "Folder path" })).toHaveText("data");
+  await sheet.getByRole("button", { name: "data", exact: true }).click();
+  await expect(sheet.getByRole("listbox", { name: "Files in data" })).toBeVisible();
+});
+
+test.describe("a stack gone since it was opened", () => {
+  // the server answers 404 for the file it no longer has
+  test.use({ expectedConsoleErrors: [/status of 404/] });
+
+  test("says so by name and place, never as a path, with a way on", async ({ page }) => {
+    // gone, as the server reports it: the shared fixtures are left alone for the other tests
+    const gone = path.join(dataRoot(), "B", "b2.tif");
+    await page.route(/\/api\/stack\/meta\?/, (route) =>
+      new URL(route.request().url()).searchParams.get("path") === gone ? route.fulfill({ status: 404, json: { detail: `${gone} does not exist` } }) : route.continue(),
+    );
+    const sheet = await showLibrary(page);
+    await fileRow(sheet.getByRole("listbox", { name: "Files in data" }), "B").dblclick();
+    await fileRow(sheet.getByRole("listbox", { name: "Files in B" }), "b2.tif").click();
+    const view = viewer(page);
+    await expect(view.getByText("b2 is missing")).toBeVisible();
+    await expect(view.getByText(/Last seen in .*data › B\./)).toBeVisible();
+    await expect(view).not.toContainText(dataRoot());
+    await expect(view).not.toContainText("supported microscope format");
+    await view.getByRole("button", { name: "Close b2" }).click();
+    await expect(view).toHaveCount(0);
+  });
 });

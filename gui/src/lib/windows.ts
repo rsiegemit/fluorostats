@@ -3,8 +3,12 @@
 // applied to the window `depth.window_label` made; keep the two in step. A live
 // preview gets these titles from the server (`DepthOut.windows`) instead.
 
-/** Python's `%g`: six significant digits, trailing zeros dropped, exponent outside 1e-4…1e6. */
-function pyG(x: number): string {
+/** The window keyword for each stack's whole depth: `depth.FULL_WINDOW` (held equal by tests/test_depth.py). */
+export const FULL_WINDOW = "full";
+
+/** Python's `%g`: six significant digits, trailing zeros dropped, exponent outside 1e-4…1e6. A recorded
+    setting reads this way too, without binary float noise ("0.00277778", not "0.002777777777777778"). */
+export function pyG(x: number): string {
   if (x === 0) return "0";
   const [mantissa, exp] = x.toExponential(5).split("e") as [string, string];
   const e = Number(exp);
@@ -14,17 +18,21 @@ function pyG(x: number): string {
 }
 
 const LABEL = /^(-?[\d.]+(?:e[+-]?\d+)?)_(-?[\d.]+(?:e[+-]?\d+)?)um$/;
+/** One depth, as `depth_tables.retention_column` names it: "240um", "12p5um". */
+const DEPTH = /^(\d+)(?:p(\d+))?um$/;
 
 /** A window label in words: "full" → "full depth", "0_100um" → "0–100 µm"; any other text as it is. */
 export function windowTitle(label: string): string {
-  if (label === "full") return "full depth";
+  if (label === FULL_WINDOW) return `${FULL_WINDOW} depth`;
   const m = LABEL.exec(label);
-  return m ? `${pyG(Number(m[1]))}–${pyG(Number(m[2]))} µm` : label;
+  if (m) return `${pyG(Number(m[1]))}–${pyG(Number(m[2]))} µm`;
+  const d = DEPTH.exec(label);
+  return d ? `${d[1]}${d[2] ? `.${d[2]}` : ""} µm` : label;
 }
 
 /** The label of a recorded window spec: [0, 100] → "0_100um", "full" or ["full"] → "full"; a label as it is. */
 export function windowLabelOf(w: unknown): string | null {
-  if (w === "full" || (Array.isArray(w) && w.length === 1 && w[0] === "full")) return "full";
+  if (w === FULL_WINDOW || (Array.isArray(w) && w.length === 1 && w[0] === FULL_WINDOW)) return FULL_WINDOW;
   if (Array.isArray(w) && w.length === 2 && w.every((x) => typeof x === "number")) return `${w[0]}_${w[1]}um`;
   return typeof w === "string" ? w : null;
 }
@@ -61,7 +69,7 @@ export function parseWindows(text: string): unknown[] {
     .map((t) => t.trim())
     .filter((t) => t !== "")
     .map((t) => {
-      if (t.toLowerCase() === "full") return "full";
+      if (t.toLowerCase() === FULL_WINDOW) return FULL_WINDOW;
       const m = RANGE.exec(t);
       return m ? [Number(m[1]), Number(m[2])] : t;
     });

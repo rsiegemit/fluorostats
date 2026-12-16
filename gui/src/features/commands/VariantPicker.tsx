@@ -1,60 +1,75 @@
-import clsx from "clsx";
 import type { ReactNode } from "react";
 import type { Variant } from "@/api/types";
-import { seriesVar } from "@/lib/color";
+import { Segmented } from "@/components";
+import { ICON_LG } from "@/components/icon";
 import s from "./Commands.module.css";
 
-// A sketch of each figure kind, so the kinds read at a glance. Drawn in the
-// condition colours; a kind the GUI has no sketch for shows its name only.
-const dot = (cx: number, cy: number, i: number) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={2.4} fill={seriesVar(i)} />;
-const SKETCHES: Record<string, ReactNode> = {
-  strip: [12, 30, 48].flatMap((x, i) => [22, 28, 18, 32].map((y, k) => dot(x + (k % 2 ? 3 : -3), y - i * 6, i))),
-  box: [14, 32, 50].map((x, i) => (
-    <g key={x} stroke={seriesVar(i)} fill="none" strokeWidth={1.5}>
-      <rect x={x - 6} y={14 - i * 3} width={12} height={16} />
-      <line x1={x - 6} x2={x + 6} y1={22 - i * 3} y2={22 - i * 3} />
-      <line x1={x} x2={x} y1={6 - i * 3} y2={14 - i * 3} />
-      <line x1={x} x2={x} y1={30 - i * 3} y2={36 - i * 2} />
-    </g>
-  )),
-  heatmap: [0, 1, 2].flatMap((r) =>
-    [0, 1, 2, 3].map((c) => <rect key={`${r}${c}`} x={6 + c * 13} y={4 + r * 12} width={12} height={11} fill={seriesVar((r + c) % 2 ? 1 : 0)} opacity={0.35 + 0.2 * ((r * 3 + c) % 4)} />),
-  ),
-  forest: [10, 20, 30].map((y, i) => (
-    <g key={y} stroke={seriesVar(i)} strokeWidth={1.5}>
-      <line x1={14 + i * 6} x2={42 + i * 4} y1={y} y2={y} />
-      <rect x={26 + i * 5} y={y - 3} width={6} height={6} fill={seriesVar(i)} />
-    </g>
-  )),
-  lollipop: [10, 20, 30].map((y, i) => (
-    <g key={y} stroke={seriesVar(i)} strokeWidth={1.5}>
-      <line x1={6} x2={22 + i * 12} y1={y} y2={y} />
-      <circle cx={22 + i * 12} cy={y} r={3} fill={seriesVar(i)} />
-    </g>
-  )),
-  modality: [0, 1].flatMap((r) => [0, 1, 2].map((c) => <rect key={`${r}${c}`} x={6 + c * 17} y={4 + r * 17} width={15} height={15} fill="none" stroke={seriesVar(c)} strokeWidth={1.5} />)),
+// A 16 px glyph of each figure kind, drawn in the text's own ink (one colour, as a toolbar's icons are), so the kinds
+// read at a glance without a card each. Each is path data on the icon's 16-unit grid, as an icon set's are: its
+// outlines (`line`, in the text's stroke), a dashed reference line (`dashed`) and its solid marks (`solid`).
+type Glyph = { line?: string; dashed?: string; solid?: string };
+const GLYPHS: Record<string, Glyph> = {
+  strip: {
+    solid:
+      "M1.8 10a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM3.3 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM6.8 6a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM8.3 8a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM6.8 4.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM11.8 9a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM10.8 11a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z",
+  },
+  box: { line: "M2.5 6.5h4v5h-4Z M4.5 3V6.5 M4.5 11.5V14 M9.5 4.5h4v5h-4Z M11.5 2V4.5 M11.5 9.5V12" },
+  heatmap: { line: "M2.5 2.5h11v11h-11Z M6.2 2.5V13.5 M9.8 2.5V13.5 M2.5 6.2H13.5 M2.5 9.8H13.5", solid: "M6.2 6.2h3.6v3.6h-3.6Z" },
+  forest: { dashed: "M8 1.5V14.5", line: "M3 4H11 M6 8H14 M2 12H9", solid: "M5.7 2.7h2.6v2.6h-2.6ZM8.7 6.7h2.6v2.6h-2.6ZM4.2 10.7h2.6v2.6h-2.6Z" },
+  lollipop: {
+    line: "M2 2V14 M2 4H11 M2 8H7 M2 12H13",
+    solid: "M9.4 4a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM5.4 8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM11.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z",
+  },
+  modality: { line: "M2 2.5h3.5v4.5h-3.5Z M6.5 2.5h3.5v4.5h-3.5Z M11 2.5h3.5v4.5h-3.5Z M2 9h3.5v4.5h-3.5Z M6.5 9h3.5v4.5h-3.5Z M11 9h3.5v4.5h-3.5Z" },
 };
 
-/** The figure kinds as cards with a sketch each. */
-export function VariantPicker({ variants, value, onChange }: { variants: Variant[]; value: string; onChange: (id: string) => void }) {
+/** The dash of a glyph's reference line: a stroke's width on, as much off. */
+const DASH = `${ICON_LG.strokeWidth} ${ICON_LG.strokeWidth}`;
+
+/** A glyph's paths: outlines, the dashed line, then the solid marks over them. */
+const GlyphPaths = ({ glyph }: { glyph: Glyph }): ReactNode => (
+  <>
+    {glyph.line && <path d={glyph.line} />}
+    {glyph.dashed && <path d={glyph.dashed} strokeDasharray={DASH} />}
+    {glyph.solid && <path d={glyph.solid} fill="currentColor" stroke="none" />}
+  </>
+);
+
+/** A kind's name as the control shows it: short, the full name in its tooltip. */
+const SHORT: Record<string, string> = {
+  strip: "Dots",
+  box: "Box",
+  heatmap: "Heatmap",
+  forest: "Forest",
+  lollipop: "Lollipop",
+  modality: "By staining",
+};
+
+/** A kind's glyph (none for a kind the GUI has no glyph for) and its short name. */
+function KindLabel({ id, label }: { id: string; label: string }) {
+  const glyph = GLYPHS[id];
   return (
-    <div className={s.variants} role="radiogroup" aria-label="Kind of figure">
-      {variants.map((v) => (
-        <button
-          key={v.id}
-          type="button"
-          role="radio"
-          aria-checked={v.id === value}
-          className={clsx(s.variant, v.id === value && s.variantOn)}
-          title={v.help}
-          onClick={() => onChange(v.id)}
-        >
-          <svg viewBox="0 0 60 40" width={60} height={40} aria-hidden="true" className={s.sketch}>
-            {SKETCHES[v.id]}
-          </svg>
-          <span className={s.variantName}>{v.label}</span>
-        </button>
-      ))}
+    <span className={s.kind}>
+      {glyph && (
+        <svg viewBox={`0 0 ${ICON_LG.size} ${ICON_LG.size}`} width={ICON_LG.size} height={ICON_LG.size} strokeWidth={ICON_LG.strokeWidth} aria-hidden="true" className={s.glyph}>
+          <GlyphPaths glyph={glyph} />
+        </svg>
+      )}
+      {SHORT[id] ?? label}
+    </span>
+  );
+}
+
+/** The kinds as one segmented control, each a monochrome glyph and a short name, its full name and help on hover. */
+export function VariantPicker({ variants, value, onChange, label = "Kind of figure" }: { variants: Variant[]; value: string; onChange: (id: string) => void; label?: string }) {
+  return (
+    <div className={s.variants}>
+      <Segmented
+        label={label}
+        value={value}
+        onChange={onChange}
+        options={variants.map((v) => ({ value: v.id, label: <KindLabel id={v.id} label={v.label} />, title: v.help ? `${v.label}: ${v.help}` : v.label }))}
+      />
     </div>
   );
 }

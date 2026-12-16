@@ -1,0 +1,16 @@
+/* The update sheet: a sentence, the release notes as published (their own line breaks), or a download's progress. */
+.text,
+.notes {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.progress {
+  display: grid;
+  gap: var(--space-2);
+}

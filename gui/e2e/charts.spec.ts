@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, runJob, test } from "./fixtures";
+import { chooseTable, dataRoot, expect, login, runJob, showView, test } from "./fixtures";
 
 test.describe.configure({ mode: "default" });
 
@@ -22,6 +22,7 @@ test.describe("a 2D run that measured every object's shape", () => {
 
   test.beforeEach(async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
+    await showView(page, "Objects");
     await expect(summary(page).getByRole("heading", { name: "Objects", exact: true })).toBeVisible();
   });
 
@@ -40,20 +41,22 @@ test.describe("a 2D run that measured every object's shape", () => {
   });
 
   test("saves a chart as SVG and as PNG", async ({ page }) => {
+    await showView(page, "Two measures");
     const card = summary(page).locator("figure").filter({ hasText: "Two measures per sample" });
     const svg = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as SVG" }).click();
-    expect((await svg).suggestedFilename()).toBe("two-measures-per-sample.svg");
+    expect((await svg).suggestedFilename()).toMatch(/^.+ — Two measures per sample\.svg$/);
     const png = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as PNG" }).click();
-    expect((await png).suggestedFilename()).toBe("two-measures-per-sample.png");
+    expect((await png).suggestedFilename()).toMatch(/^.+ — Two measures per sample\.png$/);
   });
 
   test("charts any table from the Tables tab, the kind of chart following the data", async ({ page }) => {
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
-    await page.getByRole("navigation", { name: "Tables" }).getByRole("button", { name: /^objects\.csv/ }).click();
-    await page.getByRole("button", { name: "Chart this table" }).click();
-    const chart = page.getByRole("region", { name: "Chart of objects.csv" });
+    await chooseTable(page, "Per object");
+    await page.getByRole("button", { name: "Analyse" }).click();
+    await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitemcheckbox", { name: "Chart this table" }).click();
+    const chart = page.getByRole("region", { name: "Chart of Per object" });
     // a per-object table opens as every object's diameter per condition
     await expect(chart.getByRole("img", { name: /^Diameter\. (Long|Round): mean .*, n = \d+; (Long|Round): mean/ })).toBeVisible();
     await chart.getByRole("combobox", { name: "Across" }).selectOption({ label: "Nothing: how the values spread" });
@@ -75,16 +78,16 @@ test.describe("a statistics run", () => {
 
   test("shows Cliff's δ per measure on −1 … +1 with significance by shape, and the bootstrap intervals, beside the tables", async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
-    const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
-    // Treated always covers more than Control: δ = −1, large
-    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ -1, Treated tends higher \(large\); q / })).toBeVisible();
-    await expect(pairs.getByRole("list", { name: "Key" })).toContainText("significant (q < 0.05)");
+    const pairs = summary(page).getByRole("region", { name: "Every pair of conditions" });
+    // Treated always covers more than Control, read treated against control: δ = +1, large
+    await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated (tends higher \(large\)|higher \(large\), a clear difference), q = / })).toBeVisible();
+    await expect(pairs.getByRole("list", { name: "Key" })).toContainText("q < 0.05");
     await pairs.getByRole("button", { name: "Show data" }).click();
     await expect(pairs.locator("figure").getByRole("table")).toContainText("large");
-    await expect(pairs.getByRole("table").last()).toContainText("Treated tends higher (large)");
+    await expect(pairs.getByRole("table").last()).toContainText(/Treated (tends higher|higher) \(large\)/);
 
     const fold = summary(page).getByRole("region", { name: /^Fold change of the medians/ });
-    await expect(fold.getByRole("img", { name: /^Fold change of the medians\. Area fraction \(Treated ÷ Control\): [\d.]+× \(95 % interval/ })).toBeVisible();
+    await expect(fold.getByRole("img", { name: /^Fold change of the medians\. Area fraction \(Treated ÷ Control\): [\d.]+× \(95% interval/ })).toBeVisible();
     const means = summary(page).getByRole("region", { name: /^Group means/ });
     await expect(means.getByRole("img", { name: /^Area fraction: group means\. Control: n = 4;/ })).toBeVisible();
   });

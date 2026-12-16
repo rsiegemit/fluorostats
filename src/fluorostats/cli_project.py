@@ -14,7 +14,7 @@ import click
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
-from . import cli_measure, cli_options, cli_paths, projections, pubfig, render3d, report
+from . import cli_measure, cli_options, cli_paths, projections, pubfig, report
 from .cli_figures import (
     channel_index,
     figure_of,
@@ -84,24 +84,32 @@ def _panels(chosen: tuple[str, ...], dead_channel: str | None) -> list[str]:
     return [p for p in PANELS if p != "livedead" or dead_channel is not None]
 
 
-def _scalebar_px(meta: dict, length_um: float, width_px: int) -> float | None:
-    """The scale bar's length in pixels; None when off or the pixel size is a
-    placeholder (the reader warned). A bar wider than the image is a usage error."""
-    if not length_um:
+_BAR_SHARE = 1 / 4  # the default scale bar: at most this share of the field's width
+
+
+def _scalebar(meta: dict, length_um: float | None, width_px: int) -> tuple[float, float] | None:
+    """The scale bar as ``(length in µm, length in pixels)``; None when off or the pixel size
+    is a placeholder (the reader warned). Without a ``length_um``, the longest round length
+    within `_BAR_SHARE` of the field (`pubfig.scalebar_length`), whatever its size. A bar
+    wider than the image is a usage error."""
+    if length_um == 0:
         return None
     if "x:default" in meta.get("voxel_size_source", "x:default"):
         click.echo("No scale bar: the file does not give the pixel size.", err=True)
         return None
-    length_px = length_um / meta["voxel_size_um"][-1]
+    pixel_um = meta["voxel_size_um"][-1]
+    if length_um is None:
+        length_um = pubfig.scalebar_length(width_px * pixel_um, _BAR_SHARE)
+    length_px = length_um / pixel_um
     if length_px >= width_px:
-        width_um = width_px * meta["voxel_size_um"][-1]
+        width_um = width_px * pixel_um
         raise click.UsageError(
             f"--scalebar {length_um:g} µm is not shorter than the image ({width_um:g} µm)"
         )
-    return length_px
+    return length_um, length_px
 
 
-@click.command("project")
+@click.command("project", short_help="Projection panels of one z-stack")
 @click.argument("stack", type=click.Path(exists=True))
 @click.option("--output", "output_dir", required=True, type=click.Path(), help="Output folder")
 @click.option(
@@ -150,9 +158,10 @@ def _scalebar_px(meta: dict, length_um: float, width_px: int) -> float | None:
 @click.option(
     "--scalebar",
     type=click.FloatRange(min=0),
-    default=library_default(render3d.render_isosurface, "scalebar_um"),
-    show_default=True,
-    help="Scale bar length in µm (0 = none); drawn only when the file gives the pixel size",
+    default=None,
+    help="Scale bar length in µm (0 = none); default: the longest round length (1, 2 or 5 "
+    "times a power of ten) within a quarter of the image's width; drawn only when the file "
+    "gives the pixel size",
 )
 @cli_options.style_options
 @cli_options.overwrite_option
@@ -174,7 +183,7 @@ def project(stack, output_dir, panels, channel, dead_channel, overlay, overwrite
         if dead_channel is None
         else channel_index(meta, arr.shape[0], dead_channel, "--dead-channel")
     )
-    bar_px = _scalebar_px(meta, opts["scalebar"], arr.shape[-1])
+    bar = _scalebar(meta, opts["scalebar"], arr.shape[-1])
     look = {"percentile_clip": clip, "gamma": opts["gamma"]}
     seg = {k: opts[k] for k in cli_options.SEGMENTATION_KEYWORDS}
     ctx = {
@@ -193,9 +202,9 @@ def project(stack, output_dir, panels, channel, dead_channel, overlay, overwrite
     report.mark_output_dir(out, "project")
     for panel in chosen:
         fig = PANELS[panel](ctx)
-        if bar_px:
+        if bar:
             for ax in (a for a in fig.axes if a.images):
-                pubfig.scalebar(ax, bar_px, f"{opts['scalebar']:g} µm")
+                pubfig.scalebar(ax, bar[1], f"{bar[0]:g} µm")
         write_figure(fig, out, panel)
     params = {"stack": stack_path.resolve(), "output_dir": out.resolve(), "channel": channel}
     params.update(dead_channel=dead_channel, overlay=overlay, **opts)

@@ -2,87 +2,119 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
+  height: var(--panel-head-h);
   padding: 0 var(--space-3) 0 var(--space-4);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
   flex: none;
 }
 .title {
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
   font-weight: var(--weight-strong);
-  letter-spacing: 0;
+  line-height: var(--leading-lg);
 }
 .actions {
   margin-left: auto;
   display: flex;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
-.section {
-  border-bottom: 1px solid var(--line-seam);
-}
-.sectionHead {
-  display: flex;
-  align-items: center;
-  padding-right: var(--space-2);
-}
-.sectionToggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  height: 34px;
-  padding: 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  text-align: left;
-}
-.sectionToggle:hover {
-  color: var(--text-1);
-}
 .chev {
-  transition: transform var(--dur) var(--ease-out);
-  color: var(--text-3);
+  flex: none;
+  color: var(--ink-2);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 .open {
   transform: rotate(90deg);
 }
+
+.disclosureToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--row);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.disclosureToggle:hover {
+  color: var(--ink);
+}
+.disclosureBody {
+  padding: var(--space-1) 0 var(--space-2) var(--space-5);
+}
+
+.section {
+  border-bottom: 1px solid var(--line-soft);
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  padding-right: var(--space-3);
+}
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  height: var(--control-lg);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  text-align: left;
+}
+.sectionChev {
+  margin-left: auto;
+  opacity: 0;
+}
+.sectionToggle:hover .sectionChev,
+.sectionToggle:focus-visible .sectionChev,
+.sectionToggle[aria-expanded="false"] .sectionChev {
+  opacity: 1;
+}
 .count {
-  margin-left: 2px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  font-weight: var(--weight-regular);
 }
 .sectionBody {
   display: grid;
-  gap: var(--space-3);
-  padding: 2px var(--space-4) var(--space-4);
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
 }
 
 .tabs {
   display: flex;
   gap: var(--space-1);
   padding: 0 var(--space-2);
-  border-bottom: 1px solid var(--line-seam);
+  border-bottom: 1px solid var(--line-soft);
   flex: none;
 }
 .tab {
   position: relative;
-  height: 38px;
+  height: var(--tab-h);
   padding: 0 var(--space-3);
   border: 0;
   background: transparent;
-  color: var(--text-2);
-  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+  font-size: var(--text-md);
   transition: color var(--dur-fast) var(--ease-out);
 }
 .tab:hover {
-  color: var(--text-1);
+  color: var(--ink);
+}
+/* the ring inside the tab: the bar's edges would clip one drawn around it (r13 aes X21) */
+.tab:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+  outline-offset: calc(-2 * var(--space-half));
 }
 .tabOn {
-  color: var(--text-1);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
 }
 .tabOn::after {
   content: "";
@@ -91,8 +123,13 @@
   right: var(--space-3);
   bottom: -1px;
   height: 2px;
-  border-radius: 1px;
   background: var(--accent);
+}
+/* forced colours drop a background: the selected tab keeps its bar as a border (r13 walk-6 L26) */
+@media (forced-colors: active) {
+  .tabOn::after {
+    border-bottom: 2px solid Highlight;
+  }
 }
 
 .stat {
@@ -100,26 +137,61 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 5px 0;
-  border-bottom: 1px solid var(--line-seam);
+  min-height: var(--row);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-soft);
 }
 .stat:last-child {
   border-bottom: 0;
 }
 .statLabel {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .statValue {
   font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-medium);
-  color: var(--text-1);
+  color: var(--ink);
   white-space: nowrap;
 }
 .statUnit {
-  margin-left: 3px;
-  color: var(--text-3);
-  font-weight: var(--weight-regular);
+  color: var(--ink-2);
+}
+.statNoted {
+  flex-wrap: wrap;
+}
+.statNote {
+  flex-basis: 100%;
+  color: var(--warn);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
 }
 .statEm .statValue {
   font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+/* a section's title is a heading (for the outline) holding its toggle; it adds no type of its own */
+.sectionHeading {
+  display: contents;
+  font: inherit;
+}
+
+/* forced colours draw every background as the page: the selected tab's bar keeps the system's highlight (r13 walk-4) */
+@media (forced-colors: active) {
+  .tabOn::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* Phone-wide (300 % and 400 % zoom): a strip of tabs wider than the window scrolls sideways */
+@media (max-width: 480px) {
+  .tabs {
+    overflow-x: auto;
+  }
+  .tab {
+    flex: none;
+  }
+  .tabOn::after {
+    bottom: 0;
+  }
 }

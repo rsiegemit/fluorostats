@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import importlib
 import re
-import warnings
+import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import ModuleType
@@ -23,7 +23,14 @@ from types import ModuleType
 import numpy as np
 import tifffile
 
-from .io_canonical import canonicalize_volume, squeeze_singleton_dims
+from . import notes
+from .io_canonical import (
+    canonical_layout,
+    canonicalize_volume,
+    chosen_series,
+    series_at,
+    squeeze_singleton_dims,
+)
 
 # Optional vendor reader distribution -> pyproject extra that installs it.
 READER_EXTRAS = {"oiffile": "olympus", "czifile": "zeiss", "nd2": "nikon", "readlif": "leica"}
@@ -34,12 +41,16 @@ def install_hint(package: str) -> str:
     return f"pip install {package}"
 
 
+class MissingReader(ImportError):
+    """An optional reader package is not installed (`require`): the user can install it."""
+
+
 def require(package: str, extra: str | None) -> ModuleType:
-    """Import a package or raise an ImportError naming the pip extra that installs it."""
+    """Import a package or raise a `MissingReader` naming the pip extra that installs it."""
     try:
         return importlib.import_module(package)
     except ImportError:
-        raise ImportError(
+        raise MissingReader(
             f"Reading this format requires the '{package}' package.\n"
             f"Install it with: {install_hint(package)}\n"
             f'(or, from a fluorostats checkout: pip install -e ".[{extra}]")'
@@ -66,7 +77,7 @@ def _safe_float(val, default: float) -> float:
 
 def warn_unread(what: str, exc: Exception) -> None:
     """Announce a metadata element that could not be read (its default is kept)."""
-    warnings.warn(
+    notes.warn(
         f"{what} could not be read ({type(exc).__name__}: {exc}); the default is kept.",
         RuntimeWarning,
         stacklevel=3,
@@ -77,7 +88,7 @@ def warn_first_only(path: Path, n: int, what: str) -> None:
     """Announce that a loader reads only the first of the file's ``n`` ``what``
     (scenes, series), when there is more than one."""
     if n > 1:
-        warnings.warn(
+        notes.warn(
             f"{path.name}: reading the first of {n} {what} only.", RuntimeWarning, stacklevel=4
         )
 
@@ -104,11 +115,34 @@ _OLYMPUS_PLANE_NAME = r"(?i)_?([CZTLAP])(\d{1,4})" + _OLYMPUS_INDEX * 5 + r"\.ti
 _OLYMPUS_INDEX_AXES = {"T": "time point", "L": "lambda step"}
 
 
+def _open_oif(path: Path):
+    """The Olympus file at ``path`` opened, its refusals in words that say what to do."""
+    oiffile = _reader("oiffile")
+    try:
+        return oiffile.OifFile(str(path))
+    except (struct.error, NotImplementedError, getattr(oiffile, "OifFileError", struct.error)) as e:
+        # a file cut short or damaged (a copy that stopped, a corrupt stream): the reader runs
+        # out of bytes, meets a record it has no reader for, or refuses the file's structure
+        raise ValueError(f"{path.name}: the file is truncated or damaged") from e
+    except OSError as e:
+        # an .oif keeps its planes in a folder beside it: copied without it, it has none
+        if "storage path not found" not in str(e):
+            raise
+        raise OSError(
+            f"its data folder “{path.name}.files” is missing beside it; copy the "
+            ".oif file together with that folder from the microscope"
+        ) from e
+    except ValueError as e:
+        # the reader's jargon for a file that is no .oib (an empty one is said so by `io`)
+        if "not a compound document file" not in str(e):
+            raise
+        raise ValueError(f"{path.name}: not a valid {path.suffix.lower()} file") from e
+
+
 def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
     """Olympus .oib/.oif -> ((C, Z, Y, X), meta), ordered by the axis letters in
     the plane file names; z step from the axis section (nm or µm)."""
-    oiffile = _reader("oiffile")
-    with oiffile.OifFile(str(path)) as oif:
+    with _open_oif(path) as oif:
         files = list(oif.series[0])
         planes = tifffile.TiffSequence(files, imread=oif.asarray, pattern=_OLYMPUS_PLANE_NAME)
         arr, axes = planes.asarray(), planes.axes.upper()
@@ -117,6 +151,28 @@ def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
     _check_olympus_planes(dict(zip(axes, planes.shape)), len(files), sizes, path)
     meta["format"] = "olympus"
     return canonicalize_volume(arr, meta, axes + "YX", _OLYMPUS_INDEX_AXES)
+
+
+def read_olympus_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
+    """The (C, Z, Y, X) shape and ``meta`` `load_olympus_volume` gives, from the file's
+    settings, its plane names and its first plane only: a file missing planes is refused
+    with the same words."""
+    with _open_oif(path) as oif:
+        files = list(oif.series[0])
+        planes = tifffile.TiffSequence(files, imread=oif.asarray, pattern=_OLYMPUS_PLANE_NAME)
+        axes = planes.axes.upper()
+        _check_olympus_planes(
+            dict(zip(axes, planes.shape)), len(files), _olympus_axis_sizes(oif.mainfile), path
+        )
+        first = oif.asarray(files[0])  # its size and data type
+        meta = _parse_olympus_metadata(oif)
+    shape, meta = canonical_layout(
+        (*planes.shape, *first.shape),
+        {**meta, "format": "olympus"},
+        axes + "YX",
+        _OLYMPUS_INDEX_AXES,
+    )
+    return shape, {**meta, "dtype": str(first.dtype)}
 
 
 def _olympus_axis_sizes(mainfile) -> dict[str, int]:
@@ -144,16 +200,16 @@ def _check_olympus_planes(
     """Raise when the plane files do not make the image the mainfile describes,
     rather than return a stack with planes missing or out of place."""
     wrong = [
-        f"{a}: {found.get(a, 0)} planes, mainfile {n}"
+        f"{found.get(a, 0)} of its {n} {a} planes"
         for a, n in expected.items()
         if found.get(a, 1 if n == 1 else 0) != n
     ]
     if n_files != int(np.prod(list(found.values()))):
-        wrong.append(f"{n_files} plane files for {found}")
+        wrong.append(f"{n_files} image files for {found}")
     if wrong:
         raise ValueError(
-            f"{path.name}: the plane files do not match the image the file describes "
-            f"({'; '.join(wrong)}), so it is not read."
+            f"{path.name}: the image files saved with it hold {'; '.join(wrong)}, so it is "
+            "incomplete (copied without all of them?) and is not read."
         )
 
 
@@ -204,7 +260,7 @@ def _comma_decimal(value):
     if m is None:
         return value
     fixed = f"{m.group(1)}.{m.group(2)}"
-    warnings.warn(
+    notes.warn(
         f"Olympus pixel size {value!r} read as {fixed} µm (a comma decimal separator).",
         RuntimeWarning,
         stacklevel=4,
@@ -227,7 +283,7 @@ def _olympus_z_um(section) -> float | None:
     if pix_unit.lower() == "um":
         return interval
     if pix_unit.lower() != "nm":
-        warnings.warn(
+        notes.warn(
             f"Olympus PixUnit {pix_unit!r} not recognised; "
             "assuming nm (interval/1000). Verify the z voxel size.",
             RuntimeWarning,
@@ -251,14 +307,19 @@ def _section_get(section, key: str):
 
 
 def load_czi_volume(path: Path) -> tuple[np.ndarray, dict]:
-    """Zeiss .czi -> ((C, Z, Y, X), meta), first scene; sizes from ``Distance`` (m -> µm)."""
+    """Zeiss .czi -> ((C, Z, Y, X), meta), the chosen scene (`io_canonical.series`), else
+    the first; sizes from ``Distance`` (m -> µm)."""
     czifile = _reader("czifile")
 
     with czifile.CziFile(str(path)) as czi:
-        arr = czi.asarray()
-        axes = _czi_axes(czi)
+        scenes = list(getattr(czi, "scenes", None) or {})
+        if chosen_series() is None:
+            warn_first_only(path, len(scenes), "scenes")
+        # czifile >= 2026 reads one scene; an older one the whole file, its scene axis picked
+        scene = scenes[series_at(len(scenes))] if scenes else None
+        arr = czi.asarray() if scene is None else czi.asarray(scene=scene)
+        axes = _czi_axes(czi, scene)
         meta = _parse_czi_metadata(czi)
-        warn_first_only(path, len(getattr(czi, "scenes", None) or {}), "scenes")
 
     meta["format"] = "zeiss_czi"
     arr, meta = canonicalize_volume(
@@ -283,14 +344,20 @@ _CZI_INDEX_AXES = {
 _LEGACY_CZI_LETTERS = str.maketrans({"S": "s", "0": "S"})
 
 
-def _czi_axes(czi) -> str | None:
-    """Axis letters of ``czi.asarray()``: czifile >= 2026 reads and labels the
-    first scene; older czifile labels the whole file. None if neither is exposed."""
-    scenes = getattr(czi, "scenes", None)
-    if scenes is not None:
-        return next(iter(scenes.values())).axes
+def _czi_axes(czi, scene=None) -> str | None:
+    """Axis letters of the array read: czifile >= 2026 reads and labels one ``scene``;
+    older czifile labels the whole file. None if neither is exposed."""
+    if scene is not None:
+        return czi.scenes[scene].axes
     axes = getattr(czi, "axes", None)
     return axes.translate(_LEGACY_CZI_LETTERS) if axes else None
+
+
+def czi_series_names(path: Path) -> list[str]:
+    """A CZI's scenes, each as "Scene <n>"; one name for a file of one (or no) scene."""
+    with _reader("czifile").CziFile(str(path)) as czi:
+        n = len(getattr(czi, "scenes", None) or {})
+    return [f"Scene {i + 1}" for i in range(max(n, 1))]
 
 
 def _czi_voxel_um(root: ET.Element) -> tuple[tuple[float, float, float], set[str]]:
@@ -366,6 +433,13 @@ def load_nd2_volume(path: Path) -> tuple[np.ndarray, dict]:
     return arr, meta
 
 
+def nd2_series_names(path: Path) -> list[str]:
+    """An ND2's positions (multipoint), each as "Position <n>"; one for a file of one."""
+    with _reader("nd2").ND2File(str(path)) as f:
+        n = dict(getattr(f, "sizes", {})).get("P", 1)
+    return [f"Position {i + 1}" for i in range(n)]
+
+
 def _nd2_calibrated_axes(f, vs) -> set[str]:
     """Axes whose voxel size the ND2 file calibrates. ``voxel_size()`` gives 1 for
     an axis nd2 cannot determine, so the first channel's ``volume.axesCalibrated``
@@ -408,7 +482,8 @@ def _parse_nd2_metadata(f) -> dict:
 
 
 def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
-    """Leica .lif -> ((C, Z, Y, X), meta), image 0 at time point 0."""
+    """Leica .lif -> ((C, Z, Y, X), meta), the chosen image (`io_canonical.series`), else
+    image 0, at time point 0."""
     _reader("readlif")  # names the extra when readlif is missing
     # readlif's package holds only __version__; LifFile lives in readlif.reader.
     reader = importlib.import_module("readlif.reader").LifFile(str(path))
@@ -416,11 +491,13 @@ def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
     if len(reader.image_list) == 0:
         raise ValueError(f"No images found in LIF file: {path}")
 
-    img = reader.get_image(0)
+    i = series_at(len(reader.image_list))
+    img = reader.get_image(i)
     n_t, n_m = getattr(img.dims, "t", 1), getattr(img.dims, "m", 1)
-    if len(reader.image_list) > 1 or n_t > 1 or n_m > 1:
-        warnings.warn(
-            f"{path.name}: reading image 0, time point 0, mosaic tile 0 only "
+    others = len(reader.image_list) > 1 and chosen_series() is None
+    if others or n_t > 1 or n_m > 1:
+        notes.warn(
+            f"{path.name}: reading image {i}, time point 0, mosaic tile 0 only "
             f"({len(reader.image_list)} images, {n_t} time points, {n_m} mosaic tiles "
             "in the file).",
             RuntimeWarning,
@@ -449,6 +526,13 @@ def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
     return arr, meta
 
 
+def lif_series_names(path: Path) -> list[str]:
+    """A LIF's images (series), each by the name LAS X gave it."""
+    _reader("readlif")
+    images = importlib.import_module("readlif.reader").LifFile(str(path)).image_list
+    return [d.get("name") or f"Series {i + 1}" for i, d in enumerate(images)] or [""]
+
+
 def _parse_lif_metadata(img) -> dict:
     meta: dict = {
         "voxel_size_um": (1.0, 1.0, 1.0),
@@ -473,7 +557,7 @@ def _parse_lif_metadata(img) -> dict:
         meta["_read_axes"] = {a for a, i in (("x", 0), ("y", 1), ("z", 2)) if um(i) is not None}
         if um(1) is None and um(0) is not None:
             meta["_axis_source"] = {"y": "copied-from-x"}
-            warnings.warn(
+            notes.warn(
                 f"the LIF file gives no y length; y voxel size copied from x ({voxel_x} µm).",
                 RuntimeWarning,
                 stacklevel=3,

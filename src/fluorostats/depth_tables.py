@@ -10,6 +10,7 @@ per-stack result dicts (`depth_batch.analyse_volume`).
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -90,11 +91,21 @@ def write_profiles_csv(out: Path, rows: list[dict]) -> None:
                 )
 
 
-def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
+def retention_column(depth_um: float) -> str:
+    """The column of the retention at ``depth_um``: ``retention_240um``, ``retention_12p5um`` (a "p" for the point: an underscore names a window)."""
+    return f"retention_{depth_um:g}um".replace(".", "p")
+
+
+def write_auc_csv(
+    out: Path, rows: list[dict], windows: list[tuple], retention: Sequence[float] = ()
+) -> None:
     """One row per stack: acquisition, λ fit, absolute/normalised AUC per window,
     ``voxel_size_source`` (which voxel axes were read from the file vs defaulted) and
     ``window_complete_<window>`` (1 when the stack covers the whole window, 0 when
-    its AUC is over only ``window_covered_um`` of it)."""
+    its AUC is over only ``window_covered_um`` of it), ``channel_used`` (the channel
+    measured, `preprocess.measured_channel`) and ``starts_above_surface``
+    (`depth.starts_above_surface`; blank for a detected surface); with ``retention`` depths (opt-in),
+    last, the surface-normalised profile at each (`retention_column`)."""
     labels = [depth.window_label(w) for w in windows]
     header = (
         "group stack role voxel_z_um n_slices max_depth_um surface_intensity_subtracted "
@@ -105,6 +116,8 @@ def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
     # appended last so existing column positions hold
     header += ["voxel_size_source"] + [f"window_complete_{lab}" for lab in labels]
     header += ["surface_mode", "surface_offset_um", "surface_censored_fraction"]
+    header += ["lambda_censored", "lambda_bound_um", "channel_used", "starts_above_surface"]
+    header += [retention_column(d) for d in retention]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(header)
@@ -139,7 +152,13 @@ def write_auc_csv(out: Path, rows: list[dict], windows: list[tuple]) -> None:
                     for k in ("surface_offset_um", "surface_censored_fraction")
                 ),
             ]
-            w.writerow(row + [res["voxel_size_source"], *complete, *surf])
+            censor = [fit.censored, "" if fit.bound_um is None else f"{fit.bound_um:.4g}"]
+            # 1 for a stack measured from its first slice that seems to start above the
+            # sample (`depth.starts_above_surface`); blank for a detected surface
+            above = res.get("starts_above_surface")
+            flags = [res["channel_used"], "" if above is None else int(above)]
+            kept = [f"{res['retention'][d]:.6g}" for d in retention]
+            w.writerow(row + [res["voxel_size_source"], *complete, *surf, *censor, *flags, *kept])
 
 
 def write_group_summary_csv(out: Path, aggregates: dict) -> None:
@@ -191,6 +210,7 @@ __all__ = [
     "common_grid",
     "aggregate_group",
     "write_profiles_csv",
+    "retention_column",
     "write_auc_csv",
     "write_group_summary_csv",
 ]

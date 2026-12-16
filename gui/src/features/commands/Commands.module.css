@@ -1,39 +1,101 @@
 .output input {
   width: 100%;
 }
-.variants {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+
+/* the typed folder and the chooser beside it */
+.outputRow {
+  display: flex;
   gap: var(--space-2);
+  align-items: center;
 }
-.variant {
+
+/* A table opened on its own page, in place of a run: its name and the way back, what to run, then its rows filling the rest */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.pageTitles {
   display: grid;
-  justify-items: center;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--line-border);
-  border-radius: var(--radius-md);
-  background: var(--surface-sunken);
-  color: var(--text-2);
-  font-size: var(--text-sm);
+  min-width: 0;
 }
-.variant:hover {
-  border-color: var(--line-strong);
-  color: var(--text-1);
+.pageTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-title);
+  overflow-wrap: anywhere;
 }
-.variantOn {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text-1);
+.pageTable {
+  border-top: 1px solid var(--line-soft);
 }
-.sketch {
-  display: block;
+/* the figure kinds: one segmented control, a monochrome glyph and a short name each */
+.variants {
+  display: flex;
+  overflow-x: auto;
 }
-.variantName {
-  text-align: center;
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.glyph {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  color: var(--ink-2);
+}
+[aria-checked="true"] .glyph {
+  color: var(--ink);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.file {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.fileName {
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* what to fix before Run, beside it in the footer */
+.problems {
+  flex: 1;
+  min-width: 0;
+}
+/* what the dialog does for the user unasked, e.g. extra fields left out */
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+/* a preview's heading: the cells' own inset, so two headings never run together */
+.previewHead {
+  display: block;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

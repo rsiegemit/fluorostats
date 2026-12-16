@@ -9,22 +9,29 @@ per-object columns for objects.csv from the counted objects, with the library's
 
 from __future__ import annotations
 
+
 import click
 import numpy as np
 
-from . import objects, report, texture
+from . import objects, point_patterns, report, spatial, texture
 
 RADIAL_CENTRES = ("off", "image", "objects")
+# --object-homogeneity's tiles per side: `spatial.DEFAULT_TILES`, as the methods paper's
+# homogeneity analysis used it.
+HOMOGENEITY_TILES: int = spatial.DEFAULT_TILES
 # The parameter names of these options, as the measure functions take them.
 OPTION_NAMES = (
     "object_shape",
     "object_spacing",
+    "object_homogeneity",
+    "point_pattern",
     "radial_centre",
     "exclude_border_objects",
     "associate_channel",
 )
 
 
+# exception MOD-6: one click option per flag; the options are the interface
 def options(dims: int):
     """quant2d's (``dims`` 2) or quant3d's (3; no --object-shape, which is 2D) options."""
 
@@ -36,14 +43,14 @@ def options(dims: int):
             help="Channel index of a second structure (e.g. a vascular network), segmented "
             "with the same options: per_file.csv gains how far each object's centre sits "
             "from it (assoc_median_distance_um, assoc_mean_distance_um) and the fraction "
-            "within one voxel of it; implies --count-objects (adds columns only)",
+            f"within one voxel of it; implies --count-objects {report.ADDS_COLUMNS}",
         )(f)
         f = click.option(
             "--exclude-border-objects",
             is_flag=True,
             help="Leave out objects touching any image border (in a stack, also the "
             "first and last slice) before counting and measuring them; implies "
-            "--count-objects (CHANGES THE COUNTS)",
+            f"--count-objects {report.CHANGES_RESULTS}",
         )(f)
         f = click.option(
             "--radial-centre",
@@ -53,16 +60,35 @@ def options(dims: int):
             help="Where objects sit around a centre in the image plane: image (the field "
             "centre) or objects (the centroid of the counted objects); per_file.csv "
             "gains the mean normalised radius, the fraction per radial shell and the "
-            "angular uniformity; off = not measured; implies --count-objects (adds "
-            "columns only)",
+            "angular uniformity; off = not measured; implies --count-objects "
+            f"{report.ADDS_COLUMNS}",
+        )(f)
+        f = click.option(
+            "--object-homogeneity",
+            is_flag=True,
+            help="How evenly the counted objects' centres spread over the field: "
+            f"per_file.csv gains the Gini and CV of their counts in a {HOMOGENEITY_TILES}x"
+            f"{HOMOGENEITY_TILES} grid of tiles (0 = even); implies --count-objects "
+            f"{report.ADDS_COLUMNS}",
+        )(f)
+        f = click.option(
+            "--point-pattern",
+            is_flag=True,
+            help="Classical point-pattern statistics of the counted objects' centres in the "
+            "image plane: per_file.csv gains Morisita's index and the variance-to-mean ratio "
+            f"of their counts in a {point_patterns.QUADRATS}x{point_patterns.QUADRATS} grid, "
+            "the gliding-box lacunarity, Ripley's L(r) - r (µm, r a tenth of the shorter side) "
+            "and the Clark-Evans ratio over the field's area (point_patterns), each NaN "
+            f"below {point_patterns.MIN_POINTS} objects (too few for a pattern); implies "
+            f"--count-objects {report.ADDS_COLUMNS}",
         )(f)
         f = click.option(
             "--object-spacing",
             is_flag=True,
             help="Nearest-neighbour spacing of the counted objects: per_file.csv gains "
             "their mean and median nearest-neighbour distance (µm) and the Clark-Evans "
-            "index (<1 clustered, 1 random, >1 regular); implies --count-objects (adds "
-            "columns only)",
+            "index (<1 clustered, 1 random, >1 regular); implies --count-objects "
+            f"{report.ADDS_COLUMNS}",
         )(f)
         if dims == 3:
             return f
@@ -72,7 +98,7 @@ def options(dims: int):
             help="Shape of every counted object: objects.csv gains elongation, "
             "orientation, solidity and axis lengths (µm), per_file.csv their medians and "
             "how aligned the objects are (orientation order); implies --count-objects "
-            "(adds columns only)",
+            f"{report.ADDS_COLUMNS}",
         )(f)
 
     return apply
@@ -90,6 +116,8 @@ def counts_objects(config: dict) -> bool:
     asked = (
         opts.get("object_shape")
         or opts["object_spacing"]
+        or opts.get("object_homogeneity")
+        or opts.get("point_pattern")
         or opts["radial_centre"] != "off"
         or opts["exclude_border_objects"]
         or opts["associate_channel"] is not None
@@ -97,11 +125,17 @@ def counts_objects(config: dict) -> bool:
     return bool(config["count_objects"] or config["split_min_distance_um"] > 0 or asked)
 
 
-def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> dict:
+def object_analyses(
+    labels: np.ndarray, meta: dict, assoc_mask, opts: dict, valid: np.ndarray | None = None
+) -> dict:
     """The per-file columns (and objects.csv's per-object columns, under
     `report.OBJECT_COLUMNS`) of the per-object analyses in ``opts``, for the counted
-    objects ``labels``; ``assoc_mask`` is --associate-channel's mask (or None)."""
+    objects ``labels``; ``assoc_mask`` is --associate-channel's mask (or None).
+    ``valid`` is the measured region of a field masked with NaN (`segment.finite_region`),
+    else None: the analyses that tile or centre on the field take its in-plane region (a
+    stack's pixels measured in every slice) rather than the whole field."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])[-labels.ndim :]
+    region = np.asarray(valid.all(axis=0)) if valid is not None and valid.ndim == 3 else valid
     centroids = objects.object_centroids(labels)
     out: dict = {}
     if opts.get("object_shape"):
@@ -110,8 +144,16 @@ def object_analyses(labels: np.ndarray, meta: dict, assoc_mask, opts: dict) -> d
         nn = objects.nearest_neighbor_stats(centroids, vs)
         values = (nn["mean_nn_dist"], nn["median_nn_dist"], nn["clark_evans_R"])
         out |= dict(zip(report.OPTIONAL_METRICS["object_spacing"], values))
+    if opts.get("object_homogeneity"):
+        h = objects.centroid_homogeneity(centroids, labels.shape, HOMOGENEITY_TILES, region)
+        spread = (h["centroid_gini"], h["centroid_cv"])
+        out |= dict(zip(report.OPTIONAL_METRICS["object_homogeneity"], spread))
+    if opts.get("point_pattern"):
+        yx = centroids[:, -2:]
+        stats = point_patterns.pattern_statistics(yx, labels.shape[-2:], vs[-2:], valid=region)
+        out |= {c: stats[c] for c in report.OPTIONAL_METRICS["point_pattern"]}
     if opts.get("radial_centre", "off") != "off":
-        out |= _radial(centroids, labels.shape, vs, opts["radial_centre"])
+        out |= _radial(centroids, labels.shape, vs, opts["radial_centre"], region)
     if assoc_mask is not None:
         a = objects.object_mask_association(centroids, assoc_mask, vs)
         values = (a["median_distance"], a["mean_distance"], a["frac_within"])
@@ -145,13 +187,32 @@ def _shape(labels: np.ndarray, vs: tuple[float, ...]) -> dict:
     }
 
 
-def _radial(centroids, shape, vs, centre: str) -> dict:
+def _field_centre(shape, region: np.ndarray | None) -> np.ndarray:
+    """The centre (y, x, in pixels) of the field: of the image, or of its measured region
+    ``region`` (`segment.finite_region`) when it has voxels that are not a number. That
+    centre is a ValueError when no measured pixel holds it (a frame around a hole)."""
+    if region is None:
+        return (np.asarray(shape[-2:], float) - 1) / 2
+    ys, xs = np.nonzero(region)
+    if ys.size:
+        centre = np.array([ys.mean(), xs.mean()])
+        if region[tuple(np.rint(centre).astype(int))]:
+            return centre
+    raise ValueError(
+        "--radial-centre image takes the centre of the measured region, and that centre is not "
+        "a measured pixel (a masked, stitched or registered image): crop the image to its "
+        "measured region, or use --radial-centre objects"
+    )
+
+
+def _radial(centroids, shape, vs, centre: str, region: np.ndarray | None) -> dict:
     """--radial-centre: `objects.radial_distribution` and `objects.angular_homogeneity`
-    of the objects' (y, x) centres about the field centre or their own centroid, in µm."""
+    of the objects' (y, x) centres about the field centre (of the measured region ``region``
+    of a masked field) or their own centroid, in µm."""
     yx_um = np.asarray(vs[-2:])
     points = centroids[:, -2:] * yx_um
     if centre == "image":
-        middle = (np.asarray(shape[-2:], float) - 1) / 2 * yx_um
+        middle = _field_centre(shape, region) * yx_um
     else:
         middle = points.mean(axis=0) if len(points) else np.zeros(2)
     c = (float(middle[0]), float(middle[1]))

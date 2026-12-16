@@ -1,186 +1,148 @@
-import { useMemo, useRef, useState } from "react";
-import { CircleAlert, FileStack, Microscope } from "lucide-react";
-import { EmptyState, Kbd } from "@/components";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
-import { useApp, type ViewMode } from "@/app/store";
-import { readRecent } from "@/features/jobs/paletteModel";
-import { safeLocalStorage } from "@/lib/storage";
+import { useApp } from "@/app/store";
 import { Volume3D } from "@/features/volume3d/Volume3D";
-import { CommandDialog } from "@/features/commands/CommandDialog";
-import { basename, dirname } from "@/lib/format";
-import { orthoLayout, sliceLayout, type Layout } from "./layout";
-import { useKindLabel } from "@/lib/kindLabel";
-import { overlayName } from "./overlayDisplay";
-import { axisLength } from "./maths";
+import { basename } from "@/lib/format";
+import { takeStageFocus } from "@/lib/stageFocus";
+import { DepthColumn } from "./DepthColumn";
+import { fittedBox, orthoLayout, sliceLayout } from "./layout";
+import { axisLength, missingAxesOf, uncalibratedAxes } from "./maths";
+import { depthUnitsOf } from "@/lib/metrics";
 import type { PlanesState } from "./planes";
+import { PointerLine } from "./PointerLine";
 import { Stage } from "./Stage";
-import { StackAlert, StackFoot, type Step } from "./StackFoot";
-import { Toolbar } from "./Toolbar";
+import { ImageMarks, StackAlert, type Step } from "./StackFoot";
+import { StageBar } from "./StageBar";
+import { useElementSize } from "./useElementSize";
 import { useFittedView } from "./useFittedView";
 import { usePanePngSave } from "./usePanePngSave";
-import { useOpenDefaults, useViewMode } from "./useStackState";
+import { useStackThumbnail } from "./useStackThumbnail";
+import { useOpenDefaults, usePeakSlice, useViewMode } from "./useStackState";
+import { useChannelShortcuts } from "./useChannelShortcuts";
 import { useViewerKeys } from "./useViewerKeys";
-import type { View } from "./view";
 import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
+import { StackError } from "./StackError";
 
-/** The centre of the Explore workspace: the open stack on black. */
+/** The depth column's gap from the image, and its width with that gap. */
+const DEPTH_GAP = 20;
+const DEPTH_ROOM = 140 + DEPTH_GAP;
+
+/**
+ * The image's box in the row's `room`, and the depth column's height when it does not simply
+ * match the image: at 300 % and 400 % zoom the row stacks (Viewer.module.css), and the column
+ * goes under the image, the two sharing the height, rather than beside it.
+ */
+function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, stacked: boolean) {
+  if (stacked && depth) {
+    const height = (room.height - DEPTH_GAP) / 2;
+    return { box: fittedBox(layout, room.width, height), depthHeight: height };
+  }
+  return { box: fittedBox(layout, room.width - (depth ? DEPTH_ROOM : 0), room.height), depthHeight: null };
+}
+
+/** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
+/** The 2D image as a focus stop for the viewer's keys, named with what they do. */
+const imageFocus = (path: string) => ({
+  tabIndex: 0,
+  role: "group",
+  "aria-roledescription": "image",
+  "aria-label": `${basename(path)}. Arrow keys step a slice, + and − zoom, F fits, O shows outlines, 1 to 9 channels.`,
+});
+
 export function Viewer() {
   const path = useApp((st) => st.stackPath);
-  const meta = useMeta(path);
+  const meta = useMeta(path, true);
+  const mountedAt = useRef(Date.now()).current;
   useReadSpeed(meta.isPending && !!path, meta.isSuccess, useListedSize(path ?? ""));
-  if (!path)
-    return (
-      <EmptyState icon={<Microscope size={22} strokeWidth={1.75} />} title="No stack open" action={<RecentStacks />}>
-        Open a stack from the library on the left to see it here. Step through depth with the slider on the right edge or{" "}
-        <Kbd>↑</Kbd> <Kbd>↓</Kbd>, zoom with the scroll wheel, and drag to move around.
-      </EmptyState>
-    );
-  if (meta.isPending) return <StackLoading path={path} />;
-  if (meta.isError)
-    return (
-      <EmptyState icon={<CircleAlert size={22} strokeWidth={1.75} />} title={`${basename(path)} could not be opened`}>
-        {meta.error.message}. Check that the file is a supported microscope format and has finished copying, then open it again.
-      </EmptyState>
-    );
+  if (!path) return null;
+  // what was read before this view mounted is not drawn (no plane is asked for) until the stack answers again: it may be gone
+  if (meta.isPending || (meta.isFetching && !meta.isError && meta.dataUpdatedAt < mountedAt)) return <StackLoading path={path} />;
+  if (meta.isError) return <StackError path={path} error={meta.error} />;
   return <StackView key={meta.data.path} meta={meta.data} />;
 }
 
-const RECENT_SHOWN = 5;
-
-/** Quick links to the stacks opened last (the command palette's list). */
-function RecentStacks() {
-  const openStack = useApp((st) => st.openStack);
-  const [recent] = useState(() => readRecent(safeLocalStorage()).slice(0, RECENT_SHOWN));
-  if (recent.length === 0) return null;
-  return (
-    <nav className={s.recent} aria-labelledby="recent-stacks">
-      <h4 id="recent-stacks" className={s.recentTitle}>
-        Recent stacks
-      </h4>
-      <ul className={s.recentList}>
-        {recent.map((p) => (
-          <li key={p}>
-            <button type="button" className={s.recentItem} title={p} onClick={() => openStack(p)}>
-              <FileStack size={14} strokeWidth={1.75} aria-hidden="true" className={s.recentIcon} />
-              <span className={s.recentName}>{basename(p)}</span>
-              <span className={s.recentDir}>{basename(dirname(p))}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+/**
+ * A stack opened from a place that goes away (the Library, the palette, a Home card) takes
+ * focus on its image, or on the viewer in 3D, once shown: after the closing sheet's own focus
+ * handling, so focus never lands on the page (WCAG 2.4.3). No cleanup: React's development
+ * double run of an effect would cancel the one focus asked for.
+ */
+function useFocusWhenOpened(path: string, image: RefObject<HTMLElement>): RefObject<HTMLDivElement> {
+  const viewer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!takeStageFocus()) return;
+    window.setTimeout(() => {
+      const to = image.current && image.current.tabIndex >= 0 ? image.current : viewer.current;
+      to?.focus({ preventScroll: true });
+    });
+  }, [path, image]);
+  return viewer;
 }
 
-/** A quiet key for the overlay: the found ink and what it marks. Shown in 3D and on single planes. */
-function OverlayLegend({ mode, mip }: { mode: ViewMode; mip: boolean }) {
-  const overlay = useApp((st) => st.overlay);
-  const kindLabel = useKindLabel();
-  const label = overlay ? overlayName(overlay, kindLabel) : null;
-  if (!(overlay?.visible && label && (mode === "3d" || !mip))) return null;
-  return (
-    <div className={s.legend} title={label}>
-      <span className={s.legendSwatch} aria-hidden="true" />
-      <span className={s.legendText}>{label}</span>
-    </div>
-  );
-}
-
-interface StackToolbarProps {
-  meta: StackMeta;
-  flat: boolean;
-  mip: boolean;
-  onMip: (v: boolean) => void;
-  layout: Layout;
-  view: View | null;
-  onZoom: (factor: number) => void;
-  onFit: () => void;
-  onSave: () => void;
-  saving: boolean;
-}
-
-/** The toolbar wired to the view mode, plane and analysis overlay in the store. */
-function StackToolbar({ meta, flat, mip, onMip, layout, view, onZoom, onFit, onSave, saving }: StackToolbarProps) {
-  const { mode, axis, setMode, setAxis } = useViewMode(flat);
-  const overlay = useApp((st) => st.overlay);
-  const setOverlay = useApp((st) => st.setOverlay);
-  const [exporting, setExporting] = useState<"project" | "render" | null>(null);
-  const zoomPct = view ? view.zoom * layout.panes[0]!.geo.umPerCol * 100 : 100;
-  // a render starts from the 3D view's camera when it has moved
-  const camera = exporting === "render" ? useApp.getState().camera3d : null;
-  return (
-    <>
-      {exporting && <CommandDialog command={exporting} input={meta.path} channels={meta.channels} given={camera ?? undefined} onClose={() => setExporting(null)} />}
-      <Toolbar
-      mode={mode}
-      onMode={setMode}
-      axis={axis}
-      onAxis={setAxis}
-      flat={flat}
-      mip={mip}
-      onMip={onMip}
-      overlay={overlay}
-      onOverlay={() => overlay && setOverlay({ ...overlay, visible: !overlay.visible })}
-      zoomPct={zoomPct}
-      onZoom={onZoom}
-      onFit={onFit}
-      onSave={onSave}
-      saving={saving}
-      onExport={setExporting}
-    />
-    </>
-  );
+/** The plane stepping of the current view: depth, or the side axis of a side-on slice. */
+function stepOf(meta: StackMeta, axis: Axis): Step {
+  const missing = missingAxesOf(meta);
+  return { axis, length: axisLength(meta.shape, axis), umPerStep: meta.voxel_size_um["zyx".indexOf(axis)]!, pixels: missing.has(axis), slices: axis === "z" && depthUnitsOf(missing) === "slices" };
 }
 
 function StackView({ meta }: { meta: StackMeta }) {
   const flat = meta.shape[1] === 1;
-  const { mode, axis } = useViewMode(flat);
+  const { mode, axis, setMode, setAxis } = useViewMode(flat);
   const channels = useApp((st) => st.channels);
+  const overlay = useApp((st) => st.overlay);
+  const setOverlay = useApp((st) => st.setOverlay);
   const ortho = mode === "ortho";
   const [mip, setMip] = useState(false);
 
-  useOpenDefaults(meta);
+  usePeakSlice(meta, useOpenDefaults(meta));
+  useStackThumbnail(meta);
 
-  const layout = useMemo(
-    () => (ortho ? orthoLayout(meta.shape, meta.voxel_size_um) : sliceLayout(meta.shape, meta.voxel_size_um, axis)),
-    [ortho, axis, meta],
-  );
-  const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`);
+  const layout = useMemo(() => (ortho ? orthoLayout(meta.shape, meta.voxel_size_um) : sliceLayout(meta.shape, meta.voxel_size_um, axis)), [ortho, axis, meta]);
+  const step = stepOf(meta, ortho ? "z" : axis);
+  const depth = mode !== "3d" && !mip && step.length > 1;
+  const row = useRef<HTMLDivElement>(null);
+  const room = useElementSize(row);
+  const stacked = !!row.current && getComputedStyle(row.current).flexDirection === "column";
+  const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, stacked);
+  const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`, 0);
 
-  const stepAxis: Axis = ortho ? "z" : axis;
-  const step: Step = {
-    axis: stepAxis,
-    length: axisLength(meta.shape, stepAxis),
-    umPerStep: meta.voxel_size_um["zyx".indexOf(stepAxis)]!,
-  };
+  const column = useFocusWhenOpened(meta.path, root);
   const space = useRef(false);
-  useViewerKeys({ root, enabled: mode !== "3d", stepAxis, stepLen: step.length, onFit: fit, onZoom: zoomBy, space });
+  const toggleOutlines = () => overlay && setOverlay({ ...overlay, visible: !overlay.visible });
+  const channelKeys = useChannelShortcuts(meta.path);
+  const plane = (a: Axis) => (setMode("slice"), setAxis(a));
+  const solid = flat ? {} : { onMode: setMode, onPlane: plane, onMip: () => setMip((m) => !m) };
+  const keys = { ...solid, onOutlines: toggleOutlines, onChannel: channelKeys.toggle, onAutoContrast: channelKeys.auto };
+  useViewerKeys({ root: column, enabled: mode !== "3d", stepAxis: step.axis, stepLen: step.length, onFit: fit, onZoom: zoomBy, space, ...keys });
 
   const [status, setStatus] = useState<Pick<PlanesState, "loading" | "error">>({ loading: true, error: null });
   const { save, saving, saveError } = usePanePngSave(root, meta, layout, mip);
   const ready = channels.length === meta.shape[0];
 
   return (
-    <div ref={root} className={s.viewer} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
-      {mode === "3d" ? (
-        <Volume3D />
-      ) : (
-        ready &&
-        view && <Stage meta={meta} layout={layout} view={view} onView={changeView} onFit={fit} mip={mip} ortho={ortho} space={space} onStatus={setStatus} />
-      )}
-
-      <StackToolbar meta={meta} flat={flat} mip={mip} onMip={setMip} layout={layout} view={view} onZoom={zoomBy} onFit={fit} onSave={save} saving={saving} />
-
-      <OverlayLegend mode={mode} mip={mip} />
-
-      {mode !== "3d" && (
-        <>
-          <StackFoot meta={meta} layout={layout} view={view} step={step} mip={mip} loading={status.loading && !status.error} />
-          <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />
-        </>
-      )}
+    <div ref={column} className={s.viewer} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
+      <StageBar meta={meta} flat={flat} mode={mode} onMode={setMode} axis={axis} onAxis={setAxis} mip={mip} onMip={setMip} onOutlines={toggleOutlines} onZoom={zoomBy} onFit={fit} onSave={save} saving={saving} />
+      <div ref={row} className={s.row}>
+        <div
+          ref={root}
+          className={s.box}
+          style={box ?? undefined}
+          {...(mode === "3d" ? {} : imageFocus(meta.path))}
+        >
+          {mode === "3d" ? (
+            <Volume3D />
+          ) : (
+            ready && view && <Stage meta={meta} layout={layout} view={view} onView={changeView} onFit={fit} mip={mip} ortho={ortho} space={space} onStatus={setStatus} />
+          )}
+          {mode !== "3d" && <ImageMarks layout={layout} view={view} ortho={ortho} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} />}
+          {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
+        </div>
+        {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} />}
+      </div>
+      {/* in every view, so the layout does not jump when 3D opens */}
+      <PointerLine meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+/* The notebook: the analysis's name, what it found, what the last change did, then its settings. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -5,6 +6,9 @@
 }
 .pad {
   padding: var(--space-4);
+}
+.empty {
+  color: var(--ink-2);
 }
 .loading {
   display: grid;
@@ -16,175 +20,170 @@
 }
 
 .top {
-  border-bottom: 1px solid var(--line-seam);
-}
-.picker {
-  padding: var(--space-3) var(--space-2) var(--space-2);
-}
-.pickerList {
   display: grid;
-  gap: 1px;
-}
-.option {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
-  height: 30px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-2);
-  text-align: left;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-.option:hover {
-  background: var(--surface-hover);
-  color: var(--text-1);
-}
-.option:active {
-  background: var(--surface-active);
-}
-.optionOn,
-.optionOn:hover {
-  background: var(--accent-soft);
-  color: var(--text-1);
-}
-.radio {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line-strong);
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    border-width var(--dur-fast) var(--ease-out);
-}
-.optionOn .radio {
-  border: 4px solid var(--accent);
-}
-.optionTitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--weight-medium);
-}
-.optionNote {
-  flex: none;
-  color: var(--text-3);
-  font-size: var(--text-xs);
-}
-.summaryRow {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) 0;
-}
-.summary {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  /* one line, cut at a word by the mask rather than an ellipsis mid-word */
-  white-space: nowrap;
-  overflow: hidden;
-  mask-image: linear-gradient(to right, #000 85%, transparent);
-}
-.summaryOpen {
-  align-items: flex-end;
-}
-.summaryOpen .summary {
-  white-space: normal;
-  mask-image: none;
-}
-.summaryToggle {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-.summaryToggle:hover {
-  color: var(--accent-hover);
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--line-soft);
 }
 
-/* The preview's state and its key numbers stay in view while the settings scroll */
-.pinned {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--surface-panel);
-  border-bottom: 1px solid var(--line-seam);
+/* Name, with "Change" at its right on the same baseline */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
 }
+.titleTip {
+  min-width: 0;
+}
+/* the analysis's whole name, onto a second line when the inspector is narrow, never cut ("Dye penetration with de…") */
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
+  text-wrap: balance;
+}
+/* clipped to the word: WebKit sizes the select inside to its longest option whatever its width */
+.change {
+  position: relative;
+  overflow: clip;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  flex: none;
+  height: var(--control-sm);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.change:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+/* the select inside is invisible: the ring is drawn on the word, and its outline under forced colours */
+.change:focus-within {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+/* The native pop-up, invisible over the word: the platform's own menu opens */
+.changeSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  opacity: 0;
+  cursor: default;
+}
+
+/* Context line: what the preview is doing */
 .status {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  height: 34px;
-  padding: 0 var(--space-2) 0 var(--space-4);
+  min-height: var(--control-sm);
+  margin-top: calc(-1 * var(--space-1));
 }
 .statusText {
-  color: var(--text-3);
-  font-size: var(--text-sm);
+  color: var(--ink-2);
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
-/* The thin progress line along the status row's foot while computing */
 .progress {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  bottom: calc(-1 * var(--space-half));
   height: 2px;
   border-radius: 0;
 }
 
-/* Live readout: two columns of label over value, tabular, quiet */
+/* Readout: two columns of a large number over its label */
 .live {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  padding: 2px var(--space-4) var(--space-3);
+  gap: var(--space-4) var(--space-4);
+  margin: var(--space-2) 0 0;
   transition: opacity var(--dur) var(--ease-out);
 }
+/* the number first, at the top of its cell, so numbers side by side share one
+   baseline even when a label below wraps to two lines */
 .liveCell {
-  display: grid;
-  gap: 1px;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--space-half);
   min-width: 0;
 }
 .liveLabel {
-  color: var(--text-3);
-  font-size: var(--text-xs);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
 }
 .liveValue {
   margin: 0;
-  color: var(--text-1);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-readout);
+  line-height: var(--leading-2xl);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--dur) var(--ease-out);
+}
+/* a value not measured: a dash in the number's own type, quieter, so the row of numbers keeps one baseline */
+.liveNone {
+  color: var(--ink-3);
+}
+/* why a value is not measured, under its label, in the small type the units take; it wraps */
+.liveReason {
+  order: -1;
+  margin: 0;
+  display: block;
+  white-space: normal;
+  text-wrap: pretty;
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-sm);
+}
+/* the one reason every unmeasured number shares, once under the readout */
+.liveReasonAll {
+  margin: var(--space-2) 0 0;
+  text-wrap: pretty;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 .liveUnit {
-  margin-left: 3px;
-  color: var(--text-3);
-  font-size: var(--text-sm);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-md);
   font-weight: var(--weight-regular);
 }
 
+/* What the last change did: one sentence on a rule */
+.changeSentence {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
 .failure {
-  padding: var(--space-3) var(--space-4) 0;
+  margin-top: var(--space-2);
 }
 
 .blankSelect {
@@ -196,8 +195,22 @@
   gap: var(--space-3);
   transition: opacity var(--dur) var(--ease-out);
 }
+/* results being recomputed: text turns to the secondary ink, which still reads at 4.5:1; only pictures
+   (charts, thumbnails) fade, so nothing written drops below contrast */
 .stale {
+  color: var(--ink-2);
+}
+.stale :where(svg, canvas, img) {
   opacity: 0.5;
+  transition: opacity var(--dur) var(--ease-out);
+}
+/* the readout keeps its labels readable while the next preview computes: only the numbers dim,
+   to the secondary ink, which still reads at 4.5:1 ("Not measured" is in it already) */
+.live.stale {
+  opacity: 1;
+}
+.live.stale .liveValue {
+  color: var(--ink-2);
 }
 
 .methods {
@@ -205,9 +218,9 @@
   gap: var(--space-2);
 }
 .methodsText {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: var(--leading-sm);
   user-select: text;
 }
 .methodsFoot {
@@ -216,31 +229,66 @@
   gap: var(--space-2);
 }
 .copyFail {
-  color: var(--error);
+  color: var(--err);
   font-size: var(--text-sm);
 }
 
-/* The primary action at the dock's foot */
+/* The primary action at the dock's foot: what it covers, then the button */
 .foot {
   position: sticky;
   bottom: 0;
+  /* above the results' sticky table headers and chart tips scrolling under it */
+  z-index: var(--z-sticky);
   margin-top: auto;
-  display: grid;
-  gap: 6px;
-  padding: var(--space-3) var(--space-4) var(--space-3);
-  background: var(--surface-panel);
-  border-top: 1px solid var(--line-seam);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border-top: 1px solid var(--line-soft);
 }
 .run {
-  width: 100%;
+  flex: none;
 }
-.footNote {
-  color: var(--text-3);
-  font-size: var(--text-xs);
-  text-align: center;
+.costTip {
+  flex: 1;
+  min-width: 0;
 }
-.pickerSelect {
-  width: 100%;
-  height: 32px;
-  font-weight: var(--weight-medium);
+/* beside the button; the whole sentence is its tooltip */
+.cost {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the count over the time (or memory), each line whole: the button's height holds two short lines */
+.costLine {
+  display: grid;
+  min-width: 0;
+}
+/* never cut: the column beside the button is 78 px, and "about 50 minutes" takes 115 in DejaVu Sans, a Linux window's fallback face:
+   a line wraps at its spaces, and the foot grows a line, instead of ending in an ellipsis */
+.costCount,
+.costRest {
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+/* notes under the settings: the inspector's inset, nothing when empty */
+.gutter {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+}
+.gutter:not(:empty) {
+  padding-bottom: var(--space-4);
+}
+.comparing {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }

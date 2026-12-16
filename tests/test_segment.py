@@ -125,6 +125,19 @@ def test_binarize_auto_path_runs():
     assert mask.any()
 
 
+@pytest.mark.parametrize("method", [*THRESHOLD_METHODS, "auto", "consensus"])
+def test_binarize_reads_a_float64_image_in_place_and_leaves_it_unchanged(method):
+    """A float64 image (what denoise returns) is not copied, so it must not be written
+    to: the mask is what a copy gives and the image is untouched."""
+    rng = np.random.default_rng(5)
+    img = rng.random((6, 20, 20)) * 50.0
+    img[:, 5:12, 5:12] += 200.0
+    before = img.copy()
+    mask = segment.binarize(img, method=method, min_size=4)
+    np.testing.assert_array_equal(img, before)
+    np.testing.assert_array_equal(mask, segment.binarize(before.copy(), method=method, min_size=4))
+
+
 def test_binarize_flat_image_is_all_false():
     """A perfectly flat image has no signal above threshold."""
     flat = np.full((16, 16), 7.0, dtype=np.float64)

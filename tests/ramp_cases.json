@@ -1,0 +1,9 @@
+{
+  "_": "Steps of the ordered-series ramp (condition_colors.json ramp, on screen and on paper), as colors.py ordered_ramp and lib/color.ts rampHex both compute them: one list per number of steps.",
+  "steps": {
+    "1": ["#b18f1c"],
+    "2": ["#b18f1c", "#5c94e6"],
+    "5": ["#b18f1c", "#779e42", "#44a475", "#33a0af", "#5c94e6"],
+    "7": ["#b18f1c", "#8a9935", "#63a34e", "#44a475", "#25a49c", "#419cc1", "#5c94e6"]
+  }
+}

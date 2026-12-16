@@ -1,27 +1,42 @@
-import { formatNumber } from "./tableModel";
-import { contrastLabel, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
+import { SIGNIFICANT, deltaText, isSecondary, statText } from "./board/words";
+import { SEPARATELY } from "@/lib/copy";
+import { MISSING, isClear } from "@/lib/format";
+import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
+import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
+import { reasonInWords } from "@/lib/sameValues";
 
-export const fmtP = (p: number | null) => (p === null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p));
+/** p or q to two significant figures, in scientific notation when tiny. */
+export const fmtP = statText;
 
 const REASONS: Record<string, string> = {
   "n<2": "not tested: a condition has fewer than two samples with a value",
   "all values tied": "not tested: every sample has the same value",
 };
 
-export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${t.reason}` : "not tested");
+// a twin's reason ("same values as …") in words, naming the measure tested in its place (r15 correctness N4)
+export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${reasonInWords(t.reason, t.metric, null, t.window !== "")}` : "not tested");
 
 /** The tests between conditions with what p, q and Cliff's δ mean, in plain words; a pair column when several pairs were tested. */
-export function ContrastsTable({ tests, metrics }: { tests: Contrast[]; metrics: readonly MetricSpec[] }) {
+/** `caption` names the table for a screen reader's list of tables, never "table, table" (r13 a11y L10). */
+export function ContrastsTable({ tests, metrics, caption }: { tests: Contrast[]; metrics: readonly MetricSpec[]; caption: string }) {
   const pairs = new Set(tests.map((t) => `${t.a}\u0000${t.b}`)).size > 1;
   return (
     <div className={s.wrap}>
       <div className={s.scroll}>
         <table className={s.table}>
+          <caption className="visually-hidden">{caption}</caption>
           <ContrastsHead pairs={pairs} />
           <tbody>
             {tests.map((t, i) => (
-              <ContrastRow key={`${t.metric}-${t.window}-${t.a}-${t.b}-${i}`} test={t} metrics={metrics} pairs={pairs} />
+              // the measure is printed once, at the head of its block of rows
+              <ContrastRow
+                key={`${t.metric}-${t.window}-${t.a}-${t.b}-${i}`}
+                test={t}
+                metrics={metrics}
+                pairs={pairs}
+                first={i === 0 || contrastLabel(tests[i - 1]!, metrics) !== contrastLabel(t, metrics)}
+              />
             ))}
           </tbody>
         </table>
@@ -55,30 +70,58 @@ function ContrastsHead({ pairs }: { pairs: boolean }) {
   );
 }
 
-function ContrastRow({ test: t, metrics, pairs }: { test: Contrast; metrics: readonly MetricSpec[]; pairs: boolean }) {
+/** A tested pair in words: which condition tends higher and, when q does not reach 0.05, that the difference is not clear. */
+function inWords(t: Contrast): string {
+  const words = deltaWords(t.delta, t.a, t.b, t.q, t.afterRun);
+  const unclear = t.q !== null && !isClear(t.q) && t.delta !== null && deltaSize(t.delta) !== "negligible";
+  return unclear ? `${words}, not clear (q = ${fmtP(t.q)})` : words;
+}
+
+function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metrics: readonly MetricSpec[]; pairs: boolean; first: boolean }) {
+  const label = contrastLabel(t, metrics);
   return (
-    <tr>
-      <th scope="row">{contrastLabel(t, metrics)}</th>
+    <tr className={first ? s.groupStart : undefined}>
+      <th scope="row">{first ? label : <span className="visually-hidden">{label}</span>}</th>
       {pairs && (
-        <td>
+        <td className={s.pair}>
           {t.a} vs {t.b}
         </td>
       )}
       <td className={s.r}>
-        {t.nA ?? "—"} vs {t.nB ?? "—"}
+        {t.nA ?? MISSING} vs {t.nB ?? MISSING}
       </td>
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>
-      <td className={s.r}>{t.delta === null ? "—" : `${t.delta > 0 ? "+" : ""}${formatNumber(t.delta)}`}</td>
-      <td className={s.words}>{t.p === null ? notTested(t) : deltaWords(t.delta, t.a, t.b)}</td>
+      <td className={s.r}>{deltaText(t.delta)}</td>
+      {/* a measure switched on for the run is corrected in its own family: said on its row, as on its panel (walk-4 N5) */}
+      <td className={s.words}>{t.p === null ? notTested(t) : isSecondary(t) ? `${inWords(t)} · ${SEPARATELY}` : inWords(t)}</td>
     </tr>
   );
 }
 
-/** What each column means, and the smallest p the sample sizes allow. */
+/** Whether a test is a rank test (Mann–Whitney), whose smallest possible p is set by the sample sizes alone. */
+const isRankTest = (t: Contrast) => /mann.?whitney/i.test(t.test);
+
+/** The smallest p the sample sizes allow a rank test, when it cannot reach 0.05; what each column means, folded away. */
 function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) {
-  const sizes = tests.filter((t) => t.nA !== null && t.nB !== null && t.p !== null);
+  const sizes = tests.filter((t) => t.nA !== null && t.nB !== null && t.p !== null && isRankTest(t));
   const floor = sizes.length ? Math.min(...sizes.map((t) => minimumP(t.nA!, t.nB!))) : null;
+  return (
+    <>
+      {floor !== null && !isClear(floor) && (
+        <dl className={s.notes}>
+          <FloorNote floor={floor} />
+        </dl>
+      )}
+      <details className={s.more}>
+        <summary>What n, p, q and Cliff's δ mean</summary>
+        <ColumnNotes tests={tests} pairs={pairs} />
+      </details>
+    </>
+  );
+}
+
+function ColumnNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) {
   const first = tests[0]!;
   const [a, b] = pairs ? ["the first condition", "the second"] : [first.a, first.b];
   return (
@@ -101,7 +144,7 @@ function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) 
       <div>
         <dt>q</dt>
         <dd>
-          p adjusted because several {pairs ? "measures and pairs" : "measures"} were tested at once{first.correction ? ` (${first.correction})` : ""}.
+          p adjusted because several {pairs ? "measures and pairs" : "measures"} were tested at once{first.correction ? ` (${correctionText(first.correction)})` : ""}.
           Use q, not p, to decide what to call significant.
         </dd>
       </div>
@@ -112,7 +155,6 @@ function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) 
           higher and ±1 means the two never overlap.
         </dd>
       </div>
-      {floor !== null && floor > 0.05 && <FloorNote floor={floor} />}
     </dl>
   );
 }
@@ -122,7 +164,7 @@ function FloorNote({ floor }: { floor: number }) {
     <div className={s.floor}>
       <dt>Limit</dt>
       <dd>
-        With these sample sizes the smallest p this test can give is {formatNumber(floor)}, so no difference can reach p &lt; 0.05, however
+        With these sample sizes the smallest p this test can give is {statText(floor)}, so no difference can reach p &lt; {SIGNIFICANT}, however
         clear. Look at the effect size and the per-sample values, and add samples for a decisive test.
       </dd>
     </div>

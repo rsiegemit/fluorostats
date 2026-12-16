@@ -1,0 +1,117 @@
+/* The Running screen's stack table: no vertical rules, hairlines between rows. */
+.table {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+/* the stack column sized for a stack's name, not stretched across the screen; the
+   state takes what is left */
+.colStack {
+  width: var(--dock-right-w);
+}
+.colCondition {
+  width: 200px;
+}
+.colTime {
+  width: var(--rail-w);
+}
+.table th {
+  height: var(--row);
+  padding: 0 var(--space-3) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+.table td {
+  height: 36px;
+  padding: 0 var(--space-3) 0 0;
+  overflow: hidden;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--space-2);
+}
+.table .num {
+  padding-right: var(--space-2);
+  color: var(--ink-2);
+  text-align: right;
+}
+.active td {
+  background: var(--accent-subtle);
+}
+.active td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+/* block flex rows, each centred in its cell: every cell's text then sits on one
+   baseline whatever sits beside it (a thumbnail, a dot) */
+.stack,
+.cond,
+.state {
+  display: flex;
+  align-items: center;
+  line-height: var(--leading-md);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cond {
+  color: var(--ink-2);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  flex: none;
+}
+.ok {
+  color: var(--ok);
+}
+.waiting,
+.notMeasured {
+  color: var(--ink-2);
+}
+.failed {
+  color: var(--err);
+}
+/* a file that could not be measured: why, under the state, in the quiet ink */
+.stateWhy {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: var(--space-2) 0;
+}
+.why {
+  color: var(--ink-2);
+  white-space: normal; /* the whole reason: the row grows to hold it */
+}
+.rowBar {
+  width: var(--rail-w);
+}
+
+.log {
+  margin-top: var(--space-4);
+}
+.logText {
+  max-height: var(--log-max-h);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

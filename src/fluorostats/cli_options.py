@@ -2,18 +2,21 @@
 
 ``--overwrite`` (every command that writes an output folder), the segmentation
 options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
-measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d`` and
-``quant3d``'s ``--densities``, the figure theme options of the figure commands, and the parsing of a
-``--channel`` value.
+measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d``,
+``quant3d``'s ``--downsample-xy`` and ``--densities``, the look of their comparison plots, the figure theme options of
+the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RRGGBB`` colours.
 """
 
 from __future__ import annotations
 
 import functools
+import re
+from pathlib import Path
 
 import click
 
-from . import pubfig, segment, stats
+from . import ground_truth, pubfig, report, segment, spatial, stats
+from .items import split_items, split_pairs
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
 overwrite_option = click.option(
@@ -23,48 +26,65 @@ overwrite_option = click.option(
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
 
+# A label or class image is never recognised on a guess: the user says the channel is one
+# (quant2d, quant3d, render, project; the Live/Dead manifest's ``seg.channel_is_labels``).
+channel_is_labels_option = click.option(
+    "--channel-is-labels",
+    is_flag=True,
+    help="The measured channel is a label or class image (each object, or each class, "
+    "numbered): every value above 0 is foreground, as given, with no smoothing, background "
+    "subtraction, threshold, opening or --min-size. Without it a channel of exactly two "
+    "values is a mask and anything else is thresholded, with a note when it looks like labels "
+    f"{report.CHANGES_RESULTS}",
+)
+
 # quant3d's segmentation, in its option order: --channel, --threshold,
-# --threshold-scale, --min-size, --sigma, --bg-radius, --opening.
+# --threshold-scale, --min-size, --sigma, --bg-radius, --opening, --channel-is-labels.
 _SEGMENTATION = (
     click.option(
         "--channel",
         default=None,
-        help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
+        help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no "
+        "channel names: use an index); default: the channel named as a green dye, else a "
+        f"positional guess (warned) {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--threshold",
         type=click.Choice(segment.METHODS),
         default="otsu",
         show_default=True,
-        help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
+        help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--threshold-scale",
         type=click.FloatRange(min=0, min_open=True),
         default=0.9,
         show_default=True,
-        help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
+        help="Scale threshold by this factor; lower = more sensitive "
+        f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
     ),
     click.option(
         "--min-size",
         type=click.IntRange(min=0),
         default=64,
         show_default=True,
-        help="Remove objects smaller than this, in voxels (CAN AFFECT RESULTS)",
+        help=f"Remove objects smaller than this, in voxels {report.CHANGES_RESULTS} "
+        f"{report.NOT_BENCHMARKED}",
     ),
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
         default=1.0,
         show_default=True,
-        help="Gaussian blur sigma in pixels, in-plane per z-slice (CAN AFFECT RESULTS)",
+        help="Gaussian blur sigma in pixels, in-plane per z-slice "
+        f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
     ),
     click.option(
         "--bg-radius",
         type=click.IntRange(min=0),
         default=0,
         show_default=True,
-        help="Background subtraction disk radius in pixels (0=off; enabling is recommended for confocal; CAN AFFECT RESULTS)",
+        help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--opening",
@@ -72,8 +92,9 @@ _SEGMENTATION = (
         default="ball",
         show_default=True,
         help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
-        "than 3 z-slices), disk (per z-slice), none (CAN AFFECT RESULTS)",
+        f"than 3 z-slices), disk (per z-slice), none {report.CHANGES_RESULTS}",
     ),
+    channel_is_labels_option,
 )
 
 # The keywords of `cli_measure.segment_with_options` among the options above.
@@ -84,6 +105,7 @@ SEGMENTATION_KEYWORDS = (
     "sigma",
     "bg_radius",
     "opening",
+    "channel_is_labels",
 )
 
 # The figure theme of the figure commands (pubfig.apply_style).
@@ -129,11 +151,11 @@ def parse_tile_grid(value: str) -> tuple[int, int]:
 _COVERAGE_TILING = (
     click.option(
         "--tile-grid",
-        default="5,5",
+        default=",".join(map(str, spatial.DEFAULT_GRID)),
         show_default=True,
         callback=_tile_grid,
         help="Tiles (ROWS,COLUMNS) the field is cut into for coverage uniformity "
-        "(coverage_tile_cv, coverage_morans_i) (CAN AFFECT RESULTS)",
+        f"(coverage_tile_cv, coverage_morans_i) {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--tile-reducer",
@@ -141,17 +163,99 @@ _COVERAGE_TILING = (
         default="mean",
         show_default=True,
         help="Statistic of each tile's coverage map for coverage uniformity: mean (the "
-        "coverage fraction) or median (CAN AFFECT RESULTS)",
+        f"coverage fraction) or median {report.CHANGES_RESULTS}",
     ),
+)
+
+# quant3d's opt-in lateral pooling (cli_measure.pooled_volume), as the domains manifest's
+# downsample_xy: the remedy when a stack is too large for the computer's memory.
+downsample_xy_option = click.option(
+    "--downsample-xy",
+    type=click.IntRange(min=1),
+    default=1,
+    show_default=True,
+    help="Average each N x N block of pixels of every z-slice before measuring, as the "
+    "domains analysis's downsample_xy: about N² times less memory and time for very large "
+    "stacks (e.g. a full Keyence BZ-X field); 1 = every pixel. --sigma, --bg-radius and "
+    "--min-size then count pooled pixels, and the voxel size is N times larger in x and y "
+    f"{report.CHANGES_RESULTS}",
 )
 
 # quant3d's zoom-safe densities (metrics_3d.normalise_skeleton_metrics).
 densities_option = click.option(
     "--densities",
     is_flag=True,
-    help="Add zoom-safe densities over the imaged volume: per_file.csv and "
+    help="Add densities per mm³ of the imaged volume, which do not depend on the zoom: "
+    "per_file.csv and "
     "per_condition.csv gain fov_volume_mm3, length_density_um_per_mm3, "
     "junction_density_per_mm3 and branch_density_per_mm3 (NaN with --no-skeleton)",
+)
+
+
+def where_option(verb: str, effect: str = ""):
+    """``--where COLUMN=VALUE`` (repeatable), the one row filter of the table commands
+    (`table_stats.load_table` reads it): ``verb`` says what the command does with the
+    rows it keeps ("Use", "Draw"), ``effect`` adds to the "repeatable" note."""
+    return click.option(
+        "--where",
+        multiple=True,
+        metavar="COLUMN=VALUE",
+        help=f"{verb} only rows whose COLUMN equals VALUE (repeatable{effect}), e.g. "
+        "role=primary to leave out the extra (aux) stacks; COLUMN!=VALUE keeps the rows "
+        "that differ",
+    )
+
+
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def parse_colors(given: str | None, option: str = "--colors") -> dict[str, str]:
+    """``GROUP=#RRGGBB, ...`` ("A=#5e5a54, B=#3584c9") as group -> colour; empty when
+    unset; a usage error naming ``option`` for an item of another shape. A group whose
+    name holds a comma or edge spaces is quoted and kept as written (`items.split_pairs`):
+    ``"1,5 mM"=#5e5a54``; one holding an
+    equals sign needs no quotes, as the colour follows the last one."""
+    out = {}
+    for item, (name, color) in zip(split_items(given), split_pairs(given), strict=True):
+        if not name.strip() or not _HEX.fullmatch(color):
+            raise click.UsageError(f"{option}: {item!r} is not GROUP=#RRGGBB")
+        out[name] = color
+    return out
+
+
+def _plot_colors(ctx, param, value: str | None) -> str | None:
+    """``--plot-colors``, checked as it is read and kept as given (run_config.json)."""
+    try:
+        parse_colors(value, "--plot-colors")
+    except click.UsageError as e:
+        raise click.BadParameter(e.message) from e
+    return value
+
+
+# quant2d and quant3d's comparison plots: how they look, opt-in. They change the PNGs
+# under plots/ only, never a table or a test; left out, the plots are as before.
+_PLOT_LOOK = (
+    click.option(
+        "--plot-order",
+        default=None,
+        metavar="CONDITIONS",
+        help="Conditions in the comparison plots, comma-separated, left to right "
+        "(default: sorted; conditions not named follow, sorted)",
+    ),
+    click.option(
+        "--plot-colors",
+        default=None,
+        metavar="CONDITION=COLOR",
+        callback=_plot_colors,
+        help="Condition colours in the comparison plots, comma-separated "
+        "CONDITION=#RRGGBB (default: the theme's colours)",
+    ),
+    click.option(
+        "--plot-percent",
+        is_flag=True,
+        help="Draw the fractions (volume, area, largest piece) as percentages, 0-100, in "
+        "the comparison plots; the tables keep fractions",
+    ),
 )
 
 
@@ -165,6 +269,7 @@ segmentation_options = _stack(_SEGMENTATION)
 channel_option = _SEGMENTATION[0]
 style_options = _stack(_STYLE)
 coverage_tiling_options = _stack(_COVERAGE_TILING)
+plot_look_options = _stack(_PLOT_LOOK)
 
 
 def parse_channel(channel: str | None) -> int | str | None:
@@ -175,3 +280,28 @@ def parse_channel(channel: str | None) -> int | str | None:
         return int(channel)
     except ValueError:
         return channel
+
+
+conditions_option = click.option(
+    "--conditions",
+    "conditions",
+    default=None,
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help="A JSON file naming each condition's files (a manifest's groups: name, stacks "
+    "[{path}], control, color) in place of --condition-from: only the files it names are "
+    "measured, and the plots follow its order and colours. Recorded under resolved.groups "
+    "in run_config.json",
+)
+
+label_images_option = click.option(
+    "--label-images",
+    "label_images",
+    type=click.Choice(ground_truth.LABEL_MODES),
+    default="beside",
+    show_default=True,
+    help="Which files named like a label image or mask (labels, mask, gt, truth) are left "
+    "out of the samples: 'beside' those with the image they label beside them, 'all' every "
+    "one, 'none' none (all measured). Those left out are recorded under "
+    "label_images_left_out in run_config.json. With --conditions the groups decide: a label "
+    "image they name is measured",
+)

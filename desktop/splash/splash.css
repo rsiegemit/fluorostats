@@ -1,0 +1,69 @@
+/* The window's own page while the engine starts, or after it stopped: the top bar it hands
+   over to, drawn with the interface's own tokens (src-tauri/build.rs copies
+   gui/src/styles/tokens.css here as tokens.css). */
+@import "tokens.css";
+
+:root {
+  color-scheme: dark;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+.bar {
+  height: var(--topbar-h);
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line-soft);
+}
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: calc(100% - var(--topbar-h) - 1px);
+}
+/* the brand's lockup, as Home shows it (gui/public/brand, copied here by src-tauri/build.rs) */
+.lockup {
+  display: block;
+  width: auto;
+  height: var(--space-12);
+  margin-bottom: var(--space-2);
+  forced-color-adjust: none;
+}
+.line {
+  margin: 0;
+  color: var(--ink-2);
+}
+.stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+.stopped[hidden] {
+  display: none;
+}
+button {
+  height: var(--control);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+}
+button:focus-visible {
+  outline: var(--focus-outline);
+  box-shadow: var(--focus-ring);
+}

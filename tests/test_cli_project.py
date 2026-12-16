@@ -9,7 +9,7 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import projections, pubfig
+from fluorostats import notes, projections, pubfig
 from fluorostats.cli import cli
 from gui_data import XY_UM, write_stack
 from test_cli_figures import MAGIC, assert_figure
@@ -34,13 +34,16 @@ def stack(tmp_path):
 
 def test_default_panels_and_their_outputs(tmp_path, stack):
     out = tmp_path / "panels"
-    res = run("project", stack, "--output", out, "--scalebar", 50)
+    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    with pytest.warns(notes.DataNote, match="taken by position"):
+        res = run("project", stack, "--output", out, "--scalebar", 50)
     assert res.exit_code == 0, res.output
     panels = ["mip", "grid", "depth", "layers"]  # livedead needs --dead-channel
     for panel in panels:
         assert_figure(out, panel)
     assert not (out / "livedead.png").exists()
-    written = [line.removeprefix("Wrote ") for line in res.output.splitlines()]
+    lines = res.output.splitlines()
+    written = [line.removeprefix("Wrote ") for line in lines if line.startswith("Wrote ")]
     assert written == [str(out / f"{p}.{e}") for p in panels for e in MAGIC] + [
         str(out / "run_config.json")
     ]
@@ -82,6 +85,29 @@ def test_scale_bar_is_drawn_from_the_calibrated_pixel_size(tmp_path, stack, monk
     res = run("project", stack, "--output", tmp_path / "p", "--panel", "layers", "--scalebar", 60)
     assert res.exit_code == 0, res.output
     assert bars == [(60 / XY_UM, "60 µm")] * 2  # top and bottom layer
+
+
+@pytest.mark.parametrize(
+    "width_px, pixel_um, bar_um",
+    [(48, 1.0, 10), (48, 2.5, 20), (32, 0.05, 0.2), (1024, 0.5, 100), (2048, 1.24, 500)],
+)
+def test_the_default_scale_bar_is_the_longest_round_length_within_a_quarter_of_the_field(
+    tmp_path, monkeypatch, width_px, pixel_um, bar_um
+):
+    # Regression (r31 newlab): the default 100 µm bar stopped a 48 µm field with a usage error
+    path = tmp_path / "field.tif"
+    tifffile.imwrite(
+        path,
+        np.random.default_rng(0).uniform(1, 40, (2, 16, width_px)).astype(np.float32),
+        imagej=True,
+        resolution=(1 / pixel_um, 1 / pixel_um),
+        metadata={"spacing": 1.0, "unit": "um", "axes": "ZYX"},
+    )
+    bars = []
+    monkeypatch.setattr(pubfig, "scalebar", lambda ax, px, label: bars.append((px, label)))
+    res = run("project", path, "--output", tmp_path / "p", "--panel", "mip")
+    assert res.exit_code == 0, res.output
+    assert bars == [(pytest.approx(bar_um / pixel_um), f"{bar_um:g} µm")]
 
 
 def test_no_scale_bar_without_a_pixel_size(tmp_path, monkeypatch):

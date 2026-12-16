@@ -12,12 +12,14 @@ Two junction conventions are exposed deliberately:
 
 from __future__ import annotations
 
-import warnings
 
 import numpy as np
 import skan
 from scipy.ndimage import label, convolve
 from skimage.morphology import skeletonize
+
+from . import notes
+from ._numpy_compat import quiet_shape_setting
 
 
 # The result of `skeleton_metrics` for an empty skeleton: the one definition of
@@ -129,8 +131,9 @@ def prune_skeleton(
             break
         # Protect junction voxels so removing a spur never severs a through-path.
         junctions = s & (_neighbour_counts(s) >= 3)
-        skeleton_obj = skan.Skeleton(s, spacing=1 if voxel_size_um is None else voxel_size_um)
-        branch_data = skan.summarize(skeleton_obj, separator="_")
+        with quiet_shape_setting():
+            skeleton_obj = skan.Skeleton(s, spacing=1 if voxel_size_um is None else voxel_size_um)
+            branch_data = skan.summarize(skeleton_obj, separator="_")
         spurs = _spurs(skeleton_obj, branch_data, junctions, min_branch_length)
         if len(spurs) == 0:
             break
@@ -198,8 +201,9 @@ def skeleton_metrics(
         if not _has_branches(skel):  # empty, or isolated points only
             return dict(EMPTY_METRICS)
 
-        skeleton_obj = skan.Skeleton(skel, spacing=spacing)
-        branch_data = skan.summarize(skeleton_obj, separator="_")
+        with quiet_shape_setting():
+            skeleton_obj = skan.Skeleton(skel, spacing=spacing)
+            branch_data = skan.summarize(skeleton_obj, separator="_")
 
         total_length = float(branch_data["branch_distance"].sum())
         n_branches = len(branch_data)
@@ -214,7 +218,7 @@ def skeleton_metrics(
             "mean_branch_length_um": mean_branch_length,
         }
     except Exception as exc:  # any skeletonize/skan failure: surfaced, never a fake zero
-        warnings.warn(
+        notes.warn(
             f"skeleton_metrics failed ({type(exc).__name__}: {exc}); returning NaN (not measured).",
             RuntimeWarning,
             stacklevel=2,

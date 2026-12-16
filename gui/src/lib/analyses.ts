@@ -2,22 +2,38 @@
 // catalog's id. Facts the server owns are not here: titles, settings and their
 // defaults, whether an analysis takes a blank, previews live, or which metrics it
 // tests come from the catalog (`GET /api/analyses`). This holds only how the
-// interface shows and sends things.
+// interface shows things; what it sends is built from the catalog (lib/settingsRequest).
 
+import { dataNoteSentences, measuredInPixels, pixelSizeSource, runUnits } from "./dataNotes";
+import { inPixelWords, inSliceWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
-import { asFinite, fmtNumber } from "./format";
-import { depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn } from "./methods";
-import { isObj, readRecord } from "./record";
+import { asFinite, fmtNumber, withoutAside } from "./format";
+import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
+import { leftOutSentence } from "./methodsLeftOut";
+import { sampleNoun } from "./sampleNoun";
+import { spatialAgreementSentence } from "./methodsSpatial";
+import { areaUnitSentence, scalesSentence } from "./methodsScales";
+import { commandSentences, refusedSentence, type Refused } from "./methodsCommands";
+import { isObj, planar, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
 type Settings = Record<string, unknown>;
 
-export interface SummarySpec {
-  /** The run's per-sample table. */
-  perSample: string;
+/** How the Summary reads a run's per-sample table: its condition and sample columns, and the measures it charts. */
+export interface SummaryLayout {
   groupColumn: string;
   labelColumn: string;
-  /** The columns the Summary charts (per-window metrics expand to every window found). */
+  /** The order the Summary charts its measures in (per-window metrics expand to every window found): a hint only, the
+      measures themselves are those the run tests (the catalog's, `usualMeasures`). */
   metrics: readonly string[];
+  /** Measures the run writes and tests only when a setting asks for them, which the catalog names nowhere (a depth run's
+      signal left at chosen depths). */
+  switchedOn?: readonly string[];
+}
+
+/** The tables a run wrote, by what each holds; the names are the catalog's (`Analysis.outputs`), from the drivers. */
+export interface SummaryFiles {
+  /** The run's per-sample table. */
+  perSample: string;
   /** Depth: the group mean ± SEM profile table. */
   profiles?: string;
   /** Depth: every stack's profile, one row per stack and depth. */
@@ -26,6 +42,8 @@ export interface SummarySpec {
   comparisons: string;
   /** Each condition's mean and spread per measure, as the run summarised them. */
   groupSummary?: string;
+  /** The Kruskal–Wallis test of each measure across all conditions, when the run wrote one (omnibus.csv). */
+  omnibus?: string;
   /** The files the run could not measure (file, condition, error). */
   failures?: string;
   /** Domains: one row per structure. */
@@ -39,65 +57,51 @@ export interface SummarySpec {
   stackDepthProfiles?: string;
 }
 
-export interface AnalysisUi {
-  summary: SummarySpec;
+export type SummarySpec = SummaryLayout & SummaryFiles;
+
+/** The catalog's role for each file of `SummaryFiles` (the drivers' `OUTPUT_FILES` keys). */
+const FILE_ROLES: Record<keyof SummaryFiles, string> = {
+  perSample: "per_sample",
+  comparisons: "comparisons",
+  groupSummary: "group_summary",
+  failures: "failures",
+  omnibus: "omnibus",
+  perObject: "per_object",
+  partition: "partition",
+  objects: "objects",
+  profiles: "profiles",
+  stackProfiles: "stack_profiles",
+  depthProfiles: "depth_profiles",
+  stackDepthProfiles: "stack_depth_profiles",
+};
+
+/** An analysis's Summary: its layout here, its files as the catalog names them; null until the catalog is read, or when it names no per-sample table. */
+export function summarySpec(tool: AnalysisId, catalog: readonly Analysis[] | undefined): SummarySpec | null {
+  const outputs = catalog?.find((a) => a.id === tool)?.outputs ?? {};
+  const files: Partial<SummaryFiles> = Object.fromEntries(Object.entries(FILE_ROLES).flatMap(([key, role]) => (outputs[role] ? [[key, outputs[role]]] : [])));
+  const { perSample, comparisons } = files;
+  return perSample && comparisons ? { ...ANALYSES[tool].summary, ...files, perSample, comparisons } : null;
+}
+
+interface AnalysisUi {
+  summary: SummaryLayout;
   /** The live readout's columns, pinned beside the image while settings move. */
   readout: readonly string[];
-  /** Settings → the preview request's fields besides path and blank (src/fluorostats/gui/preview.py models). */
-  previewBody?: (s: Settings) => Settings;
   /** What a preview overlay shows, from its request body and the analysis's settings form. */
   overlay?: (body: Settings, params: readonly Param[]) => string;
-  /** Settings → the keys its batch manifest carries (manifest analyses). */
-  manifest?: (s: Settings) => Settings;
-  /** The manifest keys `manifest` writes, which a loaded file's values never override. */
-  manifestKeys?: readonly string[];
-  /** A loaded manifest → the settings form's values (the inverse of `manifest`). */
-  loadSettings?: (m: Settings) => Settings;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
+  /** The analysis as a run's name says it, in the catalog's case ("Bright regions", "Live/Dead viability"); absent: its catalog title. */
+  noun?: string;
   /** The Methods sentences, from a run record (lib/methods.ts). */
   methods: SentenceFn;
 }
 
-/** The domains segmentation settings, nested under `params` in DomainsIn and the manifest. */
-export const DOMAIN_PARAMS = ["enrich", "n_sigma", "min_signal_fraction", "min_diameter_um", "background_sigma_um", "split_min_distance_um", "smooth_sigma_um"] as const;
-/** The domains settings at the top of DomainsIn and the manifest. */
-const DOMAIN_TOP = ["channel", "surface", "downsample_xy", "large_diameter_um"];
-
-const isSet = (v: unknown) => (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || (typeof v === "string" && v !== "") || Array.isArray(v);
-
-/** The named settings that have a value (unset ones are left to the server's defaults). */
-const pick = (s: Settings, names: readonly string[]): Settings => Object.fromEntries(names.filter((n) => isSet(s[n])).map((n) => [n, s[n]]));
-
-const domainsPreview = (s: Settings): Settings => ({ ...pick(s, DOMAIN_TOP), params: pick(s, DOMAIN_PARAMS) });
-/** The manifest also says whether to draw figures (a run's choice, not the preview's). */
-const domainsSettings = (s: Settings): Settings => ({ ...domainsPreview(s), ...pick(s, ["figures"]) });
-/** The depth settings DepthIn takes; the manifest adds the figure label and the requested parametric tests. */
-const DEPTH_PREVIEW = ["channel", "surface", "n_surface", "reducer", "auc_windows_um", "fit_offset", "fit_r2_threshold"];
-const DEPTH_KEYS = [...DEPTH_PREVIEW, "signal_label", "parametric"];
-const depthSettings = (s: Settings): Settings => pick(s, DEPTH_KEYS);
-/** DepthIn calls the AUC windows `windows`. */
-const depthPreview = (s: Settings): Settings => {
-  const { auc_windows_um: windows, ...rest } = pick(s, DEPTH_PREVIEW);
-  return windows === undefined ? rest : { ...rest, windows };
-};
-const VIABILITY_SEG = ["method", "min_size", "threshold_scale", "opening"];
-const VIABILITY_TOP = ["live_channel", "dead_channel", "count_method"];
-/** The form's "off" is the manifest's null (left out, so the driver's default applies). */
-const attenuation = (s: Settings): Settings =>
-  typeof s.attenuation_correction === "string" && s.attenuation_correction !== "off" ? { attenuation_correction: s.attenuation_correction } : {};
-/** The viability depth settings a manifest carries: the per-depth tables when asked, and the attenuation correction. */
-const viabilityDepth = (s: Settings): Settings => ({ ...(s.depth_profile === true && { depth_profile: true }), ...attenuation(s) });
-const viabilityDepthLoad = (m: Settings): Settings => ({
-  ...present(m, ["depth_profile"]),
-  ...(m.attenuation_correction !== undefined && { attenuation_correction: m.attenuation_correction ?? "off" }),
-});
-
-/** A choice as the settings form names it, without its explanation: "Otsu (most stacks)" → "Otsu". */
+/** A choice as the settings form names it, without its explanation: "Otsu (most images)" → "Otsu". */
 function choiceName(params: readonly Param[], name: string, value: unknown): string | null {
   if (typeof value !== "string") return null;
   const label = params.find((p) => p.name === name)?.choice_labels?.[value];
-  return label ? label.replace(/\s*\(.*\)$/, "") : value;
+  return label ? withoutAside(label) : value;
 }
 
 function domainsOverlay(body: Settings): string {
@@ -105,7 +109,7 @@ function domainsOverlay(body: Settings): string {
   const enrich = asFinite(params.enrich);
   const minDiameter = asFinite(params.min_diameter_um);
   const parts = [enrich !== null ? `${fmtNumber(enrich)}×` : null, minDiameter !== null ? `≥ ${fmtNumber(minDiameter)} µm` : null].filter(Boolean);
-  return parts.length ? `Rounded structures (${parts.join(", ")})` : "Rounded structures";
+  return parts.length ? `Bright regions (${parts.join(", ")})` : "Bright regions";
 }
 
 function signalOverlay(body: Settings, params: readonly Param[]): string {
@@ -114,94 +118,58 @@ function signalOverlay(body: Settings, params: readonly Param[]): string {
   return rule ? `Segmented signal (${rule})` : "Segmented signal";
 }
 
-/** The values a loaded manifest sets, of the named keys. */
-const present = (m: Settings, names: readonly string[]): Settings =>
-  Object.fromEntries(names.filter((n) => m[n] !== undefined).map((n) => [n, m[n]]));
-
-const QUANT3D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "opening", "prune", "min_branch_length"];
-/** Quant2DIn's fields (the overlay and plot switches are the run's alone). */
-const QUANT2D_BODY = ["channel", "threshold", "threshold_scale", "min_size", "sigma", "bg_radius", "auto_crop", "count_objects", "split_min_distance_um"];
-
 /** The per-file columns of a quant run with Count objects (report.OBJECT_METRICS). */
 const objectColumns = (dims: 2 | 3) => ["n_objects", `object_density_per_mm${dims}`, "median_eq_diameter_um"];
 
-const folderSummary = (metrics: readonly string[]): SummarySpec => ({
-  perSample: "per_file.csv",
+const folderSummary = (metrics: readonly string[]): SummaryLayout => ({
   groupColumn: "condition",
   labelColumn: "file",
   metrics,
-  comparisons: "plots/pvalues.csv",
-  groupSummary: "per_condition.csv",
-  failures: "failures.csv",
-  objects: "objects.csv",
 });
 
 export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   domains: {
     summary: {
-      perSample: "domains_per_stack.csv",
       groupColumn: "group",
       labelColumn: "stack",
       metrics: ["density_per_mm3", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
-      comparisons: "contrasts.csv",
-      groupSummary: "domains_group_summary.csv",
-      perObject: "domains_per_domain.csv",
-      partition: "domains_depth_partition.csv",
     },
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
-    previewBody: domainsPreview,
     overlay: domainsOverlay,
-    manifest: domainsSettings,
-    manifestKeys: [...DOMAIN_TOP, "figures", "params"],
-    loadSettings: (m) => ({ ...present(m, [...DOMAIN_TOP, "figures"]), ...present(isObj(m.params) ? m.params : {}, DOMAIN_PARAMS) }),
     extras: true,
+    noun: "Bright regions",
     methods: domainsSentences,
   },
   depth: {
     summary: {
-      perSample: "auc_per_stack.csv",
       groupColumn: "group",
       labelColumn: "stack",
-      metrics: ["auc_normalized", "auc_absolute", "lambda_um"],
-      profiles: "group_depth_summary.csv",
-      stackProfiles: "depth_profiles_long.csv",
-      comparisons: "contrasts.csv",
+      metrics: ["auc_normalized", "lambda_um", "retention"],
+      switchedOn: ["retention"],
     },
     readout: ["lambda_um", "auc_normalized"],
-    previewBody: depthPreview,
-    manifest: depthSettings,
-    manifestKeys: DEPTH_KEYS,
-    loadSettings: (m) => present(m, DEPTH_KEYS),
     extras: true,
+    noun: "Dye penetration",
     methods: depthSentences,
   },
   viability: {
     summary: {
-      perSample: "viability_per_stack.csv",
       groupColumn: "group",
       labelColumn: "stack",
-      metrics: ["viability_area", "live_cov_frac", "live_density_permm2"],
-      comparisons: "contrasts.csv",
-      groupSummary: "viability_group_summary.csv",
-      depthProfiles: "viability_depth_group.csv",
-      stackDepthProfiles: "viability_depth_per_stack.csv",
+      metrics: ["viability_area", "live_cov_frac", "dead_cov_frac", "live_density_permm2"],
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
-    // the per-depth tables are the run's alone; the attenuation correction changes what the preview measures too
-    previewBody: (s) => ({ ...pick(s, [...VIABILITY_TOP, ...VIABILITY_SEG]), ...attenuation(s) }),
-    overlay: () => "Live and dead cells (maximum projection)",
-    manifest: (s) => ({ ...pick(s, VIABILITY_TOP), seg: pick(s, VIABILITY_SEG), ...viabilityDepth(s) }),
-    manifestKeys: [...VIABILITY_TOP, "seg", "depth_profile", "attenuation_correction"],
-    loadSettings: (m) => ({ ...present(m, VIABILITY_TOP), ...present(isObj(m.seg) ? m.seg : {}, VIABILITY_SEG), ...viabilityDepthLoad(m) }),
-    extras: false,
+    // short enough for the channel popover (r13 aes X14): the preview says it measures the maximum projection
+    overlay: () => "Live and dead cells",
+    // a stack on other stains is kept out of the statistics as an extra field (still measured and listed)
+    extras: true,
+    noun: "Live/Dead viability",
     methods: viabilitySentences,
   },
   quant3d: {
     // the object counts chart only for runs that counted objects (the columns are absent otherwise)
     summary: folderSummary(["volume_fraction", "n_components", "largest_component_fraction", "total_length_um", "coverage_tile_cv", ...objectColumns(3)]),
     readout: ["volume_fraction", "n_components"],
-    // The catalog's no_skeleton switch is already inverted: on means measure.
-    previewBody: (s) => ({ ...pick(s, QUANT3D_BODY), ...(typeof s.no_skeleton === "boolean" && { measure_skeleton: s.no_skeleton }) }),
     overlay: signalOverlay,
     extras: false,
     methods: quantSentences(true),
@@ -209,21 +177,120 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
   quant2d: {
     summary: folderSummary(["area_fraction", "n_components", "mean_cluster_area_um2", "coverage_tile_cv", ...objectColumns(2)]),
     readout: ["area_fraction", "n_components"],
-    previewBody: (s) => pick(s, QUANT2D_BODY),
     overlay: signalOverlay,
     extras: false,
     methods: quantSentences(false),
   },
 };
 
-export const isAnalysisId = (t: unknown): t is AnalysisId => typeof t === "string" && Object.hasOwn(ANALYSES, t);
+/** An area's column in the other unit: `mean_cluster_area_um2` ↔ `mean_cluster_area_px`. */
+const twinOf = (column: string) => (column.endsWith("_um2") ? `${column.slice(0, -4)}_px` : column.endsWith("_px") ? `${column.slice(0, -3)}_um2` : column);
 
-/** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states. */
-export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[]): string {
-  const r = readRecord(config, catalog);
-  if (!r || !isObj(config)) return "";
-  const m = isObj(config.resolved) ? config.resolved : config;
-  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool)) : [fallbackSentence(r)];
-  if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
-  return sentences.filter(Boolean).join(" ");
+/**
+ * The board's usual measures of an analysis: those its run tests (the catalog's `tested_metrics` and `secondary_metrics`,
+ * an area by either unit's column) and those it writes only when switched on (`switchedOn`), in the layout's order
+ * (`summary.metrics`) and then the catalog's. The layout's own list until the catalog is read.
+ */
+export function usualMeasures(tool: AnalysisId, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "secondary_built_in"> | undefined): readonly string[] {
+  const { metrics: hint, switchedOn = [] } = ANALYSES[tool].summary;
+  if (!analysis) return hint;
+  const tested = [...analysis.tested_metrics, ...(analysis.secondary_metrics ?? [])];
+  const isTested = (m: string) => tested.includes(m) || tested.includes(twinOf(m));
+  const kept = hint.filter((m) => isTested(m) || switchedOn.includes(m));
+  // secondary measures a run switched on (counting objects, the opt-in analyses) lead the board by their setting
+  // (`boardMetrics`), the rest are offered to add; built-in ones are always charted
+  const always = [...analysis.tested_metrics, ...(analysis.secondary_built_in ? (analysis.secondary_metrics ?? []) : [])];
+  return [...kept, ...always.filter((m) => !kept.includes(m) && !kept.includes(twinOf(m)))];
+}
+
+export const isAnalysisId =(t: unknown): t is AnalysisId => typeof t === "string" && Object.hasOwn(ANALYSES, t);
+
+/**
+ * The analysis whose per-sample table a side run (Compare groups, Agreement…) read, from
+ * the table its record names; null for any other table. Its measures then keep that
+ * analysis's names ("Share of material volume", not "Volume fraction").
+ */
+export function tableTool(config: Record<string, unknown> | null | undefined, catalog: readonly Analysis[] | undefined): AnalysisId | null {
+  const read = config?.files_read;
+  const table = (read && typeof read === "object" && "table" in read ? (read as { table?: unknown }).table : undefined) ?? config?.table;
+  return typeof table === "string" ? toolOfTable(table, catalog) : null;
+}
+
+/** The analysis whose per-sample table `path` is, by the catalog's file names; null for any other table, or one two analyses write (per_file.csv). */
+export function toolOfTable(path: string, catalog: readonly Analysis[] | undefined): AnalysisId | null {
+  const name = path.split(/[\\/]/).pop();
+  const ids = (catalog ?? []).filter((a) => isAnalysisId(a.id) && a.outputs?.per_sample === name).map((a) => a.id);
+  return ids.length === 1 ? ids[0]! : null;
+}
+
+/** The record every run writes in its folder (`report.RUN_RECORD`): its settings, environment and inputs. */
+export const RUN_RECORD = "run_config.json";
+
+/** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states,
+    and the files the run could not measure (`skipped`, its failures.csv): those are never counted as measured,
+    nor among their condition's samples. */
+export function methodsParagraph(
+  config: Record<string, unknown> | null | undefined,
+  catalog?: readonly Analysis[],
+  tested?: Tested | null,
+  skipped: readonly SkippedFile[] = [],
+  facts: RunFacts = {},
+): string {
+  // the files it could not measure: as its failures.csv names them, else as its record does (`failures`)
+  const failed = skipped.length ? skipped : recordedFailures(config);
+  // the stacks left out before the run are said as left out, never as blanks its --leave-out recorded (`withoutLeftOut`)
+  const measured = withoutSkipped(withoutLeftOut(config, facts.leftOut), failed);
+  const read = readRecord(measured, catalog);
+  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, fewestSlices: facts.fewestSlices ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [], countedFiles: facts.conditionFiles ?? [], channelsUsed: facts.channelsUsed ?? [] };
+  if (!r || !isObj(measured)) return "";
+  // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
+  // settings at the top level and only its conditions under `resolved` ({groups})
+  const m = isObj(measured.resolved) ? { ...measured, ...measured.resolved } : measured;
+  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured, (facts.refused ?? []).map((x) => x.metric));
+  // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
+  // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
+  // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
+  const spatial = spatialAgreementSentence(r, m, catalog?.find((a) => a.id === r.tool));
+  const units = runUnits(config, !!catalog?.find((a) => a.id === r.tool)?.fits_windows);
+  const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), r.tool === "quant2d" ? areaUnitSentence(facts.pixelSize, measuredInPixels(config), pixelSizeSource(config)) : "", facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (units === true ? inPixelWords(s) : units === "slices" ? inSliceWords(s) : s));
+  // why each was left out: as the job says, else as the run's record does (`left_out_why`)
+  const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
+  const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy, sampleNoun(catalog?.find((a) => a.id === r.tool), isObj(config) && planar(config)), r.samplePaths), ...dataNoteSentences(config), blankNamedSentence(r)];
+  if (r.commit) notes.push(`Library source revision ${r.commit}.`);
+  return [...analysis, ...notes].filter(Boolean).join(" ");
+}
+
+/** What a run's Methods says beyond its record: the stacks left out before it ran (the job's `left_out`), and how many
+    of its stacks' λ lay beyond the depths sampled (right-censored; its per-stack table). */
+export interface RunFacts {
+  leftOut?: readonly string[];
+  /** Why each of those was left out, by path (the job's `left_out_why`), for Methods to say. */
+  leftOutWhy?: Readonly<Record<string, string>>;
+  censored?: number | null;
+  /** The fewest z slices of the measured stacks (its per-stack table's `n_slices`), for the slices a short stack normalised to. */
+  fewestSlices?: number | null;
+  /** How many measured stacks had no accepted λ fit, λ beyond the stack aside, of how many (its per-stack table). */
+  rejected?: { n: number; of: number } | null;
+  /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
+  conditions?: readonly (readonly [string, number])[];
+  /** Each condition's files, when the run counted a time-lapse's time points as samples (`conditions` then counts time points). */
+  conditionFiles?: readonly (readonly [string, number])[];
+  /** The channels a 2D or 3D run measured when it chose them itself, by name (its per-sample table's `channel_used`). */
+  channelsUsed?: readonly string[];
+  /** Conditions measured on different channels, in a sentence (`channelSets`), for Methods to say; "" when one channel. */
+  mixedChannels?: string;
+  /** The pixel sizes and z-steps the samples were imaged at when they differ (`imagedAtPhrase`), for Methods to say. */
+  imagedAt?: string;
+  /** The pixel size a 2D run's images record, or its range (`pixelSizePhrase`), for Methods to say with the area unit. */
+  pixelSize?: string;
+  /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods sentence. */
+  omnibus?: Omnibus | null;
+  /** The measures the run did not test, with why (a stats run's results: its trend.csv), for its Methods. */
+  refused?: readonly Refused[];
+}
+
+/** The files a run records it could not measure (`failures`, beside its failures.csv). */
+function recordedFailures(config: Record<string, unknown> | null | undefined): SkippedFile[] {
+  const f = isObj(config) && Array.isArray(config.failures) ? config.failures : [];
+  return f.flatMap((x) => (isObj(x) && typeof x.file === "string" ? [{ condition: typeof x.condition === "string" ? x.condition : "", file: x.file }] : []));
 }

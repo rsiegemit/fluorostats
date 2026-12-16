@@ -1,0 +1,239 @@
+/* The rail: 88 px, "All stacks" on top, then the folder's stacks as small pictures. */
+.rail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.allTip {
+  display: block;
+  flex: none;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+}
+.all {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.all:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-bottom: var(--space-4);
+}
+/* WebKit before Safari 18.2 ignores scrollbar-width: it kept its 10 px gutter from the global scrollbar rule, so the rail's names had
+   10 px less than the 88 px they are set in, and a word of 11 letters broke in two ("permabilit / y", r38 app-real F5) */
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+.folder {
+  /* margin, not padding: a clamped line is clipped at the padding box, so padding showed part of a third line.
+     None at the sides: bold "Permeability" is 86 px in DejaVu Sans, the widest face a Linux window falls back to, in a rail 87 px wide:
+     a word that fits the rail never breaks (the title tracking gives it a pixel more) */
+  margin: var(--space-3) 0 var(--space-2);
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-sm);
+  text-align: center;
+  /* a folder name takes three lines before it is cut: "Glass H…" told nothing, nor did a word cut on a second line (r13 aes X20) */
+  display: -webkit-box;
+  /* at spaces and a name's own parts first (StackRail breakable); inside a word only when one alone is too wide */
+  overflow-wrap: break-word;
+  /* never hyphenated: a name wraps at its spaces and parts (StackRail breakable); a word too wide alone breaks where it must, with no hyphen added (r37 desktop-window F5) */
+  hyphens: manual;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.stacks,
+.others {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: grid;
+  /* one column the tile's width, never its label's: a long name centred wider than the rail was cut at both edges */
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.thumb {
+  display: block;
+  width: var(--thumb-sm);
+  height: var(--thumb-sm);
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  opacity: 0.78;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* a stack that cannot be read: the file's mark and the word, on a dashed edge, as in Experiment */
+.unreadable {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-half);
+  overflow: visible; /* the word is the tile's width: it may touch the dashed edge, never be cut */
+  border: 1px dashed var(--line);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.unreadableWord {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  letter-spacing: var(--tracking-title);
+  white-space: nowrap;
+}
+/* A picture on its way (a deep stack's projection can take seconds): the skeleton's shimmer, never a black square */
+.loading {
+  background: linear-gradient(90deg, var(--paper) 0%, var(--raise) 50%, var(--paper) 100%);
+  background-size: 200% 100%;
+  opacity: 1;
+  animation: shimmer var(--dur-pulse) ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+    background: var(--raise);
+  }
+}
+.tile:hover .thumb {
+  opacity: 1;
+}
+.tile:hover {
+  color: var(--ink);
+}
+/* keyboard focus rings the picture, not the full-width row (which the rail clips into two stray rules) */
+.tile:focus-visible {
+  box-shadow: none;
+}
+.tile:focus-visible .thumb {
+  opacity: 1;
+  box-shadow: var(--focus-ring);
+}
+/* up to two centred lines under the picture; the rail cuts a longer name in its middle (railNames) */
+.label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  /* break-word, not anywhere: a name wraps at its parts (StackRail breakable) and inside a part only when that alone is
+     too wide; WebKit broke "image-final_0000" inside "0000" under anywhere (r37 desktop-window F5) */
+  overflow-wrap: break-word;
+  /* its spaces as the file has them: two stay two (r15 walk-6 R15-5) */
+  white-space: break-spaces;
+  /* as the folder name above: no hyphen added inside a word ('Dex-tran', 'image-fi-nal') */
+  hyphens: manual;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.subhead {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  letter-spacing: var(--tracking-title);
+  text-align: center;
+}
+.current {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+.current .thumb {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* Beside the open stack in the comparison: a thinner ring of the same accent */
+.compared:not(.current) {
+  color: var(--ink);
+}
+.compared:not(.current) .thumb {
+  opacity: 1;
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+.othersBox {
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.othersHead {
+  min-height: var(--row);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+.othersHead:hover {
+  color: var(--ink);
+}
+.othersHead:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.others {
+  gap: 0;
+}
+.other {
+  display: block;
+  width: 100%;
+  min-height: var(--row);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.other:hover {
+  background: var(--raise);
+  color: var(--ink);
+}

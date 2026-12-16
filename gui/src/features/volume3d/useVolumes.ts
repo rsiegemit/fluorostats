@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
-import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Mesh, VolumeData } from "@/api/types";
+import type { FoundClass } from "@/features/viewer/overlayDisplay";
+
+/** How long a volume no view shows stays cached: volumes are large, so only what is on screen stays for long. */
+const VOLUME_GC_MS = 15_000;
 
 /** Bytes arrived across downloads in flight, re-rendering at most once per whole percent. */
 function useByteProgress() {
@@ -35,7 +39,7 @@ export function useVolumes(path: string, channels: number[], maxDim: number) {
       queryKey: ["volume3d", path, ch, maxDim] as const,
       queryFn: () => api.volume(path, ch, maxDim, track(keyOf(ch))),
       staleTime: Infinity,
-      gcTime: 15_000, // volumes are large: keep only what is on screen for long
+      gcTime: VOLUME_GC_MS,
       placeholderData: (prev: VolumeData | undefined, prevQuery?: { queryKey: readonly unknown[] }) =>
         prevQuery && prevQuery.queryKey[1] === path && prevQuery.queryKey[2] === ch ? prev : undefined,
     })),
@@ -53,23 +57,32 @@ export function useVolumes(path: string, channels: number[], maxDim: number) {
   };
 }
 
-/** The isosurface of what a preview found, when it should be drawn. */
-export function useFoundMesh(previewId: string | null) {
-  return useQuery<Mesh>({
-    queryKey: ["volume3d-mesh", previewId],
-    queryFn: () => api.mesh(previewId!),
-    enabled: !!previewId,
-    staleTime: Infinity,
-    gcTime: 15_000,
+/** The isosurfaces of what a preview found, one per class (live and dead apart), when they should be drawn. */
+export function useFoundMesh(previewId: string | null, classes: readonly FoundClass[]): Pick<UseQueryResult<Mesh[]>, "isError" | "data"> {
+  return useQueries({
+    queries: classes.map((c) => ({
+      queryKey: ["volume3d-mesh", previewId, c.label],
+      queryFn: () => api.mesh(previewId!, undefined, c.label),
+      enabled: !!previewId,
+      staleTime: Infinity,
+      gcTime: VOLUME_GC_MS,
+    })),
+    combine: combineMeshes,
   });
 }
 
+/** Every class's surface once all have arrived (the same array until one changes, so the renderer redraws only then). */
+const combineMeshes = (results: UseQueryResult<Mesh>[]) => ({
+  isError: results.some((r) => r.isError),
+  data: results.every((r) => !!r.data) ? results.map((r) => r.data!) : undefined,
+});
+
 /** What the found-structures overlay is doing, for the settings panel (null when it is not shown). */
-export function useFoundStatus(showFound: boolean, mesh: Pick<UseQueryResult<Mesh>, "isError" | "data">) {
+export function useFoundStatus(showFound: boolean, mesh: Pick<UseQueryResult<Mesh[]>, "isError" | "data">) {
   return useMemo(() => {
     if (!showFound) return null;
     if (mesh.isError) return { state: "error" as const, message: "The surface could not be built. Run the preview again." };
     if (!mesh.data) return { state: "loading" as const };
-    return { state: mesh.data.indices.length > 0 ? ("ready" as const) : ("empty" as const) };
+    return { state: mesh.data.some((m) => m.indices.length > 0) ? ("ready" as const) : ("empty" as const) };
   }, [showFound, mesh.isError, mesh.data]);
 }

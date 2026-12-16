@@ -1,41 +1,42 @@
 .page {
   display: grid;
-  gap: var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
   max-width: 1120px;
-  padding: var(--space-5) var(--space-6) var(--space-10);
+  padding: var(--space-4);
 }
 .h2 {
   font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
 }
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
+/* plain text under a hairline, like the record's other sections: not a filled card */
 .methods {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--line-border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-soft);
 }
 .paragraph {
   max-width: 78ch;
-  color: var(--text-1);
-  font-size: var(--text-lg);
-  line-height: 1.6;
+  color: var(--ink);
+  line-height: var(--leading-prose);
   text-wrap: pretty;
   user-select: text;
 }
 .small {
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: var(--space-8);
   align-items: start;
 }
@@ -50,16 +51,16 @@
 }
 .fact {
   display: grid;
-  grid-template-columns: minmax(140px, 40%) 1fr;
+  grid-template-columns: minmax(min(140px, 40%), 40%) minmax(0, 1fr);
   gap: var(--space-3);
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line-seam);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
 }
 .fact:last-child {
   border-bottom: 0;
 }
 .fact dt {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .fact dd {
   min-width: 0;
@@ -68,7 +69,7 @@
   font-variant-numeric: tabular-nums;
 }
 .muted {
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .download {
   display: inline-flex;
@@ -77,11 +78,10 @@
   gap: var(--space-2);
   height: 30px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  box-shadow: var(--highlight);
-  color: var(--text-1);
+  background: var(--paper);
+  color: var(--ink);
   font-weight: var(--weight-medium);
   text-decoration: none;
   transition:
@@ -89,17 +89,34 @@
     border-color var(--dur-fast) var(--ease-out);
 }
 .download:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-overlay);
+  border-color: var(--ink-off);
+  background: var(--raise);
 }
 .download:active {
   transform: translateY(0.5px);
 }
+/* breaks at the slashes (<wbr>), and inside a name only when one alone is too wide */
 .path {
   overflow-wrap: anywhere;
+  /* a file's name as it is: two spaces stay two (r15 walk-6 R15-5) */
+  white-space: break-spaces;
+}
+/* the blanks every condition shares, once under the conditions table */
+.shared {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.table ul,
+.shared ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .folder {
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 .table {
   width: 100%;
@@ -107,13 +124,13 @@
 }
 .table th,
 .table td {
-  padding: 6px var(--space-3) 6px 0;
-  border-bottom: 1px solid var(--line-seam);
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
   text-align: left;
   vertical-align: top;
 }
 .table thead th {
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
@@ -126,23 +143,9 @@
   text-align: right !important;
   font-variant-numeric: tabular-nums;
 }
-.files {
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-md);
-  background: var(--surface-panel);
-}
-.files summary {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: var(--weight-medium);
-}
-.files summary:hover {
-  background: var(--surface-hover);
-}
 .files ul {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0 var(--space-3) var(--space-3);
   font-size: var(--text-sm);
@@ -150,7 +153,7 @@
 }
 .env {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
   gap: var(--space-1) var(--space-6);
   margin: 0;
 }
@@ -158,13 +161,18 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line-seam);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-soft);
 }
 .env dt {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .env dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+/* what the run counted or left out beyond its manifest */
+.note {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
 }

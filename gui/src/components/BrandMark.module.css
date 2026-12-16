@@ -1,0 +1,12 @@
+/* The brand keeps its own colours in every contrast mode: it is a picture, not a control. */
+.mark {
+  display: block;
+  flex: none;
+  forced-color-adjust: none;
+}
+.lockup {
+  display: block;
+  height: auto;
+  forced-color-adjust: none;
+  user-select: none;
+}

@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-1) 0;
-  outline: none;
 }
 .list:focus-visible {
   box-shadow: inset 0 0 0 1px var(--accent-line);
@@ -13,33 +12,33 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 28px;
+  height: var(--control);
   margin: 0 var(--space-1);
   padding: 0 var(--space-2) 0 var(--space-2);
   border-radius: var(--radius-sm);
-  color: var(--text-1);
+  color: var(--ink);
   cursor: default;
   user-select: none;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 .dense .row {
-  height: 26px;
+  height: var(--row-dense);
 }
 .row:hover {
-  background: var(--surface-hover);
+  background: var(--raise);
 }
 .row:active {
-  background: var(--surface-active);
+  background: var(--raise);
 }
 .list:focus-visible .cursor {
   box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .selected,
 .selected:hover {
-  background: var(--accent-soft);
+  background: var(--accent-subtle);
 }
 .selected .name {
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .row[draggable="true"] {
@@ -48,15 +47,37 @@
 
 .icon {
   flex: none;
-  color: var(--text-3);
+  color: var(--ink-2);
+}
+/* a stack's own picture as its mark; empty until one has been made (the rail, Home) */
+.thumb {
+  flex: none;
+  width: var(--thumb-xs);
+  height: var(--thumb-xs);
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+/* a glyph in the picture's room, so a folder's or file's name starts where a stack's does */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--thumb-xs);
+  height: var(--thumb-xs);
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .k_folder,
 .k_run {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .k_volume,
 .k_image {
-  color: var(--text-2);
+  color: var(--ink-2);
 }
 .selected .icon {
   color: var(--accent);
@@ -64,37 +85,120 @@
 
 .name {
   flex: 1;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  /* on one line, its spaces as the file has them: two stay two (r15 walk-6 R15-5) */
+  white-space: pre;
+}
+/* a long name is cut in its middle: its start ellipsised, its end (what tells like names apart) kept */
+.nameHead {
+  /* no floor: one wider than its text (6ch) left a gap where it meets the end ("outlier_ flags.csv", r38 app-real F5), and the end
+     is what tells like names apart (r13 aes X16 asked for a start that reads; the end's extension comes first) */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* its last space kept: "Sample 1 day (1)", never "Sample 1 day(1)" where the two parts meet */
+  white-space: pre;
+}
+.nameTail {
+  /* kept whole while the start gives way (the start takes all the shrinking: a tail that shrank by even a fraction of a pixel
+     showed an ellipsis and lost its extension, "all_stacks.c…", r37 desktop-window F5); a name of one long word (no space
+     to cut at) is cut at its end, never widening the list (r13 walk-2 L3). It takes what it needs of the row and the start what
+     is left: a floor for the start (6ch) left a 14-letter end with a stack's picture beside it 10 px short in the 320 px
+     drawer, and cut its extension ("fluoro (1)…", r38 app-real N2) */
+  flex: none;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
 }
 .badge {
   flex: none;
 }
+/* sizes right-aligned in one column, whatever the row holds */
 .meta {
   flex: none;
-  color: var(--text-3);
+  min-width: var(--thumb-sm); /* a size column as wide as a rail picture: "1.2 GB" fits */
+  color: var(--ink-2);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
-.actions {
+/* a row's action: shown on the current row, and under the pointer (never one icon repeated down
+   the list); on every row it is in the right-click menu, and Shift+Enter runs it */
+.actionAway {
+  visibility: hidden;
+}
+.row:hover .actionAway {
+  visibility: visible;
+}
+/* a row's right-click menu: the app's menu items */
+.menu {
+  padding: var(--space-1);
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--row);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-md);
+  text-align: left;
+  white-space: nowrap;
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--raise);
+  box-shadow: none;
+}
+.action {
   flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+}
+.action:hover {
+  background: var(--press);
+  color: var(--ink);
+}
+.dense .action {
+  width: var(--row-dense);
+  height: var(--row-dense);
+}
+/* what a dragged stack carries: its name on a quiet plate */
+.dragImage {
+  position: fixed;
+  top: calc(-1 * var(--tile));
+  left: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--tooltip);
+  color: var(--ink);
+  font: var(--text-md) / var(--leading-md) var(--font);
+  white-space: nowrap;
+}
+
+/* the current row's keyboard action, once under the list: shown while the list has the keyboard */
+.keysHint {
   display: none;
-  gap: 2px;
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--line-soft);
+  background: var(--chrome);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
-.row:hover .actions,
-.cursor .actions,
-.selected .actions,
-.actions:focus-within {
-  display: inline-flex;
-}
-.row:hover .meta,
-.cursor .meta,
-.selected .meta {
-  display: none;
-}
-.row:not(:has(.actions)) .meta,
-.row:has(.actions:empty) .meta {
-  display: inline;
+.list:focus-visible + .keysHint {
+  display: block;
 }

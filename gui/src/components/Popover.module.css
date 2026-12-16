@@ -1,0 +1,106 @@
+.popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  min-width: 180px;
+  max-height: calc(100vh - var(--topbar-h) - var(--space-6));
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  box-shadow: var(--e2);
+}
+.popover:focus-visible {
+  box-shadow: var(--e2);
+}
+.menu {
+  padding: var(--space-1);
+}
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control);
+  padding: 0 var(--space-2) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+/* a long choice ("Primary human dermal fibroblasts passage 4…") is cut with an ellipsis inside its row,
+   never run over the label beside it; the menu shows it whole */
+.trigger {
+  max-width: 100%;
+  min-width: 0;
+}
+.trigger > svg {
+  flex: none;
+}
+.trigger > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--row);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-md);
+  text-align: left;
+  white-space: nowrap;
+}
+.item:hover,
+.item:focus-visible {
+  background: var(--raise);
+  box-shadow: none;
+}
+.check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  color: var(--accent);
+}
+.item:disabled,
+.item[aria-disabled="true"] {
+  color: var(--ink-off);
+  background: transparent;
+}
+.item[aria-disabled="true"]:focus-visible {
+  background: var(--raise);
+}
+.group {
+  margin-top: var(--space-1);
+  position: relative;
+}
+.group::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--space-half) - 1px);
+  left: calc(var(--space-1) + var(--space-half));
+  right: calc(var(--space-1) + var(--space-half));
+  height: 1px;
+  background: var(--line-soft);
+}
+.actionAnchor {
+  display: inline-flex;
+}
+.shortcut {
+  margin-left: auto;
+  padding-left: var(--space-6);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}

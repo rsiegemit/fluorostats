@@ -4,25 +4,23 @@
 .card {
   display: grid;
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-2);
-  border: 1px solid var(--line-seam);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
+  background: var(--paper);
 }
 .caption {
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
 }
 .chartTitle {
   font-weight: var(--weight-medium);
 }
 .unit {
-  color: var(--text-3);
+  color: var(--ink-2);
   font-weight: var(--weight-regular);
 }
 .help {
-  color: var(--text-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .plot {
@@ -34,30 +32,30 @@
   overflow: visible;
 }
 .grid {
-  stroke: var(--line-seam);
+  stroke: var(--line-soft);
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
 .axis {
-  stroke: var(--line-border);
+  stroke: var(--line);
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
 .tick {
-  fill: var(--text-3);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 .axisLabel {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 .category {
-  fill: var(--text-1);
+  fill: var(--ink);
   font-size: var(--text-sm);
 }
 .n {
-  fill: var(--text-3);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -65,17 +63,17 @@
   stroke: none;
 }
 .mean {
-  stroke: var(--text-1);
+  stroke: var(--ink);
   stroke-width: 2;
   stroke-linecap: round;
 }
 .dot {
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 2;
   paint-order: stroke;
 }
 .dotAux {
-  fill: var(--surface-panel);
+  fill: var(--paper);
   stroke-width: 1.75;
 }
 .hit {
@@ -92,51 +90,62 @@
   stroke-linecap: round;
 }
 .end {
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 2;
   paint-order: stroke;
 }
+/* a value of one sample: a ring in its condition's colour over the paper */
+.hollowMark {
+  fill: var(--paper);
+  stroke-width: 1.5;
+}
 .endLabel {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 .crosshair {
-  stroke: var(--line-strong);
+  stroke: var(--ink-off);
   stroke-width: 1;
 }
 .overlay {
   fill: transparent;
   cursor: crosshair;
 }
+/* under a histogram whose axis was clipped: how many values lie past it, in its last bar */
+.clipNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
 .noData {
   padding: var(--space-6) 0;
-  color: var(--text-3);
+  color: var(--ink-2);
   text-align: center;
 }
 
 .tooltip {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-sticky);
   display: grid;
-  gap: 2px;
+  gap: var(--space-half);
   min-width: 140px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-pop);
-  color: var(--text-2);
+  background: var(--raise);
+  box-shadow: var(--e2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   pointer-events: none;
   transform: translate(-50%, calc(-100% - 12px));
   white-space: nowrap;
 }
 .tooltip strong {
-  color: var(--text-1);
+  color: var(--ink);
   font-weight: var(--weight-medium);
 }
 .tipValue {
-  color: var(--text-1);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .tipRow {
@@ -164,26 +173,26 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-1);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 .key {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .legendN {
-  color: var(--text-3);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .legendNote {
-  color: var(--text-3);
+  color: var(--ink-2);
 }
 
 /* chart frame: title row with save and data buttons */
@@ -199,18 +208,36 @@
   flex: 1 1 260px;
   min-width: 0;
 }
+/* A chart's own buttons (data, SVG, PNG) show while the pointer or focus is on it, or
+   its data is open: a page of charts is not a page of repeated buttons. */
 .actions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-half);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+[data-chart]:hover .actions,
+[data-chart-set]:hover .actions,
+[data-chart-set]:focus-within .actions,
+[data-chart]:focus-within .actions,
+.actions:has([aria-expanded="true"]),
+.actions:has([role="alert"]),
+[data-actions-shown] .actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
 }
 .toolbar {
   display: flex;
   justify-content: flex-end;
 }
 .actionError {
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .data {
@@ -222,11 +249,11 @@
 
 /* dot, interval and effect-size marks */
 .zone {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   shape-rendering: crispEdges;
 }
 .reference {
-  stroke: var(--text-2);
+  stroke: var(--ink-2);
   stroke-width: 1.25;
 }
 .whisker {
@@ -234,41 +261,41 @@
   stroke-linecap: round;
 }
 .open {
-  fill: var(--surface-panel);
+  fill: var(--paper);
   stroke-width: 1.75;
 }
 .median {
-  stroke: var(--text-1);
+  stroke: var(--ink);
   stroke-width: 2;
 }
 .rowLabel {
-  fill: var(--text-1);
+  fill: var(--ink);
   font-size: var(--text-sm);
 }
 .rowSub {
-  fill: var(--text-3);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 .rowNote {
-  fill: var(--text-2);
+  fill: var(--ink-2);
   font-size: var(--text-xs);
 }
 
 /* rose and scatter marks */
 .wedge {
   fill-opacity: 0.8;
-  stroke: var(--surface-panel);
+  stroke: var(--paper);
   stroke-width: 1;
 }
 .ring {
   fill: none;
-  stroke: var(--line-seam);
+  stroke: var(--line-soft);
   stroke-width: 1;
 }
+/* a scatter's marker: an open outline in its group's colour (set on the mark or its group), so points that overlap still show */
 .symbol {
-  fill-opacity: 0.8;
-  stroke: var(--surface-panel);
-  stroke-width: 0.75;
+  fill: none;
+  stroke-width: 1.5;
 }
 .keys {
   display: flex;
@@ -277,11 +304,35 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .keys li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
+}
+/* the target power on a power curve: above the grid, in ink, named */
+.target line {
+  stroke: var(--ink-2);
+  stroke-width: 1.25;
+}
+.target text {
+  fill: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+/* Phone-wide (300 % and 400 % zoom): a chart wider than the window scrolls sideways on its own,
+   as an image may (WCAG 1.4.10), and the page around it does not */
+@media (max-width: 480px) {
+  .plot {
+    overflow-x: auto;
+  }
+}
+
+/* forced colours keep every chart's words readable (the app's one stylesheet holds this rule for the board's charts too): SVG text keeps its theme fill otherwise (a11y N3); data marks keep their colours */
+@media (forced-colors: active) {
+  svg text:not([data-mark] *) {
+    fill: CanvasText;
+  }
 }

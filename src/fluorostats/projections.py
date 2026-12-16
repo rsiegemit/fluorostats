@@ -8,7 +8,7 @@ MIP, depth-coded MIP) take ``ax=None, z_axis=0``, so any of them can be the
 
 from __future__ import annotations
 
-from typing import Callable, cast
+from typing import Callable, Iterable, cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -17,7 +17,8 @@ from matplotlib.figure import Figure
 
 from . import pubfig
 from .pubfig import PALETTE
-from .qc import overlay_rgb
+from .colors import CHROME
+from .qc import MASK_OVERLAY_RGB, overlay_rgb
 
 
 def mip_overlay(
@@ -25,7 +26,7 @@ def mip_overlay(
     mask: np.ndarray | None = None,
     ax: Axes | None = None,
     z_axis: int = 0,
-    overlay_color: tuple[int, int, int] = (220, 60, 220),
+    overlay_color: tuple[int, int, int] = MASK_OVERLAY_RGB,
     overlay_alpha: float = 0.6,
 ) -> Axes:
     """Grey-scale maximum-intensity projection with optional magenta mask.
@@ -48,6 +49,59 @@ def mip_overlay(
     return ax
 
 
+# How far above the background's middle, in its robust standard deviations, the display floor
+# sits: the noise of the background shows black, not as a haze across the image.
+_NOISE_SDS = 5.0
+# An image whose signal covers at most this share of it is sparse: its darker class is the
+# background. Past it (a confluent layer) the darker class holds cells too, so the floor
+# stays the low percentile.
+_SPARSE = 1 / 3
+
+
+# the percentiles a picture's grey levels are stretched between (shadows and highlights clipped)
+DISPLAY_CLIP = (1, 99.5)
+
+
+def display_range(
+    image: np.ndarray, clip: tuple[float, float] = DISPLAY_CLIP
+) -> tuple[float, float]:
+    """The intensity range a projection is shown over, so a sparse image's background
+    stays dark: the image is split into background and signal (Otsu); the floor is the
+    higher of the ``clip[0]`` percentile and the background's median plus `_NOISE_SDS`
+    robust SDs (never above the split), the top the ``clip[1]`` percentile of the signal.
+    A per-image percentile range alone stretches the noise of an image with few cells
+    to full brightness. An image of one value gives that value twice."""
+    from skimage.filters import threshold_otsu
+
+    a = np.asarray(image, float).ravel()
+    lo = float(np.percentile(a, clip[0]))
+    if a.max() <= a.min():
+        return lo, lo
+    split = float(threshold_otsu(a))
+    background, signal = a[a <= split], a[a > split]
+    if signal.size <= _SPARSE * a.size:
+        middle = float(np.median(background))
+        sd = 1.4826 * float(np.median(np.abs(background - middle)))
+        lo = max(lo, min(middle + _NOISE_SDS * sd, split))
+    return lo, max(float(np.percentile(signal, clip[1])), lo)
+
+
+# The most pixels `pooled_ranges` reads in all, so a run of many large stacks stays cheap.
+_POOLED_PIXELS = 1 << 22
+
+
+def pooled_range(
+    images: Iterable[np.ndarray], count: int, clip: tuple[float, float] = DISPLAY_CLIP
+) -> tuple[float, float]:
+    """One `display_range` over the ``count`` ``images`` (projections of one channel, read
+    one at a time), each at an even stride so together they give at most `_POOLED_PIXELS`:
+    a run's projections then share one range per channel, so a sparse stack is not
+    stretched to the brightness of a dense one and its noise stays dark."""
+    per = max(1, _POOLED_PIXELS // max(1, count))
+    parts = [np.asarray(a, float).ravel() for a in images]
+    return display_range(np.concatenate([p[:: max(1, p.size // per)] for p in parts]), clip)
+
+
 def live_dead_mip(
     live: np.ndarray,
     dead: np.ndarray | None = None,
@@ -55,34 +109,47 @@ def live_dead_mip(
     z_axis: int = 0,
     *,
     live_color: tuple[int, int, int] = (40, 220, 60),
-    dead_color: tuple[int, int, int] = (240, 30, 40),
-    percentile_clip: tuple[float, float] = (1, 99.5),
+    dead_color: tuple[int, int, int] = (255, 0, 255),
+    percentile_clip: tuple[float, float] = DISPLAY_CLIP,
     gamma: float = 0.75,
     background: tuple[int, int, int] = (0, 0, 0),
     border: str | None = PALETTE["ink"],
     border_lw: float = 1.0,
+    levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
+    mix: str = "add",
 ) -> Axes:
     """Two-channel (live/dead) maximum-intensity projection.
 
     ``live`` is the live-cell channel (typically Alexa-488 / Calcein /
     GFP), ``dead`` is the dead-cell channel (typically PI / Alexa-568).
-    Each channel's MIP is independently percentile-clipped, gamma-corrected,
-    then composited additively into an RGB image on ``background``
-    (`pubfig.composite2ch`, the one live/dead composite).
+    Each channel's MIP is shown over its own `display_range` (the floor on its
+    background, the top on its signal), gamma-corrected,
+    then composited additively into an RGB image on ``background`` (`pubfig.composite2ch`,
+    the one live/dead composite): the dead in magenta, as green and red read alike to most
+    colour-blind readers. ``levels`` (live and dead, each a (low, high) range) replaces the
+    per-image ranges, as a run's figures share one per channel (`pooled_range`); ``mix``
+    goes to `pubfig.composite2ch`.
 
     Returns the matplotlib axis. The signature mirrors :func:`mip_overlay`
     so the two helpers can be swapped inside grid layouts.
     """
     if ax is None:
         fig, ax = plt.subplots(figsize=(4, 4))
+    live_mip = live.max(axis=z_axis)
+    dead_mip = None if dead is None else dead.max(axis=z_axis)
     rgb = pubfig.composite2ch(
-        live.max(axis=z_axis),
-        None if dead is None else dead.max(axis=z_axis),
+        live_mip,
+        dead_mip,
         live_rgb=np.array(live_color, dtype=float) / 255.0,
         dead_rgb=np.array(dead_color, dtype=float) / 255.0,
-        clip=percentile_clip,
         gamma=gamma,
         background=np.array(background, dtype=float) / 255.0,
+        levels=levels
+        or (
+            display_range(live_mip, percentile_clip),
+            display_range(live_mip if dead_mip is None else dead_mip, percentile_clip),
+        ),
+        mix=mix,
     )
     ax.imshow(rgb)
     ax.set_xticks([])
@@ -155,7 +222,7 @@ def mip_grid(
             else:
                 render_func(ax=ax, **cell, **cell_kwargs)
     if title:
-        fig.suptitle(title, fontsize=15, fontweight="semibold", color=label_color)
+        fig.suptitle(title, color=label_color)  # in the theme's type, as every figure
     return fig
 
 
@@ -169,8 +236,7 @@ def _grid_labels(fig: Figure, gs, col_labels: list[str], row_labels: list[str], 
             lab,
             ha="center",
             va="center",
-            fontsize=13,
-            fontweight="semibold",
+            fontsize=plt.rcParams["axes.titlesize"],
             color=color,
         )
         ax.axis("off")
@@ -182,8 +248,7 @@ def _grid_labels(fig: Figure, gs, col_labels: list[str], row_labels: list[str], 
             lab,
             ha="center",
             va="center",
-            fontsize=13,
-            fontweight="semibold",
+            fontsize=plt.rcParams["axes.titlesize"],
             color=color,
             rotation=0,
         )
@@ -192,7 +257,7 @@ def _grid_labels(fig: Figure, gs, col_labels: list[str], row_labels: list[str], 
 
 def _placeholder_cell(ax: Axes, color: str) -> None:
     """Grey cell with a dash, for a (row, col) that has no stack."""
-    ax.set_facecolor("#f0f0f0")
+    ax.set_facecolor(CHROME["placeholder"])
     ax.text(
         0.5,
         0.5,
@@ -213,7 +278,7 @@ def depth_coded_mip(
     z_axis: int = 0,
     *,
     cmap: str = "viridis",
-    percentile_clip: tuple[float, float] = (1, 99.5),
+    percentile_clip: tuple[float, float] = DISPLAY_CLIP,
     gamma: float = 0.8,
     background: tuple[int, int, int] = (0, 0, 0),
 ) -> Axes:

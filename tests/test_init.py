@@ -59,3 +59,14 @@ def test_package_version_matches_pyproject():
         )
     declared = re.search(r'^version = "([^"]+)"', pyproject.read_text(encoding="utf-8"), re.M)
     assert declared and declared.group(1) == fluorostats.__version__
+
+
+def test_python_dash_m_runs_the_command_line(monkeypatch, capsys):
+    # `python -m fluorostats …` is the `fluorostats` command, named as the command
+    import runpy
+
+    monkeypatch.setattr(sys, "argv", ["fluorostats", "--help"])
+    with pytest.raises(SystemExit) as stop:
+        runpy.run_module("fluorostats", run_name="__main__")
+    assert stop.value.code == 0
+    assert "Usage: fluorostats" in capsys.readouterr().out

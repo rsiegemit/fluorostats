@@ -19,7 +19,7 @@ export function useCancelJob() {
         const updated = await api.cancelJob(job.id);
         queryClient.setQueryData<Job[]>(keys.jobs, (old) => upsertJob(old, updated));
       } catch (e) {
-        setCancelError(`Could not cancel “${job.label}”: ${e instanceof Error ? e.message : String(e)}. Try again.`);
+        setCancelError(`Could not stop “${job.label}”: ${e instanceof Error ? e.message : String(e)}. Try again.`);
       } finally {
         setCancelling((c) => ({ ...c, [job.id]: false }));
       }

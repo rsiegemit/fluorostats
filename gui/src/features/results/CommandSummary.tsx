@@ -1,141 +1,159 @@
-import type { ReactNode } from "react";
 import { Download } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
-import { useTable } from "@/api/hooks";
-import type { CommandId, Run, RunFile, Table } from "@/api/types";
-import { EmptyState, Notice, Skeleton } from "@/components";
+import { SaveLink } from "@/lib/host/SaveLink";
+import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
+import { useAnalyses, useCommandCatalog, useCommandOutputs, useRun, useTable } from "@/api/hooks";
+import { dirname, MISSING } from "@/lib/format";
+import { useSummarySpec } from "./hooks";
+import { EmptyState } from "@/components";
+import { PlainTable, WithTable } from "./CommandTables";
+import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
+import { CensoringNote, DepthNote, TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
-import { FoldChart, MeanForests, NeededChart, StatisticChart } from "./StatsCharts";
-import { figureGroups, formatName, powerSeries, samplesNeeded, stratifiedContrasts } from "./commandModel";
+import { FoldChart, MeanForests, NeededChart, StatisticChart, WelchChart } from "./StatsCharts";
+import { overallQs, testsVerdict, type OverallQ } from "./statsRows";
+import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
+import { pilotCaveat } from "./board/plan";
+import { figureTitle, savedName } from "./figures";
+import { inRun, useRunSaveName } from "./runSaveName";
 import { PowerChart, seriesName } from "./PowerChart";
-import { fileNamed, parseContrasts } from "./summaryModel";
-import { formatCell, typeColumns } from "./tableModel";
+import { columnSpec, fileNamed, orientContrasts, parseContrasts, type Contrast } from "./summaryModel";
+import { tableTool } from "@/lib/analyses";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
+import { PILOT_SAMPLES, columnLabel } from "@/lib/columnLabel";
 
-/** A table a section reads, with its loading and error states. */
-function WithTable({ file, children }: { file: RunFile; children: (t: Table) => ReactNode }) {
-  const table = useTable(file.path);
-  if (table.isPending) return <Skeleton height={120} />;
-  if (table.isError)
-    return (
-      <Notice tone="error" title={`${file.name} could not be read`}>
-        {table.error.message}
-      </Notice>
-    );
-  return <>{children(table.data)}</>;
+type StatsView = "contrasts" | "welch" | "stratified" | "stouffer" | "srh" | "fold" | "mean" | "trend";
+// How each stats analysis's tables are shown (a chart, then the table), in the order the
+// command catalog lists them; which files they are, and their titles, are the catalog's.
+const STATS_VIEWS: Record<string, StatsView[]> = {
+  pairs: ["contrasts"],
+  welch: ["welch"],
+  stratified: ["stratified", "stouffer"],
+  srh: ["srh"],
+  bootstrap: ["fold", "mean"],
+  trend: ["trend"],
+};
+const STATS_NOTES: Record<string, string> = { welch: "Assumes normally distributed values; run on request beside the Mann–Whitney tests." };
+
+/** The stats tables a run wrote, each with its title and view, in the catalog's order; the trend's means table is the trend's own. */
+function statsSections(outputs: readonly CommandOutput[], files: readonly RunFile[]) {
+  return outputs.flatMap((o) => {
+    const at = outputs.filter((x) => x.analysis === o.analysis).indexOf(o);
+    const view = STATS_VIEWS[o.analysis ?? ""]?.[at];
+    const file = fileNamed(files, o.file);
+    return view && file ? [{ file, title: o.title, view, note: STATS_NOTES[o.analysis ?? ""] }] : [];
+  });
 }
 
-type StatsView = "contrasts" | "stratified" | "stouffer" | "srh" | "fold" | "mean";
-// What `fluorostats stats` writes, in reading order, and how each is shown (a chart, then the table).
-const STATS_FILES: { file: string; title: string; view: StatsView; note?: string }[] = [
-  { file: "pairwise.csv", title: "Every pair of groups", view: "contrasts" },
-  { file: "welch.csv", title: "Welch t-test (parametric)", view: "contrasts", note: "Assumes normally distributed values; run on request beside the Mann-Whitney tests." },
-  { file: "stratified.csv", title: "Within each stratum", view: "stratified" },
-  { file: "stouffer.csv", title: "Pooled across strata (Stouffer)", view: "stouffer" },
-  { file: "scheirer_ray_hare.csv", title: "Two factors (Scheirer-Ray-Hare)", view: "srh" },
-  { file: "bootstrap_fold_change.csv", title: "Fold change of the medians, with 95% bootstrap intervals", view: "fold" },
-  { file: "bootstrap_mean.csv", title: "Group means, with 95% bootstrap intervals", view: "mean" },
-];
+/** The tests an answer may read: of a measure whose values do not compare between all samples (`notComparable`), only those of two conditions whose stacks reach one depth. */
+const comparable = (tests: readonly Contrast[], conditions: Conditions) =>
+  tests.filter((t) => {
+    const column = t.window ? `${t.metric}_${t.window}` : t.metric;
+    return !conditions.notComparable?.includes(column) || !!conditions.sameDepth?.(column, t.a, t.b);
+  });
+
+/** The tests the run whose table a side run read made itself (its comparisons table); none for a table of no run. */
+function useOwnTests(config: Run["config"], tool: AnalysisId | null, afterRun: boolean | undefined): Contrast[] {
+  const table = afterRun && typeof config?.table === "string" ? config.table : null;
+  const files = useRun(table ? dirname(table) : null).data?.files ?? [];
+  const spec = useSummarySpec(tool);
+  const own = useTable(spec ? (fileNamed(files, spec.comparisons)?.path ?? null) : null).data;
+  return own ? parseContrasts(own) : [];
+}
 
 /** A stats table as its chart and, beside it, the table itself. */
-function StatsView({ table: t, view }: { table: Table; view: StatsView }) {
+function StatsView({ table: t, title, view, tool, conditions, overall = [], own = [] }: { table: Table; title: string; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions; overall?: OverallQ[]; own?: Contrast[] }) {
   if (view === "contrasts" || view === "stratified") {
-    const tests = view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t);
+    // read treated against control, in the compared run's order
+    // a test chosen after its run (a side run on the run's table) is marked so, in every view of it
+    const tests = orientContrasts(view === "stratified" ? stratifiedContrasts(t) : parseContrasts(t), conditions.order, conditions.control).map((c) => (conditions.afterRun ? { ...c, afterRun: true } : c));
+    // each measure in the words of the analysis whose table was compared
+    const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
       <>
-        <EffectChart tests={tests} metrics={[]} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
-        <ContrastsTable tests={tests} metrics={[]} />
+        {/* the pairs' answer leads with the test across all groups when it says more (S3); never beside stratified tests */}
+        <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [], own, tests)}</p>
+        <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
+        <ContrastsTable tests={tests} metrics={metrics} caption={title} />
+      </>
+    );
+  }
+  if (view === "welch") {
+    return (
+      <>
+        <WelchChart table={t} order={conditions.order} control={conditions.control} tool={tool} />
+        <PlainTable table={t} caption={title} />
       </>
     );
   }
   return (
     <>
-      {view === "fold" ? <FoldChart table={t} /> : view === "mean" ? <MeanForests table={t} /> : <StatisticChart table={t} kind={view} />}
-      <PlainTable table={t} />
+      {view === "fold" ? <FoldChart table={t} tool={tool} /> : view === "mean" ? <MeanForests table={t} tool={tool} /> : <StatisticChart table={t} kind={view} tool={tool} />}
+      <PlainTable table={t} caption={title} />
     </>
   );
 }
 
-/** A results table as written, without the columns that repeat one fact on every row (named below it). */
-function PlainTable({ table }: { table: Table }) {
-  const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c));
-  const cols = typeColumns(table).filter((c) => !repeated.includes(c.name));
-  const facts = repeated.map((c) => `${c}: ${table.rows[0]?.[table.columns.indexOf(c)] ?? "—"}`);
-  return (
-    <div className={ct.wrap}>
-      <div className={ct.scroll}>
-        <table className={ct.table}>
-          <thead>
-            <tr>
-              {cols.map((c) => (
-                <th key={c.name} scope="col" className={c.type === "number" ? ct.r : undefined}>
-                  {c.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((r, i) => (
-              <tr key={i}>
-                {cols.map((c) => (
-                  <td key={c.name} className={c.type === "number" ? ct.r : undefined}>
-                    {formatCell(r[c.index], c)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {facts.length > 0 && <p className={s.facts}>{facts.join("; ")}</p>}
-    </div>
-  );
-}
-
-function StatsSection({ file, title, view, note }: { file: RunFile; title: string; view: StatsView; note?: string }) {
+function StatsSection({ file, title, view, note, tool, conditions, omnibus = null, own }: { file: RunFile; title: string; view: Exclude<StatsView, "trend">; note?: string; tool: AnalysisId | null; conditions: Conditions; omnibus?: RunFile | null; own: Contrast[] }) {
+  // the run's Kruskal–Wallis tests across all groups (omnibus.csv, three or more groups), read for the pairs' answer
+  const overall = overallQs(useTable(omnibus?.path ?? null).data);
   return (
     <section className={st.section} aria-label={title}>
       <h2 className={st.h2}>{title}</h2>
       {note && <p className={st.lede}>{note}</p>}
       <WithTable file={file}>
-        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} />)}
+        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} title={title} view={view} tool={tool} conditions={conditions} overall={overall} own={own} />)}
       </WithTable>
     </section>
   );
 }
 
 function StatsSummary({ run }: { run: Run }) {
-  const present = STATS_FILES.flatMap((x) => {
-    const file = fileNamed(run.files, x.file);
-    return file ? [{ ...x, file }] : [];
-  });
-  if (present.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
+  const tool = tableTool(run.config, useAnalyses().data);
+  const outputs = useCommandCatalog().data?.find((c) => c.id === "stats")?.outputs ?? [];
+  const sections = statsSections(outputs, run.files);
+  const trendMeans = outputs.filter((o) => o.analysis === "trend")[1];
+  // the pairs analysis's second table: its test across all groups (`table_stats.ANALYSES`)
+  const omnibusOut = outputs.filter((o) => o.analysis === "pairs")[1];
+  const omnibus = omnibusOut ? fileNamed(run.files, omnibusOut.file) : null;
+  const conditions = useSourceConditions(run.config, run.path);
+  const own = useOwnTests(run.config, tool, conditions.afterRun);
+  // the trend's own table, for why its λ was not tested (corr M6)
+  const trendTests = sections.find((x) => x.view === "trend")?.file ?? null;
+  if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>
-      {present.map((x) => (
-        <StatsSection key={x.file.path} {...x} />
-      ))}
+      <CensoringNote config={run.config} trend={trendTests} />
+      <DepthNote conditions={conditions} tool={tool} />
+      {sections.map((x) =>
+        x.view === "trend" ? (
+          <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />
+        ) : (
+          <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} conditions={conditions} omnibus={x.view === "contrasts" ? omnibus : null} own={own} />
+        ),
+      )}
     </div>
   );
 }
 
-function SamplesNeededTable({ table }: { table: Table }) {
-  const rows = samplesNeeded(table);
+function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
   return (
     <div className={ct.scroll}>
       <table className={ct.table}>
+        <caption className="visually-hidden">Samples needed</caption>
         <thead>
           <tr>
             <th scope="col">Measure</th>
             <th scope="col">Comparison</th>
             <th scope="col" className={ct.r}>
-              Pilot samples
+              {PILOT_SAMPLES}
             </th>
             <th scope="col" className={ct.r}>
-              Samples needed per group
+              {columnLabel("n_required", null)}
             </th>
           </tr>
         </thead>
@@ -145,7 +163,7 @@ function SamplesNeededTable({ table }: { table: Table }) {
               <th scope="row">{seriesName({ metric: r.metric, pair: r.pair, points: [] }, false)}</th>
               <td>{r.pair}</td>
               <td className={ct.r}>{r.pilot}</td>
-              <td className={ct.r}>{r.needed !== null ? r.needed : `more than ${r.maxN ?? "—"} (power ${r.powerAtMax === null ? "—" : Math.round(r.powerAtMax * 100)} % there)`}</td>
+              <td className={ct.r}>{r.needed !== null ? neededText(r).replace(/ per group$/, "") : `more than ${r.maxN ?? MISSING} (power ${r.powerAtMax === null ? MISSING : Math.round(r.powerAtMax * 100)} % there)`}</td>
             </tr>
           ))}
         </tbody>
@@ -155,41 +173,55 @@ function SamplesNeededTable({ table }: { table: Table }) {
 }
 
 function PowerSummary({ run }: { run: Run }) {
-  const curve = fileNamed(run.files, "power_curve.csv");
-  const summary = fileNamed(run.files, "power_summary.csv");
+  const [curveName, summaryName] = useCommandOutputs("power");
+  const curve = curveName ? fileNamed(run.files, curveName) : null;
+  const summary = summaryName ? fileNamed(run.files, summaryName) : null;
   const target = typeof run.config?.target === "number" ? run.config.target : null;
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Samples needed">
         <h2 className={st.h2}>Samples needed</h2>
         <p className={st.lede}>
-          The fewest samples per group at which a two-sided Mann-Whitney test detects the pilot's difference with
+          The fewest samples per group at which a two-sided Mann–Whitney test detects the pilot's difference with
           {target !== null ? ` ${Math.round(target * 100)} %` : " the target"} power, from simulated experiments resampling the pilot table.
         </p>
         {summary && (
           <WithTable file={summary}>
-            {(t) => (
-              <>
-                <NeededChart rows={samplesNeeded(t)} target={target} />
-                <SamplesNeededTable table={t} />
-              </>
-            )}
+            {(t) => {
+              const rows = samplesNeeded(t, smallestTried(run.config?.ns));
+              const caveat = pilotCaveat(rows.flatMap((r) => r.pilots));
+              return (
+                <>
+                  <p className={st.verdict}>{powerVerdict(rows, target)}</p>
+                  {caveat && <p className={st.lede}>{caveat}</p>}
+                  <NeededChart rows={rows} target={target} />
+                  <SamplesNeededTable rows={rows} />
+                </>
+              );
+            }}
           </WithTable>
         )}
       </section>
-      {curve && <WithTable file={curve}>{(t) => <PowerChart series={powerSeries(t)} target={target} />}</WithTable>}
+      {curve && (
+        // in a section like the one above, so it starts on the same x
+        <section className={st.section} aria-label="Chance by samples per group">
+          <WithTable file={curve}>{(t) => <PowerChart series={powerSeries(t)} target={target} />}</WithTable>
+        </section>
+      )}
     </div>
   );
 }
 
-function DownloadLinks({ files }: { files: RunFile[] }) {
+/** Each file to save, as a button; a figure's file named by the figure's shown title (`savedName`). */
+function DownloadLinks({ files, title = "" }: { files: RunFile[]; title?: string }) {
+  const runName = useRunSaveName();
   return (
     <span className={s.links}>
       {files.map((f) => (
-        <a key={f.path} className={s.link} href={api.rawUrl(f.path, true)} download={f.name}>
-          <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+        <SaveLink key={f.path} className={s.link} href={api.rawUrl(f.path, true)} filename={inRun(runName, savedName(title, f.name))}>
+          <Download {...ICON} aria-hidden="true" />
           {formatName(f)}
-        </a>
+        </SaveLink>
       ))}
     </span>
   );
@@ -205,10 +237,10 @@ function FigureSummary({ run }: { run: Run }) {
       <div className={s.figures}>
         {groups.map((g) => (
           <figure key={g.stem} className={s.figure}>
-            {g.preview && <img className={s.image} src={api.rawUrl(g.preview.path)} alt={g.stem} />}
+            {g.preview && <img className={s.image} src={api.rawUrl(g.preview.path)} alt={figureTitle(g.stem)} />}
             <figcaption className={s.caption}>
-              <span className={s.stem}>{g.stem}</span>
-              <DownloadLinks files={g.formats} />
+              <span className={s.stem}>{figureTitle(g.stem)}</span>
+              <DownloadLinks files={g.formats} title={figureTitle(g.stem)} />
             </figcaption>
           </figure>
         ))}
@@ -226,5 +258,7 @@ function FigureSummary({ run }: { run: Run }) {
 export function CommandSummary({ run, tool }: { run: Run; tool: CommandId }) {
   if (tool === "stats") return <StatsSummary run={run} />;
   if (tool === "power") return <PowerSummary run={run} />;
+  if (tool === "agreement") return <AgreementSummary run={run} />;
+  if (tool === "validate") return <ValidateSummary run={run} />;
   return <FigureSummary run={run} />;
 }

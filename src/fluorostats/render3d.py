@@ -24,9 +24,13 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from mpl_toolkits.mplot3d import Axes3D
 from skimage.measure import marching_cubes
 
-from .pubfig import DARK_PALETTE, PALETTE, save_figure
+from .colors import CHROME
+from .pubfig import DARK_PALETTE, PALETTE, save_figure, tight_layout
 
 
+# Where a scale bar starts, as a share of the box from its corner, and how far behind
+# it (further along y) its label sits, as a share of the box's y extent.
+_BAR_INSET, _LABEL_LIFT = 0.1, 0.03
 # ---------------------------------------------------------------------------
 # Downsampling
 # ---------------------------------------------------------------------------
@@ -57,7 +61,7 @@ def render_isosurface(
     mask: np.ndarray,
     voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
     ax: Axes3D | None = None,
-    color: str = "#d62728",
+    color: str = CHROME["mask_3d"],
     alpha: float = 0.95,
     downsample: tuple[int, int, int] = (1, 4, 4),
     scalebar_um: float | None = 100.0,
@@ -121,16 +125,20 @@ def render_isosurface(
     _style_mesh_axes(ax, box, theme, grid)
     ax.view_init(elev=elev, azim=azim)
     if scalebar_um:
+        # on the floor, set in from the corner, its label above it: clear of the axis's
+        # tick labels and its "0" (r16 figure sweep)
+        x0, y0 = box[0] * _BAR_INSET, box[1] * _BAR_INSET
         ax.plot(
-            [10, 10 + scalebar_um], [10, 10], [0, 0], color=scalebar_color, linewidth=3.0, zorder=10
+            [x0, x0 + scalebar_um], [y0, y0], [0, 0], color=scalebar_color, linewidth=3.0, zorder=10
         )
         ax.text(
-            10 + scalebar_um / 2,
-            10,
-            -box[2] * 0.05,
-            f"{int(scalebar_um)} µm",
+            x0 + scalebar_um / 2,
+            y0 + box[1] * _LABEL_LIFT,
+            0,
+            f"{scalebar_um:g} µm",
             color=scalebar_color,
             ha="center",
+            va="bottom",
             fontsize=10,
             fontweight="semibold",
         )
@@ -144,7 +152,7 @@ def render_isosurface(
 THEMES = {
     "light": {
         "background": "white",
-        "grid": "#cccccc",
+        "grid": CHROME["grid_3d"],
         "text": PALETTE["ink"],
         "scalebar": PALETTE["ink"],
         "bare_axes": False,
@@ -172,7 +180,7 @@ def _surface(ds, spacing, smooth_iter: int) -> tuple[np.ndarray, np.ndarray]:
     padded = np.pad(ds, 1, mode="constant", constant_values=0)
     verts, faces, _, _ = marching_cubes(padded.astype(np.float32), level=0.5, spacing=spacing)
     if smooth_iter > 0:
-        verts = _laplacian_smooth(verts, faces, n_iter=smooth_iter)
+        verts = laplacian_smooth(verts, faces, n_iter=smooth_iter)
     return verts[:, [2, 1, 0]], faces
 
 
@@ -245,7 +253,7 @@ def _style_mesh_axes(ax, box, theme: dict, grid: bool) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _laplacian_smooth(verts: np.ndarray, faces: np.ndarray, n_iter: int = 1) -> np.ndarray:
+def laplacian_smooth(verts: np.ndarray, faces: np.ndarray, n_iter: int = 1) -> np.ndarray:
     """Move each vertex halfway toward the centroid of its face-neighbours.
 
     Plain Laplacian smoothing (no Taubin inflation step, so every pass shrinks the
@@ -312,7 +320,7 @@ def render_voxel_cloud(
     mask: np.ndarray,
     voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
     ax: Axes3D | None = None,
-    color: str = "#d62728",
+    color: str = CHROME["mask_3d"],
     alpha: float = 0.4,
     downsample: tuple[int, int, int] = (1, 8, 8),
     elev: float = 22.0,
@@ -379,7 +387,7 @@ def _save_render(render, mask, out_path, voxel_size_um, kwargs) -> None:
     fig = plt.figure(figsize=(6, 5))
     ax = fig.add_subplot(111, projection="3d")
     render(mask, voxel_size_um=voxel_size_um, ax=ax, **kwargs)
-    fig.tight_layout()
+    tight_layout(fig)
     paths = [out_path] if isinstance(out_path, (str, Path)) else list(out_path)
     save_figure(fig, dict.fromkeys(paths, 180), bbox_inches="tight")
 

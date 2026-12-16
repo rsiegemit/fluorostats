@@ -34,7 +34,7 @@ const box = (v: View, x: number, y: number, w: number, h: number): CSSProperties
 });
 
 /** CSS for an element whose natural columns run along the pane (transposed panes run them down). */
-function paneStyle(v: View, p: Pane): CSSProperties {
+export function paneStyle(v: View, p: Pane): CSSProperties {
   if (!p.transpose) return box(v, p.x, p.y, p.w, p.h);
   return { ...box(v, p.x, p.y, p.h, p.w), transform: "matrix(0, 1, 1, 0, 0, 0)", transformOrigin: "0 0" };
 }
@@ -111,7 +111,8 @@ export function Stage({ meta, layout, view, onView, onFit, mip, ortho, space, on
 
   const overlayFor = (p: Pane) => {
     if (!overlay?.visible || mip) return null;
-    const url = api.overlayUrl(overlay.previewId, p.axis, overlayIndex(p.axis, index[p.axis], overlay.scale));
+    const extent = meta.shape[1 + "zyx".indexOf(p.axis)]!;
+    const url = api.overlayUrl(overlay.previewId, p.axis, overlayIndex(p.axis, index[p.axis], overlay.scale, extent, overlay.shape["zyx".indexOf(p.axis)]!));
     return failed.has(url) ? null : url;
   };
 

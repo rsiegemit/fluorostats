@@ -1,0 +1,144 @@
+/* Over the image: name and place on the left, tools on the right, on one bottom line. */
+/* When the stage is too narrow for both (a 1024 px window, the inspector open), the tools wrap under the name,
+   never cutting it to nothing nor running past the stage's edge. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  flex: none;
+  min-height: 64px;
+  padding-bottom: var(--space-3);
+}
+.name {
+  display: grid;
+  flex: 1 1 calc(var(--card-w) / 2);
+  gap: var(--space-half);
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-xl);
+  letter-spacing: var(--tracking-title);
+  text-overflow: ellipsis;
+  /* its spaces as the file has them: two stay two, never collapsed to one (r29 real-data E4) */
+  white-space: pre;
+}
+/* the folder's name gives way (an ellipsis) so where the stack sits, and why it is not the dataset's first, stay whole (r38 app-real R3) */
+.place {
+  display: flex;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.placeFolder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* pre: the space before its first dot is kept at the start of a flex item */
+.placeTail {
+  flex: none;
+  white-space: pre;
+}
+/* Fit, as a word in the icon buttons' row */
+.tools .fit {
+  width: auto;
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+  white-space: nowrap;
+}
+/* a two-class overlay's key beside Outlines: which ink is live, which dead */
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.swatch {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
+  box-shadow: inset 0 0 0 1px var(--image-edge);
+}
+/* narrow (200 % zoom): the name wraps whole rather than truncating to a letter, the tools under it */
+@media (max-width: 999px) {
+  .bar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    height: auto;
+    padding-top: var(--space-2);
+  }
+  .title,
+  .placeFolder,
+  .placeTail {
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+  }
+  .place {
+    flex-wrap: wrap;
+  }
+}
+
+.display {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  height: var(--control-sm);
+  max-width: 180px;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.display:hover,
+.display[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}
+.displayText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.displayPanel {
+  width: var(--popover-w);
+}
+
+/* Phone-wide (300 % and 400 % zoom): the tools wrap onto as many lines as they need */
+@media (max-width: 480px) {
+  .tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+}

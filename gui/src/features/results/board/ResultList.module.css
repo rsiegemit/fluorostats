@@ -1,0 +1,118 @@
+.nav {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+}
+.note {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.list {
+  display: grid;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  position: relative;
+}
+.row {
+  display: grid;
+  gap: var(--space-half);
+  width: 100%;
+  padding: var(--space-2) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--raise);
+}
+.row:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.on {
+  background: var(--raise);
+}
+/* a long name wraps to a second line, never cut before the part that tells it apart ("…, 0–10 µm", aes A11) */
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-right: var(--space-6);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: break-word;
+}
+/* a measure's unit, in grey as on its panel's head */
+.unit {
+  color: var(--ink-2);
+}
+/* a long gist ("Beyond the depths sampled in 24 h and 72 h") wraps to a second line, never cut (paper L6) */
+.gist {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.remove {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  opacity: 0;
+}
+.item:hover .remove,
+.remove:focus-within {
+  opacity: 1;
+}
+.plus {
+  position: absolute;
+  top: var(--space-2);
+  right: calc(var(--space-2) + var(--space-half));
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.more,
+.reset {
+  justify-self: start;
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.more:hover,
+.reset:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+.more:focus-visible,
+.reset:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+/* how the list is ordered, said once above it */
+.order {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}

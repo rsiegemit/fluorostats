@@ -25,8 +25,8 @@ def test_cli_quant2d(tmp_path):
     df = pd.read_csv(tmp_path / "out" / "per_file.csv")
     assert len(df) == 6 and df["area_fraction"].between(0, 1).all()
     assert set(pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"]) == {
-        "GelMA",
-        "Hybrid",
+        "Glass",
+        "Hollow",
     }
     assert (tmp_path / "out" / "plots" / "pvalues.csv").exists()
 
@@ -51,6 +51,39 @@ def test_cli_quant3d(tmp_path):
     assert {"voxel_size_source", "channel_used"} <= set(df.columns)
     assert df["voxel_size_source"].str.contains("default").all()  # synthetic TIFFs
     assert df["channel_used"].iloc[0].startswith("0")
+
+
+def test_cli_quant3d_downsample_xy_pools_every_channel_and_records_it(tmp_path):
+    make_dataset(tmp_path / "in", blob_3d)
+    base = ["quant3d", "--input", str(tmp_path / "in"), "--no-skeleton", "--no-plots"]
+    full = CliRunner().invoke(cli, [*base, "--output", str(tmp_path / "full")])
+    pooled = CliRunner().invoke(
+        cli, [*base, "--output", str(tmp_path / "pooled"), "--downsample-xy", "2"]
+    )
+    assert full.exit_code == 0 and pooled.exit_code == 0, pooled.output
+    a = pd.read_csv(tmp_path / "full" / "per_file.csv")
+    b = pd.read_csv(tmp_path / "pooled" / "per_file.csv")
+    # the measured grid: 48 x 48 pixels pooled 2 x 2, each pixel twice as wide
+    assert set(a["shape"]) == {"(1, 8, 48, 48)"} and set(b["shape"]) == {"(1, 8, 24, 24)"}
+    assert set(b["voxel_size_um"]) == {"(1.0, 2.0, 2.0)"}
+    # a 2 x 2 average keeps the bright square, so the measured share barely moves
+    assert np.allclose(a["volume_fraction"], b["volume_fraction"], atol=0.05)
+    config = json.loads((tmp_path / "pooled" / "run_config.json").read_text())
+    assert config["downsample_xy"] == 2
+    assert json.loads((tmp_path / "full" / "run_config.json").read_text())["downsample_xy"] == 1
+
+
+def test_pooled_volume_is_unchanged_at_one_and_pools_each_channel():
+    from fluorostats.cli_measure import pooled_volume
+
+    arr = np.arange(2 * 3 * 5 * 6, dtype=np.uint16).reshape(2, 3, 5, 6)
+    meta = {"voxel_size_um": (2.0, 0.5, 0.25), "channel_names": ["a", "b"]}
+    assert pooled_volume(arr, meta, 1) == (arr, meta)
+    pooled, scaled = pooled_volume(arr, meta, 2)
+    assert pooled.shape == (2, 3, 2, 3) and pooled.dtype == np.float32
+    assert pooled[1, 2, 0, 0] == arr[1, 2, :2, :2].mean()  # the odd row is cropped
+    assert scaled["voxel_size_um"] == (2.0, 1.0, 0.5) and scaled["downsample_xy"] == 2
+    assert meta["voxel_size_um"] == (2.0, 0.5, 0.25)  # the caller's metadata is not changed
 
 
 def test_cli_formats():
@@ -132,13 +165,13 @@ def test_quant3d_with_skeleton(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# _write_plots_and_pvalues early return when single condition  (line 308)
+# cli_quant._write_plots_and_pvalues early return when single condition
 # ---------------------------------------------------------------------------
 
 
 def test_quant3d_single_condition_no_plots(tmp_path):
     """Single-condition run with --no-plots hits the early return in _write_plots_and_pvalues."""
-    d = tmp_path / "in" / "GelMA"
+    d = tmp_path / "in" / "Glass"
     d.mkdir(parents=True)
     for i in range(3):
         tifffile.imwrite(d / f"s{i}.tif", blob_3d(i))
@@ -156,12 +189,12 @@ def test_quant3d_single_condition_no_plots(tmp_path):
     )
     assert res.exit_code == 0, res.output
     assert not (tmp_path / "out" / "plots").exists()
-    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["GelMA"]
+    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["Glass"]
 
 
 def test_quant2d_single_condition_no_plots(tmp_path):
     """quant2d single condition triggers _write_plots_and_pvalues early return."""
-    d = tmp_path / "in" / "GelMA"
+    d = tmp_path / "in" / "Glass"
     d.mkdir(parents=True)
     tifffile.imwrite(d / "s0.tif", blob_2d(0))
     res = CliRunner().invoke(
@@ -177,7 +210,7 @@ def test_quant2d_single_condition_no_plots(tmp_path):
     )
     assert res.exit_code == 0, res.output
     assert not (tmp_path / "out" / "plots").exists()
-    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["GelMA"]
+    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["Glass"]
 
 
 # ---------------------------------------------------------------------------
@@ -323,7 +356,8 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     raw = pd.read_csv(tmp_path / "raw" / "per_file.csv")
     assert (raw["voxel_size_um"] == "(1.0, 1.0)").all()
     assert (raw["voxel_size_source"] == "y:default,x:default").all()
-    assert (raw["mean_cluster_area_um2"] == raw["mean_cluster_area_px"]).all()
+    # no file has a pixel size: no column says µm² for a number of pixels (r17 S4)
+    assert not [c for c in raw.columns if c.endswith("_um2")]
     assert raw["auto_crop_box"].str.fullmatch(r"\[\d+:\d+, \d+:\d+\]").all()
 
     monkeypatch.setattr(iq_io, "load_image", calibrated)
@@ -339,7 +373,7 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     # the existing columns keep their order; the record columns follow them
     from fluorostats import report
 
-    assert list(cal.columns[:-5]) == [
+    assert list(cal.columns[:-6]) == [
         "file",
         "condition",
         "replicate",
@@ -347,6 +381,7 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
         "channel_used",
         *report.METRICS_2D,
     ]
+    assert cal.columns[-1] == "path"  # last, as a manifest run's
 
 
 def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, monkeypatch):
@@ -364,7 +399,7 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
     xml = "<root><Distance Id='X'><Value>5e-7</Value></Distance></root>"
     for cond in ("A", "B"):
         (tmp_path / "in" / cond).mkdir(parents=True)
-        (tmp_path / "in" / cond / "s.czi").write_bytes(b"")
+        (tmp_path / "in" / cond / "s.czi").write_bytes(b"CZI")
     args = [
         "quant2d",
         "--input",
@@ -385,16 +420,35 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
     monkeypatch.setitem(sys.modules, "czifile", _make_fake_czifile(xml, stack))
     res = CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "stack")])
     assert res.exit_code == 1
-    assert "s.czi: ValueError: s.czi is a z-stack of 3 planes, not a 2D image" in res.output
+    assert "s.czi: s.czi is a z-stack of 3 planes, not a 2D image" in res.output
 
 
-@pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 15"), ("quant3d", "[default: 0")])
+def test_quant2d_defaults_measure_large_cells_as_they_are(tmp_path):
+    """gen-engine M4: a 15 px top-hat by default read four 60 px cells (20 µm cells at a 20x
+    objective) as 2.3 times their area; with background subtraction off by default the same
+    cells read their true area whatever the magnification."""
+    yy, xx = np.mgrid[:256, :256]
+    img = np.full((256, 256), 100.0)
+    for cy, cx in ((64, 64), (64, 192), (192, 64), (192, 192)):
+        img[(yy - cy) ** 2 + (xx - cx) ** 2 <= 30**2] = 1000.0
+    img += np.random.default_rng(0).normal(0, 20, img.shape)
+    (tmp_path / "in" / "A").mkdir(parents=True)
+    tifffile.imwrite(tmp_path / "in" / "A" / "cells.tif", img.astype(np.uint16))
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "out")]
+    res = CliRunner().invoke(cli, [*args, "--no-plots", "--no-overlays", "--workers", "1"])
+    assert res.exit_code == 0, res.output
+    truth = 4 * np.pi * 30**2 / img.size
+    measured = pd.read_csv(tmp_path / "out" / "per_file.csv")["area_fraction"].iloc[0]
+    assert measured == pytest.approx(truth, abs=0.01)
+
+
+@pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 0"), ("quant3d", "[default: 0")])
 def test_help_states_defaults_and_result_changing_options(cmd, default):
     text = " ".join(CliRunner().invoke(cli, [cmd, "--help"]).output.split())
-    assert "Background subtraction disk radius in pixels (0=off" in text and default in text
+    assert "Background subtraction disk radius in pixels; 0 = off" in text and default in text
     for opt in ("--channel", "--min-size", "--sigma", "--bg-radius", "--threshold-scale"):
         help_line = text.split(opt, 1)[1].split(" --", 1)[0]
-        assert "CAN AFFECT RESULTS" in help_line, opt
+        assert "(changes results)" in help_line, opt
 
 
 @pytest.mark.parametrize(
@@ -437,7 +491,7 @@ def test_quant3d_opening_choices_and_help():
 
     res = CliRunner().invoke(cli, ["quant3d", "--help"])
     text = " ".join(res.output.split())
-    assert "--opening" in text and "CAN AFFECT RESULTS" in text.split("--opening")[1]
+    assert "--opening" in text and "(changes results)" in text.split("--opening")[1]
     assert all(name in text.split("--opening")[1][:400] for name in OPENINGS)
     bad = CliRunner().invoke(cli, ["quant3d", "--input", ".", "--output", "o", "--opening", "cube"])
     assert bad.exit_code == 2
@@ -493,7 +547,7 @@ def test_cli_quant3d_condition_from_filename(tmp_path):
 def test_quant3d_measures_a_keyence_folder_as_one_volume(tmp_path):
     # Regression: inputs were found by suffix only, so every *_CHF slice of a Keyence
     # BZ-X folder was measured as its own sample and counted as a replicate.
-    for cond, tubes in (("GelMA", ("tube1", "tube2")), ("Hybrid", ("tube3",))):
+    for cond, tubes in (("Glass", ("tube1", "tube2")), ("Hollow", ("tube3",))):
         for ti, tube in enumerate(tubes):
             d = tmp_path / "in" / cond / tube
             d.mkdir(parents=True)
@@ -502,7 +556,7 @@ def test_quant3d_measures_a_keyence_folder_as_one_volume(tmp_path):
                 tifffile.imwrite(
                     d / f"Image_Z{zi + 1:03d}_CHF.bz.ome.tif", np.stack([vol[zi], vol[zi] // 2])
                 )
-    tifffile.imwrite(tmp_path / "in" / "Hybrid" / "plain.tif", blob_3d(5))
+    tifffile.imwrite(tmp_path / "in" / "Hollow" / "plain.tif", blob_3d(5))
     res = CliRunner().invoke(
         cli,
         [
@@ -519,13 +573,13 @@ def test_quant3d_measures_a_keyence_folder_as_one_volume(tmp_path):
     assert "Found 4 volume file(s)" in res.output
     df = pd.read_csv(tmp_path / "out" / "per_file.csv")
     assert df[["file", "condition"]].values.tolist() == [
-        ["tube1", "GelMA"],
-        ["tube2", "GelMA"],
-        ["plain.tif", "Hybrid"],
-        ["tube3", "Hybrid"],
+        ["tube1", "Glass"],
+        ["tube2", "Glass"],
+        ["plain.tif", "Hollow"],
+        ["tube3", "Hollow"],
     ]
     assert (df.loc[df["file"] != "plain.tif", "shape"] == "(2, 8, 48, 48)").all()
-    assert (tmp_path / "out" / "overlays" / "GelMA" / "tube1_overlay.png").exists()
+    assert (tmp_path / "out" / "overlays" / "Glass" / "tube1_overlay.png").exists()
 
 
 @pytest.mark.parametrize("cmd", ["quant2d", "quant3d"])
@@ -548,22 +602,22 @@ def test_rerun_removes_stale_overlays_and_writes_run_config_last(tmp_path, monke
     out = tmp_path / "out"
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--no-plots"]
     assert CliRunner().invoke(cli, args).exit_code == 0
-    assert (out / "overlays" / "GelMA" / "s2_overlay.png").exists()
-    (out / "overlays" / "GelMA" / "notes.png").write_bytes(b"x")  # not the tool's
+    assert (out / "overlays" / "Glass" / "s2_overlay.png").exists()
+    (out / "overlays" / "Glass" / "notes.png").write_bytes(b"x")  # not the tool's
 
-    (tmp_path / "in" / "GelMA" / "s2.tif").unlink()
+    (tmp_path / "in" / "Glass" / "s2.tif").unlink()
     res = CliRunner().invoke(cli, args)
     assert res.exit_code == 0, res.output
-    assert not (out / "overlays" / "GelMA" / "s2_overlay.png").exists()
+    assert not (out / "overlays" / "Glass" / "s2_overlay.png").exists()
     assert "s2_overlay.png (not produced by this run)" in res.output
     assert "s1_overlay.png" not in res.output  # rewritten, not removed
-    assert (out / "overlays" / "GelMA" / "notes.png").exists()
+    assert (out / "overlays" / "Glass" / "notes.png").exists()
     assert json.loads((out / "run_config.json").read_text())["threshold"] == "li"
 
     def fail(*a, **k):
         raise RuntimeError("reporting failed")
 
-    monkeypatch.setattr(cli_mod, "_report_and_plot", fail)
+    monkeypatch.setattr(cli_mod.cli_quant, "report_and_plot", fail)
     res = CliRunner().invoke(cli, args)
     assert isinstance(res.exception, RuntimeError)
     marker = {"tool": "quant2d", "status": "incomplete"}  # not the new configuration
@@ -571,13 +625,58 @@ def test_rerun_removes_stale_overlays_and_writes_run_config_last(tmp_path, monke
 
 
 def test_cli_plots_are_drawn_in_the_house_theme(tmp_path, monkeypatch):
-    from fluorostats import cli
+    from fluorostats import cli_quant
 
     themes = []
-    monkeypatch.setattr(cli.pubfig, "apply_style", lambda theme, **kw: themes.append(theme))
+    monkeypatch.setattr(cli_quant.pubfig, "apply_style", lambda theme, **kw: themes.append(theme))
     df = pd.DataFrame({"condition": ["a", "a", "b", "b"], "volume_fraction": [1.0, 2, 3, 4]})
-    cli._draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path, "t")
+    cli_quant.draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path)
     assert themes == ["house"]
+
+
+def test_a_calibrated_runs_cluster_areas_are_plotted_in_um2_as_the_tables_hold_them(tmp_path):
+    # Regression (r31 newlab): the plots of a calibrated run drew px² only
+    from fluorostats import cli_quant
+
+    px = [10.0, 12.0, 14.0, 20.0, 22.0, 24.0]
+    df = pd.DataFrame(
+        {
+            "condition": ["a", "a", "a", "b", "b", "b"],
+            "area_fraction": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "mean_cluster_area_px": px,
+            "median_cluster_area_px": px,
+            "mean_cluster_area_um2": [0.25 * v for v in px],
+            "median_cluster_area_um2": [float("nan")] * 6,  # no file has a µm² value: px² stays
+        }
+    )
+    metrics = ["area_fraction", "mean_cluster_area_px", "median_cluster_area_px"]
+    cli_quant.draw_plots_and_pvalues(df, metrics, tmp_path)
+    assert (tmp_path / "mean_cluster_area_um2_box.png").exists()
+    assert not list(tmp_path.glob("mean_cluster_area_px*"))
+    assert (tmp_path / "median_cluster_area_px_box.png").exists()
+    assert not list(tmp_path.glob("median_cluster_area_um2*"))
+    # the tests stay the pixel columns' (one family: a twin would move every q)
+    assert set(pd.read_csv(tmp_path / "pvalues.csv")["metric"]) == set(metrics)
+
+
+def test_plots_are_saved_for_the_measures_the_run_switched_on(tmp_path):
+    # the board charts the measures a run switched on, so the run folder holds their plots
+    # like the usual measures' (r29 real-data N8)
+    from fluorostats import cli_quant
+
+    df = pd.DataFrame(
+        {
+            "condition": ["a", "a", "a", "b", "b", "b"],
+            "volume_fraction": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "nn_mean_distance_um": [5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            "clark_evans_r": [float("nan")] * 6,  # measured in no file: no plot
+        }
+    )
+    cli_quant.draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path)
+    for measure in ("volume_fraction", "nn_mean_distance_um"):
+        assert (tmp_path / f"{measure}_bar.png").exists()
+        assert (tmp_path / f"{measure}_box.png").exists()
+    assert not list(tmp_path.glob("clark_evans_r*"))
 
 
 def test_min_branch_length_default_is_the_skeleton_default():
@@ -589,3 +688,80 @@ def test_min_branch_length_default_is_the_skeleton_default():
     assert "skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM" in Path(cli_mod.__file__).read_text(
         encoding="utf-8"
     )
+
+
+def test_empty_files_are_left_out_up_front_and_recorded_under_several_workers(tmp_path):
+    # a 0-byte PNG once failed the whole run with workers > 1 (r14 corr H-B); a preview beside
+    # an empty raw stack is the only copy, so it is measured (r14 corr L-d)
+    import imageio.v3 as iio
+
+    root = tmp_path / "in"
+    for ci, cond in enumerate(("A", "B")):
+        (root / cond).mkdir(parents=True)
+        for i in range(3):
+            iio.imwrite(root / cond / f"s{i}.png", blob_2d(10 * ci + i))
+    (root / "B" / "empty.png").write_bytes(b"")
+    (root / "C").mkdir()
+    (root / "C" / "raw.tif").write_bytes(b"")
+    for i in range(2):
+        iio.imwrite(root / "C" / f"preview{i}.png", blob_2d(30 + i))
+    out = tmp_path / "out"
+    res = CliRunner().invoke(
+        cli,
+        ["quant2d", "--input", str(root), "--output", str(out), "--no-plots", "--workers", "2"],
+    )
+    assert res.exit_code == 0, res.output
+    said = "Left out 2 empty file(s) (0 bytes), with nothing to read: B/empty.png, C/raw.tif"
+    assert said in res.output
+    df = pd.read_csv(out / "per_file.csv")
+    measured = ["preview0.png", "preview1.png", *[f"s{i}.png" for i in range(3)] * 2]
+    assert sorted(df["file"]) == sorted(measured)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["left_out_auto"] == [
+        {"file": str((root / f).resolve()), "why": "empty"} for f in ("B/empty.png", "C/raw.tif")
+    ]
+    assert not (out / "failures.csv").exists()
+    # the interface names every file in --conditions, the empty one too
+    groups = [
+        {"name": c, "stacks": [{"path": f"in/{c}/{f.name}"} for f in sorted((root / c).iterdir())]}
+        for c in ("A", "B")
+    ]
+    (tmp_path / "conditions.json").write_text(json.dumps({"groups": groups}))
+    res = CliRunner().invoke(
+        cli,
+        [
+            "quant2d",
+            "--input",
+            str(root),
+            "--output",
+            str(tmp_path / "named"),
+            "--no-plots",
+            "--workers",
+            "2",
+            "--conditions",
+            str(tmp_path / "conditions.json"),
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    assert len(pd.read_csv(tmp_path / "named" / "per_file.csv")) == 6
+
+
+@pytest.mark.parametrize("kind", ["depth", "viability", "domains"])
+@pytest.mark.parametrize(
+    "error", [PermissionError(13, "Permission denied"), ImportError("no reader")]
+)
+def test_a_manifest_command_reports_an_unreadable_file_without_a_traceback(
+    tmp_path, monkeypatch, kind, error
+):
+    # cycle orch #3: only ValueError was a clean message; the rest ended in a traceback
+    import importlib
+
+    def fail(*_):
+        raise error
+
+    monkeypatch.setattr(importlib.import_module(f"fluorostats.{kind}_batch"), "run", fail)
+    manifest = tmp_path / "m.json"
+    manifest.write_text("{}")
+    res = CliRunner().invoke(cli, [kind, str(manifest)])
+    assert res.exit_code == 1 and res.output.startswith("Error: ")
+    assert str(error) in res.output and res.exception.__class__ is SystemExit

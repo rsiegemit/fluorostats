@@ -1,4 +1,36 @@
-import { crosshair, hitTest, orthoLayout, sliceLayout, toStack } from "./layout";
+import { crosshair, firstPaneCorner, paneLabels, fittedBox, hitTest, orthoLayout, sliceLayout, toStack } from "./layout";
+
+describe("firstPaneCorner", () => {
+  it("is the XY pane's bottom-right on screen, above the XZ strip", () => {
+    const l = orthoLayout([1, 10, 100, 200], [2, 1, 1]);
+    const corner = firstPaneCorner(l, { zoom: 2, tx: 5, ty: 7 });
+    expect(corner).toEqual({ right: 5 + 200 * 2, bottom: 7 + 100 * 2 });
+    expect(corner.bottom).toBeLessThan(7 + l.panes[1]!.y * 2); // the XZ strip starts lower
+  });
+});
+
+describe("paneLabels", () => {
+  it("names each side strip at its top-left corner on screen, never the XY image", () => {
+    const l = orthoLayout([1, 10, 100, 200], [2, 1, 1]);
+    const labels = paneLabels(l, { zoom: 2, tx: 5, ty: 7 });
+    expect(labels).toEqual([
+      { name: "XZ", left: 5 + l.panes[1]!.x * 2, top: 7 + l.panes[1]!.y * 2 },
+      { name: "YZ", left: 5 + l.panes[2]!.x * 2, top: 7 + l.panes[2]!.y * 2 },
+    ]);
+  });
+
+  it("names nothing in a single slice", () => {
+    expect(paneLabels(sliceLayout([1, 10, 100, 200], [2, 1, 1], "y"), { zoom: 1, tx: 0, ty: 0 })).toEqual([]);
+  });
+});
+
+describe("fittedBox", () => {
+  it("frames the layout at its own aspect in the room given, in whole pixels", () => {
+    expect(fittedBox({ width: 20, height: 10 }, 400, 400)).toEqual({ width: 400, height: 200 });
+    expect(fittedBox({ width: 10, height: 10 }, 700, 333.6)).toEqual({ width: 333, height: 333 });
+    expect(fittedBox({ width: 10, height: 10 }, -5, 100)).toEqual({ width: 0, height: 0 });
+  });
+});
 
 const shape: [number, number, number, number] = [1, 10, 20, 40];
 const voxel: [number, number, number] = [3, 0.5, 0.5];

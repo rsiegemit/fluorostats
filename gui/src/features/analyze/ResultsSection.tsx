@@ -1,9 +1,12 @@
 import clsx from "clsx";
-import type { Analysis, StackMeta } from "@/api/types";
+import type { Analysis, Scalar, StackMeta } from "@/api/types";
+import { asFinite } from "@/lib/format";
 import { Notice, Section, Skeleton } from "@/components";
 import { PreviewResults } from "./Results";
 import type { usePreview } from "./usePreview";
 import s from "./AnalyzePanel.module.css";
+import { plainMessage } from "@/lib/plainMessage";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 interface ResultsSectionProps {
   analysis: Analysis;
@@ -22,20 +25,23 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
     <Section title="Results">
       {!analysis.previewable ? (
         <Notice tone="info" title="No live preview for this analysis yet">
-          It runs on a whole experiment: set it up here, then choose Run on experiment to assign stacks to conditions.
+          It runs on a whole experiment: set it up here, then choose Set up the experiment to assign stacks to conditions.
         </Notice>
       ) : (
         <div className={clsx(s.results, preview.computing && preview.result && s.stale)} aria-busy={preview.computing}>
+          {/* never scrolled into view on its own: the panel opens on its headline, the numbers these qualify (r38 app-real R1) */}
           {warnings.map((w) => (
-            <Notice key={w} tone="warn">
-              {w}
+            <Notice key={w} tone="warn" live>
+              {plainMessage(w)}
             </Notice>
           ))}
-          {preview.result && <PreviewResults result={preview.result} meta={meta} />}
+          {/* the slices the shown result was normalised to: its own request's, not the settings moved since */}
+          {preview.result && <PreviewResults result={preview.result} meta={meta} nSurface={asFinite(preview.resultRequest?.body.n_surface as Scalar)} />}
           {!preview.result && !failed && requested && (
-            <div className={s.loading} aria-label="Waiting for the first preview">
+            <div className={s.loading} role="status">
+              <span className="visually-hidden">Waiting for the first preview</span>
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} height={16} />
+                <Skeleton key={i} height={PLACEHOLDER.resultRow} />
               ))}
             </div>
           )}

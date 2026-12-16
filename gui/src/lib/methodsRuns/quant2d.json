@@ -1,0 +1,66 @@
+{
+ "config": {
+  "tool": "quant2d",
+  "status": "complete",
+  "input_dir": "/folder1/folder2/folder3/folder4/folder5/folder6",
+  "output_dir": "/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/folder15/folder16/folder17",
+  "condition_from": "parent",
+  "channel": null,
+  "threshold": "li",
+  "threshold_scale": 1.0,
+  "min_size": 64,
+  "sigma": 1.0,
+  "bg_radius": 15,
+  "auto_crop": true,
+  "no_overlays": false,
+  "no_plots": false,
+  "count_objects": false,
+  "split_min_distance_um": 0.0,
+  "object_shape": false,
+  "object_spacing": false,
+  "object_homogeneity": false,
+  "radial_centre": "off",
+  "exclude_border_objects": false,
+  "associate_channel": null,
+  "texture": false,
+  "ring": false,
+  "tile_grid": "5,5",
+  "tile_reducer": "mean",
+  "overwrite": false,
+  "workers": 4,
+  "input_path": "/folder1/folder2/folder3/folder4/folder5/folder6",
+  "output_path": "/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/folder15/folder16/folder17",
+  "ch_override": null,
+  "files_read": {
+   "files": [
+    "/folder1/folder2/folder3/folder4/folder5/folder6/file 1.oib",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/file 1.png",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/file 2.oif",
+    "/folder1/folder2/folder3/folder4/folder5/folder6/file 2.png"
+   ],
+   "output_dir": "/folder7/folder8/folder9/folder10/folder11/folder12/folder13/folder14/folder15/folder16/folder17"
+  },
+  "_environment": {
+   "python": "3.13.5",
+   "packages": {
+    "fluorostats": "0.9.1"
+   }
+  }
+ },
+ "skipped": [
+  {
+   "condition": "Condition A",
+   "file": "file 2.oif"
+  }
+ ],
+ "facts": {
+  "leftOut": [],
+  "censored": null,
+  "conditions": [
+   [
+    "Condition A",
+    3
+   ]
+  ]
+ }
+}

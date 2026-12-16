@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useCommands, type Command } from "./paletteCommands";
-import { step } from "./paletteModel";
-import { PaletteFooter } from "./PaletteFooter";
+import { useOneSheet } from "@/components";
+import { useCommands } from "./paletteCommands";
+import { step, type Command } from "./paletteModel";
 import { optionId, PaletteResults } from "./PaletteResults";
 import { PaletteSearch } from "./PaletteSearch";
-import { OPEN_EVENT, usePaletteShortcuts } from "./usePaletteShortcuts";
+import { usePaletteShortcuts } from "./usePaletteShortcuts";
 import { usePaletteResults } from "./usePaletteResults";
 import s from "./CommandPalette.module.css";
 
-/** Open the command palette from anywhere (the top bar's search button). */
-export function openCommandPalette() {
-  window.dispatchEvent(new CustomEvent(OPEN_EVENT));
-}
-
 /** The palette's keys: arrows move, Enter runs the highlighted command, Esc closes
     (here rather than through the dialog's cancel, which WebKit on Linux does not
-    always fire). */
+    always fire). Tab keeps focus on the search field, the palette's one stop: the list
+    is moved through with the arrows, and Tab never leaves for the page or the bare dialog. */
 function onPaletteKey(e: ReactKeyboardEvent, on: { move: (by: 1 | -1) => void; enter: () => void; close: () => void }) {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") on.move(e.key === "ArrowDown" ? 1 : -1);
   else if (e.key === "Enter") on.enter();
   else if (e.key === "Escape") on.close();
+  else if (e.key === "Tab") e.currentTarget.querySelector<HTMLElement>("[role='combobox']")?.focus();
   else return;
   e.preventDefault();
 }
@@ -43,12 +40,14 @@ export function CommandPalette() {
   }, []);
   const close = useCallback(() => dialog.current?.close(), []);
   usePaletteShortcuts(dialog, show, close);
+  useOneSheet(open, close);
 
   useEffect(() => setActive(0), [query]);
   const { groups, flat, activeIndex, current } = usePaletteResults(commands, query, active, open, listId);
 
   const choose = (cmd: Command) => {
-    close();
+    if (cmd.disabled) return;
+    if (!cmd.keepOpen) close();
     cmd.run();
   };
 
@@ -76,7 +75,6 @@ export function CommandPalette() {
         <div className={s.panel} onKeyDown={onKeyDown}>
           <PaletteSearch query={query} onQueryChange={setQuery} listId={listId} activeId={current ? optionId(listId, activeIndex) : undefined} />
           <PaletteResults groups={groups} query={query} listId={listId} activeIndex={activeIndex} onHover={setActive} onChoose={choose} />
-          <PaletteFooter />
         </div>
       )}
     </dialog>

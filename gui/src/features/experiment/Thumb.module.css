@@ -1,0 +1,74 @@
+.thumb {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--sunk);
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* a picture on its way (a large experiment's tiles wait their turn): the tile breathes, quietly */
+.waiting {
+  animation: breathe var(--dur-pulse) ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    background: var(--raise);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting {
+    animation: none;
+    background: var(--raise);
+  }
+}
+/* no picture could be made: said in words, not left an empty square */
+.none {
+  display: grid;
+  place-content: center;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.tile {
+  width: var(--tile-short);
+  height: var(--tile-short);
+}
+.row {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+.missing {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--ink-2);
+}
+.missingWord {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  text-align: center;
+}
+
+/* a short window: Experiment's compact tiles (ConditionRow.module.css) */
+@media (max-height: 899px) {
+  .tile {
+    width: var(--tile-compact);
+    height: var(--tile-compact);
+  }
+  /* the caption's plate takes the tile's foot: the mark is its icon alone, in the room above the plate (the tile's
+     name and its condition's note say why in words) */
+  .tile.missing {
+    place-content: start center;
+    padding-top: var(--space-2);
+  }
+  .tile .missingWord {
+    display: none;
+  }
+}

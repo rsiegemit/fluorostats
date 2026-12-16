@@ -1,0 +1,166 @@
+import { useRef, useState } from "react";
+import { opensMenu, type TileAction, TileMenu } from "./TileMenu";
+import clsx from "clsx";
+import type { KeyboardEvent, MouseEvent } from "react";
+import { Check, X } from "lucide-react";
+import { ICON_SM_STRONG, ICON_STRONG } from "@/components/icon";
+import { IconButton, Tag } from "@/components";
+import { basename } from "@/lib/format";
+import { EXTRA_FIELD_MEANING, stackName } from "./model";
+import type { Modifiers } from "./selection";
+import { SuggestionMark } from "./SuggestionMark";
+import { Thumb } from "./Thumb";
+import type { TileDrag } from "./useTileDrag";
+import s from "./ConditionRow.module.css";
+import { ROLE } from "@/api/types";
+import type { DraftStack } from "./draft";
+
+const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.shiftKey, toggle: isMac ? ev.metaKey : ev.ctrlKey });
+
+interface ActionsOf {
+  name: string;
+  extra: boolean;
+  usesExtras: boolean;
+  /** The file can be shown in Explore (it was read). */
+  openable: boolean;
+  onOpen: () => void;
+  onLeaveOut: () => void;
+  onExtra: (extra: boolean) => void;
+}
+
+/** A tile's context-menu actions: what its buttons and double-click do, in one place for the keyboard and the pointer. */
+function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
+  return [
+    ...(openable ? [{ key: "open", label: "Open in Explore", onSelect: onOpen }] : []),
+    ...(usesExtras ? [{ key: "extra", label: extra ? "Count as a sample" : "Mark as an extra field", onSelect: () => onExtra(!extra) }] : []),
+    { key: "out", label: `Leave ${name} out`, onSelect: onLeaveOut },
+  ];
+}
+
+interface StackTileProps {
+  stack: DraftStack;
+  /** Its caption while not edited: its name without its condition's ("(1)" under "Gel A day 1"), cut to stay
+      apart from its neighbours' (distinctNames); its whole name when not given. */
+  shortName?: string;
+  selected: boolean;
+  /** A dragged tile leaves a faint square where it was. */
+  lifted: boolean;
+  /** The insertion bar shows before this tile. */
+  slotBefore: boolean;
+  usesExtras: boolean;
+  /** The file is gone: the tile says so instead of showing an empty square. */
+  missing?: boolean;
+  /** Why the server cannot read the file (or, `unfit`, why the analysis cannot measure it): the tile says so instead of showing a picture. */
+  unreadable?: string;
+  /** The file was read, and `unreadable` says why the analysis cannot measure it. */
+  unfit?: boolean;
+  /** The id of the note that says why the file cannot be read (its condition's), which describes the tile. */
+  describedBy?: string;
+  drag: TileDrag;
+  onSelect: (mods: Modifiers) => void;
+  /** Alt + an arrow: move the stack (left / right within its condition, up / down to the next one). */
+  onMove: (key: string) => void;
+  onExtra: (extra: boolean) => void;
+  /** Keep a stack suggested as an extra field as a sample (drops the suggestion). */
+  onKeep: () => void;
+  onLabel: (label: string) => void;
+  /** The file's name told apart from the other stacks of its condition (`namesApart`: the folder only where two share a
+      name), so each label field has its own name (r33 R33-3); the file's own name when not given. */
+  fileName?: string;
+  /** Leave this stack out of the run, in one click (the sheet offers Undo). */
+  onLeaveOut: () => void;
+  /** Double-click: open the stack in Explore. */
+  onOpen: () => void;
+}
+
+/** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
+    with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
+    tile is pointed at, focused or selected (the bulk bar marks a selection too). */
+export function StackTile({ stack, fileName, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+  const name = stackName(stack);
+  const file = basename(stack.path);
+  const [menu, setMenu] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const extra = usesExtras && stack.role === ROLE.aux;
+  const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
+  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${stack.label ? `${stack.label} (${file})` : file}. Double-click to open it in Explore, or Shift+F10 for its menu.`; // a label tells the folder apart (r31 real-data G-1)
+  const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
+    if (opensMenu(ev)) {
+      ev.preventDefault();
+      setMenu(true);
+    } else if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
+      ev.preventDefault();
+      onMove(ev.key);
+    } else if (ev.key === " " || ev.key === "Enter") {
+      ev.preventDefault();
+      onSelect(modifiers(ev));
+    }
+  };
+  const actions = tileActions({ name, extra, usesExtras, openable: !mark || mark === "unmeasurable", onOpen, onLeaveOut, onExtra });
+  return (
+    <div ref={box} className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="" onContextMenu={(ev) => (ev.preventDefault(), setMenu(true))}>
+      {menu && <TileMenu anchor={box} label={`Actions for ${name}`} actions={actions} onClose={() => setMenu(false)} />}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark === "unmeasurable" ? "cannot be measured" : mark}` : ""}`}
+        aria-keyshortcuts="Shift+F10 Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+        aria-describedby={mark === "unreadable" || mark === "unmeasurable" ? describedBy : undefined}
+        title={title}
+        className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
+        onClick={(ev) => onSelect(modifiers(ev))}
+        onDoubleClick={mark && mark !== "unmeasurable" ? undefined : onOpen}
+        onKeyDown={onKeyDown}
+        {...drag.tile(stack.id)}
+      >
+        <Thumb key={mark ?? ""} path={stack.path} size="tile" mark={mark} />
+        {selected && (
+          <span className={s.check} aria-hidden="true">
+            <Check {...ICON_SM_STRONG} />
+          </span>
+        )}
+      </div>
+      {usesExtras && stack.suggestion && <SuggestionMark name={name} suggestion={stack.suggestion} onMark={() => onExtra(true)} onKeep={onKeep} onLeaveOut={onLeaveOut} />}
+      <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X {...ICON_STRONG} />} onClick={onLeaveOut} />
+      {usesExtras && (
+        <span className={clsx(s.extra, extra && s.extraOn)}>
+          <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING}>
+            <span className={s.hollow} aria-hidden="true" />
+            <span className={s.extraWord}>Extra field</span>
+          </Tag>
+        </span>
+      )}
+      <TileName name={name} caption={shortName ?? name} file={fileName ?? file} onLabel={onLabel} />
+    </div>
+  );
+}
+
+/** A tile's label: its caption without the condition's name while not edited, whole while it is. */
+function TileName({ name, caption, file, onLabel }: { name: string; caption: string; file: string; onLabel: (label: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const short = !editing && caption !== name;
+  return (
+    <span className={s.tileNameBox}>
+      <input
+        className={clsx(s.tileName, short && s.tileNameUnder)}
+        value={name}
+        title={caption === name ? undefined : name}
+        aria-label={`Label for ${file}`}
+        spellCheck={false}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
+        onChange={(ev) => onLabel(ev.target.value)}
+      />
+      {/* the caption a screen reader never reads as the value: the field holds the whole label */}
+      {short && (
+        <span className={s.tileCaption} aria-hidden="true">
+          {caption}
+        </span>
+      )}
+    </span>
+  );
+}

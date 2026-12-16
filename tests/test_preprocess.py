@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pytest
 
-from fluorostats import preprocess
+from fluorostats import notes, preprocess
 
 
 # ---------------------------------------------------------------------------
@@ -127,6 +129,16 @@ def test_auto_crop_uniform_image_returns_unchanged():
     assert coords == (0, 20, 0, 20)
 
 
+@pytest.mark.parametrize("shape", [(1, 512), (512, 1), (1, 1)])
+def test_auto_crop_leaves_a_one_row_or_column_image_alone_without_a_numpy_warning(shape):
+    # r38 synthetic N4: no line noise to measure along a single row, so "Mean of empty slice" leaked
+    img = np.arange(np.prod(shape), dtype=np.float64).reshape(shape)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, coords = preprocess.auto_crop(img)
+    assert out is img and coords == (0, shape[0], 0, shape[1])
+
+
 # ---------------------------------------------------------------------------
 # preprocess.py:169 — auto_crop y1 <= y0 (active band thinner than 2*margin)
 # ---------------------------------------------------------------------------
@@ -158,6 +170,135 @@ def test_auto_crop_trims_a_real_border():
     assert out.shape[0] < 50 and out.shape[1] < 60
 
 
+def test_auto_crop_says_how_much_it_cropped():
+    """A crop is never silent: a note of kind "cropped" says how much of the image went."""
+    img = np.zeros((50, 60), np.uint8)
+    img[10:40, 12:48] = np.random.default_rng(1).integers(1, 255, (30, 36))
+    with pytest.warns(
+        notes.DataNote, match=r"cropped 64 % of the image as a uniform border"
+    ) as got:
+        preprocess.auto_crop(img, margin=0)
+    assert [w.message.code for w in got if isinstance(w.message, notes.DataNote)] == ["cropped"]
+    assert [w.message.fields for w in got if isinstance(w.message, notes.DataNote)] == [
+        {"cropped_pct": 64}
+    ]
+
+
+def test_auto_crop_is_silent_when_nothing_is_cropped():
+    img = np.random.default_rng(0).integers(0, 255, (50, 60)).astype(np.uint8)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        preprocess.auto_crop(img, margin=5)
+
+
+def _clusters_in_one_corner(background_sd: float) -> np.ndarray:
+    """A 256 × 256 field: dense objects only in its top-left 60 %, empty sample elsewhere."""
+    rng = np.random.default_rng(3)
+    img = rng.normal(100.0, background_sd, (256, 256)) if background_sd else np.zeros((256, 256))
+    for cy, cx in rng.integers(4, 150, (60, 2)):
+        img[cy - 3 : cy + 4, cx - 3 : cx + 4] = 1000.0
+    return img
+
+
+def test_auto_crop_never_crops_noisy_empty_sample_around_clustered_objects():
+    """Background around objects clustered in one corner is sample, not a microscope border."""
+    img = _clusters_in_one_corner(20.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "cropped" note either
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 256, 0, 256) and out.shape == img.shape
+
+
+def test_auto_crop_never_crops_a_noise_free_image_with_empty_sample_between_clusters():
+    """Noise-free empty sample between two clusters is as flat as the empty edges: padding
+    cannot be told from it, so nothing is cropped."""
+    img = np.zeros((256, 256))
+    img[30:70, 30:70] = 1000.0
+    img[150:190, 150:190] = 1000.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 256, 0, 256) and out.shape == img.shape
+
+
+@pytest.mark.parametrize("pad", [0.0, 128.0])
+def test_auto_crop_crops_exactly_the_constant_padding_of_a_noisy_image(pad):
+    img = _clusters_in_one_corner(20.0)
+    img[200:, :] = pad  # bottom padding
+    img[:, 230:] = pad  # right padding
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        out, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 200, 0, 230) and out.shape == (200, 230)
+
+
+def test_auto_crop_crops_near_constant_padding():
+    """Padding that a compressor left a one-level jitter in is still a uniform border."""
+    img = _clusters_in_one_corner(20.0)
+    jitter = np.random.default_rng(4).integers(0, 2, (256, 20))
+    img[:, :20] = 50.0 + jitter
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 256, 20, 256)
+
+
+def test_auto_crop_crops_black_padding_beside_a_dark_8_bit_sample():
+    """A dark 8-bit sample whose background is mostly 0, as its padding is: each sample line
+    still holds some signal, so the all-0 edge columns are padding and are cropped."""
+    rng = np.random.default_rng(5)
+    img = np.zeros((120, 200), np.uint8)
+    img[:, 20:170] = (rng.random((120, 150)) < 0.15) * rng.integers(1, 6, (120, 150))
+    img[40:60, 60:80] = 200
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 120, 20, 170)
+
+
+def _cells_on_zero(where: str) -> np.ndarray:
+    """A 512 × 512 field of Poisson-bright cells, one in nearly every line, on a background clipped to exactly 0 (a
+    confocal offset or a low-count detector), the cells placed ``where``."""
+    rng = np.random.default_rng(7)
+    img = np.zeros((512, 512))
+    span = {
+        "centre": ((96, 416), (96, 416)),
+        "left": ((8, 504), (8, 200)),
+        "sparse": ((8, 504), (8, 504)),
+    }
+    (ylo, yhi), (xlo, xhi) = span[where]
+    for cy, cx in zip(rng.integers(ylo, yhi, 900), rng.integers(xlo, xhi, 900), strict=True):
+        img[cy - 4 : cy + 5, cx - 4 : cx + 5] = rng.poisson(200, (9, 9))
+    return img
+
+
+@pytest.mark.parametrize("where", ["centre", "left", "sparse"])
+def test_auto_crop_never_crops_a_zero_background_that_the_sample_itself_has(where):
+    """Exactly-zero empty sample around centred, clustered or sparse cells is the sample's
+    own background, not padding: nothing is cropped, and no note says otherwise."""
+    img = _cells_on_zero(where)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 512, 0, 512) and out.shape == img.shape
+
+
+def test_auto_crop_never_crops_the_zero_background_around_one_round_object():
+    """A spheroid on a zero background: the corners beside it are empty sample, kept."""
+    yy, xx = np.mgrid[:200, :200]
+    img = np.where((yy - 100) ** 2 + (xx - 100) ** 2 < 45**2, 300.0, 0.0)
+    img += np.where(img > 0, np.random.default_rng(9).normal(0, 20, img.shape), 0.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        _, box = preprocess.auto_crop(img)
+    assert box == (0, 200, 0, 200)
+
+
+def test_auto_crop_still_crops_constant_padding_around_a_noisy_image():
+    img = np.full((120, 140), 100.0)
+    img[20:100, 30:110] = np.random.default_rng(8).normal(400, 30, (80, 80))
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (20, 100, 30, 110)
+
+
 def test_select_green_channel():
     arr = np.zeros((2, 8, 8), np.float32)
     arr[1] = 5.0
@@ -183,7 +324,63 @@ def test_green_channel_index_warns_only_when_guessing_by_position():
         assert green_channel_index([], 5) == 0
 
 
+def test_a_channel_taken_because_the_others_are_nuclear_stains_is_a_note():
+    """N7: [DAPI, an unlisted tracer] measured the tracer by elimination, said nowhere."""
+    from fluorostats import notes
+
+    with notes.collecting() as got:
+        assert preprocess.green_channel_index(["DAPI", "AlexaFluor647-dextran"], 2) == 1
+        assert preprocess.green_channel_index(["Hoechst", "Brightfield", "TRITC-x"], 3) == 2
+    with notes.collecting():  # the one channel that is no nuclear stain or light
+        assert preprocess.green_channel_index(["DAPI", "TRITC-dextran"], 2) == 1
+        assert preprocess.green_channel_index(["Brightfield", "Ch2", "DAPI"], 3) == 1
+    said = [w.message for w in got]
+    assert [m.code for m in said] == ["channel_by_elimination"] * 2
+    assert "channel 2 (AlexaFluor647-dextran) measured: the other channel is" in str(said[0])
+    assert "the other channels are" in str(said[1])
+    with notes.collecting() as got:  # named by its dye: nothing was left over
+        assert preprocess.green_channel_index(["DAPI", "Alexa 488"], 2) == 1
+    assert not got
+
+
 @pytest.mark.parametrize("shape", [(2, 3, 8, 8), (8,)])
 def test_denoise_refuses_other_than_2d_or_3d(shape):
     with pytest.raises(ValueError, match=r"2D \(Y, X\) image or a 3D \(Z, Y, X\)"):
         preprocess.denoise(np.zeros(shape))
+
+
+def test_the_signal_channel_names_are_read_from_dyes_json():
+    # cycle engine #15: one vocabulary of channel names, shared with the interface.
+    import json
+    from pathlib import Path
+
+    from fluorostats import preprocess
+
+    table = json.loads((Path(preprocess.__file__).with_name("dyes.json")).read_text("utf-8"))
+    assert preprocess._GREEN_PATTERNS.pattern == "|".join(table["signal"])
+    names = ["Alexa Fluor 488 Phalloidin", "DAPI"]  # by name, not position (1)
+    assert preprocess.green_channel_index(names, 2) == 0
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        (
+            ["Phalloidin-647", "DAPI"],
+            0,
+        ),  # F-actin by its stain, never the nuclear stain by position
+        (["AF568-phalloidin", "Hoechst"], 0),
+    ],
+)
+def test_the_signal_is_never_a_nuclear_stain_while_a_name_says_otherwise(names, expected):
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # by name: nothing to announce
+        assert preprocess.green_channel_index(names, len(names)) == expected
+
+
+def test_a_signal_taken_by_position_passes_over_nuclear_stains_and_light():
+    # three unnamed stains and DAPI where the position would fall: the first stain, said
+    with pytest.warns(RuntimeWarning, match=r"measured channel 1 \(Ch1\), taken by position"):
+        assert preprocess.green_channel_index(["Ch1", "DAPI", "Ch3"], 3) == 0

@@ -4,23 +4,77 @@
 import { create } from "zustand";
 import type { AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
+import { rememberAnalysis } from "@/lib/defaultAnalysis";
+
+/** Settings a finished run measured a stack with, opened from its board ("Open in Explore"). */
+interface FromRun {
+  /** The run's name. */
+  name: string;
+  analysis: AnalysisId;
+  stack: string;
+  /** The stack's condition's blanks when it had several: the run subtracted their mean, and so does the preview. */
+  blanks?: string[];
+}
 
 interface AnalyzeState {
+  /** The analysis shown, for the dataset `owner`. */
   analysis: AnalysisId | null;
+  /** The dataset folder the shown analysis (and `values`) belong to; null before one is settled. */
+  owner: string | null;
+  /** The analysis was taken from a run: the next dataset settled keeps it, and its settings, as chosen for it. */
+  claim: boolean;
+  /** The analysis the user chose, per dataset folder: opening that dataset again shows it. */
+  chosenFor: Record<string, AnalysisId>;
   setAnalysis: (id: AnalysisId) => void;
+  /** Show `dataset`'s analysis, settled once per dataset: kept while `dataset` owns it (another stack of the same dataset
+      never swaps it), else the one chosen for `dataset`, else `id` (the data's default, not remembered as a choice). A new
+      dataset drops the settings tuned on the last one. */
+  settleAnalysis: (dataset: string, id: AnalysisId | null) => void;
   /** Settings per analysis, so switching back returns to what was set. */
   values: Partial<Record<AnalysisId, SettingValues>>;
-  setValues: (id: AnalysisId, v: SettingValues) => void;
+  /** Whether the settings of each analysis were moved from the stack's own (a reset puts them back). */
+  changed: Partial<Record<AnalysisId, boolean>>;
+  setValues: (id: AnalysisId, v: SettingValues, changed?: boolean) => void;
   /** Blank chosen per folder: a path, or null for none. Absent = the suggested one. */
   blanks: Record<string, string | null>;
-  setBlank: (folder: string, path: string | null) => void;
+  /** `undefined` takes the choice back: the suggested blank (a depth run's, the averaged ones). */
+  setBlank: (folder: string, path: string | null | undefined) => void;
+  /** The run whose settings are in effect, until the user changes one. */
+  fromRun: FromRun | null;
+  /** Take a run's analysis, settings and (for an analysis that takes one) the blank of its stack's folder. */
+  applyRun: (run: FromRun, values: SettingValues, blank: { folder: string; path: string | null } | null) => void;
 }
 
 export const useAnalyze = create<AnalyzeState>((set) => ({
   analysis: null,
-  setAnalysis: (analysis) => set({ analysis }),
+  owner: null,
+  claim: false,
+  chosenFor: {},
+  setAnalysis: (analysis) => {
+    rememberAnalysis(analysis);
+    set((s) => ({ analysis, fromRun: null, ...(s.owner !== null ? { chosenFor: { ...s.chosenFor, [s.owner]: analysis } } : {}) }));
+  },
+  settleAnalysis: (dataset, id) =>
+    set((s) => {
+      if (s.analysis && s.owner === dataset) return s;
+      if (s.analysis && s.claim) return { owner: dataset, claim: false, chosenFor: { ...s.chosenFor, [dataset]: s.analysis } };
+      const analysis = s.chosenFor[dataset] ?? id;
+      if (!analysis) return s;
+      return { analysis, owner: dataset, ...(s.owner !== null ? { values: {}, changed: {}, fromRun: null } : {}) };
+    }),
   values: {},
-  setValues: (id, v) => set((s) => ({ values: { ...s.values, [id]: v } })),
+  changed: {},
+  setValues: (id, v, changed = true) => set((s) => ({ values: { ...s.values, [id]: v }, changed: { ...s.changed, [id]: changed }, fromRun: null })),
   blanks: {},
-  setBlank: (folder, path) => set((s) => ({ blanks: { ...s.blanks, [folder]: path } })),
+  setBlank: (folder, path) => set((s) => ({ blanks: path === undefined ? Object.fromEntries(Object.entries(s.blanks).filter(([f]) => f !== folder)) : { ...s.blanks, [folder]: path }, fromRun: null })),
+  fromRun: null,
+  applyRun: (run, v, blank) =>
+    set((s) => ({
+      analysis: run.analysis,
+      owner: null,
+      claim: true,
+      values: { ...s.values, [run.analysis]: v },
+      blanks: blank ? { ...s.blanks, [blank.folder]: blank.path } : s.blanks,
+      fromRun: run,
+    })),
 }));

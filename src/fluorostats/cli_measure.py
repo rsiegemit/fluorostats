@@ -12,12 +12,22 @@ output folder, reports) are in `cli`.
 
 from __future__ import annotations
 
+import functools
+import json
+import os
+import sys
+from pathlib import Path
+
 import click
 import numpy as np
+import tifffile
 
-from . import cli_field, cli_objects, cli_paths, parallel
+from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
-from . import metrics_2d, metrics_3d, objects, preprocess, qc, report, segment, skeleton, spatial
+from .io_canonical import PLANES, TIME_POINTS_ENV
+from .manifest import reading_of
+from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
+from . import skeleton, spatial
 
 
 def _workers(ctx, param, value: str) -> int | str:
@@ -40,11 +50,152 @@ workers_option = click.option(
     "Results do not depend on it",
 )
 
+# How a time-lapse is read (`io_canonical.time_points_mode`); "each": every time point
+# a sample of its own, for the folder analyses (`each_time_point`).
+TIME_POINTS = ("first", "max", "each")
+# What the 3D analysis says of a file of one z plane (`cli_quant` reads it back to name a plane sequence).
+SINGLE_PLANE = "a single 2D plane, not a z-stack"
+
+
+def each_time_point(files: list[Path]) -> list[Path]:
+    """``files``, a time-lapse among them as each of its time points (`io.Frame`), when
+    the run asks for every time point as a sample (--time-points each); else ``files``."""
+    if os.environ.get(TIME_POINTS_ENV) != "each":
+        return files
+    out: list[Path] = []
+    for f in files:
+        # a time point --conditions named (`cli_paths.condition_groups`) is one sample
+        n = 1 if getattr(f, "frame", None) is not None else iq_io.time_point_count(f)
+        s, name = getattr(f, "series", None), getattr(f, "series_name", "")
+        out += [f] if n == 1 else [iq_io.Frame(f, frame=t, series=s, series_name=name) for t in range(n)]  # fmt: skip
+        if n > 1:
+            notes.note(
+                f"{f.parent.name}/{f.name}: its {n} time points are {n} samples of one "
+                "condition: they are repeated measures of one sample, and the tests treat "
+                "them as independent samples (pseudo-replication).",
+                "time_points_as_samples",
+            )
+    return out
+
+
+def each_series(files: list[Path]) -> list[Path]:
+    """``files``, a container among them (an OME-TIFF of several series, a LIF of several
+    images, a CZI of several scenes, an ND2 of several positions) as each of its images
+    (`io.Frame`), each a sample named by the name the file gives it; said in a note."""
+    out: list[Path] = []
+    for f in files:
+        names = [] if isinstance(f, iq_io.Frame) else iq_io.series_names(f)
+        if len(names) < 2:
+            out.append(f)
+            continue
+        out += [iq_io.Frame(f, frame=None, series=i, series_name=n) for i, n in enumerate(names)]
+        iq_io.note_series_as_samples(f, len(names))
+    return out
+
+
+# What --planes says it does: a volume command reads unlabelled planes as z-slices
+# unless told otherwise; quant2d reads them as channels and refuses z-slices
+# (`io_canonical.image_axes`).
+PLANES_HELP = (
+    "What the planes of a file that does not name them are (a TIFF of a few "
+    "unlabelled planes): z-slices of one stack, or channels of one image. Unset: "
+    f"z-slices, said in the run's notes {report.CHANGES_RESULTS}"
+)
+PLANES_HELP_2D = (
+    "What the planes of a file that does not name them are (a TIFF of a few "
+    "unlabelled planes): channels of one image, or z-slices of one stack, which a 2D "
+    "analysis refuses (measure it with quant3d). Unset: channels, said in the run's "
+    f"notes {report.CHANGES_RESULTS}"
+)
+
+
+def image_reading_options(f):
+    """`reading_options` of quant2d, whose --planes reads unlabelled planes as channels."""
+    return reading_options(f, PLANES_HELP_2D)
+
+
+def reading_options(f, planes_help: str = PLANES_HELP):
+    """--time-points, --pixel-size-um and --z-step-um, which every analysis command
+    shares: how its files are read (`io.reading`), for the whole run and its worker
+    processes. A manifest's own reading fields (`manifest.READING_FIELDS`) stand for the
+    options not given, so a saved experiment runs again as it ran. The
+    run's notes (`notes.DataNote`) say what they changed."""
+
+    @functools.wraps(f)
+    def run(*args, time_points, pixel_size_um, z_step_um, planes, **kwargs):
+        if time_points == "each" and "manifest" in kwargs:
+            raise click.UsageError(
+                "--time-points each is for the folder analyses; in a manifest, give each "
+                "stack the time point it measures (time_point, counted from 0)"
+            )
+        if "manifest" in kwargs:
+            ctx = click.get_current_context()
+            unset = {
+                k: v
+                for k, v in _manifest_reading(kwargs["manifest"]).items()
+                if ctx.get_parameter_source(k) is click.core.ParameterSource.DEFAULT
+            }
+            time_points = unset.get("time_points", time_points)
+            pixel_size_um = unset.get("pixel_size_um", pixel_size_um)
+            z_step_um = unset.get("z_step_um", z_step_um)
+            planes = unset.get("planes", planes)
+        with iq_io.reading(time_points, pixel_size_um, z_step_um, planes):
+            return f(*args, **kwargs)
+
+    size = click.FloatRange(min=0, min_open=True)
+    options = [
+        click.option(
+            "--time-points",
+            type=click.Choice(TIME_POINTS),
+            default="first",
+            show_default=True,
+            help="A time-lapse file: measure its first time point, the maximum over its "
+            "time points voxel by voxel, or (folder analyses) each time point as a sample of "
+            "its own; a manifest names one time point per stack (time_point); the run's "
+            f"notes say which {report.CHANGES_RESULTS}",
+        ),
+        click.option(
+            "--pixel-size-um",
+            type=size,
+            default=None,
+            help="Pixel size (y and x, µm) for files that do not record one; files that "
+            f"do keep theirs. Unset: 1 µm per pixel, said in the run's notes {report.CHANGES_RESULTS}",
+        ),
+        click.option(
+            "--z-step-um",
+            type=size,
+            default=None,
+            help="Z-step (µm) for stacks that do not record one; stacks that do keep "
+            f"theirs. Unset: 1 µm, said in the run's notes {report.CHANGES_RESULTS}",
+        ),
+        click.option(
+            "--planes",
+            type=click.Choice(PLANES),
+            default=None,
+            help=planes_help,
+        ),
+    ]
+    for option in reversed(options):
+        run = option(run)
+    return run
+
+
+def _manifest_reading(path: str) -> dict:
+    """A manifest file's valid reading fields (`manifest.reading_of`); none when it cannot
+    be read as JSON, which its driver then reports."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return reading_of(json.load(fh))
+    except (OSError, ValueError):
+        return {}
+
 
 def quantify_files(
-    files, condition_from, label, measure, workers: int = 1
+    files, condition_from, label, measure, workers: int = 1, paths_from: Path | None = None
 ) -> tuple[list[dict], list[dict]]:
-    """Run ``measure(path) -> dict`` over files, tagging condition + replicate.
+    """Run ``measure(path) -> dict`` over files, tagging condition + replicate, and with
+    ``paths_from`` each file's path under it (``path``, as written; absolute when the file
+    lies elsewhere), so files of one name in different folders stay told apart.
 
     Returns ``(rows, failures)``, in file order. A file that cannot be loaded or
     measured does not stop the batch: it becomes a failure ``{"file", "condition",
@@ -55,45 +206,123 @@ def quantify_files(
     rows: list[dict] = []
     failures: list[dict] = []
     rep_counter = _ReplicateCounter()
+    piped = not sys.stdout.isatty()  # no bar on a pipe (the GUI's log): a line per file
     with click.progressbar(length=len(files), label=label) as bar:
+
+        def announce(i: int) -> None:
+            bar.update(1)
+            if piped:
+                report.print_stack_line(
+                    cli_paths.get_condition(files[i], condition_from), files[i].name
+                )
+
         results = parallel.map_stacks(
-            measure_or_error, [(measure, f) for f in files], workers, lambda i: bar.update(1)
+            measure_or_error, [(measure, f) for f in files], workers, announce
         )
     for fpath, (metrics, error) in zip(files, results):
         condition = cli_paths.get_condition(fpath, condition_from)
         if error is not None:
-            failures.append({"file": fpath.name, "condition": condition, "error": error})
+            failures.append(
+                {"file": cli_paths.sample_name(fpath), "condition": condition, "error": error}
+            )
             continue
         replicate = rep_counter.next(condition)
-        rows.append({"file": fpath.name, "condition": condition, "replicate": replicate, **metrics})
+        name = cli_paths.sample_name(fpath)
+        row = {"file": name, "condition": condition, "replicate": replicate, **metrics}
+        if paths_from is not None:
+            where = Path(fpath)
+            under = where.is_relative_to(paths_from)
+            row[report.SOURCE_PATH] = str(where.relative_to(paths_from) if under else where)
+        rows.append(row)
     return rows, failures
 
 
 def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
-    """``(measure(fpath), None)``, or ``(None, "<type>: <message>")`` when it raises."""
+    """``(measure(fpath), None)``, or ``(None, why)`` when it raises: a read error (`io.READ_ERRORS`)
+    in its own words, as a manifest run says it (`report.measure_or_failure`), any other
+    exception, a bug, after its type."""
     try:
-        return measure(fpath), None
+        with notes.about(Path(fpath)):  # its notes on the data name the file
+            return measure(fpath), None
     # exception ERR-1: one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
-    # exits 1 (cli._finish).
+    # exits 1 (cli_quant.finish).
     except Exception as e:
-        return None, f"{type(e).__name__}: {e}"
+        why = str(e).removeprefix(f"{Path(fpath).name}: ")
+        return None, why if isinstance(e, iq_io.READ_ERRORS) else f"{type(e).__name__}: {why}"
 
 
 def segment_with_options(
-    img, *, sigma, bg_radius, threshold, threshold_scale, min_size, opening="ball"
+    img,
+    *,
+    sigma,
+    bg_radius,
+    threshold,
+    threshold_scale,
+    min_size,
+    opening="ball",
+    channel_is_labels=False,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
-    disk(1) for every choice but "none")."""
-    return segment.segment_channel(
+    disk(1) for every choice but "none"). A channel with one value everywhere is
+    refused (nothing to segment). Voxels that are not a number (a masked, stitched or
+    registered field) are left out: the threshold is found from the others, they are
+    never foreground, and the run's notes say so (the fractions that count only the
+    measured voxels take the same region from `segment.finite_region`). A channel of two
+    values is a mask already: the higher value is foreground, as given, and so is a label
+    image's every id when ``channel_is_labels`` says it is one (`qc.read_as_mask`)."""
+    if (valid := segment.finite_region(img)) is not None:
+        if not (measured := int(np.count_nonzero(valid))):
+            raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
+        if measured < segment.MIN_MEASURED:
+            raise ValueError(
+                f"the measured region is too small: {measured} of the {img.size} "
+                f"{'pixels' if img.ndim == 2 else 'voxels'} hold a number, and a threshold needs "
+                f"at least {segment.MIN_MEASURED}; check the image's mask or registration, or "
+                "measure a larger field"
+            )
+        img = np.where(valid, img, img[valid].min())
+        notes.note(
+            f"{np.count_nonzero(~valid) / img.size:.2%} of the voxels are not a number; the "
+            "threshold was found from the others, and they are left out of the area and "
+            "volume fractions and of the coverage uniformity (not foreground, not counted).",
+            "nan",
+        )
+    if img.min() == img.max():
+        raise ValueError(
+            f"no contrast: every voxel holds {img.flat[0]:g}, so there is nothing to segment"
+        )
+    given = qc.read_as_mask(img, valid, channel_is_labels=channel_is_labels)
+    if given is not None:  # already a segmentation: as given
+        return img.astype(np.float64), given
+    img, whole = segment.segment_channel(
         img,
         method=threshold,
-        min_size=min_size,
+        min_size=0,
         threshold_scale=threshold_scale,
         sigma=sigma,
         bg_radius=bg_radius,
         opening=opening,
+        valid=valid,
+    )
+    mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
+    _note_size_limit(whole, mask, min_size, img.ndim)
+    return img, mask
+
+
+def _note_size_limit(whole: np.ndarray, mask: np.ndarray, min_size: int, ndim: int) -> None:
+    """Note (``size_limit``) when ``min_size`` removed most of the segmented signal:
+    --min-size counts pixels (voxels), so at a low magnification it drops whole cells."""
+    n_whole, n_kept = int(np.count_nonzero(whole)), int(np.count_nonzero(mask))
+    if n_whole == 0 or n_kept >= segment.SIZE_LIMIT_KEPT * n_whole:
+        return
+    notes.note(
+        f"objects under {min_size} {'px' if ndim == 2 else 'voxels'} were dropped, and that "
+        f"removed {1 - n_kept / n_whole:.0%} of the signal; if the cells are that small here "
+        "(a low magnification: --min-size counts pixels, not µm), set a smaller --min-size.",
+        "size_limit",
+        min_size_px=min_size,
     )
 
 
@@ -109,18 +338,24 @@ def measure_volume(
     count_objects=False,
     split_min_distance_um=0.0,
     analyses=None,
-    tile_grid=(5, 5),
+    tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
     densities=False,
+    labels_dir=None,
+    downsample_xy=1,
     **seg,
 ) -> dict:
     """quant3d's per-file metrics (volume fraction, connectivity, skeleton, coverage;
     with ``count_objects``, `counted_objects`'s too; ``analyses``: the opt-in
     `cli_objects` and `cli_field` options; ``tile_grid``, ``tile_reducer`` and
-    ``densities`` as in `measure_loaded_volume`)."""
+    ``densities`` as in `measure_loaded_volume`), measured on the volume pooled by
+    ``downsample_xy`` (`pooled_volume`; 1 = as loaded). With ``labels_dir``, its
+    objects are saved there too (`save_labels`), on the measured grid."""
     analyses = analyses or {}
-    arr, meta = iq_io.load_volume(fpath)
-    metrics, vol, mask = measure_loaded_volume(
+    with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
+        loaded = iq_io.load_volume(fpath)
+    arr, meta = pooled_volume(*loaded, downsample_xy)
+    metrics, vol, mask, valid = measure_loaded_volume(
         arr,
         meta,
         ch_override=ch_override,
@@ -134,12 +369,29 @@ def measure_volume(
     )
     if overlay_dir is not None:
         qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    counted = (
-        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
-        if count_objects
-        else {}
+    found = _objects_if(
+        count_objects or labels_dir, mask, meta, split_min_distance_um, seg, analyses
     )
-    return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses)}
+    if labels_dir is not None:
+        whole = (slice(None),) * mask.ndim
+        save_labels(found[0], mask.shape, whole, labels_path(fpath, input_root, labels_dir))
+    counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
+    return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses, valid)}
+
+
+def pooled_volume(arr: np.ndarray, meta: dict, factor: int) -> tuple[np.ndarray, dict]:
+    """A (C, Z, Y, X) volume with every channel mean-pooled ``factor`` x ``factor`` in Y
+    and X (`domains.downsample_xy`: float32, a remainder cropped), and its metadata with
+    the voxel size scaled to match and ``downsample_xy`` recorded; unchanged for 1."""
+    if factor == 1:
+        return arr, meta
+    pooled = np.stack([domains.downsample_xy(channel, factor) for channel in arr])
+    vz, vy, vx = (float(v) for v in meta["voxel_size_um"])
+    return pooled, {
+        **meta,
+        "voxel_size_um": (vz, vy * factor, vx * factor),
+        "downsample_xy": factor,
+    }
 
 
 def measure_loaded_volume(
@@ -150,20 +402,28 @@ def measure_loaded_volume(
     no_skeleton,
     prune,
     min_branch_length,
-    tile_grid=(5, 5),
+    tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
     densities=False,
     **seg,
-) -> tuple[dict, np.ndarray, np.ndarray]:
+) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
-    preprocessed channel and its mask: the code path both ``quant3d`` and the GUI
+    preprocessed channel, its mask and its measured region (`segment.finite_region`,
+    None when every voxel holds a number): the code path both ``quant3d`` and the GUI
     preview run, so a preview is exactly what the run measures. Coverage uniformity
     uses ``tile_grid`` tiles reduced by ``tile_reducer``
     (`spatial.coverage_heterogeneity`); ``densities`` appends
-    `metrics_3d.normalise_skeleton_metrics`'s densities over the imaged volume."""
+    `metrics_3d.normalise_skeleton_metrics`'s densities over the measured volume. A
+    volume of one z-slice (a 2D image) is a ValueError."""
+    if arr.shape[1] == 1:
+        raise ValueError(
+            f"{SINGLE_PLANE}: the 3D analysis measures z-stacks "
+            "(measure 2D images with the 2D analysis, quant2d)"
+        )
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     vol, mask = segment_with_options(arr[ch], **seg)
+    valid = segment.finite_region(arr[ch])
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
     # NaN (not measured) rather than 0 (measured, nothing there), so skipped
@@ -177,15 +437,15 @@ def measure_loaded_volume(
         "shape": str(arr.shape),
         "voxel_size_um": str(voxel_size),
         "voxel_size_source": meta.get("voxel_size_source", ""),
-        "channel_used": _channel_label(ch, meta["channel_names"]),
-        "volume_fraction": metrics_3d.volume_fraction(mask),
+        "channel_used": preprocess.measured_channel(ch, meta["channel_names"]),
+        "volume_fraction": metrics_3d.volume_fraction(mask, valid),
         **metrics_3d.connectivity_metrics(mask),
         **skel,
-        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer, valid),
     }
     if densities:
-        metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size)
-    return metrics, vol, mask
+        metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size, valid)
+    return metrics, vol, mask, valid
 
 
 def measure_image(
@@ -198,39 +458,47 @@ def measure_image(
     count_objects=False,
     split_min_distance_um=0.0,
     analyses=None,
-    tile_grid=(5, 5),
+    tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
+    labels_dir=None,
     **seg,
 ) -> dict:
     """quant2d's per-file metrics (area fraction, clusters, coverage uniformity over
     ``tile_grid`` tiles reduced by ``tile_reducer``; with ``count_objects``,
     `counted_objects`'s too; ``analyses``: the opt-in `cli_objects` and `cli_field`
-    options)."""
+    options). With ``labels_dir``, its objects are saved there too, at the image's
+    size before any auto-crop (`save_labels`)."""
     analyses = analyses or {}
-    arr, meta = iq_io.load_image(fpath)
+    with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
+        arr, meta = iq_io.load_image(fpath)
+    full_shape = arr.shape[1:]
     crop_box = ""
+    window: tuple[slice, ...] = (slice(None), slice(None))
     if auto_crop:  # crop microscope borders before channel selection
         arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
+        window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     img, mask = segment_with_options(arr[ch], **seg)
+    valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
-    counted = (
-        counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses)
-        if count_objects
-        else {}
+    found = _objects_if(
+        count_objects or labels_dir, mask, meta, split_min_distance_um, seg, analyses
     )
+    if labels_dir is not None:
+        save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
+    counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
     return {
         "shape": str(arr.shape),
         "voxel_size_um": str(meta["voxel_size_um"]),
         "voxel_size_source": meta.get("voxel_size_source", ""),
         "auto_crop_box": crop_box,
-        "channel_used": _channel_label(ch, meta["channel_names"]),
-        **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"]),
-        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
+        "channel_used": preprocess.measured_channel(ch, meta["channel_names"]),
+        **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"], valid=valid),
+        **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer, valid),
         **counted,
-        **cli_field.field_metrics(img, mask, meta, analyses),
+        **cli_field.field_metrics(img, mask, meta, analyses, valid),
     }
 
 
@@ -243,36 +511,73 @@ def object_options(f):
         show_default=True,
         help="Split touching objects (e.g. nuclei) by a distance-transform watershed before "
         "counting: about the smallest object radius, in µm; 0 = no splitting; implies "
-        "--count-objects (CHANGES THE COUNTS)",
+        f"--count-objects {report.CHANGES_RESULTS}",
     )(f)
     return click.option(
         "--count-objects",
         is_flag=True,
         help="Count the segmented objects (e.g. nuclei): per_file.csv gains n_objects, their "
         "density and median equivalent diameter, and objects.csv lists every object's "
-        "diameter (CAN AFFECT RESULTS: the counts depend on the segmentation)",
+        f"diameter {report.ADDS_COLUMNS}",
     )(f)
 
 
-def counted_objects(arr, mask, meta, split_min_distance_um, seg, analyses) -> dict:
-    """The object count (`object_metrics`) of ``mask``'s objects (`object_labels`),
-    with the per-object analyses ``analyses`` asks for (`cli_objects`): for
-    --associate-channel, that channel of ``arr`` segmented with ``seg`` as the
-    measured one."""
-    labels, n = object_labels(
-        mask,
-        meta,
-        split_min_distance_um,
-        seg["min_size"],
-        analyses.get("exclude_border_objects", False),
-    )
+# Where --save-labels writes each file's objects, under the output folder.
+
+
+def save_labels_option(f):
+    """quant2d and quant3d's --save-labels."""
+    return click.option(
+        "--save-labels",
+        is_flag=True,
+        help=f"Save each file's objects as a label image, {report.LABELS_DIR}/<subfolder>/<name>.tif "
+        "(0 = background, each object its own number: the objects --count-objects counts, "
+        "else the mask's connected objects), e.g. to score them against a ground truth "
+        "with `fluorostats validate --batch`. Results do not change",
+    )(f)
+
+
+def labels_path(fpath: Path, input_root: Path, labels_dir: Path) -> Path:
+    """Where ``fpath``'s label image goes: its subfolder under the input root mirrored
+    under ``labels_dir``, so same-named files of two conditions stay apart."""
+    return labels_dir / fpath.relative_to(input_root).parent / f"{cli_paths.sample_stem(fpath)}.tif"
+
+
+def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path) -> None:
+    """Write ``labels`` (the field at ``window`` of an image of ``shape``, e.g. what
+    auto-crop kept) as a ``shape`` label image at ``path``: 16-bit, 32-bit past
+    65,535 objects, its axes named so that a stack reads back as slices (grey levels: a
+    stack of 3 or 4 slices is otherwise stored as one RGB(A) image)."""
+    dtype = np.uint16 if labels.max(initial=0) <= np.iinfo(np.uint16).max else np.uint32
+    full = np.zeros(shape, dtype)
+    full[window] = labels
+    path.parent.mkdir(parents=True, exist_ok=True)
+    axes = "ZYX" if full.ndim == 3 else "YX"
+    tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
+
+
+def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses):
+    """`object_labels` of ``mask`` with a run's options when ``wanted``, else None."""
+    if not wanted:
+        return None
+    exclude = analyses.get("exclude_border_objects", False)
+    return object_labels(mask, meta, split_min_distance_um, seg["min_size"], exclude)
+
+
+def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
+    """The object count (`object_metrics`, its density over the measured region
+    ``valid``: `segment.finite_region`) of ``mask``'s objects ``found`` (``(labels, n)``
+    of `object_labels`), with the per-object analyses ``analyses`` asks for
+    (`cli_objects`): for --associate-channel, that channel of ``arr`` segmented with
+    ``seg`` as the measured one."""
+    labels, n = found
     assoc = analyses.get("associate_channel")
     if assoc is not None:
         c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)
         assoc = segment_with_options(arr[c], **seg)[1]
     return {
-        **object_metrics(mask, meta, labels, n),
-        **cli_objects.object_analyses(labels, meta, assoc, analyses),
+        **object_metrics(mask, meta, labels, n, valid),
+        **cli_objects.object_analyses(labels, meta, assoc, analyses, valid),
     }
 
 
@@ -296,30 +601,26 @@ def object_labels(
     return labels, n
 
 
-def object_metrics(mask, meta, labels, n) -> dict:
+def object_metrics(mask, meta, labels, n, valid=None) -> dict:
     """The quant commands' object count (--count-objects) of ``mask``'s ``n``
     objects ``labels`` (`object_labels`): their number, density over the field (per
-    mm² for a 2D mask, mm³ for 3D) and median equivalent diameter
+    mm² for a 2D mask, mm³ for 3D; of the measured region ``valid``, `segment.finite_region`,
+    when the field has voxels that are not a number) and median equivalent diameter
     (`objects.equivalent_diameters_um`), plus every object's diameter under
     `report.OBJECT_DIAMETERS` for objects.csv."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     diameters = objects.equivalent_diameters_um(labels, vs)
     if mask.ndim == 3:
         zyx = (vs[0], vs[1], vs[2])
-        density = {"object_density_per_mm3": metrics_3d.density_per_mm3(n, mask.shape, zyx)}
+        density = {"object_density_per_mm3": metrics_3d.density_per_mm3(n, mask.shape, zyx, valid)}
     else:
-        density = {"object_density_per_mm2": metrics_3d.density_per_mm2(n, mask.shape, vs)}
+        density = {"object_density_per_mm2": metrics_3d.density_per_mm2(n, mask.shape, vs, valid)}
     return {
         "n_objects": n,
         **density,
         "median_eq_diameter_um": float(np.median(diameters)) if n else float("nan"),
         report.OBJECT_DIAMETERS: diameters,
     }
-
-
-def _channel_label(index: int, names: list[str]) -> str:
-    """The measured channel as ``"<index> (<name>)"`` for the per-file record."""
-    return f"{index} ({names[index]})" if index < len(names) else str(index)
 
 
 class _ReplicateCounter:

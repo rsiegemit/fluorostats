@@ -9,6 +9,9 @@ import numpy as np
 import pytest
 import tifffile
 
+from fluorostats import notes
+from fluorostats.notes import DataNote
+
 from fluorostats import io, io_vendors
 from fluorostats.io import (
     load_volume,
@@ -212,6 +215,16 @@ class TestSupportedFormatsAndDirs:
 # ---------------------------------------------------------------------------
 
 
+def test_the_note_names_the_pixel_size_and_the_z_step_when_both_are_missing(tmp_path):
+    # r37 real-data N2: "Check the pixel size" alone, though the z-step is missing too
+    p = tmp_path / "plain.tif"
+    tifffile.imwrite(p, np.zeros((3, 8, 8), np.uint16), photometric="minisblack")
+    with pytest.warns(DataNote) as caught:
+        load_volume(p)
+    said = next(str(w.message) for w in caught if "no z/y/x calibration" in str(w.message))
+    assert said.endswith("Check the pixel size and z-step the microscope saved with the file.")
+
+
 def test_voxel_size_source_records_defaulted_axes_and_warns(tmp_path):
     # A plain TIFF carries no calibration:
     # the defaulted axes are recorded and announced, never silently taken as microns.
@@ -236,6 +249,9 @@ def test_voxel_size_source_records_defaulted_axes_and_warns(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # fully calibrated: no warning
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         _, meta2 = load_volume(ome)
     assert meta2["voxel_size_source"] == "z:file,y:file,x:file"
 
@@ -269,7 +285,9 @@ def test_loaders_announce_discarded_axes(tmp_path):
 
     pz = tmp_path / "zstack.tif"
     tifffile.imwrite(pz, np.zeros((6, 8, 8), np.uint16))
-    with pytest.warns(RuntimeWarning, match="planes are treated as channels"):
+    with pytest.warns(
+        RuntimeWarning, match="6 planes are z-slices or channels; they are read as channels"
+    ):
         img, _ = load_image(pz)
     assert img.shape == (6, 8, 8)
 
@@ -295,6 +313,24 @@ def test_imagej_zcyx_hyperstack_channels_by_name(tmp_path, n_z):
     assert len(meta["channel_names"]) == 2
 
 
+def test_imagej_slice_labels_name_the_channels_only_of_one_plane_each(tmp_path):
+    # r33 app-real N3: a two-channel picture's ImageJ Labels ("Live", "Dead") are its channel names
+    two = _two_channel("CZYX", 1)[:, 0]
+    p = tmp_path / "pair.tif"
+    tifffile.imwrite(p, two, imagej=True, metadata={"axes": "CYX", "Labels": ["Live", "Dead"]})
+    assert io.load_image(p)[1]["channel_names"] == ["Live", "Dead"]
+    # a z-stack's labels name its planes, and a repeated label names nothing
+    stack = tmp_path / "zc.tif"
+    labels = [f"p{i}" for i in range(6)]
+    tifffile.imwrite(
+        stack, _two_channel("ZCYX", 3), imagej=True, metadata={"axes": "ZCYX", "Labels": labels}
+    )
+    assert load_volume(stack)[1]["channel_names"] == ["Ch1", "Ch2"]
+    same = tmp_path / "same.tif"
+    tifffile.imwrite(same, two, imagej=True, metadata={"axes": "CYX", "Labels": ["x", "x"]})
+    assert io.load_image(same)[1]["channel_names"] == ["Ch1", "Ch2"]
+
+
 @pytest.mark.parametrize("order", ["CZYX", "ZCYX"])
 def test_ome_stack_channels_by_name(tmp_path, order):
     p = tmp_path / "s.ome.tif"
@@ -308,7 +344,9 @@ def test_ome_time_series_keeps_first_time_point_by_name(tmp_path):
     p = tmp_path / "t.ome.tif"
     tzcyx = np.stack([_two_channel("ZCYX", 5), _two_channel("ZCYX", 5, value=9)])
     tifffile.imwrite(p, tzcyx, ome=True, metadata={"axes": "TZCYX"})
-    with pytest.warns(RuntimeWarning, match="time point 0 of 2"):
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 2 time points: only the first is measured"
+    ):
         arr, _ = load_volume(p)
     assert arr.shape == (2, 5, 16, 16)
     assert (arr[0].mean(), arr[1].mean()) == (0, 7)
@@ -380,19 +418,173 @@ def test_ome_physical_size_units_converted_to_um(tmp_path):
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"
 
 
-def test_ome_unknown_unit_kept_flagged_and_warned(tmp_path):
+def test_ome_unknown_unit_is_uncalibrated_and_named_never_taken_as_um(tmp_path):
     p = _ome_with_units(
-        tmp_path, PhysicalSizeX=0.5, PhysicalSizeY=0.5, PhysicalSizeZ=3.0, PhysicalSizeZUnit="pixel"
+        tmp_path,
+        PhysicalSizeX=0.5,
+        PhysicalSizeY=0.5,
+        PhysicalSizeZ=3.0,
+        PhysicalSizeZUnit="furlong",
     )
-    with pytest.warns(RuntimeWarning, match="length unit 'pixel', which is not recognised"):
+    with pytest.warns(
+        DataNote,
+        match="no z calibration found.*length unit 'furlong'.*along z are in slices, not µm",
+    ) as caught:
         _, meta = load_volume(p)
-    assert meta["voxel_size_um"] == (3.0, 0.5, 0.5)
-    assert meta["voxel_size_source"] == "z:file-unit-unknown,y:file,x:file"
+    assert [w.message.code for w in caught if isinstance(w.message, DataNote)] == [
+        "uncalibrated",
+        "no_contrast",
+    ]
+    assert meta["voxel_size_um"] == (1.0, 0.5, 0.5)
+    assert meta["voxel_size_source"] == "z:default,y:file,x:file"
+    # r33 real-data N-1: only the z-step is missing, so the note names it, in slices, not a pixel size
+    said = str(caught[0].message)
+    assert "along z are in slices, not µm" in said
+    assert said.endswith("Check the z-step the microscope saved with the file.")
+    assert "per pixel" not in said
+
+
+def test_the_uncalibrated_note_carries_the_unread_unit_as_a_field_in_the_run_record(tmp_path):
+    # the app reads the unit from the record, never out of the note's text
+    p = _ome_with_units(
+        tmp_path,
+        PhysicalSizeX=0.5,
+        PhysicalSizeY=0.5,
+        PhysicalSizeZ=3.0,
+        PhysicalSizeZUnit="furlong",
+    )
+    with notes.recording():
+        load_volume(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert said["unit"] == "furlong"
+    assert "furlong" in said["text"]
+    # the axes it lacks and the size read on the others, so the app says "no z-step", never "no pixel size"
+    assert said["axes"] == ["z"]
+    assert said["read_um"] == {"y": 0.5, "x": 0.5}
+
+
+def test_a_stack_with_only_the_z_step_missing_names_only_the_z_quantities(tmp_path):
+    # r33 real-data N1: the in-plane size is read, so no area is in pixel units
+    p = _ome_with_units(tmp_path, PhysicalSizeX=0.5, PhysicalSizeY=0.5)
+    with notes.recording():
+        load_volume(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert said["axes"] == ["z"]
+    assert "depths, volumes and lengths along z are in slices, not µm" in said["text"]
+    assert "areas" not in said["text"] and "densities" not in said["text"]
+
+
+def test_a_stack_with_no_in_plane_size_still_names_every_quantity(tmp_path):
+    p = _ome_with_units(tmp_path, PhysicalSizeZ=3.0)
+    with notes.recording():
+        load_volume(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert said["axes"] == ["y", "x"]
+    assert "lengths, areas, volumes and densities along y/x are in pixels, not µm" in said["text"]
+
+
+def test_an_uncalibrated_note_with_no_unit_to_name_carries_none(tmp_path):
+    p = tmp_path / "plain.tif"
+    tifffile.imwrite(p, np.arange(64, dtype=np.uint16).reshape(8, 8))
+    with notes.recording():
+        io.load_image(p)
+        (said,) = [n for n in notes.recorded() if n["code"] == "uncalibrated"]
+    assert "unit" not in said
+    assert said["axes"] == ["y", "x"] and said["read_um"] == {}
+
+
+def test_imagej_unknown_unit_leaves_every_axis_uncalibrated_and_named(tmp_path):
+    p = tmp_path / "ij.tif"
+    tifffile.imwrite(
+        p,
+        np.zeros((3, 1, 8, 8), np.uint16),
+        imagej=True,
+        resolution=(2.0, 2.0),
+        metadata={"spacing": 2.0, "unit": "ell", "axes": "ZCYX"},
+    )
+    with pytest.warns(DataNote, match="no z/y/x calibration found.*length unit 'ell'"):
+        _, meta = load_volume(p)
+    assert meta["voxel_size_um"] == (1.0, 1.0, 1.0)
+    assert meta["voxel_size_source"] == "z:default,y:default,x:default"
+
+
+@pytest.mark.parametrize(
+    "unit, um",
+    [
+        *[
+            (f"{stem}{end}", um)
+            for stem, um in (
+                ("angstrom", 1e-4),
+                ("nanometer", 1e-3),
+                ("nanometre", 1e-3),
+                ("micrometer", 1.0),
+                ("micrometre", 1.0),
+                ("millimeter", 1e3),
+                ("millimetre", 1e3),
+            )
+            for end in ("", "s")
+        ],
+        ("\u00e5ngstr\u00f6m", 1e-4),
+        ("\u00e5ngstr\u00f6ms", 1e-4),
+        ("\u212b", 1e-4),
+    ],
+)
+def test_common_spellings_of_a_length_unit_are_read(unit, um):
+    from fluorostats import io_tiff
+
+    assert io_tiff._length_um(1.0, unit, "z") == (pytest.approx(um), "file")
+
+
+@pytest.mark.parametrize(
+    "unit, um",
+    [
+        ("Micron", 1.0),
+        ("Microns", 1.0),
+        ("Micrometer", 1.0),
+        ("MICROMETRES", 1.0),
+        ("Nanometer", 1e-3),
+        ("Nanometers", 1e-3),
+        ("Angstrom", 1e-4),
+        ("Angstroms", 1e-4),
+        ("\u00c5ngstr\u00f6m", 1e-4),  # Å (A with a ring) first
+        ("\u212bngstr\u00f6m", 1e-4),  # the angstrom sign first
+        ("\u00c5", 1e-4),
+        ("\u212b", 1e-4),
+        ("\u00b5m", 1.0),  # the micro sign
+        ("\u03bcm", 1.0),  # the Greek letter mu
+    ],
+)
+def test_a_length_unit_is_read_whatever_its_case(unit, um):
+    from fluorostats import io_tiff
+
+    assert io_tiff._length_um(1.0, unit, "z") == (pytest.approx(um), "file")
+    assert io_tiff._unread_unit(unit) == set()
+
+
+@pytest.mark.parametrize("unit", ["Mm", "M", "PM", "Furlong"])
+def test_a_short_symbol_in_another_case_is_not_taken_as_a_unit_it_is_not(unit):
+    # "Mm" is the megametre (10^9 times "mm"): only the spelled-out names fold case
+    from fluorostats import io_tiff
+
+    assert io_tiff._length_um(1.0, unit, "z") is None
+    assert io_tiff._unread_unit(unit) == {unit}
+
+
+def test_channel_first_of_several_says_both_for_two_and_all_for_more():
+    from fluorostats import preprocess
+
+    for names, said in (
+        (["Alexa 488", "GFP", "DAPI"], "both name a green dye"),
+        (["Alexa 488", "GFP", "FITC"], "all name a green dye"),
+    ):
+        with pytest.warns(DataNote, match=said):
+            preprocess.green_channel_index(names, len(names), None)
 
 
 # ImageJ descriptions are ASCII: Fiji writes µm as the escape "\\u00B5m" or as "micron".
 @pytest.mark.parametrize(
-    "unit, z_um", [("nm", 2.0), ("micron", 2000.0), ("\\u00B5m", 2000.0), ("mm", 2e6)]
+    "unit, z_um",
+    [("nm", 2.0), ("micron", 2000.0), ("\\u00B5m", 2000.0), ("mm", 2e6), ("nanometer", 2.0)],
 )
 def test_imagej_spacing_unit_converted_to_um(tmp_path, unit, z_um):
     p = tmp_path / "ij.tif"
@@ -407,7 +599,7 @@ def test_imagej_spacing_unit_converted_to_um(tmp_path, unit, z_um):
     assert meta["voxel_size_source"].startswith("z:file,")
 
 
-@pytest.mark.parametrize("extra, said", [({}, "no length unit"), ({"unit": "ell"}, "'ell'")])
+@pytest.mark.parametrize("extra, said", [({}, "no length unit")])
 def test_imagej_spacing_without_known_unit_is_flagged(tmp_path, extra, said):
     p = tmp_path / "ij.tif"
     tifffile.imwrite(
@@ -434,14 +626,25 @@ def test_load_auto_single_plane_drops_z_from_calibration_record(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # x/y calibrated, z irrelevant: no warning
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, meta = load_auto(p)
     assert arr.shape == (2, 8, 8)
     assert meta["voxel_size_um"] == (0.5, 0.5)
     assert meta["voxel_size_source"] == "y:file,x:file"
+    # read as a volume (or its layout only), one plane is never said to lack a z calibration
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warnings.filterwarnings("ignore", ".*there is no contrast", DataNote)
+        _, meta = load_volume(p)
+        shape, layout = io.read_volume_layout(p)
+    assert shape[1] == 1 and meta["voxel_size_source"].startswith("z:default,")
+    assert layout["voxel_size_source"] == meta["voxel_size_source"]
 
 
-def test_load_auto_falls_back_to_image_on_volume_error(monkeypatch, tmp_path):
-    # A .tif that fails volume loading falls back to load_image.
+def test_load_auto_falls_back_to_image_on_a_read_error_and_records_it(monkeypatch, tmp_path):
+    # A .tif whose volume read fails as a read does falls back to load_image, noted.
     import tifffile
 
     arr = np.random.default_rng(0).integers(0, 255, (16, 16), dtype=np.uint8)
@@ -449,11 +652,27 @@ def test_load_auto_falls_back_to_image_on_volume_error(monkeypatch, tmp_path):
     tifffile.imwrite(str(path), arr)
 
     def boom(p):
-        raise RuntimeError("forced volume failure")
+        raise ValueError("forced volume failure")
 
     monkeypatch.setattr(io, "_read_volume", boom)
-    out, meta = io.load_auto(path)
+    with pytest.warns(DataNote, match="img.tif could not be read as a stack") as caught:
+        out, meta = io.load_auto(path)
     assert out.shape == (1, 16, 16)
+    assert any(getattr(w.message, "code", None) == "read_as_2d" for w in caught)
+
+
+def test_load_auto_raises_a_reader_bug_instead_of_reading_2d(monkeypatch, tmp_path):
+    # Regression (cycle engine #7): any exception, a reader's KeyError or a MemoryError
+    # included, was retried as a 2D read, so a stack could come back as one plane.
+    path = tmp_path / "img.tif"
+    path.write_bytes(b"")
+
+    def bug(p):
+        raise KeyError("a reader bug")
+
+    monkeypatch.setattr(io, "_read_volume", bug)
+    with pytest.raises(KeyError, match="a reader bug"):
+        io.load_auto(path)
 
 
 def test_supported_formats_missing_optional_branch(monkeypatch):
@@ -508,6 +727,9 @@ def test_labelled_few_channels_one_slice_does_not_warn(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, _ = load_volume(p)
     assert arr.shape == (3, 1, 8, 8)
 
@@ -594,6 +816,22 @@ def test_load_image_reads_one_plane_of_volume_formats_and_refuses_stacks(
     assert suffix in io.IMAGE_SUFFIXES and suffix not in io.IMAGE_ONLY_SUFFIXES
     planes["n"] = 5
     with pytest.raises(
-        ValueError, match=r"z-stack of 5 planes, not a 2D image; measure it with quant3d"
+        ValueError, match=r"z-stack of 5 planes, not a 2D image; measure it with the 3D network"
     ):
         load_image(p)
+
+
+def test_a_length_is_a_count_only_when_no_file_gave_its_axis_a_size():
+    # a pixel taken as 1 µm is a pixel count, a plane a slice count: the run says its lengths so
+    given = {"voxel_size_source": "z:file,y:default,x:default"}
+    plain = {"voxel_size_source": "z:default,y:default,x:default"}
+    assert io.length_unit([plain, plain], "z") == "slices"  # along z a depth is never pixels
+    assert io.length_unit([plain, given], "z") == "µm"  # one file's z-step is a real length
+    assert io.length_unit([given, plain], "y") == "px"  # while its pixel size is none
+    assert io.length_unit([], "z") == "µm"  # no file, nothing to call pixels
+    assert io.length_unit([{}], "x") == "µm"  # a file that says nothing of its sources
+    # no z-step but the in-plane size known (read, or given for the run): the same slice count
+    in_plane = {"voxel_size_source": "z:default,y:user,x:user"}
+    assert io.length_unit([in_plane, in_plane], "z") == "slices"
+    assert io.length_unit([in_plane, plain], "z") == "slices"
+    assert io.length_unit([in_plane], "y") == "µm"
