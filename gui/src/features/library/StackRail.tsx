@@ -112,7 +112,7 @@ function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: Ti
           )}
         </span>
         {/* on two lines, cut in its middle when longer, so stacks named alike to their ends still read apart; the button says it whole */}
-        <span className={s.label}>{shown}</span>
+        <span className={s.label}>{breakable(shown)}</span>
       </button>
     </li>
   );
