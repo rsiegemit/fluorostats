@@ -41,12 +41,15 @@
   display: none;
 }
 .folder {
-  /* margin, not padding: a clamped line is clipped at the padding box, so padding showed part of a third line */
-  margin: var(--space-3) var(--space-1) var(--space-2);
+  /* margin, not padding: a clamped line is clipped at the padding box, so padding showed part of a third line.
+     None at the sides: bold "Permeability" is 86 px in DejaVu Sans, the widest face a Linux window falls back to, in a rail 87 px wide:
+     a word that fits the rail never breaks (the title tracking gives it a pixel more) */
+  margin: var(--space-3) 0 var(--space-2);
   overflow: hidden;
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
   line-height: var(--leading-sm);
   text-align: center;
   /* a folder name takes three lines before it is cut: "Glass H…" told nothing, nor did a word cut on a second line (r13 aes X20) */
