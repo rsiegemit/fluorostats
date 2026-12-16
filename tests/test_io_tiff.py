@@ -348,6 +348,18 @@ def test_an_imagej_header_counting_more_images_than_there_are_is_damage():
     assert io_tiff._damage(tif, []) == "its ImageJ header counts 5 images; 2 are there"
 
 
+@pytest.mark.parametrize(
+    "logged",
+    [  # tifffile words a broken page chain differently from one release to the next
+        "<tifffile.TiffPages @8> invalid page offset 196904",
+        "<tifffile.TiffPages @8> invalid offset to page 4 @3240 raised error('unpack requires')",
+    ],
+)
+def test_a_broken_page_chain_is_damage_in_every_wording_tifffile_logs(logged):
+    tif = types.SimpleNamespace(pages=[])
+    assert io_tiff._damage(tif, [logged]) == logged.split("> ", 1)[1]
+
+
 def test_a_tiff_tifffile_cannot_parse_is_damaged(tmp_path, monkeypatch):
     path = tmp_path / "x.tif"
     path.write_bytes(b"II*\x00")

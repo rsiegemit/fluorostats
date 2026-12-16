@@ -32,9 +32,10 @@ from __future__ import annotations
 import contextlib
 import functools
 import os
+import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Callable, TypeVar, cast
 
 import imageio.v3 as iio
@@ -275,13 +276,32 @@ class Frame(type(Path())):  # type: ignore[misc]
         series: int | None = None,
         series_name: str = "",
     ):
-        super().__init__(*segments)
+        # 3.11's PurePath has no __init__ to take the segments (one line: both versions cover it)
+        super().__init__(*segments) if sys.version_info >= (3, 12) else None
         self.frame = frame
         self.series = series
         self.series_name = series_name
 
-    def with_segments(self, *segments: str | os.PathLike) -> Path:
-        return Path(*segments)
+    # Each half runs on one Python only, so neither counts for coverage: 3.12 builds the paths
+    # derived from a Frame with `with_segments`; 3.11 has no such hook, and builds them with
+    # the class methods below (plain paths), while `__new__` still makes the Frame itself.
+    if sys.version_info >= (3, 12):  # pragma: no cover
+
+        def with_segments(self, *segments: str | os.PathLike) -> Path:
+            return Path(*segments)
+
+    else:  # pragma: no cover
+
+        def __new__(cls, *segments, **_):
+            return PurePath._from_parts.__func__(cls, segments)
+
+        @classmethod
+        def _from_parts(cls, args):
+            return type(Path())._from_parts(args)
+
+        @classmethod
+        def _from_parsed_parts(cls, drv, root, parts):
+            return type(Path())._from_parsed_parts(drv, root, parts)
 
     def __reduce__(self):  # a worker process gets the frame and series too
         return _frame, (str(self), self.frame, self.series, self.series_name)
