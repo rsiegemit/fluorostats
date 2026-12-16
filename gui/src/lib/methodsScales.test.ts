@@ -49,4 +49,14 @@ describe("a 2D run's cluster areas in Methods (r15 paper N12)", () => {
     expect(areaUnitSentence("1 µm", true)).toBe("Cluster areas are given in px², as the images record no pixel size.");
     expect(areaUnitSentence(undefined, false)).toBe("Cluster areas are given in µm².");
   });
+
+  it("says given for a size the user gave, recorded for one the files hold, and both when mixed (r37 real-data N3)", () => {
+    expect(areaUnitSentence("0.956 µm", false, "given")).toBe("Cluster areas are given in µm², from the pixel size given for the run (0.956 µm).");
+    expect(areaUnitSentence("0.956 µm", false, "mixed")).toBe(
+      "Cluster areas are given in µm², from the pixel size the images record, or the size given for the run for those that record none (0.956 µm).",
+    );
+    const config = { tool: "quant2d", fluorostats_version: "1.0", input_dir: "/d", files_read: { files: ["/d/a.tif", "/d/b.tif"] } };
+    const gave = { code: "pixel_size_given", text: "b.tif: no y/x calibration in the file; using the size given for the run (y 0.956 µm, x 0.956 µm).", size_um: { y: 0.956, x: 0.956 } };
+    expect(methodsParagraph({ ...config, notes: [gave] }, undefined, null, [], { pixelSize: "0.956 µm" })).toContain("or the size given for the run for those that record none (0.956 µm).");
+  });
 });

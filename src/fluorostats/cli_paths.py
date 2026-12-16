@@ -80,12 +80,13 @@ def get_condition(fpath: Path, mode: str | Mapping[Key, str]) -> str:
     return mode.get(_at(fpath)) or mode.get((path, None, series)) or mode[(path, None, None)]
 
 
-def name_conditions(files: list[Path]) -> dict[Key, str]:
+def name_conditions(files: list[Path], say_strays: bool = True) -> dict[Key, str]:
     """``--condition-from filename``: each file's condition read from the names of the files
     in its folder (`sample_names.split_by_name`: "GelA_1", "GelA_2" are GelA), and each
     series' of a container (`io.Frame`) from the names of its file's series, keyed as
     `get_condition` reads them; one of names that make no two conditions of two each is a
-    condition of its own, by its name (`_stem`, or its series' name)."""
+    condition of its own, by its name (`_stem`, or its series' name), said unless ``say_strays``
+    is off (a hint reading the names while the run does not split by them)."""
     by_place: dict[str, dict[str, Key]] = {}
     out: dict[Key, str] = {}
     for f in files:
@@ -105,7 +106,8 @@ def name_conditions(files: list[Path]) -> dict[Key, str]:
         samples = [n for n in names if not blank_names.names_a_blank(n)]  # a blank is no replicate
         for condition, members in sample_names.split_by_name(samples, each) or []:
             out.update({names[m]: condition for m in members})
-            if len(members) < each:  # a stray: said, not blocking the split (r35 real-data N5)
+            # a stray: said, not blocking the split (r35 real-data N5)
+            if len(members) < each and say_strays:
                 notes.warn(
                     f"{Path(members[0]).name}: no other file is named {condition!r}, so it is "
                     "a condition of its own beside the names of two or more.",
@@ -140,6 +142,28 @@ def say_pooled_conditions(files: list[Path], mode: str) -> None:
             "conditions_pooled",
             condition=name,
         )
+
+
+def say_loose_files(files: list[Path], mode: str) -> None:
+    """A note (``loose_file``) for each file that lies beside the condition folders, in none of
+    them (the folders' common folder holds it, and other files lie deeper): ``--condition-from``
+    ``mode`` (parent or grandparent) reads its condition from the data folder, so it is a
+    condition of one file of its own, never tested, said with its way out."""
+    sits = {f: _stands_as_file(f).parent for f in files}
+    # no files, or no condition folders: nothing lies beside them
+    if not sits or len({*sits.values()}) == 1:
+        return
+    root = Path(os.path.commonpath(list(sits.values())))
+    for f, at in sits.items():
+        if at == root:
+            with notes.about(f):
+                notes.note(
+                    "it lies beside the condition folders, in none of them, so it is a condition "
+                    f"of its own named {get_condition(f, mode)!r}, of one file, and cannot be "
+                    "tested. Move it into a condition folder, or leave it out with --leave-out.",
+                    "loose_file",
+                    condition=get_condition(f, mode),
+                )
 
 
 def say_pooled_dates(files: list[Path], of: dict[Key, str]) -> None:

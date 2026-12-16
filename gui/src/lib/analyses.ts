@@ -4,7 +4,7 @@
 // tests come from the catalog (`GET /api/analyses`). This holds only how the
 // interface shows things; what it sends is built from the catalog (lib/settingsRequest).
 
-import { dataNoteSentences, measuredInPixels, runUnits } from "./dataNotes";
+import { dataNoteSentences, measuredInPixels, pixelSizeSource, runUnits } from "./dataNotes";
 import { inPixelWords, inSliceWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber, withoutAside } from "./format";
@@ -252,7 +252,7 @@ export function methodsParagraph(
   // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
   const spatial = spatialAgreementSentence(r, m, catalog?.find((a) => a.id === r.tool));
   const units = runUnits(config, !!catalog?.find((a) => a.id === r.tool)?.fits_windows);
-  const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), r.tool === "quant2d" ? areaUnitSentence(facts.pixelSize, measuredInPixels(config)) : "", facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (units === true ? inPixelWords(s) : units === "slices" ? inSliceWords(s) : s));
+  const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), r.tool === "quant2d" ? areaUnitSentence(facts.pixelSize, measuredInPixels(config), pixelSizeSource(config)) : "", facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (units === true ? inPixelWords(s) : units === "slices" ? inSliceWords(s) : s));
   // why each was left out: as the job says, else as the run's record does (`left_out_why`)
   const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
   const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy, sampleNoun(catalog?.find((a) => a.id === r.tool), isObj(config) && planar(config)), r.samplePaths), ...dataNoteSentences(config), blankNamedSentence(r)];

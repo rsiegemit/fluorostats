@@ -261,6 +261,8 @@ def _window_aucs(
             else depth.auc_depth(depth_um, normalized, z_min=z0, z_max=z1),
             "covered_um": float(covered),
             "width_um": float(z1 - z0),
+            # the slices that left its normalised AUC empty, for the contrasts' reason (0: it has one)
+            "inside_reference_slices": n_reference if inside_reference else 0,
         }
     return auc
 

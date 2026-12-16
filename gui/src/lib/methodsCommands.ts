@@ -4,7 +4,8 @@
 import { asFinite, basename, sig3, upperFirst, listed } from "./format";
 import { fallbackSentence, versionPhrase } from "./methods";
 import { conditionName, inProse, metricInfo } from "./metrics";
-import { FIGURE_KIND_NAMES, str, type Obj, type RecordView } from "./record";
+import { FIGURE_KIND_NAMES, isObj, str, type Obj, type RecordView } from "./record";
+import { namedCondition } from "./methodsConditions";
 import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";
@@ -133,6 +134,20 @@ const FIGURE_KINDS: Record<string, { name: string; marks: (center: string) => st
   box: { name: FIGURE_KIND_NAMES.box!, marks: () => "each group is a box from the first to the third quartile with the median across, every sample is a dot, and a group with too few samples for a box shows its dots and mean alone" },
 };
 
+/** How many values each group of a strip or box drew, as the figure's record states them (`n_per_group`: per measure, each group's
+    count, in the order drawn): "n = 3 samples in each group" when the groups are alike, else each group's, as the
+    conditions' n is said; one sentence for every measure when they agree, else one for each. */
+function drawnSizes(c: Obj): string[] {
+  const sizes = Object.entries(isObj(c.n_per_group) ? c.n_per_group : {}).map(([metric, groups]) => ({ metric, groups: Object.entries(isObj(groups) ? groups : {}).flatMap(([g, k]) => (typeof k === "number" ? [[g, k] as const] : [])) }));
+  const drawn = sizes.filter((s) => s.groups.length > 0);
+  const say = (groups: (typeof drawn)[number]["groups"], measure: string) => {
+    const of = measure ? `For ${measure}, ` : "";
+    return groups.length > 1 && groups.every(([, k]) => k === groups[0]![1]) ? `${of}each group has n = ${groups[0]![1]} samples.` : `${of}samples per group: ${listed(groups.map(([g, k]) => `${namedCondition(g)} (n = ${k})`))}.`;
+  };
+  if (drawn.every((s) => JSON.stringify(s.groups) === JSON.stringify(drawn[0]!.groups))) return drawn.length ? [say(drawn[0]!.groups, "")] : [];
+  return drawn.map((s) => say(s.groups, inProse(metricInfo(s.metric).label)));
+}
+
 /** The Methods sentence of a figure run: what it drew, from which columns, and what its marks are. */
 function figureSentence(c: Obj, version: string): string {
   const kind = str(c.kind);
@@ -145,7 +160,7 @@ function figureSentence(c: Obj, version: string): string {
   const order = splitItems(opts.order);
   const by = group ? `, by the column “${columnLabel(group, null)}”${order.length ? ` in the order ${listed(order.map(conditionName))}` : ""}` : "";
   const of = measures.length ? ` of ${measureWords(measures)}${measures.length > 1 ? " (one figure each)" : ""}` : "";
-  return `${from}: a ${drawn.name}${of}${by}; ${drawn.marks(str(opts.center) ?? "median")}.`;
+  return [`${from}: a ${drawn.name}${of}${by}; ${drawn.marks(str(opts.center) ?? "median")}.`, ...drawnSizes(c).map(upperFirst)].join(" ");
 }
 
 /**
