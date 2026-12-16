@@ -1,7 +1,7 @@
 // The Methods sentence on a run's conditions: each one's n, its extra fields, and the control the user named.
 // `methods.ts` joins it with the analysis's other sentences.
 
-import { conditionName } from "./metrics";
+import { conditionName, namedCondition } from "./metrics";
 import { failedWhy } from "./methodsUntested";
 import type { Condition, RecordView } from "./record";
 import { countWord, fileNames, listed } from "./format";
@@ -14,10 +14,6 @@ export function withTimePoints(conditions: Condition[], r: Pick<RecordView, "cou
   const points = new Map(r.counted ?? []);
   return conditions.map((c) => ({ ...c, primary: points.get(c.name) ?? c.primary, ...(files.has(c.name) ? { files: files.get(c.name)! } : {}) }));
 }
-
-/** A condition's name in a sentence: one holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is
-    never read as part of it (r14 ood L14). */
-export const namedCondition = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));
 
 /** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
 export function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {

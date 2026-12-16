@@ -293,3 +293,7 @@ const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|F
 
 /** A condition's name in prose: a name of numbers alone ("4", "12", "0.5") quoted so that it reads as a name, never a count; any other as written. */
 export const conditionName = (name: string) => (/^[\s\p{Nd}.,%+−-]+$/u.test(name) && /\p{Nd}/u.test(name) ? `“${name.trim()}”` : name);
+
+/** A condition's name in a sentence: one holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is
+    never read as part of it (r14 ood L14). */
+export const namedCondition = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));

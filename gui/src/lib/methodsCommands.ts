@@ -3,9 +3,8 @@
 
 import { asFinite, basename, sig3, upperFirst, listed } from "./format";
 import { fallbackSentence, versionPhrase } from "./methods";
-import { conditionName, inProse, metricInfo } from "./metrics";
+import { conditionName, inProse, metricInfo, namedCondition } from "./metrics";
 import { FIGURE_KIND_NAMES, isObj, str, type Obj, type RecordView } from "./record";
-import { namedCondition } from "./methodsConditions";
 import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";

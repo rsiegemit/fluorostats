@@ -6,7 +6,7 @@ import { commonFolder, upperFirst, withoutAside } from "./format";
 import { kindLabel } from "./kindLabel";
 import { omnibusMinGroups } from "./omnibusMin";
 import { isPlaceholderChannel } from "./channelName";
-import { metricInfo, shownUnits } from "./metrics";
+import { metricInfo, namedCondition, shownUnits } from "./metrics";
 import { TOOLS } from "./tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
@@ -233,6 +233,7 @@ const NOT_SETTINGS = new Set([
   "extra_fields_not_measured", // extra fields it could not measure: said in Methods, never as a setting
   "contrast_rows", // the rows the run's contrasts tested, which `fluorostats stats` reads: bookkeeping, not a setting
   "rows_from", // the run record a stats run took those rows from: said by its where filters
+  "n_per_group", // a figure's n for each group: said by measure and group (`sizeSettings`)
 ]);
 
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
@@ -336,10 +337,20 @@ export function withChosenChannels(settings: Setting[], used: { live: readonly s
   });
 }
 
+/** The settings of a record as dotted paths ("seg.sigma"); a map with a dot in one of its keys ("Dose 0.5") stays one value, so a key is never split inside a name (r38 real-data R1). */
 export function flatten(obj: Obj, prefix = ""): [string, Json][] {
   return Object.entries(obj).flatMap(([k, v]) =>
-    isObj(v) ? flatten(v, `${prefix}${k}.`) : ([[`${prefix}${k}`, v]] as [string, Json][]),
+    isObj(v) && !Object.keys(v).some((name) => name.includes(".")) ? flatten(v, `${prefix}${k}.`) : ([[`${prefix}${k}`, v]] as [string, Json][]),
   );
+}
+
+/** A figure's n per group (`n_per_group`: per measure, each group's count in the order drawn), one setting for each measure. */
+function sizeSettings(v: unknown): Setting[] {
+  if (!isObj(v)) return [];
+  return Object.entries(v).flatMap(([metric, groups]) => {
+    const drawn = Object.entries(isObj(groups) ? groups : {}).filter(([, k]) => typeof k === "number");
+    return drawn.length ? [{ key: `n_per_group:${metric}`, label: `Samples per group: ${metricInfo(metric).label}`, value: drawn.map(([g, k]) => `${namedCondition(g)} (n = ${k})`).join(", ") }] : [];
+  });
 }
 
 /** Whether the run recorded every condition as read from the file names, as `--condition-from filename` does. */
@@ -524,7 +535,7 @@ export function readRecord(
   const source: Obj = resolved ?? config;
   const settings = flatten(source)
     .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unusedIn(source, k) && !(planar(config) && ACROSS_SLICES.has(k.split(".").pop()!)))
-    .map(([key, v]) => recordedFact(key, v) ?? commandFact(config, key, v) ?? describe(key, v));
+    .map(([key, v]) => recordedFact(key, v) ?? commandFact(config, key, v) ?? describe(key, v)).concat(sizeSettings(config.n_per_group));
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
@@ -541,7 +552,7 @@ export function readRecord(
       paths: [...new Set(strings(v))], measured: strings(v).length,
     }))
     .filter((i) => i.paths.length > 0);
-  if (!resolved && str(config.input_dir)) inputs.unshift({ label: "Input folder", paths: [str(config.input_dir)!] });
+  if (str(config.input_dir)) inputs.unshift({ label: "Input folder", paths: [str(config.input_dir)!] });
   const conditions = conditionsOf(resolved);
   const blankFiles = Array.isArray(filesRead.backgrounds) ? filesRead.backgrounds.length : 0;
 

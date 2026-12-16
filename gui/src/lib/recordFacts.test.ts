@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { readRecord } from "./record";
+import { flatten, readRecord } from "./record";
 
 describe("facts of a run beside its settings", () => {
   it("counts the figures saved once, names the conditions file in words, a grid as rows × columns, and hides an unused branch length", () => {
@@ -34,5 +34,19 @@ describe("facts of a run beside its settings", () => {
     const catalog = [{ id: "stats", title: "Test a trend", params: [{ name: "secondary", label: "Measures corrected apart", help: "", kind: "metrics", default: [] } as unknown as Param] }];
     const r = readRecord({ tool: "stats", secondary: ["retention_240um", "auc_normalized_0_200um"] }, catalog)!;
     expect(r.settings.find((s) => s.key === "secondary")).toMatchObject({ label: "Measures corrected apart", value: "Signal left at 240 µm; Normalised AUC, 0–200 µm" });
+  });
+
+  it("states a figure's n per group by measure and group, never splitting a group name at its dots (r38 real-data R1)", () => {
+    const n_per_group = { nn_dist_um: { Vehicle: 3, "X 0.5": 5, "Dose (a)": 2 }, nucleus_vol_cv: { Vehicle: 3, "X 0.5": 4, "Dose (a)": 2 } };
+    const r = readRecord({ tool: "figure", kind: "strip", options: { group: "formulation", metric: ["nn_dist_um", "nucleus_vol_cv"] }, n_per_group })!;
+    expect(r.settings.filter((s) => s.key.startsWith("n_per_group")).map((s) => [s.label, s.value])).toEqual([
+      ["Samples per group: NN distance (µm)", "Vehicle (n = 3), X 0.5 (n = 5), “Dose (a)” (n = 2)"],
+      ["Samples per group: Nucleus volume CV", "Vehicle (n = 3), X 0.5 (n = 4), “Dose (a)” (n = 2)"],
+    ]);
+    expect(r.settings.some((s) => s.label.includes("n_per_group") || s.label.includes("(n_per_group)"))).toBe(false);
+  });
+
+  it("flattens nested settings by their keys, leaving a map whose keys hold a dot as one value (r38 real-data R1)", () => {
+    expect(flatten({ seg: { sigma: 2 }, by: { "X 0.5": 3, Vehicle: 1 } })).toEqual([["seg.sigma", 2], ["by", { "X 0.5": 3, Vehicle: 1 }]]);
   });
 });
