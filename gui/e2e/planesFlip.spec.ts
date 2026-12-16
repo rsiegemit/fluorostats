@@ -18,7 +18,9 @@ test("flipping the planes between channels and z-slices asks for no overlay plan
   await inspector.getByRole("combobox", { name: "Analysis" }).selectOption({ label: "3D network and coverage" });
   await page.getByRole("button", { name: "Z-slices of one stack" }).click();
   const overlay = page.locator("[data-overlay-pane]");
-  await expect(overlay.first()).toBeVisible();
+  // the overlay is the preview's: it appears when the server has computed it, which on a runner shared by four workers took longer than 5 s
+  // (and the answer is kept for the file, so a retry never asks again: the first try must wait the compute out)
+  await expect(overlay.first()).toBeVisible({ timeout: 30_000 });
 
   for (let i = 0; i < 2; i++) {
     await page.getByRole("button", { name: "Read as channels of one image" }).click();
