@@ -14,7 +14,11 @@ copies the drivers' own CSVs under ``fig6_*`` names and derives
 
 Each table's .run.json carries the driver's run record: tool, fluorostats commit
 and package versions, and the analysis settings (data paths omitted).
-Inputs: the driver output folders in ``$FIG6_DEPTH_OUT`` and ``$FIG6_VIABILITY_OUT``.
+Inputs: the driver output folders in ``$FIG6_DEPTH_OUT`` and ``$FIG6_VIABILITY_OUT``; a
+table set is rewritten only when its variable is set, so the Live/Dead tables can be
+regenerated without touching the depth ones. The Live/Dead run is
+``fluorostats viability fig6_viability_manifest.json`` with that manifest copied into the
+folder holding the stacks (its paths are relative to it).
 """
 from __future__ import annotations
 
@@ -75,16 +79,28 @@ def lambda_timecourse(folder: Path) -> pd.DataFrame:
 
 
 def main():
-    dep = require(Path(os.environ["FIG6_DEPTH_OUT"]))
-    via = require(Path(os.environ["FIG6_VIABILITY_OUT"]))
-    for folder, tables in ((dep, DEPTH_TABLES), (via, VIABILITY_TABLES)):
-        rec = driver_record(folder)
-        for src, stem in tables.items():
-            write_table(pd.read_csv(require(folder / f"{src}.csv")), stem, {"driver": rec, "source": f"{src}.csv"})
-    write_table(lambda_timecourse(dep), "fig6_depth_lambda_timecourse",
-                {"driver": driver_record(dep), "derived_from": ["auc_per_stack.csv", "depth_profiles_long.csv"],
-                 "rule": "guarded: mean/SEM of lambda over fit_ok primary stacks; else unguarded fit of stack #1"})
-    print("wrote the six fig6_* tables")
+    dep = os.environ.get("FIG6_DEPTH_OUT")
+    via = os.environ.get("FIG6_VIABILITY_OUT")
+    if not (dep or via):
+        raise SystemExit("set $FIG6_DEPTH_OUT and/or $FIG6_VIABILITY_OUT to a driver output folder")
+    wrote = []
+    if dep:
+        dep = require(Path(dep))
+        write_driver_tables(dep, DEPTH_TABLES)
+        write_table(lambda_timecourse(dep), "fig6_depth_lambda_timecourse",
+                    {"driver": driver_record(dep), "derived_from": ["auc_per_stack.csv", "depth_profiles_long.csv"],
+                     "rule": "guarded: mean/SEM of lambda over fit_ok primary stacks; else unguarded fit of stack #1"})
+        wrote.append("depth")
+    if via:
+        write_driver_tables(require(Path(via)), VIABILITY_TABLES)
+        wrote.append("viability")
+    print("wrote the fig6_* tables of:", ", ".join(wrote))
+
+
+def write_driver_tables(folder: Path, tables: dict) -> None:
+    rec = driver_record(folder)
+    for src, stem in tables.items():
+        write_table(pd.read_csv(require(folder / f"{src}.csv")), stem, {"driver": rec, "source": f"{src}.csv"})
 
 
 if __name__ == "__main__":

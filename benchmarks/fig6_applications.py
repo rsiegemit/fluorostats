@@ -9,7 +9,8 @@ count-based viability and the three counting modes.
 
 Panels a, b, d, e read only results/fig6_*.csv (``producers/fig6_tables.py``).
 Panel c renders two laboratory .oib stacks that are not deposited; set
-``$FIG6_LIVEDEAD_DIR`` to the folder holding them. Needs ``oiffile``.
+``$FIG6_LIVEDEAD_DIR`` to the folder holding them (read with ``fluorostats.io``, which
+needs ``oiffile`` for .oib).
 Run:  python3.13 benchmarks/fig6_applications.py (from any directory)
 Outputs PDF+PNG to figures/main/ plus a .txt caption.
 """
@@ -25,6 +26,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 from scipy import stats
+
+from fluorostats.io import load_volume
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import figstyle as F  # noqa: E402
@@ -132,8 +135,7 @@ def draw_panel_b(ax):
 
 def mips(path):
     """Live and dead maximum-intensity projections of a 2-channel .oib stack."""
-    import oiffile
-    a = np.asarray(oiffile.imread(str(path))).astype(np.float32)   # (2, Z, Y, X)
+    a = load_volume(path)[0].astype(np.float32)                     # (C, Z, Y, X), live then dead
     return a[0].max(0), a[1].max(0)
 
 
@@ -273,7 +275,7 @@ def caption_text(v):
         f"{'/'.join(f'{r:.0f}' for r in r240)}%. (b) AUC (0-200 um) as fold change on 4 h: surface-normalized "
         f"(blue; per-stack points, mean +/- SEM) rises monotonically (Spearman rho = {rho:.3f}, p = {prho:.1e}, "
         f"n = {len(a)}); raw absolute intensity (grey) does not, because acquisition gain differed. "
-        f"(c-e) Live/Dead of HUVECs on GelMA, day 1 (n = {n1}) vs day 5 (n = {n5}); live AF488, dead PI. "
+        f"(c-e) Live/Dead of HUVECs on GelMA, day 1 (n = {n1}) vs day 5 (n = {n5}); live FDA, dead PI. "
         f"(c) Representative maximum-intensity projections, matched display range, field {FOV_UM:.0f} um. "
         f"(d) Live coverage {lc[0]:.2f} -> {lc[1]:.2f}% ({lc[1] / lc[0]:.2f}x; Mann-Whitney U = {u:.0f}, "
         f"p = {p:.2g}); dead coverage changes little ({dc[0]:.2f} -> {dc[1]:.2f}%); points are stacks, bars "

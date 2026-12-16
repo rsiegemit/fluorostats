@@ -1,0 +1,70 @@
+{
+  "title": "HUVEC Live/Dead on GelMA surface — Day 1 vs Day 5 (coverage gradient)",
+  "live_channel": 0,
+  "dead_channel": 1,
+  "count_method": "all",
+  "groups": [
+    {
+      "name": "Day 1",
+      "stacks": [
+        {
+          "label": "Day1 #1",
+          "path": "GelMA 1 day (1).oib"
+        },
+        {
+          "label": "Day1 #2",
+          "path": "GelMA 1 day (2).oib"
+        },
+        {
+          "label": "Day1 #3",
+          "path": "GelMA 1 day (3).oib"
+        },
+        {
+          "label": "Day1 #4",
+          "path": "GelMA 1 day (4).oib"
+        },
+        {
+          "label": "Day1 #5",
+          "path": "GelMA 1 day (5).oib"
+        },
+        {
+          "label": "Day1 #6",
+          "path": "GelMA 1 day (6).oib"
+        },
+        {
+          "label": "Day1 #7",
+          "path": "GelMA 1 day (7).oib"
+        }
+      ]
+    },
+    {
+      "name": "Day 5",
+      "stacks": [
+        {
+          "label": "Day5 #1",
+          "path": "GelMA 5 days (2).oib"
+        },
+        {
+          "label": "Day5 #2",
+          "path": "GelMA 5 days (3).oib"
+        },
+        {
+          "label": "Day5 #3",
+          "path": "GelMA 5 days (4).oib"
+        },
+        {
+          "label": "Day5 #4",
+          "path": "GelMA 5 days (5).oib"
+        },
+        {
+          "label": "Day5 #5",
+          "path": "GelMA 5 days (6).oib"
+        },
+        {
+          "label": "Day5 #6",
+          "path": "GelMA 5 days (7).oib"
+        }
+      ]
+    }
+  ]
+}
