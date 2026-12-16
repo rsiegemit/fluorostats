@@ -123,10 +123,29 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
   });
 
   it("does not ask for a pixel size the settings already give", async () => {
-    const ex = experiment({ imagingAsks: noLapse, settings: { pixel_size_um: "0.3" } });
+    // files that lack only the pixel size (2D images, or stacks with a z-step); one that lacks the z-step too is still asked for it (r38 real-data N2)
+    const ex = experiment({ imagingAsks: { ...noLapse, uncalibrated: { ...noLapse.uncalibrated, z: false } }, settings: { pixel_size_um: "0.3" } });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the files out with the reason of the question, never as copies (r38 synthetic N1)", async () => {
+    const zOnly = { ...noLapse, uncalibrated: { n: 3, z: true, xy: false, paths: ["/d/a.tif", "/d/b.tif", "/d/c.tif"], others: 6 } };
+    const ex = experiment({ imagingAsks: zOnly });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Leave the 3 out" }));
+    expect(ex.leaveOutPaths).toHaveBeenCalledWith(["/d/a.tif", "/d/b.tif", "/d/c.tif"], "no z-step recorded or given");
+  });
+
+  it("asks for the z-step of stacks that lack it too, beside a pixel size the settings give (r38 real-data N2)", async () => {
+    const ex = experiment({ imagingAsks: noLapse, settings: { pixel_size_um: "0.3" } });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(ex.run).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Z-step (µm)" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Pixel size (µm)" })).toBeNull();
   });
 
   it("asks once per data folder: the answers go with later runs until its files change", async () => {

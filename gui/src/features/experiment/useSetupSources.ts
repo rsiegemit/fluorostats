@@ -32,6 +32,9 @@ export interface Nesting {
 
 const NO_TAKERS: readonly string[] = [];
 
+/** The sizes a person gives for a dataset's files that record none: of that dataset only. */
+const GIVEN_SIZES = ["pixel_size_um", "z_step_um"];
+
 /** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
     blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
     conditions are changed fills them again, so blanks come and go with the analysis; so do pictures (PNG, JPEG), taken
@@ -39,7 +42,7 @@ const NO_TAKERS: readonly string[] = [];
     general analysis of 2D images (`twoD`), which measures them, and says so. `blankTakers`: the analyses that take blanks, named
     where a fill leaves out a blank for want of one. */
 export function useFillFromFolder(
-  { draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId }: ExperimentSetup,
+  { draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides }: ExperimentSetup,
   usesBlanks: boolean,
   images = false,
   twoD?: Analysis,
@@ -62,7 +65,11 @@ export function useFillFromFolder(
         setLast({ folder, mode, usesBlanks, images: images || pictures, draft: out.draft });
         // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
         const was = dataFolder(before.current);
-        if (was !== null && was !== dataFolder(out.draft)) setTitleEdit(null);
+        if (was !== null && was !== dataFolder(out.draft)) {
+          setTitleEdit(null);
+          // nor a pixel size or z-step typed for the other dataset's files: these are asked about for themselves (r38 newlab NL-W)
+          setOverrides((all) => Object.fromEntries(Object.entries(all).map(([kind, values]) => [kind, Object.fromEntries(Object.entries(values ?? {}).filter(([name]) => !GIVEN_SIZES.includes(name)))])));
+        }
         dispatch({ type: "load", draft: out.draft });
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
@@ -83,7 +90,7 @@ export function useFillFromFolder(
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, usesBlanks, images, twoD, blankTakers],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides, usesBlanks, images, twoD, blankTakers],
   );
   // the conditions were filled for an analysis that does the other with blanks (or pictures), and are unchanged since:
   // filled again, and `updating` until then, so Run waits for them

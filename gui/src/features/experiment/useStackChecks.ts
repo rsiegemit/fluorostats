@@ -120,10 +120,10 @@ export const unusableWhy = (reason: string, unfit: boolean) => `${unfit ? "could
 export const unusableReasons = (unreadable: ReadonlyMap<string, string>, unfit: ReadonlySet<string>) => new Map([...unreadable].map(([path, why]) => [path, unusableWhy(why, unfit.has(path))] as const));
 
 /** Why a stack in the run twice was left out, read after its count in Methods ("45 duplicating a stack kept in the run"; r13 walk-2 L25). */
-const DUPLICATE_WHY = "duplicating a stack kept in the run";
+export const DUPLICATE_WHY = "duplicating a stack kept in the run";
 
 /** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`), each with why for the run's
-    record: those that cannot be used, by id, each with its reason (`unreadable`, `unfit`); copies of others, by path. */
+    record: those that cannot be used, by id, each with its reason (`unreadable`, `unfit`); others, by path, with the reason given. */
 export function useLeaveOutFiles(
   draft: Draft,
   leaveOutStacks: (ids: string[], why?: Readonly<Record<string, string>>) => void,
@@ -131,9 +131,10 @@ export function useLeaveOutFiles(
   unfit: ReadonlySet<string> = new Set(),
 ) {
   const idsAt = (paths: readonly string[]) => draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id));
-  const leaveOutPaths = (paths: string[]) => {
+  // `why` is the reason the run records for each, never a default: a stack left out for another reason is not a copy (r38 synthetic N1)
+  const leaveOutPaths = (paths: string[], why: string) => {
     const ids = idsAt(paths);
-    leaveOutStacks(ids, Object.fromEntries(ids.map((id) => [id, DUPLICATE_WHY])));
+    leaveOutStacks(ids, Object.fromEntries(ids.map((id) => [id, why])));
   };
   const leaveOutUnreadable = (ids: string[]) => {
     const stacks = draft.conditions.flatMap((c) => c.stacks).filter((st) => ids.includes(st.id));

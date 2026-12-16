@@ -208,7 +208,7 @@ export function useRunQuestions(ex: Experiment) {
     of: order.of(shown, due),
     aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
     // files that lack only the z-step (their `missing_axes`) are asked for it, not for a pixel size
-    ...countsOf(due, ex.imagingAsks?.uncalibrated.xy === false),
+    ...countsOf(due, imaging.zOnly),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     // the files named like blanks, their question still unanswered: never counted as samples by this one (r14 walk-1 M-j)
