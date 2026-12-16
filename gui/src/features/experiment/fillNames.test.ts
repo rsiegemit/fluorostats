@@ -4,6 +4,7 @@ import { differentSamples, eachSampleACondition } from "./fill";
 import { makeStack as stackAt } from "./model";
 import type { Entry, Listing } from "@/api/types";
 import { conditionsFromFolders, noteHolds } from "./fill";
+import { editStacks } from "./stackEdits";
 import type { Draft as SampleDraft } from "./draft";
 
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
@@ -43,6 +44,12 @@ describe("a flat folder split by name", () => {
     const without = { ...filled.draft, conditions: filled.draft.conditions.filter((c) => c.name !== "12 h") };
     expect(noteHolds(stray, filled.draft)).toBe(true);
     expect(noteHolds(stray, without)).toBe(false);
+    // leaving out its lone stack alone empties the condition: the note goes the same, and Undo (the earlier draft) brings it back (r38 real-data N2)
+    const lone = filled.draft.conditions.find((c) => c.name === "12 h")!.stacks[0]!;
+    const emptied = editStacks(filled.draft, { type: "removeStacks", stackIds: [lone.id] });
+    expect(emptied.conditions.find((c) => c.name === "12 h")!.stacks).toHaveLength(0);
+    expect(noteHolds(stray, emptied)).toBe(false);
+    expect(noteHolds(stray, filled.draft)).toBe(true);
   });
 
   it("finds the condition at any place of the names, never a date or replicate", () => {

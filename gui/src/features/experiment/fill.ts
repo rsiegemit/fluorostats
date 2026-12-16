@@ -548,9 +548,9 @@ export function noteHolds(note: string, draft: Draft): boolean {
     const names = draft.conditions.map((c) => c.name);
     return listed.length === names.join(", ").length && names.every((n) => listed.includes(n));
   }
-  // names held by one stack: while each is still a condition (left out, the note goes with its condition and returns on Undo);
+  // names held by one stack: while each is still a condition with its stack (left out, or its lone stack left out, the note goes and returns on Undo);
   // shortcut: a note naming several goes when any one is left out, never saying a condition is there that is not
-  if (STRAY_NOTE.test(note)) return [...note.matchAll(/“([^”]+)”/g)].every((m) => draft.conditions.some((c) => c.name === m[1]));
+  if (STRAY_NOTE.test(note)) return [...note.matchAll(/“([^”]+)”/g)].every((m) => draft.conditions.some((c) => c.name === m[1] && c.stacks.length > 0));
   // the folders read through their sub-folders: while a condition of one of them is left
   const nested = NESTED_NOTE.exec(note);
   if (nested) return draft.conditions.some((c) => nested[1]!.includes(c.name.split(" › ")[0]!.trim()) && c.name.trim() !== "");
