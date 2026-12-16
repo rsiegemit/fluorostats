@@ -100,6 +100,9 @@ const sigDecimals = (v: number) => {
 /** A number's text with the real minus sign ("−0.079"); a value that rounds to zero has no sign ("-0.00" → "0.00"). */
 export const realMinus = (text: string) => (/^-0(\.0+)?$/.test(text) ? text.slice(1) : text.replace(/^-/, "−"));
 
+/** A fit's R² as every view prints it: two decimals, a fit of no use "0.00", never "-0.00" or "0" (`depth_fit.r2_text`). */
+export const r2Text = (v: number | null | undefined) => realMinus(fmtValue(v, 2));
+
 /** From here a value is written in scientific notation ("1.15×10⁹"): a whole number of ten digits or more reads as none. */
 const SIG_SCI = 1e9;
 
