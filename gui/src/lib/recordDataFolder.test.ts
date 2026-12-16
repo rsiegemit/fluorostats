@@ -15,3 +15,13 @@ describe("the dataset folder in the Record's settings", () => {
     expect(rows({ data_folder: folder })).toHaveLength(1);
   });
 });
+
+// r38 real-data N1: a 3D or 2D coverage run filled from an experiment records its conditions (`resolved.groups`) and the folder it read
+// (`input_dir`); a depth run records the dataset folder in `data_folder`. The Record names the folder read either way.
+describe("the folder a coverage run read, with its conditions given by the experiment", () => {
+  it("is listed as the input folder, once, beside the conditions the run resolved", () => {
+    const r = readRecord({ tool: "quant3d", input_dir: "/d/Gel A", conditions: "/j/conditions.json", resolved: { groups: [{ name: "A", stacks: [{ path: "/d/Gel A/A/s.tif" }] }] } })!;
+    expect(r.inputs.filter((i) => i.label === "Input folder")).toEqual([{ label: "Input folder", paths: ["/d/Gel A"] }]);
+    expect(r.settings.some((s) => s.key === "input_dir")).toBe(false);
+  });
+});
