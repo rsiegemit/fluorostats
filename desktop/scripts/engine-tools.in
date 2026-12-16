@@ -3,3 +3,9 @@
 pyinstaller
 pytest
 httpx
+# numba (skan needs it) and llvmlite publish no Intel Mac builds after 0.62/0.45, and
+# building llvmlite from source needs LLVM, so an Intel Mac takes the last that do (and the numpy they allow).
+numba<0.63; sys_platform == "darwin" and platform_machine == "x86_64"
+numba>=0.63; sys_platform != "darwin" or platform_machine != "x86_64"
+# split by hand: without it the resolver takes the Intel Mac's older numpy everywhere
+numpy>=2.4; sys_platform != "darwin" or platform_machine != "x86_64"
