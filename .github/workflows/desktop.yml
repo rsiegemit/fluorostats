@@ -380,8 +380,9 @@ jobs:
           updates="updates-$TAG"
           python3 desktop/scripts/updater-manifest.py "$version" notes.md \
             "https://github.com/${{ github.repository }}/releases/download/$updates" dist >latest.json
+          # the release first: for v0.10.1 Zenodo archived the pre-release, which was published first
+          gh release create "$TAG" dist/*.dmg dist/*-setup.exe latest.json --verify-tag \
+            --title "FluoroStats $version" --notes-file notes.md
           gh release create "$updates" dist/*.app.tar.gz dist/*.sig dist/*-setup.exe --prerelease \
             --target "$GITHUB_SHA" --title "Update files for FluoroStats $version" \
             --notes "Files the app's updater downloads. To install FluoroStats, use the $TAG release."
-          gh release create "$TAG" dist/*.dmg dist/*-setup.exe latest.json --verify-tag \
-            --title "FluoroStats $version" --notes-file notes.md
