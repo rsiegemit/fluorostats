@@ -63,6 +63,7 @@ CODES = (
     "blank_named",  # a file whose name says it holds no dye (a blank), measured as a sample
     "blank_maybe",  # a file whose name has a word that may say it holds no dye, measured as a sample
     "conditions_pooled",  # one condition named by the files of two or more different folders
+    "loose_file",  # a file beside the condition folders: a condition of one file, named after the data folder
     "mixed_units",  # files with a pixel size and files without one, measured and compared together
     "planes_unsaid",  # unlabelled planes read as z-slices (a volume) or channels (an image), unasked
     "read_as_2d",  # a file that could not be read as a stack, read as one 2D image

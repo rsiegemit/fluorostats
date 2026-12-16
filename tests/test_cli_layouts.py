@@ -99,6 +99,24 @@ def test_a_condition_named_by_two_folders_is_said_pooled_with_its_fix(tmp_path):
     )
 
 
+def test_a_file_beside_the_condition_folders_is_said_with_its_way_out(tmp_path):
+    # r37 newlab NL-V: a loose file became a third condition, named after the data folder, unsaid
+    layout = {"Ctrl": ["s1.tif", "s2.tif"], "Drug": ["s1.tif", "s2.tif"], ".": ["scan_old.tif"]}
+    _images(tmp_path / "in", layout)
+    res, out = _quant(tmp_path, "quant2d", "--no-plots")
+    assert res.exit_code == 0, res.output
+    (loose,) = [n for n in _notes(out) if n["code"] == "loose_file"]
+    assert loose["text"].startswith("in/scan_old.tif: it lies beside the condition folders")
+    assert "condition of its own named 'in'" in loose["text"] and loose["condition"] == "in"
+    assert "Move it into a condition folder, or leave it out with --leave-out" in loose["text"]
+    # folders alone, or one folder alone, have nothing lying beside them
+    for source, layout in (("nested", NESTED), ("flat", {".": ["a.tif", "b.tif"]})):
+        _images(tmp_path / source, layout)
+        res, out = _quant(tmp_path, "quant2d", "--no-plots", source=source)
+        assert res.exit_code == 0, res.output
+        assert not [n for n in _notes(out) if n["code"] == "loose_file"]
+
+
 def test_a_condition_named_by_one_folder_each_is_not_said_pooled(tmp_path):
     _images(tmp_path / "in", NESTED)
     res, out = _quant(tmp_path, "quant2d", "--no-plots", "--condition-from", "grandparent")
