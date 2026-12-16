@@ -105,8 +105,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, channelFiles, asks: imagingAsks, progress: stackProgress, imaging, images } = useStackChecks(stackPaths, windowed, analysis, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
-  // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
-  const { settings: fitted, notes: sized, pending: sizesPending } = useFieldScale(windowed, draft, readable, !!analysis?.fits_field_scale, overrides, choice.params);
+  // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too); a fit (these or the depth windows', one analysis fits only one) that failed even asked again holds Run, and Fit again asks it
+  const { settings: fitted, notes: sized, pending: sizesPending, fitError: sizesFitError, refit: refitSizes } = useFieldScale(windowed, draft, readable, !!analysis?.fits_field_scale, overrides, choice.params);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
@@ -135,7 +135,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const plan = describeRun({
     analysis, sheetKind, draft: draftByImage(readableDraft(draft, unreadable), images), validation: check.validation, mapped, firstStack,
     // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
-    settingProblems: [windowsFitError, ...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, reference) : null].filter((x): x is string => !!x),
+    settingProblems: [windowsFitError, sizesFitError, ...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, reference) : null].filter((x): x is string => !!x),
     folderProblem: check.folderProblem, firstPlanes: analysis?.planes === "2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // the channel check, of every stack known to be readable
@@ -160,7 +160,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || channelFiles.pending || pooledQuestion.pending || windowsPending || sizesPending || channelsPending || stackProgress.done < stackProgress.total,
-    shallow, windowsFitError, refitWindows, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, pooledQuestion, leaveOutPaths, imagingAsks,
+    shallow, fitError: windowsFitError ?? sizesFitError, refit: windowsFitError ? refitWindows : refitSizes, stackProgress, openDataset, blocked, settings, mapped, images, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, pooledQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], firstPicture: meta.data?.picture, settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),

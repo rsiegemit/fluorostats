@@ -75,9 +75,12 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const deep = deepWindowNotes(fitted, depths);
   const depthById = settled ? stacks.map((s, i) => ({ id: s.id, depthUm: known[i]!.depthUm })) : [];
   const asking = layouts.length > 0 && !fit.data && !fit.isError;
-  const fitError = fit.isError ? `The depth windows could not be fitted to the stacks (${fit.error.message}), so Run waits rather than use windows that do not suit them. Fit again to run.` : null;
+  const fitError = fit.isError ? fitFailure("depth windows", fit.error) : null;
   return { settings: fitted, deep, shallow: shallowStacks(fitted, depthById, deep), fittedTo, reference: fit.data?.reference_um ?? [], pending: stacks.length > 0 && (!settled || asking), fitError, refit: () => void fit.refetch() };
 }
+
+/** What a fit that failed even asked again says (`what`: the settings it fits): Run waits rather than use ones that do not suit the stacks. */
+export const fitFailure = (what: string, error: Error): string => `The ${what} could not be fitted to the stacks (${error.message}), so Run waits rather than use ${what} that do not suit them. Fit again to run.`;
 
 /** The settings the user set (`overrides`): the engine keeps them as set. */
 export const setKeys = (overrides: SettingValues | undefined): string[] => Object.keys(overrides ?? {}).filter((k) => overrides![k] !== undefined);

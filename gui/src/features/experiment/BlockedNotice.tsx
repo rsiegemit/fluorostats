@@ -86,8 +86,8 @@ function OneNotice({ ex, onJump, onLeftOut }: BlockedProps) {
   // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
   const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
   const fitting = otherShape(ex);
-  // the depth windows' fit failed: asking again is its answer
-  const refit = !!ex.windowsFitError && ex.blocked === ex.windowsFitError;
+  // a fit (the depth windows' or the structure sizes') failed: asking again is its answer
+  const refit = !!ex.fitError && ex.blocked === ex.fitError;
   return (
     <Notice>
       <span id="run-blocked">{ex.blocked}</span>
@@ -95,7 +95,7 @@ function OneNotice({ ex, onJump, onLeftOut }: BlockedProps) {
         <NoticeActions>
           <OtherAnalysis ex={ex} describedBy="run-blocked" />
           {refit && (
-            <Button size="sm" aria-describedby="run-blocked" onClick={ex.refitWindows}>
+            <Button size="sm" aria-describedby="run-blocked" onClick={ex.refit}>
               Fit again
             </Button>
           )}
