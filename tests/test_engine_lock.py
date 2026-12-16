@@ -14,7 +14,19 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "desktop" / "engine-requirements.txt"
 
 
-def _pins() -> dict[str, str]:
+# the platforms the installers are built on (.github/workflows/desktop.yml)
+PLATFORMS = {
+    "macos-arm64": {"sys_platform": "darwin", "platform_machine": "arm64"},
+    "macos-x64": {"sys_platform": "darwin", "platform_machine": "x86_64"},
+    "windows-x64": {"sys_platform": "win32", "platform_machine": "AMD64"},
+}
+
+
+def _applies(req: Requirement, platform: dict[str, str]) -> bool:
+    return req.marker is None or req.marker.evaluate(platform)
+
+
+def _pins(platform: dict[str, str]) -> dict[str, str]:
     pins: dict[str, str] = {}
     for line in LOCK.read_text().splitlines():
         text = line.split("#", 1)[0].strip()
@@ -23,7 +35,10 @@ def _pins() -> dict[str, str]:
         req = Requirement(text)
         (spec,) = req.specifier
         assert spec.operator == "==", f"{text} is not pinned"
-        pins[canonicalize_name(req.name)] = spec.version
+        if _applies(req, platform):
+            name = canonicalize_name(req.name)
+            assert name not in pins, f"{req.name} is pinned twice on one platform"
+            pins[name] = spec.version
     return pins
 
 
@@ -36,9 +51,10 @@ def _needed() -> list[Requirement]:
     return [Requirement(r) for r in named]
 
 
-def test_every_engine_library_and_the_freezer_is_pinned_within_its_range():
-    pins = _pins()
-    for req in _needed():
+@pytest.mark.parametrize("platform", PLATFORMS.values(), ids=PLATFORMS.keys())
+def test_every_engine_library_and_the_freezer_is_pinned_within_its_range(platform):
+    pins = _pins(platform)
+    for req in filter(lambda r: _applies(r, platform), _needed()):
         name = canonicalize_name(req.name)
         assert name in pins, f"{req.name} is not in the engine's lock file"
         assert req.specifier.contains(pins[name]), (
