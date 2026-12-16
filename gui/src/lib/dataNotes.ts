@@ -38,6 +38,29 @@ export function measuredInPixels(config: unknown): boolean {
   return bare.size > 0 && bare.size >= filesMeasured(config) && !notes.some((n) => n.code === "pixel_size_given");
 }
 
+/** The axes a `pixel_size_given` note says the run gave a size for: its `size_um` fields. */
+function givenAxes(note: DataNote): string[] {
+  if (isObj(note.size_um)) return Object.keys(note.size_um);
+  // exception SIN-2: runs written before `size_um` existed say the axes only in the note's text ("no y/x calibration in the file; using …")
+  return /\bno ((?:[a-z]\/)*[a-z]) calibration/.exec(note.text)?.[1]?.split("/") ?? ["y", "x"];
+}
+
+/** What the run gave a size for, as its notes say it: "pixel size" (y and x), "z-step", or both, never the one for the
+    other (r37 synthetic F1). */
+function givenWhat(notes: readonly DataNote[]): string[] {
+  const axes = new Set(notes.flatMap(givenAxes));
+  return [axes.has("y") || axes.has("x") ? "pixel size" : "", axes.has("z") ? "z-step" : ""].filter(Boolean);
+}
+
+/** Where the in-plane pixel size of the files a run measured came from: "recorded" in every file, "given" for every file
+    (the size the user gave for the run, `pixel_size_given` notes on y and x), or "mixed" when some files recorded one and
+    the rest were given it (r37 real-data N3). A z-step given for the run leaves the pixel size as the files recorded it. */
+export function pixelSizeSource(config: unknown): "recorded" | "given" | "mixed" {
+  const inPlane = runDataNotes(config).filter((n) => n.code === "pixel_size_given" && givenWhat([n]).includes("pixel size"));
+  const given = new Set(inPlane.map((n) => noteFile(n.text)));
+  return given.size === 0 ? "recorded" : given.size >= filesMeasured(config) ? "given" : "mixed";
+}
+
 /** How many files a run measured: those it read, less the ones it could not read (its record's failures), which measured
     nothing, in pixels or µm. */
 function filesMeasured(config: unknown): number {
@@ -195,7 +218,7 @@ const SUMMARY: Record<string, Words> = {
     lacksOnlyZ(notes)
       ? `${filesAndBlanks(n, blanks)} with no z-step${unreadUnitsSaid(notes)} (${inPlaneOf(notes)}): depths, volumes and lengths along z are in slices`
       : `${filesAndBlanks(n, blanks)} with no pixel size${unreadUnitsSaid(notes)}: lengths, areas and densities are in pixels`,
-  pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
+  pixel_size_given: (n, _, __, notes) => `${files(n)} measured with the ${givenWhat(notes).join(" and ")} given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
   index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
   read_as_2d: (n) => `${files(n)} that could not be read as a stack, read as one 2D image`,
@@ -268,7 +291,11 @@ const SENTENCE: Record<string, Words> = {
         texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
       ? `${FilesAndBlanks(n, blanks)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
       : `${FilesAndBlanks(n, blanks)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
-  pixel_size_given: (n, _, __, notes) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(notes) ? ` (${givenSize(notes)})` : ""}.`,
+  pixel_size_given: (n, _, __, notes) => {
+    const what = givenWhat(notes);
+    const gave = what.length === 1 && what[0] === "z-step" ? "z-step" : "size";
+    return `${Files(n)} recorded no ${what.join(" or ")} and ${was(n)} measured with the ${gave} given for the run${givenSize(notes) ? ` (${givenSize(notes)})` : ""}.`;
+  },
   time_points: (n, texts) => `${Files(n)} ${was(n)} ${n === 1 ? "a time-lapse" : "time-lapses"}; ${maxOverTime(texts) ? "the maximum over time at every voxel" : "only the first time point"} was measured.`,
   index_axis: (n) => `${Files(n)} held several positions or steps; only the first was read.`,
   read_as_2d: (n) => `${Files(n)} could not be read as a stack, so ${n === 1 ? "it was" : "each was"} read as one 2D image.`,

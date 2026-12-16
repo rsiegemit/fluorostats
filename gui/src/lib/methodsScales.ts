@@ -38,10 +38,12 @@ export function pixelSizePhrase(columns: readonly string[], rows: readonly (read
 }
 
 /** The unit a 2D run gives its cluster areas in, and the pixel size it took them from (r15 paper N12): px² for images that
-    record none (1 µm per pixel assumed, said with the data notes). */
-export function areaUnitSentence(pixel: string | undefined, inPixels: boolean): string {
+    record none (1 µm per pixel assumed, said with the data notes). The size is the images' own ("record"), the size given
+    for the run ("given"), or each file's own with the given one for those that record none ("mixed", r37 real-data N3). */
+export function areaUnitSentence(pixel: string | undefined, inPixels: boolean, source: "recorded" | "given" | "mixed" = "recorded"): string {
   if (inPixels) return "Cluster areas are given in px², as the images record no pixel size.";
-  return pixel ? `Cluster areas are given in µm², from the pixel size the images record (${pixel}).` : "Cluster areas are given in µm².";
+  const from = { recorded: "the pixel size the images record", given: "the pixel size given for the run", mixed: "the pixel size the images record, or the size given for the run for those that record none" }[source];
+  return pixel ? `Cluster areas are given in µm², from ${from} (${pixel}).` : "Cluster areas are given in µm².";
 }
 
 /** The settings a run set in pixels or voxels, in words ("the smoothing and the minimum object size"). */
