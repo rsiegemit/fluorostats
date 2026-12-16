@@ -93,7 +93,8 @@
 }
 /* a long name is cut in its middle: its start ellipsised, its end (what tells like names apart) kept */
 .nameHead {
-  min-width: 6ch; /* a start that still reads, never "G1…" before a long end (r13 aes X16) */
+  /* no floor: one wider than its text (6ch) left a gap where it meets the end ("outlier_ flags.csv", r38 app-real F5), and the end
+     is what tells like names apart (r13 aes X16 asked for a start that reads; the end's extension comes first) */
   overflow: hidden;
   text-overflow: ellipsis;
   /* its last space kept: "Sample 1 day (1)", never "Sample 1 day(1)" where the two parts meet */
@@ -102,9 +103,11 @@
 .nameTail {
   /* kept whole while the start gives way (the start takes all the shrinking: a tail that shrank by even a fraction of a pixel
      showed an ellipsis and lost its extension, "all_stacks.c…", r37 desktop-window F5); a name of one long word (no space
-     to cut at) is cut at its end, never widening the list (r13 walk-2 L3), and always leaves its start its 6ch */
+     to cut at) is cut at its end, never widening the list (r13 walk-2 L3). It takes what it needs of the row and the start what
+     is left: a floor for the start (6ch) left a 14-letter end with a stack's picture beside it 10 px short in the 320 px
+     drawer, and cut its extension ("fluoro (1)…", r38 app-real N2) */
   flex: none;
-  max-width: calc(100% - 6ch);
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

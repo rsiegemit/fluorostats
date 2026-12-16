@@ -115,6 +115,13 @@ export function breadcrumbs(path: string, root: string): Crumb[] {
   return out;
 }
 
+/** A trail of more than three folders as its first, the ones between (`hidden`, to be said as one "…"), and its last two,
+    which keep their room whole: the drawer's 296 px cut four names to "D… / Pr… / d… / d…" (r38 app-real F5). */
+export function foldCrumbs(crumbs: readonly Crumb[]): { head: Crumb[]; hidden: Crumb[]; tail: Crumb[] } {
+  if (crumbs.length <= 3) return { head: [...crumbs], hidden: [], tail: [] };
+  return { head: crumbs.slice(0, 1), hidden: crumbs.slice(1, -2), tail: crumbs.slice(-2) };
+}
+
 /** What to tell a biologist when a file's reader package is not installed: the entry's
     format and missing package, and the install command `/api/formats` gives for it. */
 export function readerHint(entry: Pick<Entry, "format" | "reader_missing">, formats?: readonly FileFormat[]): string {

@@ -30,13 +30,24 @@
   /* its spaces as the file has them: two stay two, never collapsed to one (r29 real-data E4) */
   white-space: pre;
 }
+/* the folder's name gives way (an ellipsis) so where the stack sits, and why it is not the dataset's first, stay whole (r38 app-real R3) */
 .place {
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
+}
+.placeFolder {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* pre: the space before its first dot is kept at the start of a flex item */
+.placeTail {
+  flex: none;
+  white-space: pre;
 }
 /* Fit, as a word in the icon buttons' row */
 .tools .fit {
@@ -85,9 +96,13 @@
     padding-top: var(--space-2);
   }
   .title,
-  .place {
+  .placeFolder,
+  .placeTail {
     white-space: break-spaces;
     overflow-wrap: anywhere;
+  }
+  .place {
+    flex-wrap: wrap;
   }
 }
 

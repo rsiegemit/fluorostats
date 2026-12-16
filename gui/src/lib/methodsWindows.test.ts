@@ -43,14 +43,26 @@ describe("D7 residual: records written before the fix", () => {
 });
 
 // r15 depth walk G-7: on stacks that record no pixel size, the default windows (set in µm) are applied as the same
-// numbers in pixels; Methods called them "0–100 and 0–200 px" as if the defaults were pixels.
-describe("G-7: the default windows of a run in pixels", () => {
-  it("are said as their numbers, applied in pixels here, never as pixel defaults", () => {
-    const files = ["/d/s0", "/d/s1"];
-    const notes = files.map((f) => ({ code: "uncalibrated", text: `${f.slice(3)}.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis.` }));
-    const run = { ...depth([[0, 7], [0, 14], "full"], { shallowest: 19, deepest: 19 }, 19), notes, files_read: { files } };
-    const text = methodsParagraph(run, [analysis]);
+// numbers in pixels; Methods called them "0–100 and 0–200 px" as if the defaults were pixels. r38 app-real N-1: with no
+// z-step too, a depth run measures along z in slices, and Methods said "in pixels here" for windows that are slices.
+describe("G-7: the default windows of a run in pixels or slices", () => {
+  const files = ["/d/s0", "/d/s1"];
+  const run = (axes: string) => {
+    const notes = files.map((f) => ({ code: "uncalibrated", text: `${f.slice(3)}.tif: no ${axes} calibration found in the file; assuming 1.0 µm per pixel on that axis.` }));
+    return { ...depth([[0, 7], [0, 14], "full"], { shallowest: 19, deepest: 19 }, 19), notes, files_read: { files } };
+  };
+  // the catalog's depth analysis fits windows along z (`fits_windows`): its units are slices where the z-step is missing
+  const depthwise = { ...analysis, fits_windows: true } as unknown as Analysis;
+
+  it("are said as their numbers, applied in pixels here, never as pixel defaults, when only the pixel size is missing", () => {
+    const text = methodsParagraph(run("y/x"), [depthwise]);
     expect(text).toContain("The AUC windows (0–7 and 0–14 px) were fitted to the shallowest stack, 19 px deep, as the default windows (0–100 and 0–200, in pixels here) do not all lie within it.");
     expect(text).not.toContain("0–200 px");
+  });
+
+  it("are said in slices here when the z-step is missing too, as depth along z is in slices", () => {
+    const text = methodsParagraph(run("z/y/x"), [depthwise]);
+    expect(text).toContain("The AUC windows (0–7 and 0–14 slices) were fitted to the shallowest stack, 19 slices deep, as the default windows (0–100 and 0–200, in slices here) do not all lie within it.");
+    expect(text).not.toContain("in pixels here");
   });
 });

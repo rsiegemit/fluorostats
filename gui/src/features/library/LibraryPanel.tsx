@@ -1,5 +1,6 @@
 import { failureText } from "@/lib/missing";
-import { useRef, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import clsx from "clsx";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search, X } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -11,7 +12,7 @@ import { basename, dirname } from "@/lib/format";
 import { focusStageNext } from "@/lib/stageFocus";
 import { tableHref } from "@/features/commands/OpenTable";
 import { FileList, type RowAction } from "./FileList";
-import { FOLDER_UNLISTED, formatsText, holdsTablesOnly, isTableName, readerHint } from "./libraryModel";
+import { FOLDER_UNLISTED, foldCrumbs, formatsText, holdsTablesOnly, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 import { APP_NAME } from "@/lib/appName";
@@ -102,19 +103,29 @@ function LibraryHead({ library: { rootList, root, folder, files, go, up }, headA
   );
 }
 
-/** The path to the folder in view; with `here`, it ends at that folder, named and not a button. */
+/** The path to the folder in view; with `here`, it ends at that folder, named and not a button. A path of more than three
+    folders folds the ones between its first and last two into one "…" (`foldCrumbs`), which shows them again when pressed. */
 function LibraryCrumbs({ crumbs, here = false, onGo }: { crumbs: LibraryFolder["crumbs"]; here?: boolean; onGo: (path: string) => void }) {
+  const last = crumbs[crumbs.length - 1]?.path;
+  const [unfoldedAt, unfold] = useState<string>();
+  const { head, hidden, tail } = unfoldedAt === last ? { head: crumbs, hidden: [], tail: [] } : foldCrumbs(crumbs);
+  const items = [...head, ...(hidden.length ? ["fold" as const] : []), ...tail];
+  const between = hidden.map((c) => c.name).join(" / ");
   return (
     <nav className={s.crumbs} aria-label="Folder path">
-      {crumbs.map((c, i) => (
-        <span key={c.path} className={s.crumb}>
+      {items.map((c, i) => (
+        <span key={c === "fold" ? c : c.path} className={clsx(s.crumb, c === "fold" && s.fold)}>
           {i > 0 && <span className={s.sep} aria-hidden="true">/</span>}
-          {here && i === crumbs.length - 1 ? (
+          {c === "fold" ? (
+            <button type="button" className={s.crumbBtn} title={between} aria-label={`Show the folders between: ${between}`} onClick={() => unfold(last)}>
+              …
+            </button>
+          ) : here && i === items.length - 1 ? (
             <span className={s.here} aria-current="location">
               {c.name}
             </span>
           ) : (
-            <button type="button" className={s.crumbBtn} onClick={() => onGo(c.path)}>
+            <button type="button" className={s.crumbBtn} title={c.name} onClick={() => onGo(c.path)}>
               {c.name}
             </button>
           )}

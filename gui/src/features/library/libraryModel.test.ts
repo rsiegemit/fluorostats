@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, holdsTablesOnly, isWorkFile, leftOutCopies, nameEnds, readerHint, recallFolder, rememberFolder, showsTables, sortEntries, stackFacts } from "./libraryModel";
+import { breadcrumbs, filterEntries, foldCrumbs, formatsText, holdsTablesOnly, isWorkFile, leftOutCopies, nameEnds, readerHint, recallFolder, rememberFolder, showsTables, sortEntries, stackFacts } from "./libraryModel";
 import { isBlankName, isLoneControl, looksLikeBlank, namesControl, naturalCompare } from "@/lib/names";
 import { rootOf } from "@/lib/format";
 
@@ -71,6 +71,19 @@ describe("breadcrumbs", () => {
   });
   it("shows just the root at the root", () => {
     expect(breadcrumbs("/data/", "/data")).toEqual([{ name: "data", path: "/data" }]);
+  });
+});
+
+describe("foldCrumbs (r38 app-real F5)", () => {
+  const trail = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `f${i}`, path: `/f${i}` }));
+  it("keeps a trail of three or fewer whole", () => {
+    expect(foldCrumbs(trail(3))).toEqual({ head: trail(3), hidden: [], tail: [] });
+    expect(foldCrumbs([])).toEqual({ head: [], hidden: [], tail: [] });
+  });
+  it("folds the middle of a longer one, keeping its first and its last two", () => {
+    const { head, hidden, tail } = foldCrumbs(trail(6));
+    expect([head.map((c) => c.name), hidden.map((c) => c.name), tail.map((c) => c.name)]).toEqual([["f0"], ["f1", "f2", "f3"], ["f4", "f5"]]);
+    expect(foldCrumbs(trail(4)).hidden.map((c) => c.name)).toEqual(["f1"]);
   });
 });
 
