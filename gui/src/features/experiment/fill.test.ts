@@ -105,6 +105,10 @@ describe("conditionsFromFolders", () => {
       ["B", ["/d/B/b no fluo.tif"]],
     ]);
     expect(out.notes).toEqual(["Empty has no stacks, so it was left out.", "stray.tif beside the condition folders was left out: it is in none of them."]);
+    // listed as left out with why, so the run's record and Methods say it (r37 newlab NL-V)
+    expect(out.draft.leftOut).toEqual(["/d/stray.tif"]);
+    expect(out.draft.leftOutWhy).toEqual({ "/d/stray.tif": "beside the condition folders, so in no condition" });
+    expect(out.draft.leftOutStacks?.map((l) => [l.stack.path, l.from])).toEqual([["/d/stray.tif", null]]);
   });
 
   it("makes loose files beside one folder a condition of their own, as Explore counts them (r14 ood N5)", () => {
@@ -120,6 +124,9 @@ describe("conditionsFromFolders", () => {
     const two: Listing = { ...pics, entries: [...r.entries, e("/d/Pictures", "Other", "folder")] };
     const left = conditionsFromFolders(two, [listing("/d/Pictures/Scans", ["s1.jpg"]), listing("/d/Pictures/Other", ["o1.jpg"])]);
     expect(left.notes).toContain("3 images beside the condition folders were left out: they are in none of them.");
+    expect(left.draft.leftOut).toHaveLength(3);
+    // beside one folder they are a condition, so none is left out
+    expect(out.draft.leftOut).toBeUndefined();
   });
 
   it("makes a single condition from a folder of stacks", () => {

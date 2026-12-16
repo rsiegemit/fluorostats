@@ -12,7 +12,7 @@ import { CONTROL_SERIES } from "@/lib/color";
 import { groupOfStem, namesSessions, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
 import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
-import { looseNote } from "./looseFiles";
+import { looseNote, withStraysLeftOut } from "./looseFiles";
 import { planeFilesNote } from "./planeFiles";
 import { picturesHere, picturesIn, picturesOnlyOf, savedPicturesNote } from "./pictures";
 import { blanksNamedFor, chooseBlanks, type Imaging, imagingWords, nameOf, nearSlices } from "@/lib/blankMatch";
@@ -368,7 +368,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   notes.push(...labelNotes(marked));
   const pictured = withPicturesLeftOut(withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]), [root, ...subs]);
   if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks, blankTakers));
-  return { draft: pictured.draft, notes: [...notes, ...pictured.notes, ...planeFilesNote([root, ...subs])], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}), ...picturesOnlyOf(conditions, [root, ...subs]) };
+  return { draft: withStraysLeftOut(pictured.draft, topVolumes), notes: [...notes, ...pictured.notes, ...planeFilesNote([root, ...subs])], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}), ...picturesOnlyOf(conditions, [root, ...subs]) };
 }
 
 /** Why the fill left out a file named like a blank that belongs to no condition, for the run's record. */
