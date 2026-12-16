@@ -31,6 +31,7 @@ import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { otherPlanesAnalysis } from "./imagingChecks";
 import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
+import { WINDOWS } from "@/lib/aucWindows";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
 import { channelAsk } from "./channelAsk";
@@ -98,7 +99,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: windowed, deep, shallow, fittedTo, reference, pending: windowsPending, fitError: windowsFitError, refit: refitWindows } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
+  // windows Explore carried at the catalog's own were not fitted there: the experiment fits them (r39 app-real N1)
+  const { settings: windowed, deep, shallow, fittedTo, reference, pending: windowsPending, fitError: windowsFitError, refit: refitWindows } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides, fromExplore(setup, kind, overrides).tuned, choice.params.find((p) => p.name === WINDOWS)?.default);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];

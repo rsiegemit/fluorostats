@@ -18,7 +18,7 @@ const fit = vi.fn((values: Record<string, unknown>, stacks: readonly StackLayout
   return Promise.resolve({ values: { ...values, auc_windows_um: windows }, reference_um: stacks.map(() => 10) });
 });
 vi.mock("@/api/client", () => ({ api: { meta: (p: string) => meta(p), fit: (v: Record<string, unknown>, s: readonly StackLayout[], g: readonly string[]) => fit(v, s, g) } }));
-const { useDepthWindows } = await import("./useDepthWindows");
+const { useDepthWindows, withoutCarriedWindows } = await import("./useDepthWindows");
 
 const read = (path: string, z: number, dz: number): StackHeader => ({ path, state: "read", reason: "", imaging: { shape: [1, z, 64, 64], voxel_um: [dz, 1, 1], calibrated: true, channels: [], constant: null } });
 const stack = (path: string) => ({ id: path, path, label: null, role: "primary" as const, suggestion: null });
@@ -138,5 +138,48 @@ describe("a depth experiment's windows", () => {
     await waitFor(() => expect(result.current.fitError).toBeNull());
     expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
     expect(result.current.pending).toBe(false);
+  });
+});
+
+// r39 app-real N1: Explore's windows reached the experiment as the user's, so an unfitted Explore (its fit failed, or answered
+// without changing them) left the catalog's windows "set" and Run enabled on stacks they do not suit
+describe("the windows Explore carried to the experiment", () => {
+  const catalog = settings.auc_windows_um;
+  const tuned = { auc_windows_um: catalog, n_surface: 10 };
+  const carried = (overrides: Record<string, unknown> | undefined, from: Record<string, unknown> | null = tuned) => withoutCarriedWindows(overrides, from, catalog);
+
+  it("are set by the user only when a fit changed them in Explore or the user typed them", () => {
+    expect(carried({ ...tuned })).toEqual({ n_surface: 10 });
+    const fitted = [[0, 70], [0, 130], "full"];
+    expect(carried({ auc_windows_um: fitted }, { auc_windows_um: fitted })).toEqual({ auc_windows_um: fitted });
+    // typed in the experiment since they came over, or not from Explore at all (a manifest's)
+    expect(carried({ auc_windows_um: [[0, 50], "full"] })).toHaveProperty("auc_windows_um");
+    expect(carried({ ...tuned }, null)).toEqual(tuned);
+    expect(carried(undefined)).toBeUndefined();
+    expect(carried({ n_surface: 10 })).toEqual({ n_surface: 10 });
+  });
+
+  it("hold Run when Explore's unfitted windows come back unchanged, until they are fitted again", async () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    fit.mockClear();
+    fit.mockImplementationOnce((values) => Promise.resolve({ values: { ...values, auc_windows_um: values.auc_windows_um }, reference_um: [10, 10] }));
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, { ...tuned }, tuned, catalog), { wrapper: wrap });
+    await waitFor(() => expect(result.current.fitError).toMatch(/the engine answered without fitting them/));
+    expect(fit).toHaveBeenLastCalledWith(settings, expect.anything(), ["n_surface"]);
+    act(() => result.current.refit());
+    await waitFor(() => expect(result.current.fitError).toBeNull());
+    expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
+  });
+
+  it("are fitted by Fit again after a fit that failed, never kept as the catalog's", async () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    fit.mockClear();
+    fit.mockRejectedValueOnce(new Error("Failed to fetch")).mockRejectedValueOnce(new Error("Failed to fetch"));
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, { ...tuned }, tuned, catalog), { wrapper: retrying() });
+    await waitFor(() => expect(result.current.fitError).toMatch(/Failed to fetch/));
+    expect(result.current.settings).toBe(settings);
+    act(() => result.current.refit());
+    await waitFor(() => expect(result.current.fitError).toBeNull());
+    expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
   });
 });
