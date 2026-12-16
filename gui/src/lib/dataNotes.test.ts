@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataNoteSentences, dataNoteWarnings, measuresLeftOut, recordNoteLines, runDataNotes } from "./dataNotes";
+import { dataNoteSentences, dataNoteWarnings, measuresLeftOut, pixelSizeSource, recordNoteLines, runDataNotes } from "./dataNotes";
 
 const config = {
   notes: [
@@ -242,5 +242,41 @@ describe("files whose length unit the program does not read", () => {
       "3 files with no pixel size (their length units 'furlong' and 'rod' are not ones this program reads): lengths, areas and densities are in pixels",
     );
     expect(dataNoteWarnings({ notes: [bare("a.tif", "")] })[0]!.summary).toBe("1 file with no pixel size: lengths, areas and densities are in pixels");
+  });
+});
+
+describe("what the run gave a size for (r37 synthetic F1)", () => {
+  const given = (file: string, size: Record<string, number>, axes: string) => ({ code: "pixel_size_given", text: `${file}: no ${axes} calibration in the file; using the size given for the run.`, size_um: size });
+
+  it("says the z-step when only the z-step was typed, the pixel size when only y and x were, both for all three", () => {
+    const z = { notes: [given("a.tif", { z: 2.5 }, "z")] };
+    expect(dataNoteWarnings(z)[0]!.summary).toBe("1 file measured with the z-step given for the run");
+    expect(dataNoteSentences(z)).toEqual(["One file recorded no z-step and was measured with the z-step given for the run (z 2.5 µm)."]);
+    const yx = { notes: [given("a.tif", { y: 0.5, x: 0.5 }, "y/x")] };
+    expect(dataNoteWarnings(yx)[0]!.summary).toBe("1 file measured with the pixel size given for the run");
+    expect(dataNoteSentences(yx)).toEqual(["One file recorded no pixel size and was measured with the size given for the run (y 0.5 µm, x 0.5 µm)."]);
+    const all = { notes: [given("a.tif", { z: 2, y: 0.5, x: 0.5 }, "z/y/x")] };
+    expect(dataNoteWarnings(all)[0]!.summary).toBe("1 file measured with the pixel size and z-step given for the run");
+    expect(dataNoteSentences(all)).toEqual(["One file recorded no pixel size or z-step and was measured with the size given for the run (z 2 µm, y 0.5 µm, x 0.5 µm)."]);
+  });
+
+  it("reads the axes of a run written before the note carried them from its text", () => {
+    const old = { notes: [{ code: "pixel_size_given", text: "a.tif: no z calibration in the file; using the size given for the run (z 2.5 µm)." }, { code: "pixel_size_given", text: "b.png: using the size given for the run." }] };
+    expect(dataNoteWarnings(old)[0]!.summary).toBe("2 files measured with the pixel size and z-step given for the run");
+  });
+});
+
+describe("where the pixel size came from (r37 real-data N3)", () => {
+  const files = (n: number) => ({ files: Array.from({ length: n }, (_, i) => `/d/f${i}.tif`) });
+  const given = (file: string, size: Record<string, number>) => ({ code: "pixel_size_given", text: `${file}: no calibration in the file; using the size given for the run.`, size_um: size });
+
+  it("is recorded without a given size, given when every file was given one, mixed when some were", () => {
+    expect(pixelSizeSource({ files_read: files(2), notes: [] })).toBe("recorded");
+    expect(pixelSizeSource({ files_read: files(2), notes: [given("f0.tif", { y: 1, x: 1 }), given("f1.tif", { y: 1, x: 1 })] })).toBe("given");
+    expect(pixelSizeSource({ files_read: files(2), notes: [given("f0.tif", { y: 1, x: 1 })] })).toBe("mixed");
+  });
+
+  it("leaves the pixel size recorded when only the z-step was given", () => {
+    expect(pixelSizeSource({ files_read: files(1), notes: [given("f0.tif", { z: 2.5 })] })).toBe("recorded");
   });
 });

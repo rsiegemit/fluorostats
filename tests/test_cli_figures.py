@@ -91,6 +91,28 @@ def test_each_kind_writes_its_figures_and_run_config(tmp_path, tables, kind, tab
     record = json.loads((out / "run_config.json").read_text())
     assert record["tool"] == "figure" and record["kind"] == kind
     assert record["table"] == str((tables / table).resolve())
+    # a strip or box states how many values each group drew, for the figure's Methods (r37 real-data N1)
+    assert ("n_per_group" in record) == (kind in ("strip", "box"))
+
+
+def test_a_strip_or_box_records_the_n_each_group_drew_by_measure(tmp_path):
+    table = tmp_path / "t.csv"
+    pd.DataFrame(
+        {
+            "g": ["B", "B", "A", "A", "A", "C"],
+            "x": [1.0, 2.0, 3.0, np.nan, 5.0, 6.0],
+            "y": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        }
+    ).to_csv(table, index=False)
+    for kind in ("strip", "box"):
+        out = tmp_path / kind
+        args = ["--group", "g", "--order", "A,B", "--metric", "x", "--metric", "y"]
+        res = run("figure", kind, table, "--output", out, *args)
+        assert res.exit_code == 0, res.output
+        n = json.loads((out / "run_config.json").read_text())["n_per_group"]
+        # in the order drawn; a group's NaN is no dot, so the measures differ; C was not drawn
+        assert n == {"x": {"A": 2, "B": 2}, "y": {"A": 3, "B": 2}}
+        assert list(n["x"]) == ["A", "B"]
 
 
 def test_size_and_compact_style_set_the_pixel_size(tmp_path, tables):

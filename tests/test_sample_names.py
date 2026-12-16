@@ -124,6 +124,19 @@ def test_a_flat_folder_pooled_into_one_condition_hints_at_the_split_its_names_ma
     assert "--condition-from filename" in res.output
 
 
+def test_a_stray_name_is_said_only_when_the_names_split_the_folder(tmp_path, recwarn):
+    # r37 app-real N2: the default run (one condition) said a stray was "a condition of its own"
+    names = [f"{g}_{r}" for g in ("A", "B") for r in "123"] + ["odd one"]
+    res = _quant2d(tmp_path, _flat_folder(tmp_path, names))
+    assert res.exit_code == 0, res.output
+    assert "All 7 files are one condition" in res.output
+    assert not [w for w in recwarn if "condition of its own" in str(w.message)]
+    split = _quant2d(tmp_path, tmp_path / "in", "--condition-from", "filename", "--overwrite")
+    assert split.exit_code == 0, split.output
+    stray = [w for w in recwarn if "condition of its own" in str(w.message)]
+    assert len(stray) == 1 and "odd one.tif" in str(stray[0].message)
+
+
 @pytest.mark.parametrize(
     "names, extra",
     [

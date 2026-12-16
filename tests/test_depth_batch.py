@@ -286,6 +286,8 @@ def test_a_window_inside_the_normalisation_slices_has_no_normalised_auc(tmp_path
     assert np.isnan(res["auc"]["0_2um"]["normalized"])
     assert res["auc"]["0_2um"]["absolute"] > 0  # the signal there is still measured
     assert np.isfinite(res["auc"]["0_5um"]["normalized"])
+    # the slices that emptied it are kept, for the contrasts' reason (r37 synthetic F2)
+    assert [res["auc"][w]["inside_reference_slices"] for w in ("0_2um", "0_5um")] == [3, 0]
 
 
 def test_the_record_says_how_deep_the_primary_stacks_reach(tmp_path):
