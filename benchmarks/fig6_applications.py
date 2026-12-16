@@ -275,7 +275,7 @@ def caption_text(v):
         f"{'/'.join(f'{r:.0f}' for r in r240)}%. (b) AUC (0-200 um) as fold change on 4 h: surface-normalized "
         f"(blue; per-stack points, mean +/- SEM) rises monotonically (Spearman rho = {rho:.3f}, p = {prho:.1e}, "
         f"n = {len(a)}); raw absolute intensity (grey) does not, because acquisition gain differed. "
-        f"(c-e) Live/Dead of HUVECs on GelMA, day 1 (n = {n1}) vs day 5 (n = {n5}); live AF488, dead PI. "
+        f"(c-e) Live/Dead of HUVECs on GelMA, day 1 (n = {n1}) vs day 5 (n = {n5}); live FDA, dead PI. "
         f"(c) Representative maximum-intensity projections, matched display range, field {FOV_UM:.0f} um. "
         f"(d) Live coverage {lc[0]:.2f} -> {lc[1]:.2f}% ({lc[1] / lc[0]:.2f}x; Mann-Whitney U = {u:.0f}, "
         f"p = {p:.2g}); dead coverage changes little ({dc[0]:.2f} -> {dc[1]:.2f}%); points are stacks, bars "
