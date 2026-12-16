@@ -34,7 +34,7 @@ export function measuresLeftOut(config: unknown): ReadonlySet<string> {
     files are in pixels in its notes. */
 export function measuredInPixels(config: unknown): boolean {
   const notes = runDataNotes(config);
-  const bare = new Set(notes.filter((n) => n.code === "uncalibrated" && /no (z\/)?y\/x calibration/.test(n.text)).map((n) => noteFile(n.text)));
+  const bare = new Set(notes.filter((n) => n.code === "uncalibrated" && axesOf(n).some((a) => a === "y" || a === "x")).map((n) => noteFile(n.text)));
   return bare.size > 0 && bare.size >= filesMeasured(config) && !notes.some((n) => n.code === "pixel_size_given");
 }
 

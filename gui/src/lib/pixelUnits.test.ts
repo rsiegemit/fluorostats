@@ -17,6 +17,13 @@ describe("a run of files with no pixel size", () => {
     expect(measuredInPixels(null)).toBe(false);
   });
 
+  it("reads which axes lack a size from the note's axes field, never its text (r37 walk F-3)", () => {
+    const files = { stacks: ["/d/A/a.tif", "/d/B/b.tif"] };
+    const said = (file: string, axes: string[]) => ({ code: "uncalibrated", axes, text: `${file}: see the file` });
+    expect(measuredInPixels({ notes: [said("A/a.tif", ["z", "y", "x"]), said("B/b.tif", ["y", "x"])], files_read: files })).toBe(true);
+    expect(measuredInPixels({ notes: [said("A/a.tif", ["z"]), said("B/b.tif", ["z"])], files_read: files })).toBe(false);
+  });
+
   it("keeps the newest view's units when an older view lets go after it drew (cycle lib #10)", () => {
     // a route change: the uncalibrated run's view draws, then the view it replaced unmounts
     holdPixelUnits("experiment", false);
