@@ -98,6 +98,15 @@ describe("a board panel", () => {
     expect(screen.queryByText(/Not tested/)).toBeNull();
   });
 
+  it("says why a measure the run refused to test is untested, though no sample has a value to draw (r38 synthetic F2)", () => {
+    const why = "the window ends inside the first 3 slices every profile is normalised to";
+    const empty = (name: string) => ({ name, series: 0, n: 0, nPrimary: 3, nAux: 0, mean: NaN, points: [], missing: 3 }) as unknown as StripGroup;
+    const test = { metric: "auc_normalized", window: "0_5um", a: "A", b: "B", nA: null, nB: null, p: null, q: null, delta: null, test: "", correction: "", reason: why };
+    const refused = { ...board(), groupsOf: () => [empty("A"), empty("B")], testsOf: () => [test] } as unknown as Board;
+    render(<ResultPanel board={refused} metric={metric({ column: "m", label: "Normalised AUC, 0–5 µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByText(`Not tested: ${why}.`)).toBeInTheDocument();
+  });
+
   it("draws any other measure as dots per condition", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();

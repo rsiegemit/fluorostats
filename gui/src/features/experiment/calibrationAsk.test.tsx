@@ -46,6 +46,19 @@ describe("the pixel-size question on stacks that lack both sizes", () => {
     }
   });
 
+  it("keeps a z-step given before the answer to measure in pixels, for the folder reopened (r38 real-data N2)", () => {
+    const set: Record<string, unknown> = {};
+    const first = ask(set, (name, v) => (set[name] = v));
+    act(() => first.current.calibration(() => {}).onGive(null, 2));
+    const pixels = ask({ ...set });
+    expect(pixels.current.due.calibration).toBe(true);
+    act(() => pixels.current.calibration(() => {}).onPixels());
+    // the folder opened again in a new session: its settings are empty, the answers are the folder's
+    const reopened = ask({});
+    expect(reopened.current.due.calibration).toBe(false);
+    expect(reopened.current.remembered).toEqual({ z_step_um: "2" });
+  });
+
   it("is answered by measuring in pixels, and not asked again for what the files record", () => {
     const set: Record<string, unknown> = {};
     const result = ask({ z_step_um: "2" }, (name, v) => (set[name] = v));

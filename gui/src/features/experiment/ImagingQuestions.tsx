@@ -66,7 +66,9 @@ interface AskingExperiment {
 
 /** The settings an answer stands for: the time to measure, and the sizes given (none for "measure in pixels"). */
 const timeSet = (time: TimeAnswer | undefined, manifest: boolean): Record<string, unknown> => (!time || time === "conditions" || (time === "each" && manifest) ? {} : { time_points: time });
-const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!size || size === "pixels" ? {} : { ...size });
+const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!size || size === "pixels" ? {} : Object.fromEntries(Object.entries(size).filter(([name]) => name !== "pixels")));
+/** Whether the answer was to measure in pixels (and slices), whatever size was given before it. */
+const inPixels = (size: SizeAnswer | undefined) => size === "pixels" || !!size?.pixels;
 
 /**
  * Whether Run asks about time-lapses and files without a pixel size, and the answers. Each is asked once per data
@@ -111,7 +113,7 @@ export function useImagingAsk(ex: AskingExperiment) {
     zOnly: !wants.xy,
     due: {
       time: lapses.length > 0 && (!time || (((time === "each" && manifest) || (time === "conditions" && conditions)) && unsplit)),
-      calibration: asks.uncalibrated.n > 0 && size !== "pixels" && (wants.xy || wants.z),
+      calibration: asks.uncalibrated.n > 0 && !inPixels(size) && (wants.xy || wants.z),
       planes: unnamed.length > 0 && !ex.settings?.planes, // never read as z silently: asked until answered
     },
     /** The remembered answers' settings, for a run that asks nothing. */
@@ -143,7 +145,8 @@ export function useImagingAsk(ex: AskingExperiment) {
         const both = { ...answered, ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) };
         settle({ sizeFiles, size: both }, then, both);
       },
-      onPixels: () => settle({ sizeFiles, size: "pixels" }, then, {}),
+      // a size given before stays with the answer: the files' other axis is still measured in µm
+      onPixels: () => settle({ sizeFiles, size: Object.keys(answered).length ? { ...answered, pixels: true } : "pixels" }, then, {}),
     }),
     planes: (then: (set: Record<string, unknown>) => void) => planesQuestion(ex, asks, planes, then),
   };
