@@ -62,7 +62,7 @@ describe("a depth experiment's windows", () => {
     expect(fitted.result.current.shallow).toEqual([]);
   });
 
-  // r40 synthetic F2b: stacks with no z-step were fitted at 1 µm per slice (0–5 µm) whatever z-step the run was given
+  // stacks with no z-step were fitted at 1 µm per slice (0–5 µm) whatever z-step the run was given
   it("are fitted at the z-step given for the run on stacks that record none, and only on those", async () => {
     const bare = (path: string, z: number): StackHeader => ({ ...read(path, z, 1), imaging: { ...read(path, z, 1).imaging!, calibrated: false, missing_axes: ["z"] } });
     headers = new Map([["/d/a1.tif", bare("/d/a1.tif", 11)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);

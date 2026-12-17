@@ -13,6 +13,7 @@ from pathlib import Path
 import click
 import matplotlib
 
+from . import cli_labels
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
 from . import backend, notes, parallel, report, segment, skeleton, stats
@@ -275,9 +276,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
     show_default=True,
     help=f"Minimum branch length in µm for spur pruning when --prune is set {report.CHANGES_RESULTS}",
 )
-@cli_measure.object_options
-@cli_measure.refine_options(3)
-@cli_measure.save_labels_option
+@cli_objects.object_options
+@cli_objects.refine_options(3)
+@cli_labels.save_labels_option
 @cli_objects.options(3)
 @cli_field.options(3)
 @cli_options.coverage_tiling_options
@@ -396,8 +397,8 @@ def quant3d(
         min_branch_length=min_branch_length,
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
-        split_seeds=cli_measure.seeds_spec(split_seeds, seed_sigma_um, seed_h),
-        refine=cli_measure.refine_of(config),
+        split_seeds=cli_objects.seeds_spec(split_seeds, seed_sigma_um, seed_h),
+        refine=cli_objects.refine_of(config),
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
@@ -465,7 +466,8 @@ def quant3d(
     type=click.IntRange(min=0),
     default=0,
     show_default=True,
-    help="Background subtraction disk radius in pixels; 0 = off. Set it above the radius of "
+    help="Background correction: a white top-hat's disk radius in pixels; 0 = off. Set it "
+    "above the radius of "
     "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
     f"{report.CHANGES_RESULTS}",
 )
@@ -484,9 +486,9 @@ def quant3d(
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
-@cli_measure.object_options
-@cli_measure.refine_options(2)
-@cli_measure.save_labels_option
+@cli_objects.object_options
+@cli_objects.refine_options(2)
+@cli_labels.save_labels_option
 @cli_objects.options(2)
 @cli_field.options(2)
 @cli_options.coverage_tiling_options
@@ -589,8 +591,8 @@ def quant2d(
         auto_crop=auto_crop,
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
-        split_seeds=cli_measure.seeds_spec(split_seeds, seed_sigma_um, seed_h),
-        refine=cli_measure.refine_of(config),
+        split_seeds=cli_objects.seeds_spec(split_seeds, seed_sigma_um, seed_h),
+        refine=cli_objects.refine_of(config),
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,

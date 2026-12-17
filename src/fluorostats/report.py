@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import scipy.stats as sps
 
-from . import measures, notes, spheroid, stats
+from . import measures, notes, preprocess, spheroid, stats
 from .io import (  # noqa: F401  (OPTIONAL_READERS: read from here)
     OPTIONAL_READERS,
     READ_ERRORS,
@@ -544,11 +544,18 @@ def contrast_rows(table: str, where: list[str], measure_where: Iterable[str] = (
 FAILURE_COLUMNS = ["file", "condition", "stack", "error"]
 
 
+def say_progress(line: str) -> None:
+    """A long step's progress (`preprocess.reporting`), as a line of the run's log."""
+    print(line, flush=True)
+
+
 def measure_or_failure(measure, path, *args) -> dict:
     """``measure(path, *args)``, or ``{"error": why, "exception": e}`` for a file that
-    cannot be read or measured (`io.READ_ERRORS`), so one bad file never stops the others."""
+    cannot be read or measured (`io.READ_ERRORS`), so one bad file never stops the others.
+    A long stack says how far it has got (`say_progress`)."""
     try:
-        return measure(path, *args)
+        with preprocess.reporting(say_progress):
+            return measure(path, *args)
     except READ_ERRORS as e:
         return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 

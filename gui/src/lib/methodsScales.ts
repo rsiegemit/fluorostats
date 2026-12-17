@@ -47,7 +47,7 @@ export function areaUnitSentence(pixel: string | undefined, inPixels: boolean, s
 }
 
 /** The settings a run set in pixels or voxels, in words ("the smoothing and the minimum object size"); one given in µm in
-    their place (a µm³ or µm² size limit, a background radius in µm) is in the sample, never said to be in pixels (r40 M1). */
+    their place (a µm³ or µm² size limit, a background radius in µm) is in the sample, never said to be in pixels. */
 function pixelSettings(m: Readonly<Record<string, unknown>>): string[] {
   const set = (v: unknown) => typeof v === "number" && v > 0;
   const sizeInUm = set(m.min_size_um3) || set(m.min_size_um2);

@@ -119,7 +119,8 @@ class FakeJobs:
     def list(self):
         return self.jobs
 
-    def cancel(self, job_id):
+    def cancel(self, job_id, closing=False):
+        assert closing  # the app closing, not the user stopping it
         self.cancelled.append(job_id)
 
 
@@ -127,6 +128,27 @@ def test_stop_jobs_cancels_only_unfinished():
     jobs = FakeJobs(["queued", "running", "succeeded", "failed"])
     desktop.stop_jobs(jobs)  # type: ignore[arg-type]
     assert jobs.cancelled == ["0", "1"]
+
+
+def test_a_run_the_app_closed_on_says_so_after_a_restart(tmp_path):
+    # quitting the engine mid-run said "You stopped this run" once it started again
+    from fluorostats.gui.jobs import JobManager
+
+    slow = tmp_path / "slow"
+    slow.write_text("#!/bin/sh\necho '  [A] s1.tif'\nexec sleep 30\n")
+    slow.chmod(0o755)
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=str(slow))
+    running = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")
+    queued = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "b")
+    deadline = time.time() + 10
+    while "s1.tif" not in jm.log(running.id)[0] and time.time() < deadline:  # mid-run
+        time.sleep(0.05)
+    desktop.stop_jobs(jm)  # the app quits
+    ended = jm.wait(running.id, timeout=20)
+    assert ended.status == "interrupted" and ended.returncode != 0
+    assert jm.get(queued.id).status == "interrupted"
+    again = JobManager(tmp_path / "w", python=sys.executable)  # the engine starts again
+    assert again.get(running.id).status == "interrupted"
 
 
 @pytest.mark.parametrize("lines", [["hello\n", "stop\n", "after\n"], ["hello\n"]])

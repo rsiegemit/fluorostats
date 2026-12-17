@@ -273,7 +273,7 @@ def test_the_app_preview_counts_the_dense_nuclei_options_as_the_command_line(tmp
 def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, planes):
     """tifffile would store a (3 | 4, Y, X) stack as one RGB(A) image unless told the
     planes are grey levels (and newer tifffile warns that its default will change)."""
-    from fluorostats.cli_measure import save_labels
+    from fluorostats.cli_labels import save_labels
 
     labels = np.zeros((planes, 8, 8), np.uint16)
     labels[1, 2:4, 2:4] = 1
@@ -285,3 +285,28 @@ def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, pl
         assert tif.series[0].axes == "ZYX" and len(tif.pages) == planes
         assert tif.pages[0].photometric == tifffile.PHOTOMETRIC.MINISBLACK
         np.testing.assert_array_equal(tif.asarray(), labels)
+
+
+def test_counts_objects_reads_the_shared_cases():
+    # the Record's countsObjects (gui/src/lib/recordCompute.test.ts) reads these alike
+    import json
+    from pathlib import Path
+
+    from fluorostats import cli_objects
+
+    shared = json.loads((Path(__file__).parent / "counts_objects_cases.json").read_text("utf-8"))
+    assert set(shared["base"]) >= set(cli_objects.OPTION_NAMES)  # every measure that counts
+    for case in shared["cases"]:
+        config = {**shared["base"], **case["set"]}
+        assert (case["set"], cli_objects.counts_objects(config)) == (case["set"], case["counts"])
+
+
+def test_the_blob_size_is_a_nucleus_radius_over_the_root_of_the_dimensions():
+    # a LoG blob's scale is its radius / √ndim: / 1.7 in a stack, / 1.4 in an image
+    from fluorostats.cli import cli
+    from fluorostats.gui import catalog
+
+    (flag,) = [p for p in cli.commands["quant2d"].params if p.name == "seed_sigma_um"]
+    assert "/ 1.7 in 3D (/ 1.4 in 2D)" in " ".join(flag.help.split())
+    assert "divided by 1.7" in catalog.QUANT_TEXT["seed_sigma_um"].help
+    assert "divided by 1.4" in catalog.QUANT2D_TEXT["seed_sigma_um"].help

@@ -38,7 +38,7 @@ QUANT_TEXT: dict[str, Text] = {
     "condition_from": Text(
         "Condition comes from", "How samples are grouped into conditions.", labels=CONDITION_LABELS
     ),
-    "preset": Text(
+    presets.SETTING: Text(
         "Preset",
         "Fills the settings below with values chosen for one kind of sample; each stays "
         "editable. None keeps your own settings.",
@@ -258,6 +258,11 @@ QUANT2D_TEXT: dict[str, Text] = {
     ),
     "min_size": QUANT_TEXT["min_size"]._replace(
         help="Objects with fewer pixels are removed as noise.", unit="px"
+    ),
+    # a blob's scale is its radius / √ndim: / √2 in an image (`objects.watershed_split`)
+    "seed_sigma_um": QUANT_TEXT["seed_sigma_um"]._replace(
+        help="About a nucleus radius divided by 1.4. Without a calibration, in pixels. Changes "
+        "the counts."
     ),
     "min_size_um2": QUANT_TEXT["min_size_um3"]._replace(
         label="Ignore specks smaller than (area)",

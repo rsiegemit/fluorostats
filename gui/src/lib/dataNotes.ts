@@ -222,7 +222,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 const replacedLimit = (n: DataNote) => typeof n.diameter_um === "number" && typeof n.size_px === "number";
 
 /** The settings in µm the `um_in_pixels` notes name (their `settings`) as measured at 1 µm per pixel, once each, by their
-    labels in quotes: a size limit replaced by the default pixels is said apart, never as measured (r42 HV-E). */
+    labels in quotes: a size limit replaced by the default pixels is said apart, never as measured. */
 const umSettings = (notes: readonly DataNote[]) =>
   listed([...new Set(notes.flatMap((n) => strings(n.settings).filter((k) => !(k === "min_diameter_um" && replacedLimit(n)))))].map((k) => `“${settingLabelOf(k)}”`));
 
@@ -247,7 +247,7 @@ function umAssumed(notes: readonly DataNote[]): { lacks: string; per: string } {
 /** "the 50 µm³ size limit came to 25 voxels" ("25–30 voxels" over files of different sizes), from the notes' `size_um3`
     (`size_um2`) and `size_voxels`; "" when no note gives the size limit. */
 function umSizeLimit(notes: readonly DataNote[]): string {
-  // Live/Dead's size limit, a disk's diameter, which a stack with no pixel size replaces by the default pixels (r41 HV-C)
+  // Live/Dead's size limit, a disk's diameter, which a stack with no pixel size replaces by the default pixels
   const replaced = notes.find((n) => typeof n.diameter_um === "number" && typeof n.size_px === "number");
   if (replaced) return `the ${pyG(replaced.diameter_um as number)} µm size limit was replaced by the default of ${replaced.size_px as number} px`;
   const sized = notes.filter((n) => typeof n.size_voxels === "number" && (typeof n.size_um3 === "number" || typeof n.size_um2 === "number"));
@@ -379,7 +379,7 @@ const SENTENCE: Record<string, Words> = {
   series_as_samples: (n) => `${Files(n, "multi-image")} held several images (series, scenes or positions); each image was measured as a sample.`,
   size_limit: (n, _texts, _blanks, notes) => {
     const inSample = sizeLimitInSample(notes);
-    // a limit in µm is the same size at any magnification: what it removed was signal in pieces smaller than that (r40 HV-B)
+    // a limit in µm is the same size at any magnification: what it removed was signal in pieces smaller than that
     if (inSample) return `In ${count(n, "file", undefined, true)}, the minimum object size (${inSample}) removed most of the segmented signal, which there lay in pieces smaller than that.`;
     return `In ${count(n, "file", undefined, true)}, the minimum object size (counted in pixels, not micrometres) removed most of the segmented signal; at a low magnification a whole cell can be fewer pixels than the limit.`;
   },

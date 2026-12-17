@@ -4,7 +4,7 @@ GUI's screens do; without colours the plots are as before."""
 import json
 
 from fluorostats import plots, viability_batch
-from test_viability_batch import _manifest
+from viability_data import two_group_manifest as _manifest
 
 
 def _boxes(monkeypatch):

@@ -24,7 +24,7 @@ describe("a switch the catalog marks is repeated off and on (r14 walk-2 L-j)", (
     expect(notSweptText(analysis)).toBeNull();
   });
 
-  // the same reason for every channel setting is said once, naming them all (r43 design M5c)
+  // the same reason for every channel setting is said once, naming them all
   it("says the reason for several channel settings once", () => {
     const quant = { params: [param({ name: "channel", label: "Channel to measure", kind: "channel" }), param({ name: "associate_channel", label: "Distance to a second channel", kind: "channel" })] } as unknown as Analysis;
     const said = notSweptText(quant)!;

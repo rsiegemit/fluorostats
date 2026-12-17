@@ -8,6 +8,8 @@ checks (complementary to intensity-based `morphometry.lateral_homogeneity`).
 
 from __future__ import annotations
 
+import functools
+
 
 import numpy as np
 from scipy import ndimage as ndi
@@ -123,15 +125,35 @@ def _distance_seeds(m, image, value, sampling, min_distance):
     return dist, local_maxima(rec, connectivity=m.ndim) & m
 
 
-def _log_seeds(m, image, sigma, sampling, min_distance):
+def log_response(image, sigma: float, spacing, axes=None) -> np.ndarray:
     """The scale-normalised Laplacian-of-Gaussian blob response ``-sigma² ∇²G * image`` at
-    ``sigma`` (in the units of ``sampling``, else voxels; per axis in voxels), and its local
-    maxima over a ``2 round(sigma) + 1`` window per axis that are positive and in ``m``."""
+    ``sigma`` (in the units of ``spacing``, one per axis), over ``axes`` only (every axis by
+    default; an axis left out is neither smoothed nor differentiated: `dense_hint` looks within
+    planes). Over every axis it is `scipy.ndimage.gaussian_laplace`'s, term for term (written
+    out, as older SciPy takes no ``axes``)."""
+    axes = tuple(range(image.ndim)) if axes is None else tuple(axes)
+    s = [sigma / float(sp) if a in axes else 0.0 for a, sp in enumerate(spacing)]
+    terms = [
+        ndi.gaussian_filter(image, s, order=[2 if b == a else 0 for b in range(image.ndim)])
+        for a in axes
+    ]
+    return -(sigma**2) * functools.reduce(np.add, terms)  # in axis order, as gaussian_laplace sums
+
+
+def log_window(sigma: float, spacing, axes=None) -> tuple[int, ...]:
+    """The local-maximum window of `log_response`'s peaks: ``2 round(sigma) + 1`` voxels on
+    each axis of ``axes`` (every axis by default), 1 on the others."""
+    axes = range(len(spacing)) if axes is None else axes
+    return tuple(2 * max(1, round(sigma / float(sp))) + 1 if a in axes else 1 for a, sp in enumerate(spacing))  # fmt: skip
+
+
+def _log_seeds(m, image, sigma, sampling, min_distance):
+    """The blob response at ``sigma`` (`log_response`; in the units of ``sampling``, else
+    voxels) and its local maxima over a `log_window` that are positive and in ``m``."""
     spacing = (1.0,) * m.ndim if sampling is None else tuple(float(s) for s in sampling)
-    response = -(sigma**2) * ndi.gaussian_laplace(image, sigma=[sigma / s for s in spacing])
-    size = tuple(2 * max(1, round(sigma / s)) + 1 for s in spacing)
-    peaks = (response == ndi.maximum_filter(response, size=size)) & m & (response > 0)
-    return response, peaks
+    response = log_response(image, sigma, spacing)
+    peaks = (response == ndi.maximum_filter(response, size=log_window(sigma, spacing))) & m
+    return response, peaks & (response > 0)
 
 
 def _hmax_seeds(m, image, fraction, sampling, min_distance):
@@ -147,6 +169,8 @@ def _hmax_seeds(m, image, fraction, sampling, min_distance):
 # `watershed_split`'s seedings by name: ``(mask, image, value, sampling, min_distance)`` to
 # ``(landscape, peaks)``; the watershed floods ``-landscape`` from the peaks.
 SEEDINGS = {"distance": _distance_seeds, "log": _log_seeds, "hmax": _hmax_seeds}
+# the seeding `watershed_split` uses unless told: the distance transform's, a split at necks
+DEFAULT_SEEDS = "distance"
 
 
 def watershed_split(
@@ -155,7 +179,7 @@ def watershed_split(
     min_distance: float = 5,
     *,
     sampling: tuple[float, ...] | None = None,
-    seeds: str = "distance",
+    seeds: str = DEFAULT_SEEDS,
     image: np.ndarray | None = None,
 ) -> tuple[np.ndarray, int]:
     """Split touching convex objects by a seeded watershed.

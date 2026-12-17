@@ -2,8 +2,9 @@
 
 This page covers the segmentation settings of `quant3d`, `quant2d`, `render`, `project` and the
 Live/Dead manifest that go beyond threshold, scale and size limit, and the presets that fill
-them. Every option here is off by default, so a run that does not ask for one gives the
-same tables as before. `fluorostats <command> --help` gives each option's default and range;
+them. Every option here defaults to what earlier releases did (off, but for quant2d's
+`--opening`, which stays `disk`), so a run that does not ask for one gives the same tables as
+before. `fluorostats <command> --help` gives each option's default and range;
 the README's [All CLI Options](../README.md#all-cli-options) lists them per command.
 
 ## The steps, in order
@@ -12,7 +13,7 @@ the README's [All CLI Options](../README.md#all-cli-options) lists them per comm
 
 1. depth-attenuation correction (3D only, opt-in);
 2. Gaussian smoothing (`--sigma`, pixels, in-plane per slice);
-3. background subtraction, a white top-hat per slice (`--bg-radius` in pixels or
+3. background correction, a white top-hat per slice (`--bg-radius` in pixels or
    `--bg-radius-um` in µm, opt-in);
 4. the threshold (`--threshold`, `--threshold-scale`), and with `--local-block-um` a local
    threshold as well; with `--noise-guard`, a threshold found to lie in the noise is raised
@@ -36,7 +37,7 @@ are dropped last. A run whose objects are mostly under twice the size limit is n
 | `--min-size-um3 V` (3D), `--min-size-um2 A` (2D) | Ignore specks smaller than (volume / area) | | Removes objects smaller than V µm³ (A µm²), converted with the voxel (pixel) size and rounded up. Replaces `--min-size` while set; the app then shows the voxel slider disabled, with why. 0 = use `--min-size` |
 | `--opening ball\|disk\|none` (3D), `disk\|none` (2D) | Speck removal | `opening` | The clean-up after thresholding: `ball` (3×3×3, erases structures thinner than 3 slices), `disk` (per slice; in 2D a 1-pixel disk), `none` |
 | `--attenuation-correction none\|max\|first\|mean` (3D) | Correct for dimming with depth | `attenuation_correction` (top level) | Scales every z-slice's mean to the brightest slice's (`max`), the first slice's (`first`) or the mean of all slices (`mean`) before thresholding (`preprocess.attenuation_correct`), so deep nuclei of a thick sample are not lost to the threshold |
-| `--local-block-um B` | Local threshold (µm) | `local_block_um` | A voxel is signal only if it is above the global threshold and also above the weighted local mean over a block about B µm across (`skimage.filters.threshold_local`). For uneven signal such as dense nuclei or a deep spheroid. 0 = off |
+| `--local-block-um B` | Local threshold (µm) | `local_block_um` | A voxel is signal only if it is above the global threshold and also above the Gaussian-weighted local mean over a block about B µm across (`skimage.filters.threshold_local`). For uneven signal such as dense nuclei or a deep spheroid. 0 = off |
 | `--split-seeds distance\|log\|hmax` | Split from: Shape / Blobs / Bright peaks | | Where the watershed that splits touching objects starts each object (`objects.watershed_split`). `distance` (Shape) uses the distance-transform peaks that `--split-min-distance-um` sets, so it splits only at a neck between objects. `log` (Blobs) and `hmax` (Bright peaks) seed from the signal itself and split dense nuclei whose joint outline has no neck; they ignore `--split-min-distance-um` and imply `--count-objects` |
 | `--seed-sigma-um S` | Blob size (µm) | | `log` seeds' scale: about a nucleus radius / √3 (≈ 1.7) in 3D, / √2 (≈ 1.4) in 2D. Default 3 µm, not benchmarked |
 | `--seed-h H` | Peak height | | `hmax` seeds: how far a peak must rise above its saddle to start an object, as a fraction of the 1–99th percentile signal range inside the mask. Higher splits less. Default 0.1, not benchmarked |
@@ -209,7 +210,7 @@ The interface asks `POST /api/preview/preset-hint` (the preview's `path`, `chann
 "seconds": …}`) apart from the preview, so a preview never waits for it; the answer is
 remembered per stack, modification time, time point, channel and pixel size.
 
-## Background subtraction speed and progress
+## Background correction speed and progress
 
 The top-hat is exact (it matches scikit-image's `white_tophat` voxel for voxel) and its cost
 grows with the radius, not the radius squared, so a large radius such as the preset's 8 µm on
