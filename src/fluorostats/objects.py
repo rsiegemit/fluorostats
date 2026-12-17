@@ -8,6 +8,8 @@ checks (complementary to intensity-based `morphometry.lateral_homogeneity`).
 
 from __future__ import annotations
 
+import functools
+
 
 import numpy as np
 from scipy import ndimage as ndi
@@ -131,11 +133,11 @@ def log_response(image, sigma: float, spacing, axes=None) -> np.ndarray:
     out, as older SciPy takes no ``axes``)."""
     axes = tuple(range(image.ndim)) if axes is None else tuple(axes)
     s = [sigma / float(sp) if a in axes else 0.0 for a, sp in enumerate(spacing)]
-    lap = None
-    for a in axes:  # in axis order, as gaussian_laplace sums them
-        term = ndi.gaussian_filter(image, s, order=[2 if b == a else 0 for b in range(image.ndim)])
-        lap = term if lap is None else lap + term
-    return -(sigma**2) * lap
+    terms = [
+        ndi.gaussian_filter(image, s, order=[2 if b == a else 0 for b in range(image.ndim)])
+        for a in axes
+    ]
+    return -(sigma**2) * functools.reduce(np.add, terms)  # in axis order, as gaussian_laplace sums
 
 
 def log_window(sigma: float, spacing, axes=None) -> tuple[int, ...]:
