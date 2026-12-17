@@ -8,12 +8,13 @@ import math
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
 from skimage.filters import gaussian
-from skimage.morphology import dilation, disk, ellipse, erosion, white_tophat
+from skimage.morphology import dilation, disk, ellipse, erosion
 
 from . import backend, notes
 
@@ -29,6 +30,10 @@ AUTO_CROP_FLAT_FRACTION = 0.1
 # background clipped to 0), which padding cannot be told from. Random dark texture (a
 # 15 %-occupied 8-bit sample) holds no such square; the gaps between cells do. Hand-set.
 AUTO_CROP_SAMPLE_PATCH = 9
+
+# `background_subtract` of a stack says how far it has got about this often (seconds), in
+# the run's log: a large radius on a large stack takes minutes before the stack is done.
+PROGRESS_SECONDS = 10.0
 
 # A denoised stack larger than this many bytes is kept in an unnamed temporary file
 # that the system pages in and out (`scratch_array`), not in memory: a real-size
@@ -241,8 +246,14 @@ def background_subtract(
         return _tophat(arr, selem, valid)
 
     out = scratch_array(arr.shape, arr.dtype)
+    said = time.monotonic()
     for z in range(arr.shape[0]):
         out[z] = _tophat(arr[z], selem, None if valid is None else valid[z])
+        if time.monotonic() - said > PROGRESS_SECONDS:  # a long stack shows it is moving
+            print(
+                notes.labelled(f"background removed from {z + 1} of {len(arr)} planes"), flush=True
+            )
+            said = time.monotonic()
     return out
 
 
@@ -259,9 +270,33 @@ def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> n
     as the plane's highest value and the dilation as its lowest, so neither takes anything
     from them (the same as at the image border)."""
     if valid is None:
-        return white_tophat(plane, footprint=selem)
-    eroded = erosion(np.where(valid, plane, plane.max()), footprint=selem)
-    return plane - dilation(np.where(valid, eroded, plane.min()), footprint=selem)
+        return plane - _flat(_flat(plane, selem, np.minimum), selem, np.maximum)
+    eroded = _flat(np.where(valid, plane, plane.max()), selem, np.minimum)
+    return plane - _flat(np.where(valid, eroded, plane.min()), selem, np.maximum)
+
+
+def _flat(plane: np.ndarray, selem: np.ndarray, op) -> np.ndarray:
+    """The erosion (``op`` `np.minimum`) or dilation (`np.maximum`) of ``plane`` by a
+    footprint whose rows are each one centred run (a disk or ellipse), with the image's
+    border reflected: exactly skimage's `erosion` / `dilation` (mode "reflect"), but as the
+    minimum or maximum of one 1D running filter per row width, shifted over the rows, so it
+    costs the footprint's height, not its area (a 65-pixel disk: ~100× faster)."""
+    half, h = selem.shape[0] // 2, plane.shape[0]
+    if 2 * half >= h or selem.shape[1] > plane.shape[1]:
+        # a footprint wider than the plane is reflected more than once, which ndimage's 2D
+        # filters do differently from its 1D ones: there, skimage itself (a small plane)
+        return (erosion if op is np.minimum else dilation)(plane, footprint=selem)
+    filt = ndimage.minimum_filter1d if op is np.minimum else ndimage.maximum_filter1d
+    padded = np.pad(plane, ((half, half), (0, 0)), mode="symmetric")  # ndimage's "reflect"
+    widths = selem.sum(axis=1)
+    out: np.ndarray | None = None
+    for w in np.unique(widths[widths > 0]):
+        line = filt(padded, size=int(w), axis=1, mode="reflect")
+        for dy in np.flatnonzero(widths == w):
+            rows = line[dy : dy + h]
+            out = rows.copy() if out is None else op(out, rows, out=out)
+    assert out is not None  # a footprint has at least its centre
+    return out
 
 
 def _background_gpu(g, arr: np.ndarray, selem: np.ndarray, valid) -> np.ndarray:

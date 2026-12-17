@@ -401,3 +401,39 @@ def test_background_subtract_takes_an_ellipse_for_pixels_that_are_not_square():
     )
     out = preprocess.background_subtract(img, radius=(2, 5))
     np.testing.assert_array_equal(out, white_tophat(img, footprint=ellipse(5, 2)))
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, np.uint16])
+def test_background_subtract_equals_skimage_exactly(dtype):
+    """The row-wise top-hat is skimage's own, bit for bit: disks and ellipses, footprints
+    larger than the plane, ties, integer images, with and without a measured region."""
+    from skimage.morphology import dilation, disk, ellipse, erosion, white_tophat
+
+    rng = np.random.default_rng(4)
+    for h, w, ry, rx in [
+        (40, 50, 9, 9),
+        (31, 23, 7, 12),
+        (12, 60, 5, 2),
+        (9, 7, 6, 6),
+        (5, 40, 3, 25),
+    ]:
+        img = (rng.integers(0, 6, (h, w)) * 40).astype(dtype)  # many equal values
+        fp = disk(ry) if ry == rx else ellipse(rx, ry)
+        out = preprocess.background_subtract(img, radius=(ry, rx))
+        assert out.dtype == img.dtype
+        np.testing.assert_array_equal(out, white_tophat(img, footprint=fp))
+        valid = rng.random((h, w)) > 0.2
+        eroded = erosion(np.where(valid, img, img.max()), footprint=fp)
+        expect = img - dilation(np.where(valid, eroded, img.min()), footprint=fp)
+        got = preprocess.background_subtract(img, radius=(ry, rx), valid=valid)
+        np.testing.assert_array_equal(got, expect)
+
+
+def test_background_subtract_says_how_far_a_long_stack_has_got(monkeypatch, capsys):
+    monkeypatch.setattr(preprocess, "PROGRESS_SECONDS", -1.0)
+    with notes.about("A/s1.tif"):
+        preprocess.background_subtract(np.zeros((2, 8, 8)), radius=2)
+    assert capsys.readouterr().out.splitlines() == [
+        "A/s1.tif: background removed from 1 of 2 planes",
+        "A/s1.tif: background removed from 2 of 2 planes",
+    ]
