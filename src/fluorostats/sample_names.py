@@ -159,18 +159,24 @@ def _words_of(path: str) -> list[str]:
 
 
 _WORD_NUMBER = re.compile(r"^([^\W\d_]+)(\d+)$")
-# A plate well: a capital row letter and its column (A1, H12, P24), the same treatment on every plate.
+# A plate well: a capital row letter and its column (A1, H12, P24). Never a sample number; the
+# split groups wells of several rows by their row letter, as it groups any word before a number.
 _WELL = re.compile(r"^[A-P]\d{1,2}$")
+
+
+def is_well(name: str) -> bool:
+    """Whether ``name`` is a plate well (`_WELL`: A1, B12)."""
+    return bool(_WELL.match(name))
 
 
 def _numbered(words: Sequence[str]) -> bool:
     """Whether ``words`` are one word, each with a number of its own ("sample1", "sample2";
     "a1", "a2"): samples numbered under one name, not conditions (r40 N-1). A number
     two names share ("Day1 a", "Day1 b") may be a condition's, and so may a plate well
-    (A1, A2: `_WELL`), which names the same treatment on each plate."""
+    (A1, A2: `_WELL`), which is never read as a sample number."""
     found = [_WORD_NUMBER.match(w) for w in words]
     unique = len({w.lower() for w in words}) == len(words)
-    wells = all(_WELL.match(w) for w in words)
+    wells = all(is_well(w) for w in words)
     one = len({m.group(1).lower() for m in found if m}) == 1
     return unique and all(found) and one and not wells
 

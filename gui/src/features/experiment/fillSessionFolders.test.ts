@@ -42,6 +42,14 @@ describe("session folders holding every condition's files", () => {
     // a stack of one name only, or names that are all one condition, offer nothing
     expect(notesOf(["Plate A", "Plate B"], ["4h_1.tif", "4h_2.tif"])).not.toContain("read as dates");
   });
+
+  // r41 NL-E: wells of several rows are grouped by row letter, as v0.10.2 did; the note says so
+  it("say plate wells of several rows are grouped by their row letter, and wells of one row are each a condition", () => {
+    expect(notesOf(["batch 1", "batch 2"], ["A1.tif", "A2.tif", "B1.tif"])).toContain("A (4 stacks) and B (2 stacks) (the plate wells grouped by their row letter).");
+    const oneRow = notesOf(["batch 1", "batch 2"], ["A1.tif", "A2.tif", "A3.tif"]);
+    expect(oneRow).toContain("A1 (2 stacks), A2 (2 stacks) and A3 (2 stacks).");
+    expect(oneRow).not.toContain("row letter");
+  });
 });
 
 describe("Split by file name (r29 real-data N34)", () => {

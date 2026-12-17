@@ -214,7 +214,10 @@ function sessionFoldersNote(conditions: readonly Condition[], noun = "stack"): s
   const placed = new Set(groups.flatMap((g) => g.stacks.map((st) => st.id)));
   const strays = [...new Set(conditions.flatMap((c) => c.stacks.filter((st) => !placed.has(st.id)).map((st) => `“${fileStem(basename(st.path))}”`)))];
   const stray = strays.length ? ` ${listed(strays)} ${strays.length === 1 ? "names" : "name"} no condition.` : "";
-  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
+  // plate wells of several rows are grouped by their row letter, as the name rule groups any word before a number (r41 NL-E)
+  const wells = conditions.every((c) => c.stacks.every((st) => /^[A-P]\d{1,2}$/.test(fileStem(basename(st.path))))) && groups.some((g) => /^[A-P]$/.test(g.name));
+  const rows = wells ? " (the plate wells grouped by their row letter)" : "";
+  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}${rows}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
 }
 
 /** A fill's note as the sheet says it: the session note counts the run's samples ("6 images"), not always stacks (r35 app-real F1). */
