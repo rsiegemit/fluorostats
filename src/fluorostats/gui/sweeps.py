@@ -143,7 +143,7 @@ class Sweep(BaseModel):
     # arrangements meanwhile, labelled so, and the sweep is to be read again
     pending: bool = False
     # the measures some runs did not make, each with the values (`SweepRun.value`) that lack
-    # it: compared in none of them (a repeat at Preset None counts no objects)
+    # it: compared among the values that made it (a repeat at Preset None counts no objects)
     unshared: dict[str, list[float]] = {}
 
 
@@ -295,26 +295,33 @@ def sweep_summary(
         return float(places.index(str(v))) if places else float(v)
 
     runs = _sweep_runs(jobs, parent, mine, children, place)
-    measures = measures_of(tool, list(per_sample.columns))
-    separate = separate_of(Path(parent), tool, list(per_sample.columns), measures)
-    measures += separate
     read = [r for r in runs if _has_tables(r)]
     col = group_column(tool)
     tables = {r.path: read_per_sample(Path(r.path))[1] for r in read}
+    # the measures any run made, the parent's first (a repeat at Preset None counts no objects;
+    # one at Dense nuclei from a run at None does): each compared among the values that made it
+    columns = list(dict.fromkeys([*per_sample.columns, *(c for t in tables.values() for c in t.columns)]))  # fmt: skip
+    main = measures_of(tool, columns)
+    separate = list(
+        dict.fromkeys(m for r in read for m in separate_of(Path(r.path), tool, columns, main))
+    )
+    measures = main + separate
     own_conditions = {
         path: list(dict.fromkeys(t[col].dropna().astype(str))) for path, t in tables.items()
     }
-    # a measure a repeat did not make (a repeat at Preset None counts no objects) is compared
-    # in no run, and said, by the values that lack it (r41 NL-F: the sweep could not be read)
+    # the values that did not make a measure, said by the Sweep tab (r41 NL-F, the sweep could
+    # not be read; r42: compared among the others, never dropped from every value)
     unshared = {
         m: [r.value for r in read if m not in tables[r.path].columns]
         for m in measures
         if any(m not in t.columns for t in tables.values())
     }
-    measures = [m for m in measures if m not in unshared]
-    separate = [m for m in separate if m not in unshared]
     conditions, rename = _series(kind, own_conditions, groups, order)
-    parts = [read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache, background, tuple(separate)) for r in read]  # fmt: skip
+
+    def made(r: SweepRun, of: list[str]) -> list[str]:
+        return [m for m in of if m in tables[r.path].columns]
+
+    parts = [read_run(Path(r.path), r.value, conditions, made(r, measures), rename.get(r.path), cache, background, tuple(made(r, separate))) for r in read]  # fmt: skip
     files: dict[str, int] = next((p["files"] for p in parts if p["files"]), {})
     return Sweep(
         tool=tool, setting=param.name, label=param.label, unit=param.unit, parent=parent,
