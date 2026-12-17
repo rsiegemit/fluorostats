@@ -199,6 +199,13 @@ def test_no_hint_when_the_names_only_say_which_sample_each_is(tmp_path, names):
     assert "their names read as" not in res.output
 
 
+def test_plate_wells_on_each_plate_are_offered_as_conditions(tmp_path):
+    # r40 N-1: a capital row letter and column (A1, A2) is a well, the same treatment on every plate
+    res = _quant2d(tmp_path, _session_folders(tmp_path, ("Plate 1", "Plate 2"), ("A1", "A2", "A3")))
+    assert res.exit_code == 0, res.output
+    assert "their names read as A1 (2 files), A2 (2 files), A3 (2 files)" in res.output
+
+
 def test_no_hint_when_the_folders_name_what_was_done(tmp_path):
     folder = _session_folders(tmp_path, ("Ctrl", "Drug"), ("WT_1", "WT_2", "KO_1", "KO_2"))
     res = _quant2d(tmp_path, folder)

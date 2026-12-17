@@ -140,7 +140,9 @@ export const isNotCondition = (word: string) => notCondition().test(word);
 function numbered(words: readonly string[]): boolean {
   const found = words.map((w) => /^(\p{L}+)(\d+)$/u.exec(w));
   const unique = new Set(words.map((w) => w.toLowerCase())).size === words.length;
-  return unique && found.every(Boolean) && new Set(found.map((m) => m![1]!.toLowerCase())).size === 1;
+  // a plate well (A1, H12) names the same treatment on every plate: a condition (`sample_names._WELL`)
+  const wells = words.every((w) => /^[A-P]\d{1,2}$/.test(w));
+  return unique && found.every(Boolean) && new Set(found.map((m) => m![1]!.toLowerCase())).size === 1 && !wells;
 }
 
 function byWordPlace(samples: readonly string[], each = 2, strays = false): [string, string[]][] | null {
