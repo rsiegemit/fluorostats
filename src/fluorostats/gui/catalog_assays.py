@@ -498,17 +498,9 @@ def _cell_finding_params() -> list[Param]:
             step=0.05,
             advanced=True,
         ),
-        Param(
-            name="local_block_um",
-            label=SEGMENTATION_TEXT["local_block_um"].label,
-            help=SEGMENTATION_TEXT["local_block_um"].help,
-            kind="number",
-            default=0.0,
-            **viability_batch.BOUNDS["local_block_um"].param(),
-            max=100.0,
-            step=1.0,
-            unit="µm",
-            advanced=True,
+        *(
+            _um_param(name, top)
+            for name, top in (("bg_radius_um", 50.0), ("local_block_um", 100.0))
         ),
         *_viability_label_params(),
         Param(
@@ -524,6 +516,15 @@ def _cell_finding_params() -> list[Param]:
             advanced=True,
         ),
     ]
+
+
+def _um_param(name: str, top: float) -> Param:
+    """A ``seg`` length in µm the quant commands also take (`SEGMENTATION_TEXT`), off at 0, its
+    slider stopping at ``top``."""
+    text = SEGMENTATION_TEXT[name]
+    bounds = viability_batch.BOUNDS[name].param()
+    common = {"kind": "number", "default": 0.0, "unit": "µm", "advanced": True}
+    return Param(name=name, label=text.label, help=text.help, max=top, step=0.5, **bounds, **common)
 
 
 def _labels_param(effect: str) -> Param:

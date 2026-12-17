@@ -186,13 +186,15 @@ const UNITS: Record<string, string> = {
   smooth_sigma_um: "µm",
   min_branch_length: "µm",
   local_block_um: "µm",
+  bg_radius_um: "µm",
+  min_size_um3: "µm³",
   seed_sigma_um: "µm",
   sigma: "px",
   bg_radius: "px",
 };
 
 /** Steps a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning, no local threshold): said "Off", never "0 µm". */
-const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length", "local_block_um"]);
+const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length", "local_block_um", "bg_radius_um", "min_size_um3"]);
 
 /** What a manifest keeps and the record has again beside it, said once: how the run read its files (`manifest.READING_FIELDS`)
  * and the dataset folder it was filled from (`run_record`'s `data_folder`). */

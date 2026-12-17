@@ -11,6 +11,7 @@ from __future__ import annotations
 from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
 from ..cli_quant import QUANT_OUTPUTS
+from .. import presets
 from ..point_patterns import MIN_POINTS
 from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS, SWITCHED_ON_TESTED
 from .budget import MAX_DOWNSAMPLE
@@ -22,6 +23,7 @@ from .catalog_model import (  # re-exported: callers import these from here
     click_bounds,
     click_defaults,
     in_images,
+    preset_entries,
 )
 from .forms import (
     SEGMENTATION_TEXT,
@@ -35,6 +37,12 @@ from .forms import (
 QUANT_TEXT: dict[str, Text] = {
     "condition_from": Text(
         "Condition comes from", "How samples are grouped into conditions.", labels=CONDITION_LABELS
+    ),
+    "preset": Text(
+        "Preset",
+        "Fills the settings below with values chosen for one kind of sample; each stays "
+        "editable. None keeps your own settings.",
+        labels={presets.NO_PRESET: "None", **{n: p.label for n, p in presets.PRESETS.items()}},
     ),
     **SEGMENTATION_TEXT,
     "auto_crop": Text(
@@ -242,6 +250,7 @@ def catalog() -> list[Analysis]:
             secondary_metrics=list(SWITCHED_ON_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant3d"),
+            presets=preset_entries("quant3d"),
         ),
         Analysis(
             id="quant2d",

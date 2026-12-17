@@ -26,6 +26,25 @@ export function localThresholdStep(blockUm: unknown, element: "voxel" | "pixel")
   return block > 0 ? `, a ${element} counting as signal only if it was also above the local mean over a block about ${pyG(block)} µm across (scikit-image threshold_local)` : "";
 }
 
+/** A white top-hat of `um` µm (--bg-radius-um, a Live/Dead run's `seg.bg_radius_um`), in words. */
+export const topHat = (um: number) => `white top-hat, radius ${pyG(um)} µm in-plane`;
+
+/** The background subtraction a run applied after smoothing: --bg-radius-um in µm, else --bg-radius in pixels; "" for none. */
+export function backgroundPhrase(m: Obj): string {
+  const um = asFinite(m.bg_radius_um) ?? 0;
+  if (um > 0) return `background-subtracted (${topHat(um)})`;
+  const px = asFinite(m.bg_radius) ?? 0;
+  return px > 0 ? `background-subtracted (rolling radius ${px} px)` : "";
+}
+
+/** The size limit a run applied: --min-size-um3 in µm³ when set, else --min-size in voxels (pixels); "" when unrecorded. */
+export function sizeLimitStep(m: Obj, is3d: boolean): string {
+  const um3 = asFinite(m.min_size_um3) ?? 0;
+  if (um3 > 0) return `; objects smaller than ${pyG(um3)} µm³ were removed`;
+  const size = asFinite(m.min_size);
+  return size !== null ? `; objects smaller than ${size} ${is3d ? "voxels" : "pixels"} were removed` : "";
+}
+
 /** The measures that count objects although Count objects is off (each says "Counts objects" in its help). */
 const COUNTING = (m: Obj) =>
   m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null;

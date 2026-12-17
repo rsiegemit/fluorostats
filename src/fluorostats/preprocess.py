@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 from skimage.filters import gaussian
-from skimage.morphology import dilation, disk, erosion, white_tophat
+from skimage.morphology import dilation, disk, ellipse, erosion, white_tophat
 
 from . import backend, notes
 
@@ -218,7 +218,7 @@ def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
 
 
 def background_subtract(
-    arr: np.ndarray, radius: int = 15, valid: np.ndarray | None = None
+    arr: np.ndarray, radius: int | tuple[int, int] = 15, valid: np.ndarray | None = None
 ) -> np.ndarray:
     """White top-hat background subtraction.
 
@@ -226,11 +226,14 @@ def background_subtract(
     for 3D data to handle confocal z-dependent intensity.
 
     ``radius`` is the disk structuring-element (footprint) radius in pixels
-    for the white top-hat; it should exceed the largest foreground feature.
+    for the white top-hat; it should exceed the largest foreground feature. A
+    ``(ry, rx)`` pair of unequal radii is an ellipse (pixels that are not square,
+    `background_radii`); an equal pair is the disk.
     ``valid`` is the measured region (`segment.finite_region`): the voxels outside it are
     neutral to the opening, as the image border is, so its edge is not read as dark.
     """
-    selem = disk(radius)
+    ry, rx = (radius, radius) if isinstance(radius, int) else radius
+    selem = disk(ry) if ry == rx else ellipse(rx, ry)
     if (out := backend.offload(_background_gpu, arr, selem, valid)) is not None:
         return out
 
@@ -241,6 +244,14 @@ def background_subtract(
     for z in range(arr.shape[0]):
         out[z] = _tophat(arr[z], selem, None if valid is None else valid[z])
     return out
+
+
+def background_radii(radius_um: float, voxel_size_um: tuple[float, ...]) -> tuple[int, int]:
+    """A `background_subtract` ``radius`` of about ``radius_um`` µm on the y and x axes of
+    ``voxel_size_um`` (its last two entries): per axis ``round(radius_um / size)``, at least 1.
+    For square pixels, the disk of ``round(radius_um / pixel)`` pixels."""
+    ry, rx = (max(1, round(radius_um / float(s))) for s in tuple(voxel_size_um)[-2:])
+    return ry, rx
 
 
 def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> np.ndarray:

@@ -339,3 +339,21 @@ def test_attenuation_correction_before_thresholding_recovers_dim_deep_slices():
     assert (corrected.sum(axis=(1, 2)) == 16 * 16).all()  # every slice the same square
     with pytest.raises(ValueError, match="Z, Y, X"):
         segment.segment_channel(vol[0], attenuation_correction="max", **kw)
+
+
+def test_size_in_voxels_rounds_the_volume_up():
+    assert segment.size_in_voxels(50.0, (3.7, 0.5, 0.5)) == 55  # 50 / 0.925 = 54.05
+    assert segment.size_in_voxels(1.0, (2.0, 2.0)) == 1
+
+
+def test_a_background_radius_in_um_is_the_pixel_radius_it_converts_to():
+    img = _bright_shelf_with_nuclei()
+    kw = dict(method="li", min_size=0, sigma=0.0, opening="none")
+    by_um = segment.segment_channel(img, bg_radius_um=4.0, voxel_size_um=(0.5, 0.5), **kw)
+    by_px = segment.segment_channel(img, bg_radius=8, **kw)
+    np.testing.assert_array_equal(by_um[0], by_px[0])
+    np.testing.assert_array_equal(by_um[1], by_px[1])
+    with pytest.raises(ValueError, match="not both"):
+        segment.segment_channel(img, bg_radius=8, bg_radius_um=4.0, voxel_size_um=(1, 1), **kw)
+    with pytest.raises(ValueError, match="voxel size"):
+        segment.segment_channel(img, bg_radius_um=4.0, **kw)

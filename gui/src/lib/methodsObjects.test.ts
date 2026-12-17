@@ -1,6 +1,7 @@
 // The dense-nuclei options in Methods and the Record: each said when used, nothing when off.
 
 import { describe, expect, it } from "vitest";
+import type { Analysis } from "@/api/types";
 import { methodsParagraph } from "./analyses";
 import { settingValue } from "./record";
 
@@ -49,6 +50,36 @@ describe("the dense-nuclei options in Methods", () => {
     const hmax = methodsParagraph({ ...quant3d, split_seeds: "hmax", seed_h: 0.05, split_min_distance_um: 4 });
     expect(hmax).toContain("seeded at the h-maxima of the signal (h = 0.05 of its 1st–99th percentile range inside the mask)");
     expect(hmax).not.toContain("distance-transform watershed");
+  });
+});
+
+describe("the background radius, size limit and preset in Methods", () => {
+  it("say a background radius and size limit in µm when given in µm, and the pixel ones otherwise", () => {
+    const um = methodsParagraph({ ...quant3d, sigma: 0, bg_radius_um: 8, min_size_um3: 50 });
+    expect(um).toContain("Stacks were background-subtracted (white top-hat, radius 8 µm in-plane) and segmented");
+    expect(um).toContain("objects smaller than 50 µm³ were removed");
+    expect(um).not.toContain("64 voxels");
+    const px = methodsParagraph({ ...quant3d, bg_radius: 12 });
+    expect(px).toContain("background-subtracted (rolling radius 12 px)");
+    expect(px).toContain("objects smaller than 64 voxels were removed");
+    const seg = { method: "otsu", bg_radius_um: 6 };
+    const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };
+    expect(methodsParagraph(viability)).toContain("after background subtraction (white top-hat, radius 6 µm in-plane)");
+  });
+
+  const preset = { label: "Dense nuclei (spheroids)", settings: { threshold: "consensus", bg_radius_um: 8 }, evidence: "chosen on the CellTouch MaCS training and validation volumes", summary: "" };
+  const params = [
+    { name: "threshold", label: "Signal threshold", kind: "choice", choice_labels: { consensus: "Consensus of methods" } },
+    { name: "bg_radius_um", label: "Background correction radius", kind: "number", unit: "µm" },
+  ];
+  const catalog = [{ id: "quant3d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
+
+  it("name the preset, its values and where they were chosen, and what the run changed", () => {
+    const run = { ...quant3d, preset: "dense_nuclei", threshold: "consensus", bg_radius_um: 8 };
+    expect(methodsParagraph(run, catalog)).toContain("Settings were the Dense nuclei (spheroids) preset (signal threshold Consensus of methods and background correction radius 8 µm), chosen on the CellTouch MaCS training and validation volumes.");
+    expect(methodsParagraph({ ...run, bg_radius_um: 10 }, catalog)).toContain("The run then changed background correction radius 10 µm.");
+    expect(methodsParagraph(run)).toContain("Settings were those of the dense_nuclei preset.");
+    expect(methodsParagraph({ ...run, preset: "none" }, catalog)).not.toContain("preset");
   });
 });
 
