@@ -266,12 +266,12 @@ def test_no_objects_leave_the_object_analyses_unmeasured():
 
 
 def test_object_analyses_imply_counting_and_help_says_what_changes():
-    config = {"count_objects": False, "split_min_distance_um": 0.0}
+    config = {"count_objects": False, "split_min_distance_um": 0.0, "split_seeds": "distance"}
     off = {"object_spacing": False, "radial_centre": "off", "exclude_border_objects": False}
     off |= {"associate_channel": None}
     assert not cli_objects.counts_objects({**config, **off})
     asked = [{"object_spacing": True}, {"radial_centre": "image"}, {"associate_channel": 0}]
-    asked += [{"object_homogeneity": True}]
+    asked += [{"object_homogeneity": True}, {"split_seeds": "log"}, {"split_min_distance_um": 2.0}]
     for one in [*asked, {"exclude_border_objects": True}, {"object_shape": True}]:
         assert cli_objects.counts_objects({**config, **off, **one})
     adds = ["object_spacing", "object_homogeneity", "radial_centre", "associate_channel", "texture"]
