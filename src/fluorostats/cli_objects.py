@@ -109,6 +109,11 @@ def chosen(config: dict) -> dict:
     return {k: config[k] for k in OPTION_NAMES if k in config}
 
 
+def splits(split_min_distance_um: float, seeds: str) -> bool:
+    """Whether a run splits touching objects: a split distance, or intensity seeds."""
+    return split_min_distance_um > 0 or seeds != "distance"
+
+
 def counts_objects(config: dict) -> bool:
     """Whether a run counts objects: --count-objects, a watershed split, or any
     per-object analysis (each implies counting)."""
@@ -122,7 +127,8 @@ def counts_objects(config: dict) -> bool:
         or opts["exclude_border_objects"]
         or opts["associate_channel"] is not None
     )
-    return bool(config["count_objects"] or config["split_min_distance_um"] > 0 or asked)
+    split = splits(config["split_min_distance_um"], config["split_seeds"])
+    return bool(config["count_objects"] or split or asked)
 
 
 def object_analyses(

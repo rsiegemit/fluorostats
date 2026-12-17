@@ -52,6 +52,18 @@
     "invert": false
    },
    {
+    "name": "attenuation_correction",
+    "label": "Correct fading with depth",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -102,6 +114,24 @@
    {
     "name": "split_min_distance_um",
     "label": "Split touching objects",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "split_seeds",
+    "label": "Split from",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "seed_sigma_um",
+    "label": "Blob size",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "seed_h",
+    "label": "Peak height",
     "kind": "number",
     "invert": false
    },
@@ -173,7 +203,7 @@
    },
    {
     "name": "densities",
-    "label": "Densities per mm³",
+    "label": "Densities per mm\u00b3",
     "kind": "boolean",
     "invert": false
    },
@@ -250,6 +280,12 @@
     "invert": false
    },
    {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -282,6 +318,24 @@
    {
     "name": "split_min_distance_um",
     "label": "Split touching objects",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "split_seeds",
+    "label": "Split from",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "seed_sigma_um",
+    "label": "Blob size",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "seed_h",
+    "label": "Peak height",
     "kind": "number",
     "invert": false
    },
@@ -418,6 +472,12 @@
     "invert": false
    },
    {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "live_is_labels",
     "label": "The live channel is a label image",
     "kind": "boolean",
@@ -539,7 +599,7 @@
    },
    {
     "name": "fit_r2_threshold",
-    "label": "Accept a fit from R²",
+    "label": "Accept a fit from R\u00b2",
     "kind": "number",
     "invert": false
    },
@@ -1120,6 +1180,18 @@
     "invert": false
    },
    {
+    "name": "attenuation_correction",
+    "label": "Correct fading with depth",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -1219,6 +1291,18 @@
     "name": "opening",
     "label": "Speck removal",
     "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "attenuation_correction",
+    "label": "Correct fading with depth",
+    "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
     "invert": false
    },
    {

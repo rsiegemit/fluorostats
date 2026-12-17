@@ -17,8 +17,8 @@ depth-aware way:
 
 Segmentation is delegated to :mod:`fluorostats.segment`; pass already-segmented
 boolean masks, or raw channels plus a ``threshold``/``method`` to segment here. The
-segmentation keywords are ``method``, ``min_size``, ``threshold_scale`` and
-``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening erases cells
+segmentation keywords are ``method``, ``min_size``, ``threshold_scale``,
+``local_block`` and ``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening erases cells
 thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
 """
 
@@ -31,6 +31,7 @@ import numpy as np
 
 from . import notes, qc
 from .objects import count_local_maxima, label_3d, relative_sampling, watershed_split
+from .preprocess import ATTENUATION_REFERENCES, attenuation_correct
 from .segment import binarize, label_sizes
 from .viability_channels import (
     DEAD_DYES,
@@ -79,6 +80,7 @@ def _mask(
     channel_is_labels: bool = False,
     label_switch: str = qc.LABEL_SWITCH,
     channel_name: str | None = None,
+    local_block: tuple[int, ...] | None = None,
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
@@ -90,7 +92,12 @@ def _mask(
     if given is not None:  # already a segmentation: as given
         return given
     return binarize(
-        channel, method=method, threshold_scale=threshold_scale, min_size=min_size, opening=opening
+        channel,
+        method=method,
+        threshold_scale=threshold_scale,
+        min_size=min_size,
+        opening=opening,
+        local_block=local_block,
     )
 
 
@@ -589,43 +596,6 @@ def shortcut_viability(
         "viability_brightest": per_slice[int(np.argmax(sums))],
         "viability_mean_slices": float(np.mean(counted)) if counted else float("nan"),
     }
-
-
-# The reference slices `attenuation_correct` can scale every slice to.
-ATTENUATION_REFERENCES = ("max", "first", "mean")
-
-
-def attenuation_correct(
-    volume: np.ndarray,
-    z_axis: int = 0,
-    *,
-    reference: str = "max",
-) -> np.ndarray:
-    """Per-z intensity normalisation to compensate depth attenuation.
-
-    Each z slice is scaled so its mean matches a reference slice (the brightest
-    slice by default, i.e. shallow, least-attenuated). Signal that then *stays*
-    low with depth reflects genuine biology, not optical decay — use before
-    :func:`viability_depth_profile` to check a death gradient is real.
-
-    ``reference`` is ``"max"``, ``"first"`` (the first slice) or ``"mean"`` (the
-    mean of the slice means). Returns a new float array; the input is not modified.
-    """
-    if reference not in ATTENUATION_REFERENCES:
-        raise ValueError(f"reference must be one of {ATTENUATION_REFERENCES}, got {reference!r}")
-    vol = volume.astype(np.float32)
-    axes = tuple(a for a in range(vol.ndim) if a != z_axis)
-    slice_means: np.ndarray = vol.mean(axis=axes)
-    if reference == "max":
-        ref = slice_means.max()
-    elif reference == "first":
-        ref = slice_means.flat[0]
-    else:  # "mean"
-        ref = slice_means.mean()
-    scale = np.divide(ref, slice_means, out=np.ones_like(slice_means), where=slice_means > 0)
-    shape = [1] * vol.ndim
-    shape[z_axis] = -1
-    return vol * scale.reshape(shape)
 
 
 __all__ = [

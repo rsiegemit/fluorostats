@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import ndimage as ndi
-from skimage.morphology import local_maxima, reconstruction
+from skimage.morphology import h_maxima, local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
 from . import backend, notes
@@ -95,22 +95,78 @@ def _object_groups(boxes: list):
         yield group[0], group[1], tuple(slice(lo, hi) for lo, hi in group[2])
 
 
+def parse_seeds(seeds: str) -> tuple[str, float | None]:
+    """A `watershed_split` ``seeds`` spec as ``(kind, value)``: ``"distance"`` (no value),
+    ``"log:<sigma>"`` or ``"hmax:<h>"`` with a positive number. ValueError naming the
+    accepted forms for anything else."""
+    kind, sep, value = seeds.partition(":")
+    if kind == "distance" and not sep:
+        return kind, None
+    if kind in ("log", "hmax") and sep:
+        try:
+            number = float(value)
+        except ValueError:
+            number = float("nan")
+        if number > 0 and np.isfinite(number):
+            return kind, number
+    raise ValueError(
+        f"seeds must be 'distance', 'log:<sigma>' or 'hmax:<h>' (a positive number), got {seeds!r}"
+    )
+
+
+def _distance_seeds(m, image, value, sampling, min_distance):
+    """The distance transform and its h-maxima, ``h = min_distance / 2`` (`watershed_split`)."""
+    dist = distance_transform(m, sampling)
+    # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
+    # peaks joined above their saddle by less than h merge into one plateau, one seed.
+    rec = h_reconstruction(dist, m, min_distance / 2)
+    return dist, local_maxima(rec, connectivity=m.ndim) & m
+
+
+def _log_seeds(m, image, sigma, sampling, min_distance):
+    """The scale-normalised Laplacian-of-Gaussian blob response ``-sigma² ∇²G * image`` at
+    ``sigma`` (in the units of ``sampling``, else voxels; per axis in voxels), and its local
+    maxima over a ``2 round(sigma) + 1`` window per axis that are positive and in ``m``."""
+    spacing = (1.0,) * m.ndim if sampling is None else tuple(float(s) for s in sampling)
+    response = -(sigma**2) * ndi.gaussian_laplace(image, sigma=[sigma / s for s in spacing])
+    size = tuple(2 * max(1, round(sigma / s)) + 1 for s in spacing)
+    peaks = (response == ndi.maximum_filter(response, size=size)) & m & (response > 0)
+    return response, peaks
+
+
+def _hmax_seeds(m, image, fraction, sampling, min_distance):
+    """The image and its h-maxima, ``h`` that ``fraction`` of the 1-99th percentile range
+    of the image inside ``m``: bright peaks that rise more than ``h`` above their saddle."""
+    lo, hi = np.percentile(image[m], (1, 99))
+    h = fraction * float(hi - lo)
+    if h <= 0:  # flat inside the mask: no peak rises, each component stays one object
+        return image, np.zeros(m.shape, bool)
+    return image, h_maxima(image, h).astype(bool) & m
+
+
+# `watershed_split`'s seedings by name: ``(mask, image, value, sampling, min_distance)`` to
+# ``(landscape, peaks)``; the watershed floods ``-landscape`` from the peaks.
+SEEDINGS = {"distance": _distance_seeds, "log": _log_seeds, "hmax": _hmax_seeds}
+
+
 def watershed_split(
     mask: np.ndarray,
     min_size: int = 0,
     min_distance: float = 5,
     *,
     sampling: tuple[float, ...] | None = None,
+    seeds: str = "distance",
+    image: np.ndarray | None = None,
 ) -> tuple[np.ndarray, int]:
-    """Split touching convex objects via a distance-transform watershed.
+    """Split touching convex objects by a seeded watershed.
 
     Connected-component labeling merges touching nuclei/cells into one object
-    (fluorostats' main under-count failure mode in crowded fields). This seeds
-    a watershed at the h-maxima of the Euclidean distance transform (EDT), with
-    ``h = min_distance / 2``: a seed is a distance peak that rises more than
-    ``min_distance / 2`` above the saddle joining it to any higher peak. Bumps
-    of an irregular outline and the ridge of an elongated object are shallower
-    than that, so they do not split one object.
+    (fluorostats' main under-count failure mode in crowded fields). By default
+    (``seeds="distance"``) this seeds a watershed at the h-maxima of the Euclidean
+    distance transform (EDT), with ``h = min_distance / 2``: a seed is a distance
+    peak that rises more than ``min_distance / 2`` above the saddle joining it to any
+    higher peak. Bumps of an irregular outline and the ridge of an elongated object
+    are shallower than that, so they do not split one object.
 
     Geometrically, two touching objects whose inscribed radius is ``r`` and
     whose neck has half-width ``w`` (both in pixels/voxels) are split when
@@ -119,6 +175,18 @@ def watershed_split(
     ``min_distance / 2``; at exactly ``min_distance / 2`` the peaks merge).
     Every connected component keeps at least one seed, so objects too small to
     seed stay single objects.
+
+    Dense nuclei whose union is round have no neck; two seedings of ``image`` (the
+    intensity the mask was cut from, its shape) split them instead, the watershed
+    flooding the negative of their landscape (`SEEDINGS`):
+
+    - ``"log:<sigma>"``: local maxima of the scale-normalised Laplacian-of-Gaussian
+      response at ``sigma`` (about a nucleus radius / sqrt(ndim), in the units of
+      ``sampling``), one seed per blob;
+    - ``"hmax:<h>"``: h-maxima of the image, ``h`` that fraction of the 1-99th
+      percentile intensity range inside the mask.
+
+    ``min_distance`` is used by ``"distance"`` only.
 
     Connectivity is the same as `label_3d`'s: objects are face-connected (4 in
     2D, 6 in 3D), so objects touching only at a corner or edge never share a
@@ -135,20 +203,22 @@ def watershed_split(
         About the smallest object radius, in pixels/voxels (or in the units of
         ``sampling`` when given): the neck-depth criterion above (seed
         dynamics > ``min_distance / 2``). Larger means fewer splits.
-    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). The EDT and
-        ``min_distance`` are then physical, which splits anisotropic stacks
-        correctly.
+    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). The EDT,
+        ``min_distance`` and the LoG ``sigma`` are then physical, which splits
+        anisotropic stacks correctly.
+    seeds : ``"distance"`` (default), ``"log:<sigma>"`` or ``"hmax:<h>"`` (`parse_seeds`).
+    image : the intensity ``mask`` was cut from; the intensity seedings need it.
 
     Returns (labels, n).
     """
+    kind, value = parse_seeds(seeds)
+    if kind != "distance" and (image is None or np.shape(image) != np.shape(mask)):
+        raise ValueError(f"seeds {seeds!r} need the image the mask was cut from, of its shape")
     m = mask > 0
     if not m.any():
         return np.zeros(m.shape, int), 0
-    dist = distance_transform(m, sampling)
-    # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
-    # peaks joined above their saddle by less than h merge into one plateau, one seed.
-    rec = h_reconstruction(dist, m, min_distance / 2)
-    peaks = local_maxima(rec, connectivity=m.ndim) & m
+    pixels = None if image is None else np.asarray(image, dtype=float)
+    landscape, peaks = SEEDINGS[kind](m, pixels, value, sampling, min_distance)
     markers, _ = ndi.label(peaks, structure=np.ones((3,) * m.ndim))
     components, n_comp = ndi.label(m)
     # A plateau joined across a corner can span two face-connected components:
@@ -158,9 +228,9 @@ def watershed_split(
     n_seeds = int(markers.max())
     unseeded = np.setdiff1d(np.arange(1, n_comp + 1), components[markers > 0])
     if unseeded.size:  # components too small to seed: one marker each
-        pos = ndi.maximum_position(dist, components, unseeded)
+        pos = ndi.maximum_position(landscape, components, unseeded)
         markers[tuple(np.array(pos).T)] = np.arange(n_seeds + 1, n_seeds + unseeded.size + 1)
-    labels = watershed(-dist, markers, mask=m)
+    labels = watershed(-landscape, markers, mask=m)
     if min_size > 0:
         return remove_small_labels(labels, min_size)
     return labels, int(labels.max())

@@ -991,11 +991,16 @@ options and their defaults.
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `0` | Background subtraction radius (0 = off) |
 | `--opening` | `ball` | Noise opening: `ball` (3D; erases structures thinner than 3 slices), `disk` (per slice) or `none` |
+| `--attenuation-correction` | `none` | Correct the signal's fading with depth before thresholding: every z-slice's mean scaled to the brightest slice's (`max`), the first's (`first`) or the mean of all (`mean`), `preprocess.attenuation_correct`; changes the results |
+| `--local-block-um` | `0` | Local threshold as well as the global one: a voxel is signal only if also above `skimage.filters.threshold_local` over a block about this many µm across (pixels on an uncalibrated stack; 0 = off); for uneven signal such as dense nuclei; changes the results |
 | `--no-skeleton` | off | Skip skeleton analysis (faster); skeleton columns are left blank (cannot be combined with `--prune`) |
 | `--prune/--no-prune` | off | Prune skeleton spurs shorter than `--min-branch-length` |
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--split-seeds` | `distance` | Where the split starts each object: `distance` (the distance-transform peaks above), `log` (Laplacian-of-Gaussian blob centres of the signal at `--seed-sigma-um`) or `hmax` (h-maxima of the signal at `--seed-h`), `objects.watershed_split`; `log` and `hmax` split dense nuclei whose outline has no neck and imply `--count-objects`; changes the counts |
+| `--seed-sigma-um` | `3.0` | `log` seeds' scale, about a nucleus radius / 1.7 in 3D (pixels on an uncalibrated stack); not benchmarked |
+| `--seed-h` | `0.1` | `hmax` seeds' height, a fraction of the 1-99th percentile signal range inside the mask; not benchmarked |
 | `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
 | `--object-homogeneity` | off | Adds `object_centroid_gini` and `object_centroid_cv`: how unevenly the objects' centres spread over an 8 × 8 grid of tiles (0 = even; `objects.centroid_homogeneity`); implies `--count-objects` |
@@ -1048,6 +1053,8 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
+| `--split-seeds`, `--seed-sigma-um`, `--seed-h` | `distance`, `3.0`, `0.1` | As quant3d's |
+| `--local-block-um` | `0` | As quant3d's (pixels on an uncalibrated image; 0 = off) |
 | `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
 | `--object-spacing`, `--object-homogeneity`, `--point-pattern`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |

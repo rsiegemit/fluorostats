@@ -19,6 +19,7 @@ from ..manifest import (
 )
 from .budget import MAX_DOWNSAMPLE
 from .catalog_model import Analysis, form_fields, workers_param
+from . import forms
 from .forms import (
     MANN_WHITNEY,
     OPENING_LABELS,
@@ -396,12 +397,7 @@ COUNT_LABELS = {
 
 
 # "off" stands for the manifest's null (no correction): a choice needs a name.
-ATTENUATION_LABELS = {
-    "off": "Off",
-    "max": "To the brightest slice",
-    "first": "To the first slice",
-    "mean": "To the average slice",
-}
+ATTENUATION_LABELS = {"off" if k == "none" else k: v for k, v in forms.ATTENUATION_LABELS.items()}
 
 
 def _viability_depth_params() -> list[Param]:
@@ -500,6 +496,18 @@ def _cell_finding_params() -> list[Param]:
             **viability_batch.BOUNDS["threshold_scale"].param(),
             max=3.0,
             step=0.05,
+            advanced=True,
+        ),
+        Param(
+            name="local_block_um",
+            label=SEGMENTATION_TEXT["local_block_um"].label,
+            help=SEGMENTATION_TEXT["local_block_um"].help,
+            kind="number",
+            default=0.0,
+            **viability_batch.BOUNDS["local_block_um"].param(),
+            max=100.0,
+            step=1.0,
+            unit="µm",
             advanced=True,
         ),
         *_viability_label_params(),
