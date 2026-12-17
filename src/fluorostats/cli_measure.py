@@ -327,6 +327,7 @@ def _guard_noise(img: np.ndarray, whole: np.ndarray, min_size: int, valid) -> np
     guarded, found = segment.noise_guarded(img, whole, min_size, valid)
     if found is not None:
         kept = int(np.count_nonzero(guarded)) / int(np.count_nonzero(whole))
+        fields: dict[str, Any] = {k: round(v, 4) for k, v in found.items()}
         notes.note(
             f"the threshold ({found['threshold']:.4g}) lay in the image's noise (median "
             f"{found['median']:.4g}, pixel noise {found['noise_sigma']:.3g}) and cut the field "
@@ -335,7 +336,7 @@ def _guard_noise(img: np.ndarray, whole: np.ndarray, min_size: int, valid) -> np
             f"the noise ({found['floor']:.4g}), the lowest such level at which they could all "
             f"be objects; that kept {kept:.1%} of the signal.",
             "noise_guard",
-            **{k: round(float(v), 4) for k, v in found.items()},
+            **fields,
             kept=round(kept, 4),
         )
     return guarded
