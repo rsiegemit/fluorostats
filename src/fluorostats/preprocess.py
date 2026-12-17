@@ -1,4 +1,5 @@
-"""Preprocessing: channel selection, denoising, background subtraction, auto-crop."""
+"""Preprocessing: channel selection, denoising, background subtraction, auto-crop,
+depth-attenuation correction."""
 
 from __future__ import annotations
 
@@ -334,3 +335,41 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
     if has_channel:
         return arr[:, y0:y1, x0:x1], (y0, y1, x0, x1)
     return arr[y0:y1, x0:x1], (y0, y1, x0, x1)
+
+
+# The reference slices `attenuation_correct` can scale every slice to.
+ATTENUATION_REFERENCES = ("max", "first", "mean")
+
+
+def attenuation_correct(
+    volume: np.ndarray,
+    z_axis: int = 0,
+    *,
+    reference: str = "max",
+) -> np.ndarray:
+    """Per-z intensity normalisation to compensate depth attenuation.
+
+    Each z slice is scaled so its mean matches a reference slice (the brightest
+    slice by default, i.e. shallow, least-attenuated). Signal that then *stays*
+    low with depth reflects genuine biology, not optical decay — use before
+    `viability.viability_depth_profile` to check a death gradient is real, or before
+    thresholding a deep stack (`segment.segment_channel`).
+
+    ``reference`` is ``"max"``, ``"first"`` (the first slice) or ``"mean"`` (the
+    mean of the slice means). Returns a new float array; the input is not modified.
+    """
+    if reference not in ATTENUATION_REFERENCES:
+        raise ValueError(f"reference must be one of {ATTENUATION_REFERENCES}, got {reference!r}")
+    vol = volume.astype(np.float32)
+    axes = tuple(a for a in range(vol.ndim) if a != z_axis)
+    slice_means: np.ndarray = vol.mean(axis=axes)
+    if reference == "max":
+        ref = slice_means.max()
+    elif reference == "first":
+        ref = slice_means.flat[0]
+    else:  # "mean"
+        ref = slice_means.mean()
+    scale = np.divide(ref, slice_means, out=np.ones_like(slice_means), where=slice_means > 0)
+    shape = [1] * vol.ndim
+    shape[z_axis] = -1
+    return vol * scale.reshape(shape)
