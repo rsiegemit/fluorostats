@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import { ICON } from "./icon";
 import type { ChannelInfo, Param } from "@/api/types";
@@ -10,10 +10,11 @@ import { Slider } from "./Slider";
 import { Button } from "./Button";
 import { SettingFold } from "./SettingFold";
 import { UnitRow } from "./UnitRow";
-import { bounds, limitsOf, openOf, placeholderOf, settingProblem, shownParams, zeroLabelOf, type SettingValues } from "./settingsModel";
+import { bounds, limitsOf, openOf, placeholderOf, settingProblem, shownParams, switchOf, zeroLabelOf, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 import { shownUnits } from "@/lib/metrics";
-import { groupedSettings, type SettingGroup } from "@/lib/settingGroups";
+import type { SettingGroup } from "@/lib/settingGroups";
+import { settingLayout } from "@/lib/settingLayout";
 import { pairOf } from "@/lib/unitPairs";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
@@ -139,16 +140,38 @@ interface SettingsFormProps {
   onApply?: (set: SettingValues) => void;
 }
 
+/** The advanced settings laid out by the one rule (`settingLayout`), counted over all of them whatever their `needs`, and the ones of
+    it that are shown. A setting that hangs under a switch is in no group: its switch draws it. */
+function advancedLayout(params: readonly Param[], present: ReadonlySet<string>, groups: readonly SettingGroup[]) {
+  const layout = settingLayout(params.filter((p) => p.advanced && switchOf(p, params) === null), groups);
+  return layout.map((g) => ({ ...g, params: g.params.filter((p) => present.has(p.name)) })).filter((g) => g.params.length > 0);
+}
+
+/** The advanced settings of a form without groups, under one line that opens them and says what moved. */
+function MoreFold({ advanced, values, given, row }: { advanced: Param[]; values: SettingValues; given?: GivenValues; row: (p: Param) => ReactNode }) {
+  const [more, setMore] = useState(false);
+  return (
+    <>
+      <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
+        <span>{more ? "Fewer settings" : moreText(advanced, values, given)}</span>
+        <ChevronRight {...ICON} className={more ? s.moreOpen : undefined} aria-hidden="true" />
+      </button>
+      {more && advanced.map(row)}
+    </>
+  );
+}
+
 /** A settings form generated from an analysis's or command's catalog entry: common settings first, the advanced ones
     folded away (in labelled groups, or under one "N more settings"); a setting that needs another's value shows only
     with it. One row type: a menu or a field sits under its label, a slider's value beside it, a switch beside its label. */
 export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {}, groups, onApply = (set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)) }: SettingsFormProps) {
-  const [more, setMore] = useState(false);
   // the groups open, by id: a closed group keeps its values, which the form holds
   const [open, setOpen] = useState<readonly string[]>([]);
   const shown = shownParams(params, values);
-  const basic = shown.filter((p) => !p.advanced);
-  const advanced = shown.filter((p) => p.advanced);
+  // a setting that only means something beside a switch (`needs`) is drawn under it, never in the lists
+  const hung = (p: Param) => switchOf(p, params) !== null;
+  const basic = shown.filter((p) => !p.advanced && !hung(p));
+  const advanced = shown.filter((p) => p.advanced && !hung(p));
   const present = new Set(shown.map((p) => p.name));
   const one = (p: Param) =>
     isExtra(p) ? (
@@ -157,7 +180,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
       <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} off={unavailable[p.name]} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
   // a size set in pixels or in µm is one row, at the place of its pixel setting
-  const row = (p: Param) => {
+  const sized = (p: Param) => {
     const pair = pairOf(p.name, present);
     if (!pair) return one(p);
     const [px, um] = [params.find((q) => q.name === pair.px)!, params.find((q) => q.name === pair.um)!];
@@ -167,26 +190,31 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
       </div>
     ) : null;
   };
-  const folds = groups ? groupedSettings(advanced, groups) : [];
+  const row = (p: Param) => {
+    const under = shown.filter((q) => switchOf(q, params) === p.name);
+    return under.length === 0 ? sized(p) : (
+      <Fragment key={p.name}>
+        {sized(p)}
+        <div className={s.dependants}>{under.map(row)}</div>
+      </Fragment>
+    );
+  };
+  const layout = groups ? advancedLayout(params, present, groups) : null;
   const toggle = (id: string) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
   return (
     <div className={s.form}>
       {basic.map(row)}
-      {groups
-        ? folds.map((f) => (
-            <SettingFold key={f.id} label={f.label} note={foldNote(f.params, values, given)} open={open.includes(f.id)} onToggle={() => toggle(f.id)}>
-              {f.params.map(row)}
-            </SettingFold>
-          ))
-        : advanced.length > 0 && (
-            <>
-              <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
-                <span>{more ? "Fewer settings" : moreText(advanced, values, given)}</span>
-                <ChevronRight {...ICON} className={more ? s.moreOpen : undefined} aria-hidden="true" />
-              </button>
-              {more && advanced.map(row)}
-            </>
-          )}
+      {layout
+        ? layout.map((g) =>
+            g.fold ? (
+              <SettingFold key={g.id} label={g.label} note={foldNote(g.params, values, given)} open={open.includes(g.id)} onToggle={() => toggle(g.id)}>
+                {g.params.map(row)}
+              </SettingFold>
+            ) : (
+              <Fragment key={g.id}>{g.params.map(row)}</Fragment>
+            ),
+          )
+        : advanced.length > 0 && <MoreFold advanced={advanced} values={values} given={given} row={row} />}
       {onReset && params.some((p) => isChanged(p, values, given)) && (
         <button type="button" className={s.more} onClick={onReset}>
           <RotateCcw {...ICON} aria-hidden="true" />
@@ -255,6 +283,26 @@ function ChannelRow({ param: p, value, onChange, channels, note }: { param: Para
   );
 }
 
+/** The setting the command takes as one text, "rows,columns" (`--tile-grid`), which the form draws as two numbers. */
+const TILE_GRID = "tile_grid";
+
+/** "5,5" as two whole numbers typed apart, rows × columns; what is typed is sent as the text the command takes, even while one of
+    the two is empty or wrong, so the problem under the row says what the command would refuse. */
+function GridInput({ id, label, value, onChange, invalid }: { id: string; label: string; value: unknown; onChange: (v: unknown) => void; invalid: boolean }) {
+  const describedBy = useFieldDescription();
+  const [rows = "", columns = ""] = String(value ?? "").split(",");
+  const field = (name: string, shown: string, set: (t: string) => string, first?: boolean) => (
+    <input id={first ? id : undefined} className={s.text} inputMode="numeric" spellCheck={false} aria-label={`${label}, ${name}`} aria-describedby={describedBy} aria-invalid={invalid || undefined} placeholder={name} value={shown} onChange={(e) => onChange(set(e.target.value.trim()))} />
+  );
+  return (
+    <div className={s.grid} role="group" aria-label={label}>
+      {field("rows", rows.trim(), (t) => (t === "" && columns.trim() === "" ? "" : `${t},${columns.trim()}`), true)}
+      <span aria-hidden="true">×</span>
+      {field("columns", columns.trim(), (t) => (t === "" && rows.trim() === "" ? "" : `${rows.trim()},${t}`))}
+    </div>
+  );
+}
+
 /** One setting as its kind draws it, in the row of its kind: a switch is one line, beside its label; a slider, a menu and a
     field have their label over them, 4 px from it and padded alike above and below, so the label belongs to what is under it. */
 function SettingRow({ param: p, value, onChange, channels, note, standard, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; standard?: unknown; off?: string }) {
@@ -284,7 +332,7 @@ function SettingRow({ param: p, value, onChange, channels, note, standard, off }
       {/* windows lie along z: in pixels (slices) on a stack that records no z-step, as the run measures them (r14 ood L4) */}
       <Field label={p.label} help={p.kind === "windows" ? shownUnits(p.help) : p.help} inline={false} htmlFor={id} note={note}>
         {/* one click back only to windows fitted to the stacks; the catalog's own may lie past a shallow stack */}
-        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} placeholder={hint && shownUnits(hint)} aria-invalid={!!problem} />}
+        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : p.name === TILE_GRID ? <GridInput id={id} label={p.label} value={value} onChange={onChange} invalid={!!problem} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} placeholder={hint && shownUnits(hint)} aria-invalid={!!problem} />}
       </Field>
       {problem && (
         <p className={s.problem} role="alert">

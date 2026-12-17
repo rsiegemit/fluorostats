@@ -63,11 +63,19 @@ QUANT_TEXT: dict[str, Text] = {
         "Skeleton analysis of the segmented network (slower).",
         invert=True,
     ),
+    # both only mean something while the branches are measured: the form draws them under that switch
     "prune": Text(
-        "Prune short spurs", "Field-standard branch counts, as Fiji AnalyzeSkeleton.", True
+        "Prune short spurs",
+        "Field-standard branch counts, as Fiji AnalyzeSkeleton.",
+        True,
+        needs="no_skeleton=true",
     ),
     "min_branch_length": Text(
-        "Shortest branch kept", "Spurs shorter than this are pruned.", True, unit="µm"
+        "Shortest branch kept",
+        "Spurs shorter than this are pruned.",
+        True,
+        unit="µm",
+        needs="no_skeleton=true",
     ),
     "count_objects": Text(
         "Count objects (for example nuclei)",

@@ -432,6 +432,7 @@ def _viability_depth_params() -> list[Param]:
             "flattened (MIP) and the true 3D values.",
             kind="boolean",
             default=False,
+            advanced=True,
         ),
         Param(
             name="figures",
@@ -441,6 +442,7 @@ def _viability_depth_params() -> list[Param]:
             kind="boolean",
             # on in the app, so that a run has figures to look at (the manifest's default is off)
             default=GUI_VIABILITY_FIGURES,
+            advanced=True,
         ),
     ]
 
@@ -484,7 +486,6 @@ def _cell_finding_params() -> list[Param]:
             max=50.0,
             step=0.1,
             unit="µm",
-            advanced=True,
         ),
         Param(
             name="threshold_scale",
@@ -496,7 +497,6 @@ def _cell_finding_params() -> list[Param]:
             **viability_batch.BOUNDS["threshold_scale"].param(),
             max=3.0,
             step=0.05,
-            advanced=True,
         ),
         *(
             _um_param(name, top)
