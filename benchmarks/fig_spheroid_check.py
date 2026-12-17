@@ -3,8 +3,8 @@
 One row per dataset: HT-29 Patch1, the first CellTouch LSS volume and the first MaCS test volume
 (central 512 x 512 px crop where larger). Columns: raw, annotation, the untuned watershed (the BBBC024
 seeding with the volume's calibrated spacing) and the setting tuned on separate spheroids (MaCS
-train/val, frozen; with the candidate features that tuning selected). F1 and counts are read from ``results/b_spheroid_validation.csv``, so run that
-producer first. Usage::
+train/val, frozen; with the candidate features that tuning selected). F1 and counts are those of the
+whole volume, read from ``results/b_spheroid_validation.csv``, so run that producer first. Usage::
 
     PYTHONPATH=src python benchmarks/fig_spheroid_check.py <output folder>
 """
@@ -27,6 +27,7 @@ from figstyle import panel, scalebar  # noqa: E402
 F.apply_style()
 CROP = 512   # px: central square of a plane larger than this
 OUTLINE = {"annotation": F.OKABE["orange"], "untuned": F.OKABE["sky"], "tuned": F.OKABE["green"]}
+TITLES = ("raw", "annotation", "fluorostats,\nuntuned", "fluorostats, tuned on\nMaCS train/val")
 
 
 def boundaries(ax, labels, rgb):
@@ -42,42 +43,54 @@ def crop(a):
     return a[..., y:y + CROP, x:x + CROP]
 
 
-def main(out: Path):
-    table = pd.read_csv(F.require(Path(__file__).resolve().parent / "results" / "b_spheroid_validation.csv"))
+def middle_planes(table: pd.DataFrame) -> list[dict]:
+    """Per dataset: the cropped middle plane of the image and of the three label volumes, the
+    micrometres per pixel and the note under each column."""
     feat, _ = V.frozen_features(V.frozen_setting()[0])
     rows = ((S.ht29_volumes()[0], "HT-29 (Patch1)"), (S.celltouch_volumes("LSS")[0][0], "CellTouch LSS"),
             (S.celltouch_volumes("MaCS", "test", label="MaCS_test")[0][0], "CellTouch MaCS test"))
-    cols = (("raw", None, None), ("annotation", "annotation", None),
-            ("fluorostats, untuned", "untuned", V.WS_CAL), ("fluorostats, tuned on MaCS train/val", "tuned", V.WS_FEAT))
-    fig, axes = plt.subplots(len(rows), len(cols), figsize=(F.TW, 0.27 * F.TW * len(rows) + 0.25))
-    for r, (vol, name) in enumerate(rows):
+    out = []
+    for vol, name in rows:
         img, gt = S.load(vol)
         z = img.shape[0] // 2
         labels = {"annotation": gt, "untuned": S.watershed(img, S.PAPER_MIN_DISTANCE, vol["spacing"]),
                   "tuned": S.segment(img, vol["spacing"], **feat, workers=V.TOPHAT_WORKERS)}
-        for c, (title, key, pipeline) in enumerate(cols):
+        notes = [f"{len(np.unique(gt)) - 1} nuclei"]
+        for pipeline in (V.WS_CAL, V.WS_FEAT):
+            t = table[(table.dataset == vol["dataset"]) & (table.volume == vol["volume"]) & (table.pipeline == pipeline)].iloc[0]
+            notes.append(f"F1 {t.f1:.2f}, {int(t.n_pred)} objects")
+        out.append({"name": name, "um_per_px": vol["spacing"][-1], "image": crop(img[z]),
+                    "labels": {k: crop(v[z]) for k, v in labels.items()}, "notes": notes})
+    return out
+
+
+def draw(planes: list[dict], out: Path):
+    fig, axes = plt.subplots(len(planes), 4, figsize=(F.TW, 0.27 * F.TW * len(planes) + 0.55))
+    for r, p in enumerate(planes):
+        keys, notes = (None, "annotation", "untuned", "tuned"), ("", *p["notes"])
+        for c, key in enumerate(keys):
             ax = axes[r, c]
-            ax.imshow(F.pubfig.imnorm(crop(img[z])), cmap="gray", interpolation="nearest")
+            ax.imshow(F.pubfig.imnorm(p["image"]), cmap="gray", interpolation="nearest")
             if key:
-                boundaries(ax, crop(labels[key][z]), OUTLINE[key])
+                boundaries(ax, p["labels"][key], OUTLINE[key])
             F.image_axes(ax)
             if r == 0:
-                ax.set_title(title, fontsize=F.FS["label"])
-            if pipeline:
-                t = table[(table.dataset == vol["dataset"]) & (table.volume == vol["volume"]) & (table.pipeline == pipeline)].iloc[0]
-                ax.set_xlabel(f"F1 {t.f1:.2f}; {int(t.n_pred)} objects (volume)", fontsize=F.FS["annot"], labelpad=2)
-            elif key:
-                ax.set_xlabel(f"{len(np.unique(gt)) - 1} annotated nuclei (volume)",
-                              fontsize=F.FS["annot"], labelpad=2)
-            if c == 0:
-                ax.set_ylabel(name, fontsize=F.FS["label"])
-                px_um = vol["spacing"][-1]
-                bar_um = F.pubfig.scalebar_length(crop(img[z]).shape[1] * px_um)
-                scalebar(ax, bar_um / px_um, f"{bar_um:g} µm")
-        panel(axes[r, 0], "abc"[r], pad=(-6, 4))
-    fig.text(0.5, 0.005, f"middle z plane of each volume; planes wider than {CROP} px shown as the central crop",
+                ax.set_title(TITLES[c], fontsize=F.FS["label"], loc="center")
+            if notes[c]:
+                ax.set_xlabel(notes[c], fontsize=F.FS["annot"], labelpad=2)
+        axes[r, 0].set_ylabel(p["name"], fontsize=F.FS["label"])
+        bar_um = F.pubfig.scalebar_length(p["image"].shape[1] * p["um_per_px"])
+        scalebar(axes[r, 0], bar_um / p["um_per_px"], f"{bar_um:g} µm")
+        panel(axes[r, 0], "abc"[r], pad=(-14, 3))
+    F.pubfig.tight_layout(fig, pad=0.4, rect=(0, 0.035, 1, 1))
+    fig.text(0.5, 0.008, "Middle z plane; wider planes cropped to the centre. F1 (IoU 0.5) and object counts are for the whole volume.",
              ha="center", fontsize=F.FS["annot"])
-    F.pubfig.save(fig, "spheroid_check", out)
+    F.pubfig.save(fig, "spheroid_check", out, tight=False)
+
+
+def main(out: Path):
+    table = pd.read_csv(F.require(Path(__file__).resolve().parent / "results" / "b_spheroid_validation.csv"))
+    draw(middle_planes(table), out)
 
 
 if __name__ == "__main__":
