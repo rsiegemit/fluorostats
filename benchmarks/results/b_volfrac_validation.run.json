@@ -1,0 +1,18 @@
+{
+  "table": "b_volfrac_validation.csv",
+  "producer": "benchmarks/producers/b_volfrac_validation.py",
+  "params": {
+    "seed": 0,
+    "random_vf_tolerance": 1e-12,
+    "sphere_tolerance": 0.02,
+    "density_tolerance": 0.02
+  },
+  "git_commit": "c94e1c6b",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.1"
+  }
+}

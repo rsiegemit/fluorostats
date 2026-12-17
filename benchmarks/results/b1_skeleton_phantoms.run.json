@@ -1,0 +1,25 @@
+{
+  "table": "b1_skeleton_phantoms.csv",
+  "producer": "benchmarks/producers/b1_skeleton_phantoms.py",
+  "params": {
+    "volume_shape": [
+      96,
+      96,
+      96
+    ],
+    "voxel_size_um": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "length_tolerance_pct": 8.0
+  },
+  "git_commit": "c94e1c6b-dirty",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.1"
+  }
+}
