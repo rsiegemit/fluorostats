@@ -188,6 +188,8 @@ export interface Device {
   gpu: string | null;
   /** The GPU's name, or that none was found. */
   message: string;
+  /** What a GPU needs, in the engine's words (`backend.GPU_EXTRA`). */
+  install: string;
 }
 
 export const api = {

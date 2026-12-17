@@ -80,7 +80,7 @@ function deviceHint(device: Device | undefined, failed: boolean): string {
   if (!device) return "Looking for a GPU…";
   if (device.gpu) return `GPU: ${device.gpu}. Automatic uses it; counts and masks are the same on either, measurements agree to rounding.`;
   if (host.desktop) return "The desktop app computes on the CPU, so Automatic uses it and GPU cannot be chosen.";
-  return `No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen. A GPU needs an NVIDIA card with CUDA 12 and pip install “fluorostats[gpu]”.`;
+  return `No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen. To use one: ${device.install}.`;
 }
 
 /** Where analyses compute: Automatic (the GPU when there is one), the CPU, or the GPU; and the GPU this computer has. */
