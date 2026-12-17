@@ -32,7 +32,12 @@ def client(tmp_path, monkeypatch):
 
 def test_the_choice_is_kept_and_the_gpu_refused_without_one(client, tmp_path, monkeypatch):
     # what a GPU needs is the engine's own words, for the page to say where there is none
-    no_gpu = {"choice": "auto", "gpu": None, "message": backend.NO_GPU, "install": backend.GPU_EXTRA}
+    no_gpu = {
+        "choice": "auto",
+        "gpu": None,
+        "message": backend.NO_GPU,
+        "install": backend.GPU_EXTRA,
+    }
     assert client.get("/api/device").json() == no_gpu
     assert client.post("/api/device", json={"choice": "cpu"}).json()["choice"] == "cpu"
     assert chosen_device(tmp_path / "work") == "cpu"
