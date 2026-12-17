@@ -79,6 +79,26 @@ describe("the dense-nuclei options in the Record", () => {
   });
 });
 
+describe("Count objects in the Record agrees with Methods", () => {
+  const record = (config: Record<string, unknown>) => readRecord({ ...quant3d, count_objects: false, ...config })!;
+  const counted = (config: Record<string, unknown>) => record(config).settings.find((s) => s.key === "count_objects")?.value;
+  const said = (config: Record<string, unknown>) => /Objects were counted/.test(methodsParagraph({ ...quant3d, count_objects: false, ...config }));
+
+  it("says On, and why, when a split or a measure counted the objects with the switch off", () => {
+    for (const config of [{ split_seeds: "log" }, { split_seeds: "hmax" }, { split_min_distance_um: 4 }, { object_spacing: true }, { object_shape: true }, { exclude_border_objects: true }, { radial_centre: "image" }, { associate_channel: 1 }]) {
+      expect(counted(config), JSON.stringify(config)).toBe("On (counted by another setting)");
+      expect(said(config), JSON.stringify(config)).toBe(true);
+    }
+  });
+
+  it("says Off when nothing counted them, and On when the switch is on", () => {
+    expect(counted({})).toBe("Off");
+    expect(counted({ split_seeds: "distance", split_min_distance_um: 0, radial_centre: "off" })).toBe("Off");
+    expect(said({})).toBe(false);
+    expect(counted({ count_objects: true, split_seeds: "log" })).toBe("On");
+  });
+});
+
 describe("the device in the Record and Methods", () => {
   const row = (config: Record<string, unknown>) => readRecord({ ...quant3d, ...config })!.settings.find((s) => s.key === "device");
   const gpu = { device: "gpu", gpu_name: "NVIDIA H100", cupy: "13.3.0", cucim: "24.10.0" };
