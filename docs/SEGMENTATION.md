@@ -156,6 +156,59 @@ with `--save-labels`).
 - files without a pixel size: its µm values then count pixels (see above); give the
   pixel size and z-step first.
 
+### The suggestion in the app
+
+Explore can suggest `dense_nuclei` for the 3D and 2D analyses, and Experiment for a
+folder's first stack: one line under Preset, "Looks like dense nuclei. Try the Dense
+nuclei (spheroids) preset.", with Apply and Dismiss. It is a suggestion only:
+
+- nothing is applied until you press Apply, which chooses the preset as the menu does;
+  the run then records the preset, and its Record and Methods name it as above;
+- Dismiss hides it for that folder, remembered in this browser or app;
+- it is not shown when the preset is already chosen, or for an analysis without it;
+- the defaults are unchanged: a run that does not choose the preset gives the same
+  numbers as before.
+
+**What triggers it.** `fluorostats.dense_hint` checks the channel the analysis measures,
+deterministically and in well under a second. It reads up to 12 z-slices spread through
+the stack, pooled to about 1 µm a pixel, in a central block at most 192 µm across, each
+slice in the plane (so a coarse z-step does not blur it, and a 2D image is checked alike):
+
+1. foreground: Otsu of the lightly smoothed slices, times 0.9 (quant3d's default);
+2. blob scale: the scale-normalised Laplacian of Gaussian at σ = 1.5, 2, 2.5, 3, 4, 5, 6
+   and 8 µm, the one whose top 1% of responses inside the foreground is strongest;
+3. blobs: local maxima of that response inside the foreground reaching a quarter of its
+   99th percentile.
+
+It suggests the preset only when all of these hold:
+
+| Measure | Limit |
+|---|---|
+| blob scale σ (a nucleus about 8.5 to 17 µm across) | 3 to 6 µm |
+| blobs found | at least 60 |
+| share of blobs whose connected foreground region holds 3 or more (the default joins them) | at least 0.85 |
+| median roundness at the blobs (smaller over larger in-plane Hessian eigenvalue) | at least 0.47 |
+| median size of those joined regions, in blob areas (π·2σ²) | at least 30 |
+
+A scale at either end of the range is pixel noise or a smooth field, not nuclei;
+roundness rules out tubes and edges; the joined share and region size check that the
+default threshold merges the blobs.
+
+**How the limits were chosen.** First on the same MaCS training and validation volumes
+(all 8 pass, at σ 4–5 µm, with at least 102 blobs, 0.88 joined, 0.50 round and regions of
+33 blob areas) against synthetic vessels, gels and coverage (none passes). A check on real
+vessel, hydrogel, Live/Dead and dextran stacks, every channel, then found pixel noise
+(σ 1.5 µm) and one network (σ 2.5 µm) passing those first limits, so they were made
+stricter, to the values above; none of those stacks passes them. The rule would rather
+miss a dense sample than suggest the preset where it does not belong. It misses nuclei
+that touch in 3D but rarely within one slice (the synthetic BBBC024 volumes, for example),
+since it reads slices in the plane.
+
+The interface asks `POST /api/preview/preset-hint` (the preview's `path`, `channel`,
+`time_points`, `pixel_size_um`, `z_step_um`; it answers `{"preset": "dense_nuclei" | null,
+"seconds": …}`) apart from the preview, so a preview never waits for it; the answer is
+remembered per stack, modification time, time point, channel and pixel size.
+
 ## Background subtraction speed and progress
 
 The top-hat is exact (it matches scikit-image's `white_tophat` voxel for voxel) and its cost

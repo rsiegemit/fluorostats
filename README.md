@@ -564,6 +564,14 @@ the overlays, and with annotations score the saved labels with `fluorostats vali
 values count pixels, and the run's notes say so. How the values were chosen, the 2D
 preset, the options and when not to use it: [docs/SEGMENTATION.md](docs/SEGMENTATION.md).
 
+The app can also suggest the preset. When the stack open in Explore looks like many round
+nuclei packed so close that the default settings join them into a few large objects, a
+line under Preset says "Looks like dense nuclei. Try the Dense nuclei (spheroids)
+preset.", with Apply (chooses the preset, as the menu does) and Dismiss (hides it for that
+folder). Experiment shows the same line for the folder's first stack. It only suggests:
+nothing is applied until you press Apply, and the defaults are unchanged. What triggers it:
+[docs/SEGMENTATION.md](docs/SEGMENTATION.md#the-suggestion-in-the-app).
+
 A default that `--help` (or the app's help) marks "(default: a documented choice, not
 benchmarked)" was set by hand, not chosen by a benchmark table or a citation: if your
 results depend on it, say so in your Methods, or check it on your own data.
