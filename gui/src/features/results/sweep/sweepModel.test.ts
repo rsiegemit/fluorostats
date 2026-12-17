@@ -149,7 +149,7 @@ describe("whether a conclusion holds across the sweep", () => {
     // with no other value tested, the conclusion is not yet tested elsewhere
     const alone = { ...kw, omnibus: kw.omnibus.filter((o) => o.value === 1.5) };
     expect(verdict(readings(alone, "volume_fraction"), 1.5, true).sentence).toBe(
-      "The conclusion (the conditions differ overall) is not yet tested at another value: the run at 1.3 wrote no test across all conditions; the run at 2 did not finish.",
+      "The conclusion (the conditions differ overall) is not tested at another value: the run at 1.3 wrote no test across all conditions; the run at 2 did not finish.",
     );
     // and where another value breaks it, the untested one is still said apart
     const broken = { ...kw, omnibus: [...kw.omnibus.filter((o) => o.value === 1.5), { value: 1.3, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] };
@@ -258,7 +258,8 @@ describe("whether a conclusion holds across the sweep", () => {
       broken: false,
       sentence: "The conclusion (High 1.5% highest) is not yet tested at another value: waiting for 1.3 and 2.",
     });
-    expect(verdict(readings(own, "volume_fraction"), 1.5, false).sentence).toBe("The conclusion (High 1.5% highest) is not yet tested at another value: no other value finished.");
+    // a finished sweep with no other value to test says so plainly: no "yet", no "no other value finished" (r44 E43-1)
+    expect(verdict(readings(own, "volume_fraction"), 1.5, false).sentence).toBe("The conclusion (High 1.5% highest) is not tested at another value.");
     const two = { ...running, means: running.means.filter((m) => m.value !== 2) };
     expect(verdict(readings(two, "volume_fraction"), 1.5, false, { waiting: ["2"] })).toMatchObject({
       holds: false,
