@@ -38,6 +38,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import ndimage as ndi
 
+from . import backend
 from .distance import chunk_slices, distance_transform, take_nearest
 from .objects import watershed_split
 from .parallel import map_slices
@@ -126,7 +127,9 @@ def local_matrix_level(
             np.where(mz, sz, big), init_percentile, size=win, mode="reflect"
         )
 
-    bg = np.stack(map_slices(percentile, list(zip(s, m))))
+    bg = backend.offload(_percentile_gpu, s, m, big, init_percentile, win)
+    if bg is None:
+        bg = np.stack(map_slices(percentile, list(zip(s, m))))
     bg = np.where(bg >= big, np.nan, bg)
     for _ in range(n_iter):
         with np.errstate(invalid="ignore", divide="ignore"):
@@ -139,6 +142,23 @@ def local_matrix_level(
     zoom = (1, smoothed.shape[1] / bg.shape[1], smoothed.shape[2] / bg.shape[2])
     up = ndi.zoom(bg, zoom, order=1, mode="nearest", grid_mode=True)
     return np.where(in_sample, up[:, : smoothed.shape[1], : smoothed.shape[2]], 0.0)
+
+
+def _percentile_gpu(g, s, m, big, percentile: float, win: int) -> np.ndarray:
+    """`local_matrix_level`'s first estimate on the GPU: every slice at once (a window one
+    slice deep), the same order statistic of the same values."""
+    xp = g.xp
+    sz = xp.where(xp.asarray(m), xp.asarray(s), big)
+    return backend.to_host(
+        g.ndi.percentile_filter(sz, percentile, size=(1, win, win), mode="reflect")
+    )
+
+
+def _fill_slices_gpu(g, grown: np.ndarray) -> np.ndarray:
+    """``binary_fill_holes`` of each slice, on the GPU (cupyx's 3D fill with a structure one
+    plane deep does not fill each plane as scipy does)."""
+    stack = g.xp.asarray(grown)
+    return backend.to_host(g.xp.stack([g.ndi.binary_fill_holes(plane) for plane in stack]))
 
 
 def _masked_smooth(raw: np.ndarray, mask: np.ndarray, sigma_vox) -> np.ndarray:
@@ -185,7 +205,9 @@ def segment_domains(
         raise ValueError("volume contains NaN or inf")
     sig_vox = tuple(s / v for s, v in zip(smooth_sigma_um, vs))
     sm = _masked_smooth(raw, in_sample, sig_vox)
-    inner = in_sample & ndi.binary_erosion(in_sample, np.ones((3, 1, 1), bool), border_value=1)
+    inner = in_sample & backend.ndimage(
+        "binary_erosion", in_sample, np.ones((3, 1, 1), bool), border_value=1
+    )
     noise = slice_noise_sigma(raw, sm, sig_vox, inner)[:, None, None]
     bg = local_matrix_level(sm, inner, background_sigma_um / vs[1], enrich=enrich)
     floor = min_signal_fraction * np.percentile(bg[inner], 95) if inner.any() else np.inf
@@ -193,9 +215,8 @@ def segment_domains(
         usable = inner & (bg >= floor) & (bg > n_sigma * noise)
         enriched = usable & (sm > enrich * bg) & (sm - bg > n_sigma * noise)
         depleted = usable & (sm < bg / enrich) & (bg - sm > n_sigma * noise)
-    enriched = (
-        ndi.binary_fill_holes(ndi.binary_opening(enriched, np.ones((1, 3, 3), bool))) & usable
-    )
+    opened = backend.ndimage("binary_opening", enriched, np.ones((1, 3, 3), bool))
+    enriched = backend.ndimage("binary_fill_holes", opened) & usable
     reach = 2.0 * max(smooth_sigma_um)
     with np.errstate(invalid="ignore", divide="ignore"):
         ratio = np.where(usable, sm / bg, 0.0)
@@ -280,8 +301,13 @@ def _half_level_boundary(
         reached = ratio[z] > level[owner[z], zz[z]]
         grown[z] = allowed[z] & (dist[z] <= reach_um) & reached
     del dist, owner
-    grown = np.stack(map_slices(ndi.binary_fill_holes, [(g,) for g in grown]))
-    return ndi.binary_fill_holes(grown) & allowed
+    filled = backend.offload(_fill_slices_gpu, grown)
+    grown = (
+        np.stack(map_slices(ndi.binary_fill_holes, [(g,) for g in grown]))
+        if filled is None
+        else filled
+    )
+    return backend.ndimage("binary_fill_holes", grown) & allowed
 
 
 def domain_table(
@@ -355,7 +381,7 @@ def _truncated(lab: np.ndarray, usable: np.ndarray, n: int) -> np.ndarray:
     out = np.zeros(n + 1, bool)
     for face in (lab[0], lab[-1], lab[:, 0], lab[:, -1], lab[:, :, 0], lab[:, :, -1]):
         out[np.unique(face)] = True
-    edge = ndi.binary_dilation(~usable) & (lab > 0)
+    edge = backend.ndimage("binary_dilation", ~usable) & (lab > 0)
     out[np.unique(lab[edge])] = True
     return out[1:]
 

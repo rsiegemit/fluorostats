@@ -49,6 +49,8 @@ gui = [
     "uvicorn>=0.30",
     "pillow>=10.2",
 ]
+# optional GPU acceleration on an NVIDIA GPU with CUDA 12 (`fluorostats.backend`, --device)
+gpu = ["cupy-cuda12x", "cucim-cu12"]
 all = [
     "oiffile>=2023.8",
     "czifile>=2019.7",

@@ -114,6 +114,34 @@ pip install "fluorostats[all] @ git+https://github.com/rsiegemit/fluorostats.git
 
 TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 
+#### GPU acceleration
+
+FluoroStats needs only a CPU. On a computer with an NVIDIA GPU (CUDA 12), the `gpu` extra
+(CuPy and cuCIM) lets the analyses run their heaviest array steps there:
+
+```bash
+pip install -e ".[gpu]"
+```
+
+Every analysis command then takes `--device auto|cpu|gpu` (default `auto`: the GPU when
+one is found, else the CPU), and the interface has the same choice in Settings ›
+Computing, which also names the GPU or says "no supported GPU found". The desktop app
+always computes on the CPU: its engine does not carry CUDA.
+
+The GPU takes the in-plane Gaussian denoise, the top-hat background subtraction, the
+opening after thresholding, connected-component labelling and the small-object filter,
+object sizes and centroids, the Euler number and skeleton neighbour counts, the
+distance transform (distances only) and the domains analysis's binary morphology and
+percentile filter. Counts, labels and masks are the CPU's exactly, and intensities agree
+to rounding (the Gaussian sums in another order); `benchmarks/results/b_gpu_agreement.csv`
+compares every table and label image of every analysis run both ways. These stay on the
+CPU: the threshold itself (its histogram), the watershed and peak finding (cuCIM has no
+watershed; peaks follow the smoothed intensities to the last bit), the 3D skeleton (cuCIM
+has none), the nearest-object lookup of the distance transform (the GPU breaks ties between
+equally near voxels otherwise), the depth profiles (summed in a fixed order) and the
+statistics. A stack the GPU has no memory for is computed on the CPU, with a warning.
+Several stacks at once (`--workers`) share the one GPU.
+
 `desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
 extra, at the versions the desktop app ships, which the test suite runs on before each
 app build. Install it first with `pip install -r desktop/engine-requirements.txt`. The published
@@ -243,6 +271,7 @@ options:
 |---|---|
 | `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto` |
 | `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
+| `--device auto\|cpu\|gpu` | Where the heavy image steps run ([GPU acceleration](#gpu-acceleration)). Default `auto`: an NVIDIA GPU when one is set up, else the CPU; `gpu` is refused without one. Unset, a manifest's `device` field (or the `FLUOROSTATS_DEVICE` environment variable) chooses. The device used, and on the GPU its name and the CuPy and cuCIM versions, are recorded in `run_config.json` |
 
 ### Review Results
 
@@ -416,7 +445,8 @@ dialogs, files and folders dropped onto the window, and Show in Finder. It needs
 engine, apart from any Python environment, so it and `fluorostats gui` can be different
 versions; the app's version is in Settings. It keeps its runs and remembered state in its own
 data folder (below), so they do not appear in `fluorostats gui`. The browser interface does
-not update itself; the app does.
+not update itself; the app does. The app computes on the CPU only; `fluorostats gui` from a
+Python install with the `gpu` extra can use an NVIDIA GPU ([GPU acceleration](#gpu-acceleration)).
 
 ### Desktop app (building from source)
 

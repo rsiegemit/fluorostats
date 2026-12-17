@@ -14,6 +14,8 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage as ndi
 
+from . import backend
+
 # About this many voxels are worked on at a time by the chunked loops (`chunk_slices`):
 # a few hundred MB of temporaries at most, whatever the stack's size.
 CHUNK_VOXELS = 2**22
@@ -34,7 +36,14 @@ def distance_transform(
     distance of every nonzero voxel of ``input`` to the nearest zero (0 on the zeros), and
     with ``return_indices`` also that zero's index array, int32 ``(ndim, *shape)``. The
     same numbers as scipy's: the same integer offsets, scaled, squared and summed in the
-    same order."""
+    same order. On the GPU (`backend`) the distances alone are computed there, the same
+    numbers; the nearest zero's index is not, as the GPU breaks a tie between equally
+    near zeros otherwise than scipy."""
+    if (
+        not return_indices
+        and (dist := backend.offload(_distances_gpu, input, sampling)) is not None
+    ):
+        return dist
     ft = ndi.distance_transform_edt(
         input, sampling=sampling, return_distances=False, return_indices=True
     )
@@ -52,6 +61,27 @@ def distance_transform(
         np.multiply(dt, dt, dt)
         dist[z0 : z0 + step] = np.sqrt(dt.sum(axis=0))  # np.add.reduce, as scipy
     return (dist, ft) if return_indices else dist
+
+
+def _distances_gpu(g, input: np.ndarray, sampling) -> np.ndarray:
+    """The distances of `distance_transform` from the GPU's feature transform, in the CPU's
+    arithmetic: the same numbers where the nearest zero is the same one, and where it is
+    another equally near zero (a tie) the same distance to rounding."""
+    xp = g.xp
+    ft = g.ndi.distance_transform_edt(
+        xp.asarray(input), sampling=sampling, return_distances=False, return_indices=True
+    )
+    total = None
+    for axis in range(ft.shape[0]):
+        grid = xp.arange(ft.shape[axis + 1], dtype=ft.dtype).reshape(
+            [-1 if a == axis else 1 for a in range(ft.shape[0])]
+        )
+        d = (ft[axis] - grid).astype(np.float64)
+        if sampling is not None:
+            d *= np.broadcast_to(np.asarray(sampling, dtype=np.float64), (ft.shape[0],))[axis]
+        d *= d
+        total = d if total is None else total + d
+    return backend.to_host(xp.sqrt(total))
 
 
 def take_nearest(values: np.ndarray, indices: np.ndarray) -> np.ndarray:

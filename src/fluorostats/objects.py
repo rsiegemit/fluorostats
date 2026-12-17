@@ -14,7 +14,7 @@ from scipy import ndimage as ndi
 from skimage.morphology import local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
-from . import notes
+from . import backend, notes
 from ._numpy_compat import quiet_shape_setting
 from .distance import distance_transform
 from .metrics_3d import density_per_mm3
@@ -40,7 +40,7 @@ def label_3d(mask: np.ndarray, min_size: int = 0) -> tuple[np.ndarray, int]:
     n : int
         Number of components after filtering.
     """
-    labels, n = ndi.label(mask)
+    labels, n = backend.ndimage("label", mask)
     if min_size <= 0 or n == 0:
         return labels, int(n)
     return remove_small_labels(labels, min_size)
@@ -294,11 +294,30 @@ def object_centroids(labels: np.ndarray) -> np.ndarray:
     """Centroid per object in voxel units, shape (N, labels.ndim): (z, y, x) for a
     3D label image, (y, x) for 2D. One row per label present, in label order;
     ids missing from a non-contiguous label image give no row."""
+    if (centers := backend.offload(_centroids_gpu, labels)) is not None:
+        return centers
     ids = np.unique(labels[labels > 0])
     if ids.size == 0:
         return np.zeros((0, labels.ndim), dtype=float)
     centers = ndi.center_of_mass(labels > 0, labels, ids)
     return np.asarray(centers, dtype=float)
+
+
+def _centroids_gpu(g, labels: np.ndarray) -> np.ndarray:
+    """`object_centroids` on the GPU: each axis's coordinate sum over the label's voxels, a
+    whole number, so exact (and so independent of the order it is summed in) as scipy's
+    float64 sums are, divided by the voxel count as scipy divides."""
+    xp = g.xp
+    lab = xp.asarray(labels, dtype=xp.int64).ravel()
+    n = int(lab.max()) if lab.size else 0
+    counts = xp.bincount(lab, minlength=n + 1)
+    ids = xp.flatnonzero(counts[1:]) + 1
+    sums = [
+        xp.bincount(lab, weights=xp.broadcast_to(grid, labels.shape).ravel(), minlength=n + 1)
+        for grid in xp.ogrid[tuple(slice(0, k) for k in labels.shape)]
+    ]
+    centers = xp.stack([s[ids] / counts[ids] for s in sums], axis=1)
+    return backend.to_host(centers).astype(float).reshape(-1, labels.ndim)
 
 
 def object_shape_metrics(

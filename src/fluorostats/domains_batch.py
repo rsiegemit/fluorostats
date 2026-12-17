@@ -76,7 +76,7 @@ from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import axis_sources, frame_of, length_unit, load_volume
 from .manifest import (
     AT_LEAST_ONE,
-    READING_FIELDS,
+    RUN_FIELDS,
     ROLE_PRIMARY,
     STACK_ROLES,
     CHANNEL_BOUND,
@@ -108,7 +108,7 @@ DEFAULTS: dict[str, Any] = {
 }
 FIELDS = (
     "title", "data_folder", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
-    "channel_is_labels", "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
+    "channel_is_labels", "figures", "output_dir", "groups", "sweep", *RUN_FIELDS,
 )  # fmt: skip
 GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
