@@ -110,7 +110,8 @@ def segment_channel(
         img = attenuation_correct(img, reference=attenuation_correction)
     if bg_radius_um > 0 and bg_radius > 0:
         raise ValueError("give the background radius in pixels or in µm, not both")
-    block, radius = None, bg_radius
+    block = None
+    radius: int | tuple[int, int] = bg_radius
     if local_block_um > 0 or bg_radius_um > 0:
         if voxel_size_um is None:
             raise ValueError("a local threshold or background radius in µm needs the voxel size")

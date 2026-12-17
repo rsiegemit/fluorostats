@@ -522,9 +522,18 @@ def _um_param(name: str, top: float) -> Param:
     """A ``seg`` length in µm the quant commands also take (`SEGMENTATION_TEXT`), off at 0, its
     slider stopping at ``top``."""
     text = SEGMENTATION_TEXT[name]
-    bounds = viability_batch.BOUNDS[name].param()
-    common = {"kind": "number", "default": 0.0, "unit": "µm", "advanced": True}
-    return Param(name=name, label=text.label, help=text.help, max=top, step=0.5, **bounds, **common)
+    return Param(
+        name=name,
+        label=text.label,
+        help=text.help,
+        kind="number",
+        default=0.0,
+        **viability_batch.BOUNDS[name].param(),
+        max=top,
+        step=0.5,
+        unit="µm",
+        advanced=True,
+    )
 
 
 def _labels_param(effect: str) -> Param:
