@@ -336,7 +336,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
-      {/* the Record is a tab, never a second button; Export and Repeat share the index's one row (r12 aes N19) */}
+      {/* the Record is a tab, never a second button; Export and Repeat share the index's one row */}
       <RepeatButton job={job} run={run} footer />
     </>
   );

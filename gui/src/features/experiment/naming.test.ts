@@ -86,7 +86,7 @@ describe("shownConditionNames", () => {
     expect(shownConditionNames(["Day 1", "Day 5"])).toEqual(["Day 1", "Day 5"]);
   });
 
-  // r43 r1b M5: "Behandlung mit…" and "Tratamiento β…" were cut at 16 characters with room beside them for more
+  // "Behandlung mit…" and "Tratamiento β…" were cut at 16 characters with room beside them for more
   it("keeps a name of up to the header's length whole there, and cuts it at the menu's shorter length", () => {
     const names = ["Behandlung mit Wirkstoff A", "Tratamiento β con factor"];
     expect(names.every((n) => n.length <= HEADER_NAME_CHARS)).toBe(true);
