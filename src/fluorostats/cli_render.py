@@ -152,7 +152,7 @@ def render(stack, output_dir, kinds, channel, mesh, style, font_scale, overwrite
     arr, meta = load_stack(stack_path)
     ch = channel_index(meta, arr.shape[0], channel, "--channel")
     seg = {k: opts[k] for k in cli_options.SEGMENTATION_KEYWORDS}
-    mask = cli_measure.segment_with_options(arr[ch], **seg)[1]
+    mask = cli_measure.segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)[1]
     voxel = meta["voxel_size_um"]
     surface = _mesh(mask, voxel, opts) if mesh else None
     use_style(style, font_scale)

@@ -47,7 +47,10 @@ Manifest schema (all fields except groups/stacks optional)::
       "seg": {"method": "otsu", "min_diameter_um": 6.8},  # segment.binarize kwargs:
                                   # method, min_diameter_um (µm) or min_size
                                   # (pixels), threshold_scale, opening (see
-                                  # "Segmentation"), live_is_labels and dead_is_labels
+                                  # "Segmentation"), local_block_um (µm, 0 = off: a
+                                  # local threshold too, `segment.binarize`'s
+                                  # local_block at the stack's voxel size),
+                                  # live_is_labels and dead_is_labels
                                   # (true: that channel is a label or class image, every
                                   # value above 0 is a cell and each id is one cell
                                   # counted; the old single channel_is_labels is read as
@@ -172,6 +175,7 @@ from .colors import manifest_colors
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
 from . import notes, parallel, report
 from . import viability as viab
+from . import segment
 from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
@@ -369,10 +373,18 @@ def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: flo
 
 
 def resolved_seg(seg: dict, meta: dict) -> dict:
-    """``seg`` with ``min_diameter_um`` turned into ``min_size``: the pixels of a disk of
+    """``seg`` with ``local_block_um`` turned into `segment.binarize`'s ``local_block``
+    (voxels per (z, y, x) axis at the stack's voxel size, `segment.local_block`; dropped
+    at 0) and ``min_diameter_um`` into ``min_size``: the pixels of a disk of
     that diameter at the stack's y/x pixel size (``meta``), so a cell is kept or dropped
     by its size in the sample whatever the magnification. An uncalibrated stack takes
     `viability.AREA_MIN_SIZE` pixels; a ``seg`` without ``min_diameter_um`` is returned as is."""
+    if "local_block_um" in seg:
+        block_um = seg["local_block_um"]
+        seg = {k: v for k, v in seg.items() if k != "local_block_um"}
+        if block_um > 0:
+            vs = tuple(float(v) for v in meta["voxel_size_um"])
+            seg = {**seg, "local_block": segment.local_block(block_um, vs)}
     if "min_diameter_um" not in seg:
         return seg
     rest = {k: v for k, v in seg.items() if k != "min_diameter_um"}

@@ -192,7 +192,11 @@ def project(stack, output_dir, panels, channel, dead_channel, overlay, overwrite
         "stem": stack_path.stem,
         "vol": arr[live],
         "dead": None if dead is None else arr[dead],
-        "mask": cli_measure.segment_with_options(arr[live], **seg)[1] if overlay else None,
+        "mask": cli_measure.segment_with_options(
+            arr[live], voxel_size_um=meta["voxel_size_um"], **seg
+        )[1]
+        if overlay
+        else None,
         "look": {k: v for k, v in look.items() if v is not None},
         "split": opts["split"],
     }
