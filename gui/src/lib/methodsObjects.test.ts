@@ -77,7 +77,7 @@ describe("the background radius, size limit and preset in Methods", () => {
   it("name the preset, its values and where they were chosen, and what the run changed", () => {
     const run = { ...quant3d, preset: "dense_nuclei", threshold: "consensus", bg_radius_um: 8 };
     expect(methodsParagraph(run, catalog)).toContain("Settings were the Dense nuclei (spheroids) preset (signal threshold Consensus of methods and background correction radius 8 µm), chosen on the CellTouch MaCS training and validation volumes.");
-    expect(methodsParagraph({ ...run, bg_radius_um: 10 }, catalog)).toContain("The run then changed background correction radius 10 µm.");
+    expect(methodsParagraph({ ...run, bg_radius_um: 10 }, catalog)).toContain("The run then changed background correction radius to 10 µm.");
     expect(methodsParagraph(run)).toContain("Settings were those of the dense_nuclei preset.");
     expect(methodsParagraph({ ...run, preset: "none" }, catalog)).not.toContain("preset");
   });

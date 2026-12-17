@@ -317,6 +317,11 @@ the same, and a `blank_named` note in the run record and the log says so, naming
 a replicate of another. A name with a word that may say it (`blanco`, `leer`, `NC`: the
 `maybe` list) is measured too, with a `blank_maybe` note. The interface asks before a run whose files look like blanks, and
 passes the answer this way.
+Under folders named like dates or batches (`2026-03-01`, `batch 2`, `Plate 1`), a run says when the file names read
+as conditions across them (`Ctrl_1` ... `Drug_2` in each), and `--condition-from filename` groups them so. Names that only
+number the samples are no conditions: a bare number, a replicate or sample word with its number (`rep1`, `s2`), or one
+word whose number is all that differs (`sample1`, `sample2`; `a1`, `a2`). A plate well (`A1`, `B12`: a capital row
+letter and its column) is the same treatment on every plate, so wells are read as conditions.
 Some layouts would be measured as something else, so the run says so. The files macOS leaves
 in a zip (`._name.tif` forks, the `__MACOSX` folder) are no images and are left out, named on
 the console. A condition that `--condition-from parent` (or `grandparent`) names for

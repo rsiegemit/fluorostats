@@ -158,6 +158,23 @@ def _words_of(path: str) -> list[str]:
     return re.split(r"[\s_]+", stem_of(path).strip())
 
 
+_WORD_NUMBER = re.compile(r"^([^\W\d_]+)(\d+)$")
+# A plate well: a capital row letter and its column (A1, H12, P24), the same treatment on every plate.
+_WELL = re.compile(r"^[A-P]\d{1,2}$")
+
+
+def _numbered(words: Sequence[str]) -> bool:
+    """Whether ``words`` are one word, each with a number of its own ("sample1", "sample2";
+    "a1", "a2"): samples numbered under one name, not conditions (r40 N-1). A number
+    two names share ("Day1 a", "Day1 b") may be a condition's, and so may a plate well
+    (A1, A2: `_WELL`), which names the same treatment on each plate."""
+    found = [_WORD_NUMBER.match(w) for w in words]
+    unique = len({w.lower() for w in words}) == len(words)
+    wells = all(_WELL.match(w) for w in words)
+    one = len({m.group(1).lower() for m in found if m}) == 1
+    return unique and all(found) and one and not wells
+
+
 def _by_word_place(
     samples: Sequence[str], each: int = 2, strays: bool = False
 ) -> list[tuple[str, list[str]]] | None:
@@ -169,7 +186,9 @@ def _by_word_place(
             words = _words_of(p)
             return words[i] if i < len(words) else ""
 
-        if all(_NOT_CONDITION.match(word(p)) for p in samples):
+        if all(_NOT_CONDITION.match(word(p)) for p in samples) or _numbered(
+            [word(p) for p in samples]
+        ):
             continue
         split = _groups_by(samples, lambda p: word(p).lower(), word, each, strays)
         if split:

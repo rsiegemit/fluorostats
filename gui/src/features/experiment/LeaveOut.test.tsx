@@ -172,16 +172,16 @@ describe("putting a left-out stack back", () => {
 
   it("names the condition it goes back to by name, and asks where for a stack of no condition", () => {
     render(<LeftOutList draft={out} onPutBack={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Put b1 back in B" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Put back b1 in B" })).toBeInTheDocument();
     expect(screen.getByText("not in any condition")).toBeInTheDocument();
     expect(screen.queryByText(/from A/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Put blank in a condition" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Put in a condition: blank" })).toBeInTheDocument();
   });
 
   it("puts a stack of no condition in the one chosen", () => {
     const onPutBack = vi.fn();
     render(<LeftOutList draft={out} onPutBack={onPutBack} />);
-    fireEvent.click(screen.getByRole("button", { name: "Put blank in a condition" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put in a condition: blank" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "B" }));
     expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
   });
@@ -198,7 +198,7 @@ describe("putting a left-out stack back", () => {
     const dispatch = vi.fn();
     render(<LeftOutList draft={same} onPutBack={vi.fn()} />);
     expect(screen.getAllByText(/^(pic\.jpg|pic\.png|other)$/).map((e) => e.textContent)).toEqual(["pic.jpg", "pic.png", "other"]);
-    expect(screen.getByRole("button", { name: "Put pic.png in a condition" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Put in a condition: pic.png" })).toBeInTheDocument();
     const { result } = renderHook(() => useLeaveOut(same, dispatch));
     act(() => result.current.putBack("/d/pic.png", "c"));
     expect(result.current.undo).toBe("pic.png put back in A");

@@ -12,7 +12,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
-import { countsObjects, deviceWords, GPU_FACTS, gpuOf, unreadSeed } from "./recordCompute";
+import { countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { isBlankName } from "./names";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
@@ -263,16 +263,19 @@ const SWITCH_PHRASES: Record<string, [string, string]> = {
   parametric: ["Also run", "Not run"],
 };
 
-/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices", r35 real-data D1). */
-const GIVEN_SIZES = new Set(["pixel_size_um", "z_step_um"]);
-const unitShown = (leaf: string, unit: string) => (GIVEN_SIZES.has(leaf) ? unit : shownUnits(unit));
+/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices", r35 real-data D1).
+    A volume limit too: the voxels it came to on files with no size are its `um_in_pixels` note's, at the z-step a stack
+    recorded (50 µm³ came to 25 voxels at 2 µm per slice), never "50 voxels" (r40 NL-A). */
+const GIVEN_SIZES = new Set(["pixel_size_um", "z_step_um", "min_size_um3"]);
+const unitShown = (leaf: string, unit: string, asGiven = false) => (asGiven || GIVEN_SIZES.has(leaf) ? unit : shownUnits(unit));
 
-/** A setting value in words: windows as ranges, switches as phrases, lists joined. */
-export function settingValue(key: string, v: Json): string {
+/** A setting value in words: windows as ranges, switches as phrases, lists joined; with `asGiven`, in the units it was given in
+    (µm), never those a run of uncalibrated files shows. */
+export function settingValue(key: string, v: Json, asGiven = false): string {
   const leaf = key.split(".").pop() ?? key;
   const unit = UNITS[leaf] ?? (leaf.endsWith("_um") ? "µm" : "");
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
-  const withUnit = (s: string) => (unit ? `${s} ${unitShown(leaf, unit)}` : s);
+  const withUnit = (s: string) => (unit ? `${s} ${unitShown(leaf, unit, asGiven)}` : s);
   if (v === null) return NONE_WHEN_EMPTY.has(leaf) ? "None" : "Automatic";
   if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
   if (typeof v === "boolean") {
@@ -308,14 +311,14 @@ const channelText = (v: Json, names: readonly string[], leaf = ""): string => {
   return name && !isPlaceholderChannel(name) ? name : `Channel ${v + 1}`;
 };
 
-/** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */
-export function describeSetting(key: string, v: Json, params?: ParamsByName, channelNames: readonly string[] = []): Setting {
+/** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised; `asGiven` as `settingValue`. */
+export function describeSetting(key: string, v: Json, params?: ParamsByName, channelNames: readonly string[] = [], asGiven = false): Setting {
   const leaf = key.split(".").pop() ?? key;
   const param = params?.get(leaf);
   const chosen = params?.get(CHOICE_OF[leaf] ?? "")?.choice_labels?.[typeof v === "string" ? v : ""];
   if (!param && chosen) return { key, label: settingLabel(key, params), value: withoutAside(chosen) };
   if (!param) {
-    const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames, leaf) : settingValue(key, v);
+    const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames, leaf) : settingValue(key, v, asGiven);
     return { key, label: settingLabel(key, params), value };
   }
   let value: string;
@@ -325,8 +328,8 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
   else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
-  else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${unitShown(key.split(".").pop() ?? key, param.unit)}`;
-  else value = settingValue(key, v);
+  else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${unitShown(leaf, param.unit, asGiven)}`;
+  else value = settingValue(key, v, asGiven);
   return { key, label: param.label, value };
 }
 
@@ -470,7 +473,8 @@ const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Arra
 /** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read,
     nor a splitting option the run's seeds did not use (`unreadSeed`). */
 const unusedIn = (source: Obj, key: string) =>
-  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key);
+  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key);
+
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
 const TEST_WORDS: Record<string, (groups: number) => string> = {
