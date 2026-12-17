@@ -36,7 +36,7 @@ class _Diameter(click.FloatRange):
     def __init__(self) -> None:
         super().__init__(min=0.0, min_open=True)
 
-    def convert(self, value: Any, param, ctx) -> float | str:
+    def convert(self, value: Any, param, ctx) -> Any:  # a float, or AUTO
         if value == AUTO:
             return AUTO
         try:
