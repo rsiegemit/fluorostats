@@ -313,6 +313,25 @@ def test_a_value_is_written_where_the_setting_lives():
     assert sweeps.setting_value({"params": {"enrich": 2}}, nested) == 2
 
 
+def test_a_repeat_at_another_preset_sets_what_that_preset_fills():
+    # r40 H2: a repeat at None kept every value the preset had filled, so it ran the preset again
+    from fluorostats.gui import sweep_start
+    from fluorostats.gui.catalog import analysis
+
+    defaults = {p.name: p.default for p in analysis("quant3d").params}
+    dense = sweep_start.with_preset("quant3d", {**defaults}, "dense_nuclei")
+    assert dense["bg_radius_um"] == 8.0 and dense["min_size_um3"] == 50.0
+    edited = {**dense, "preset": "dense_nuclei", "split_min_distance_um": 2.0}
+    none = sweep_start.with_preset("quant3d", edited, "none")
+    assert {k: v for k, v in none.items() if k != "preset"} == {
+        k: v for k, v in defaults.items() if k != "preset"
+    }
+    held = {"input_dir": "/d", "params": edited}
+    spec = sweep_start._repeat_spec("quant3d", held, sweeps.sweep_param("quant3d", "preset"), "none", "/p")  # fmt: skip
+    assert spec["params"]["preset"] == "none" and spec["params"]["bg_radius_um"] == 0.0
+    assert spec["sweep"] == {"setting": "preset", "value": "none", "parent": "/p"}
+
+
 def test_a_switch_the_catalog_marks_is_swept_off_and_on(tmp_path):
     """(r14 walk-2 L-j): a depth run could not be repeated without its background floor."""
     floor = sweeps.sweep_param("depth", "fit_offset")

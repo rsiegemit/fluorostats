@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page, Request } from "@playwright/test";
-import { dataRoot, expect, login, openStack, resultPanel, resultTab, runJob, test, violations } from "./fixtures";
+import { apiClient, dataRoot, expect, login, openStack, resultPanel, resultTab, runJob, test, violations } from "./fixtures";
 import { E2E_BASE } from "./env";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -135,4 +135,27 @@ test("on a stack with no z-step, the Record and Methods say the size limit in th
   await expect(panel.getByText(/objects smaller than 79 voxels were removed/)).toBeVisible();
   await expect(panel.getByText(/In one file with no z-step, the settings given in µm \(.*\) were applied with 1 µm per slice assumed/)).toBeVisible();
   await expect(panel.getByText(/objects smaller than 50 µm³ were removed|min_size_um3|split_min_distance_um/)).toHaveCount(0);
+});
+
+// Regression (r40 H2): a repeat at Preset None kept every value the preset filled, so it ran the preset again and the
+// Sweep tab found nothing it changed; it now runs None's defaults, as the form's menu sets them
+test("a run repeated at Preset None runs the defaults, the command line's without --preset", async () => {
+  test.setTimeout(300_000);
+  const input = path.join(dataRoot(), "dense");
+  const run = await runJob({ kind: "quant3d", label: `E2E preset sweep ${Date.now()}`, input_dir: input, params: { preset: "dense_nuclei", ...DENSE } }, 180_000);
+  expect(run.status).toBe("succeeded");
+  const api = await apiClient();
+  try {
+    const res = await api.post(`/api/jobs/${run.id}/sweep`, { data: { setting: "preset", values: ["none"] } });
+    expect(res.status(), await res.text()).toBe(201);
+    const [repeat] = (await res.json()) as { id: string; output_dir: string }[];
+    await expect.poll(async () => ((await (await api.get(`/api/jobs/${repeat!.id}`)).json()) as { status: string }).status, { timeout: 180_000 }).toBe("succeeded");
+    const cli = mkdtempSync(path.join(E2E_BASE, "cli-preset-none-"));
+    const python = process.env.FLUOROSTATS_PYTHON ?? "python3";
+    execFileSync(python, ["-m", "fluorostats", "quant3d", "--input", input, "--output", cli], { env: { ...process.env, PYTHONPATH: SRC }, stdio: "pipe" });
+    expect(readFileSync(path.join(repeat!.output_dir, "per_file.csv"))).toEqual(readFileSync(path.join(cli, "per_file.csv")));
+    expect(readFileSync(path.join(repeat!.output_dir, "per_file.csv"))).not.toEqual(readFileSync(path.join(run.output_dir, "per_file.csv")));
+  } finally {
+    await api.dispose();
+  }
 });
