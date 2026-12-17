@@ -221,6 +221,15 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
   return n > 1 ? `Corrected for multiple testing among themselves (${n} tests in each run), apart from the main measures, as the run tested them.` : "Corrected for multiple testing apart from the main measures, as the run tested them.";
 }
 
+/** The measures some values did not make, said plainly ("Objects counted (Number of objects) was not measured at None,
+    so it is compared at no value"), one sentence each; none when every run made every measure (r41 NL-F). */
+export function unsharedNotes(sw: Pick<Sweep, "names"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
+  return Object.entries(sw.unshared ?? {}).map(([measure, values]) => {
+    const at = listNames(values.map((v) => nameOf(sw, v)));
+    return `${label(measure)} was not measured at ${at}, so it is compared at no value.`;
+  });
+}
+
 /** Said where a trend is claimed: the sweep tests it itself, the run's board does not. */
 export const TREND_NOTE = "The trend is this sweep's own Spearman test along the conditions' order, not one of the board's tests.";
 

@@ -199,6 +199,29 @@ def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
     assert {x["value"] for x in body["contrasts"]} == {0.8, 0.9}
 
 
+def test_a_sweep_whose_repeats_made_other_measures_compares_the_shared_ones(env):
+    """r41 NL-F: a repeat that counted no objects (split 0 beside a run that split) made the
+    sweep unreadable ('n_objects'); its shared measures are compared, and the others said."""
+    c, p = env["client"], env["paths"]
+    jobs = c.app.state.jobs
+    spec = {"kind": "quant3d", "label": "Split", "input_dir": str(env["root"])}
+    spec["params"] = {"leave_out": [p["blank"]], "split_min_distance_um": 1.0}
+    r = c.post("/api/jobs", json=spec)
+    assert r.status_code == 201, r.text
+    parent = jobs.wait(r.json()["id"], timeout=300)
+    assert parent.record
+    r = c.post(f"/api/jobs/{parent.id}/sweep", json={"setting": "split_min_distance_um", "values": [0]})  # fmt: skip
+    assert r.status_code == 201, r.text
+    assert jobs.wait(r.json()[0]["id"], timeout=300).record
+    got = c.post("/api/sweep", json={"path": parent.output_dir})
+    assert got.status_code == 200, got.text
+    body = got.json()
+    assert body["unshared"]["n_objects"] == [0.0]
+    assert "n_objects" not in body["measures"] + body["separate"]
+    assert "volume_fraction" in body["measures"]
+    assert {m["value"] for m in body["means"] if m["measure"] == "volume_fraction"} == {0.0, 1.0}
+
+
 def test_a_sweep_is_refused_with_the_reason(env):
     c = env["client"]
     jobs = c.app.state.jobs
