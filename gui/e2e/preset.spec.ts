@@ -166,6 +166,9 @@ test("a run repeated at Preset None runs the defaults, the command line's withou
   // among the values that counted them, and None is said not to: once, naming the measures
   await login(page, `/results?job=${run.id}`);
   await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: "Sweep", exact: true }).click();
-  await expect(page.getByText(/^Not measured at None, so left out of the comparison: .*objects counted/i)).toHaveCount(1, { timeout: 60_000 });
+  // r43 SW-1: of two values, only the preset's counted: said so once, naming the measures, never "finished so far" or a chart still to come
+  await expect(page.getByText(/objects counted.* were measured only at Dense nuclei \(spheroids\), so there is nothing to compare\./i)).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.getByText(/finished so far|appears once a second value/)).toHaveCount(0);
+  await expect(page.getByText(/No chart: only Dense nuclei \(spheroids\) measured it\./).first()).toBeVisible();
   await expect(page.getByText(/could not be read/)).toHaveCount(0);
 });

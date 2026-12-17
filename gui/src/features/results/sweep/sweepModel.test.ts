@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, spreadOf, sweepSpread, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -404,30 +404,60 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
 // r41 NL-F: a repeat that counted no objects made the sweep unreadable; r42: the measure is compared among the values that
 // made it, and the ones that did not are said
 describe("measures some values did not make", () => {
+  const runs = (values: number[]) => values.map((value) => ({ value, path: `/r/${value}`, status: "succeeded" })) as Sweep["runs"];
   it("are said plainly, by the values that lack them", () => {
-    const sw = { names: ["Dense nuclei (spheroids)", "None"], unshared: { n_objects: [1] } };
-    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Not measured at None, so left out of the comparison: number of objects."]);
-    expect(unsharedNotes({ names: [] }, () => "")).toEqual([]);
+    const sw = { names: ["Dense nuclei (spheroids)", "None", "Other"], runs: runs([0, 1, 2]), unshared: { n_objects: [1] } };
+    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Not measured at None, so compared among the other values only: number of objects."]);
+    expect(unsharedNotes({ names: [], runs: [] }, () => "")).toEqual([]);
+  });
+  // r43 SW-1: of two values, one made the measure: nothing to compare, and nothing still to wait for
+  it("say a measure only one value made is measured there alone, never waiting for a second value", () => {
+    const sw = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: { n_objects: [1] } };
+    expect(unsharedNotes(sw, () => "Objects counted")).toEqual(["Objects counted was measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
+    // split touching objects 1 → 0: the value 0 counts none
+    const split = { names: [], runs: runs([0, 1]), unshared: { n_objects: [0], median_eq_diameter_um: [0], density_per_mm3: [0] } };
+    expect(unsharedNotes(split, (m) => m)).toEqual(["N_objects, median_eq_diameter_um and density_per_mm3 were measured only at 1, so there is nothing to compare."]);
+    const one = [{ value: 0, name: "Dense nuclei (spheroids)", highest: "Dense", q: null, rho: null, p: null, trendQ: null, overallQ: null, unknown: null, censored: 0, missing: [], failed: false }];
+    const done = verdict(one, 0, false, { waiting: [], conditions: 2 }).sentence;
+    expect(done).toContain("The higher mean is Dense at Dense nuclei (spheroids), the only value that measured it.");
+    expect(done).not.toContain("finished so far");
+    expect(verdict(one, 0, false, { waiting: ["None"], conditions: 2 }).sentence).toContain("at the one value finished so far");
   });
   it("are one sentence for all the measures the same values lack, a list not a line each", () => {
-    const sw = { names: ["Dense nuclei (spheroids)", "None"], unshared: { n_objects: [1], diameter: [1], density: [1] } };
     const label = (m: string) => ({ n_objects: "Objects counted", diameter: "Typical object diameter", density: "Objects per mm³" })[m]!;
-    expect(unsharedNotes(sw, label)).toEqual(["Not measured at None, so left out of the comparison: objects counted, typical object diameter and objects per mm³."]);
+    const lacking = { n_objects: [1], diameter: [1], density: [1] };
+    const three = { names: ["Dense nuclei (spheroids)", "None", "Other"], runs: runs([0, 1, 2]), unshared: lacking };
+    expect(unsharedNotes(three, label)).toEqual(["Not measured at None, so compared among the other values only: objects counted, typical object diameter and objects per mm³."]);
+    const two = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: lacking };
+    expect(unsharedNotes(two, label)).toEqual(["Objects counted, typical object diameter and objects per mm³ were measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
   });
-  it("say the measure is still compared among the other values when two or more remain, one sentence per set of lacking values", () => {
-    const sw = { names: ["Otsu", "Li", "None"], unshared: { n_objects: [2], diameter: [1, 2] } };
-    expect(unsharedNotes(sw, (m) => (m === "n_objects" ? "Objects counted" : "Typical object diameter"))).toEqual([
+  it("say a measure no value made is left out of the comparison, and one sentence per set of lacking values", () => {
+    const sw = { names: ["Otsu", "Li", "None"], runs: runs([0, 1, 2]), unshared: { n_objects: [2], diameter: [1, 2], gone: [0, 1, 2] } };
+    expect(unsharedNotes(sw, (m) => ({ n_objects: "Objects counted", diameter: "Typical object diameter", gone: "Junctions" })[m]!)).toEqual([
       "Not measured at None, so compared among the other values only: objects counted.",
-      "Not measured at Li and None, so left out of the comparison: typical object diameter.",
+      "Typical object diameter was measured only at Otsu, so there is nothing to compare.",
+      "Not measured at Otsu, Li and None, so left out of the comparison: junctions.",
     ]);
   });
   it("count the values of a number sweep from its runs", () => {
-    const runs = [1, 2, 3].map((value) => ({ value }));
-    expect(unsharedNotes({ names: [], runs, unshared: { m: [3] } }, () => "Measure")).toEqual(["Not measured at 3, so compared among the other values only: measure."]);
+    expect(unsharedNotes({ names: [], runs: runs([1, 2, 3]), unshared: { m: [3] } }, () => "Measure")).toEqual(["Not measured at 3, so compared among the other values only: measure."]);
   });
   it("leave no conclusion to test when the run itself did not make the measure", () => {
     const v = verdict([], 0, false, { unmeasured: true });
     expect(v.claim).toBeNull();
     expect(v.sentence).toBe("This run did not measure it at its own value, so there is no conclusion to test; the other values are shown.");
+  });
+});
+
+// review r1b M4: the sweep drew ± SEM at n = 3 where the run's own figures draw ± SD
+describe("a sweep's error bars", () => {
+  const mean = (n: number, sem: number | null = 0.1) => ({ measure: "m", value: 0, condition: "A", mean: 1, sem, n });
+  it("are ± SD when every mean has fewer samples than the figures' rule, ± SEM otherwise", () => {
+    expect(sweepSpread({ means: [mean(3), mean(4)] } as unknown as Sweep, "m")).toBe("SD");
+    expect(sweepSpread({ means: [mean(3), mean(12)] } as unknown as Sweep, "m")).toBe("SEM");
+    expect(sweepSpread({ means: [] } as unknown as Sweep, "m")).toBe("SEM");
+    expect(spreadOf(mean(4, 0.5), "SD")).toBeCloseTo(1);
+    expect(spreadOf(mean(4, 0.5), "SEM")).toBe(0.5);
+    expect(spreadOf(mean(4, null), "SD")).toBeNull();
   });
 });
