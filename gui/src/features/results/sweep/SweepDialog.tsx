@@ -9,7 +9,7 @@ import { basename, dirname } from "@/lib/format";
 import { groupedSettings } from "@/lib/settingGroups";
 import { lastSeen, readsFrom } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
-import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
+import { choiceName, exampleValues, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { naturalCompare } from "@/lib/names";
 
@@ -149,7 +149,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
           <SettingField params={params} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {notSwept && <p className={s.note}>{notSwept}</p>}
-          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} error={text.trim() !== "" ? problem : null} />}
+          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} param={param} error={text.trim() !== "" ? problem : null} />}
           {kind === "choice" && param && <Picks legend="Choices" options={(param.choices ?? []).filter((c) => c !== current)} name={(c) => choiceName(param, c)} ticked={ticked} onTicked={setTicked} />}
           {kind === "folder" && <FolderValues siblings={siblings} ticked={ticked} onTicked={setTicked} />}
           <p className={s.note} aria-live="polite">
@@ -224,9 +224,9 @@ function SettingField({ params, setting, onSetting }: { params: Param[]; setting
 }
 
 /** The values typed; while they cannot run, why is the field's description as well as its hint, so a screen reader ties it to the field. */
-function NumberValues({ text, onText, current, error }: { text: string; onText: (t: string) => void; current: number | null; error: string | null }) {
+function NumberValues({ text, onText, current, param, error }: { text: string; onText: (t: string) => void; current: number | null; param?: Param; error: string | null }) {
   const id = useId();
-  const example = current !== null ? `e.g. ${valueText(current * 0.8)}, ${valueText(current)}, ${valueText(current * 1.3)}` : "e.g. 1, 2, 3";
+  const example = `e.g. ${exampleValues(current, param).map(valueText).join(", ")}`;
   const hint = "Numbers separated by commas or spaces.";
   return (
     <Field label="Values" htmlFor={id} help={error ? `${error} ${hint}` : hint} inline={false}>

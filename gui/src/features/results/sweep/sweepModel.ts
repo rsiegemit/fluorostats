@@ -89,6 +89,25 @@ export const choiceName = (param: Param, value: string) => param.choice_labels?.
 /** A swept value as people write it: 1.3, 2, 0.25. */
 export const valueText = (v: number) => String(Number(v.toPrecision(VALUE_DIGITS)));
 
+/** Values to suggest for a setting the run held at `current`: about 0.8, 1 and 1.3 times it (a count: half, the same and twice, so
+    three whole numbers differ); when it is 0 or unknown, a quarter, half and three quarters of the setting's range, rounded to its
+    step, never 0 itself (an example of "0, 0, 0" says nothing: r44 RP-1). */
+export function exampleValues(current: number | null, param?: Pick<Param, "kind" | "min" | "max" | "step" | "default">): number[] {
+  const whole = param?.kind === "integer";
+  if (current !== null && current > 0) {
+    const near = whole ? [Math.round(current / 2), current, current * 2] : [current * 0.8, current, current * 1.3];
+    const values = near.map((v) => Number(v.toPrecision(VALUE_DIGITS)));
+    return new Set(values).size === 3 && values.every((v) => v > 0) ? values : [0, 1, 2].map((i) => Math.max(1, current - 1) + i);
+  }
+  const lo = param?.min ?? 0;
+  const hi = param?.max ?? 0;
+  if (!(hi > lo)) return [1, 2, 3];
+  const step = param?.step && param.step > 0 ? param.step : whole ? 1 : (hi - lo) / 100;
+  const at = (share: number) => Number((Math.round((lo + (hi - lo) * share) / step) * step).toPrecision(VALUE_DIGITS));
+  const picked = [...new Set([0.25, 0.5, 0.75].map(at).filter((v) => v > 0))];
+  return picked.length >= 2 ? picked : [1, 2, 3];
+}
+
 /** A setting's name inside a sentence: its first letter lower case unless the word is an acronym ("accept a fit from R²", "DAPI threshold"). */
 export const inSentence = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? `${label[0]!.toLowerCase()}${label.slice(1)}` : label);
 
@@ -401,8 +420,9 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   const tested = rs.filter((r) => !untested.includes(r));
   const notTested = notTestedText(untested);
   if (tested.length < 2) {
-    const why = [waiting.length ? `waiting for ${listNames(waiting)}` : "", untested.map(untestedWhy).join("; ")].filter(Boolean).join("; ") || "no other value finished";
-    return verdictOf(claim, false, false, `The conclusion (${claim}) is not yet tested at another value: ${why}.`, [], [note]);
+    // "yet" only while a value is still running; a finished sweep gives its reason, or none (never "no other value finished": r44 E43-1)
+    const why = [waiting.length ? `waiting for ${listNames(waiting)}` : "", untested.map(untestedWhy).join("; ")].filter(Boolean).join("; ");
+    return verdictOf(claim, false, false, `The conclusion (${claim}) is not ${waiting.length ? "yet " : ""}tested at another value${why ? `: ${why}` : ""}.`, [], [note]);
   }
   const why = tested.map((r) => ({ r, why: breaks(r, base, difference, trend, top, overall) }));
   const kept = why.filter((w) => !w.why).map((w) => w.r.name);
