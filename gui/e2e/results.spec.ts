@@ -515,7 +515,8 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByRole("heading", { name: "Methods paragraph" })).toBeVisible();
     const methods = panel.getByText(/^Regions brighter than the material around them were segmented with fluorostats /i);
     await expect(methods).toContainText(VERSION);
-    await expect(methods).toContainText("Conditions: Control (n = 2) and Treated (n = 2).");
+    // the conditions are a part of their own (review r2 N9c)
+    await expect(panel.getByText("Conditions: Control (n = 2) and Treated (n = 2).", { exact: true })).toBeVisible();
     const conditions = panel.getByRole("table");
     await expect(conditions.getByRole("rowheader", { name: "Control" })).toBeVisible();
     await expect(conditions.getByRole("rowheader", { name: "Treated" })).toBeVisible();

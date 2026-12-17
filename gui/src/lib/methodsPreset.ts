@@ -7,6 +7,9 @@ import { listed } from "./format";
 import { str, type Json, type Obj } from "./jsonValues";
 import { describeSetting } from "./record";
 
+/** A setting's label as a phrase of a sentence: the menu's qualifier of a size limit, "(volume)" or "(area)", is the unit's to say. */
+const phrase = (label: string) => label.replace(/\s*\((volume|area)\)$/, "").toLowerCase();
+
 /** "Settings were the Dense nuclei (spheroids) preset (…), chosen on …", or "". In µm as the preset gives and derives its
     values, whatever the run measured in: what a run of uncalibrated files applied is its `um_in_pixels` note's (r40 NL-C). */
 export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
@@ -19,7 +22,7 @@ export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
     // splitting by shape is the distance-transform watershed Methods describes: "split from Shape" says nothing more (r40 L-c)
     if (key === "split_seeds" && v === "distance") return "";
     const shown = describeSetting(key, v as Json, params, [], true);
-    return shown.value === "Off" ? "" : `${shown.label.toLowerCase()} ${shown.value}`;
+    return shown.value === "Off" ? "" : `${phrase(shown.label)} ${shown.value}`;
   };
   // the steps it switches off say nothing, as Methods says nothing of a step that is off
   const set = Object.entries(preset.settings).map(([key, v]) => words(key, v)).filter(Boolean);
@@ -28,7 +31,7 @@ export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
     .filter(([key, v]) => key in m && JSON.stringify(m[key]) !== JSON.stringify(v))
     .map(([key]) => {
       const shown = describeSetting(key, m[key] as Json, params, [], true);
-      return `${shown.label.toLowerCase()} to ${shown.value === "Off" ? "off" : shown.value}`;
+      return `${phrase(shown.label)} to ${shown.value === "Off" ? "off" : shown.value}`;
     });
   const after = changed.length ? ` The run then changed ${listed(changed)}.` : "";
   const derived = preset.derived ? ` For this analysis, ${preset.derived}.` : "";
