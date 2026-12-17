@@ -81,6 +81,17 @@ local_block_option = click.option(
     f"{report.CHANGES_RESULTS}",
 )
 
+# The noise guard (`cli_measure.segment_whole`'s noise_guard) of quant2d and quant3d.
+noise_guard_option = click.option(
+    "--noise-guard",
+    is_flag=True,
+    help="Guard against a threshold in the noise of a mostly empty field: when the threshold "
+    f"lies within {segment.NOISE_DETECT_SIGMA:g} noise level of the image's median (noise = "
+    "1.4826 x the median absolute deviation), signal is taken above the median plus "
+    f"{segment.NOISE_FLOOR_SIGMA:g} noise levels instead, and the run's notes say so "
+    f"{report.CHANGES_RESULTS}",
+)
+
 # The background radius in µm (`segment.segment_channel`'s bg_radius_um) of quant2d and quant3d.
 bg_radius_um_option = click.option(
     "--bg-radius-um",
@@ -225,6 +236,7 @@ _SEGMENTATION = (
         f"mean of all slices (mean); none = off {report.CHANGES_RESULTS}",
     ),
     local_block_option,
+    noise_guard_option,
     channel_is_labels_option,
 )
 
@@ -240,6 +252,7 @@ SEGMENTATION_KEYWORDS = (
     "opening",
     "attenuation_correction",
     "local_block_um",
+    "noise_guard",
     "channel_is_labels",
 )
 

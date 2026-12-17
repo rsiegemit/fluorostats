@@ -50,17 +50,36 @@ _DENSE = {
     "local_block_um": 0.0,
 }
 _DENSE_MIN_UM3 = 50.0
+# Its refinement of the split's objects (`split_refine`), in 3D only: an intensity flood from
+# each object's core over the mask grown by a local Otsu threshold, an in-plane opening, a z-trim.
+_DENSE_REFINE = {
+    "split_flood": "intensity",
+    "split_core_fraction": 0.3,
+    "extent_local_otsu_um": 3.0,
+    "object_opening": "plane",
+    "z_trim": 0.2,
+}
 
 PRESETS: dict[str, Preset] = {
     "dense_nuclei": Preset(
         label="Dense nuclei (spheroids)",
         settings={
-            "quant3d": {**_DENSE, "min_size_um3": _DENSE_MIN_UM3, "attenuation_correction": "none"},
+            "quant3d": {
+                **_DENSE,
+                "min_size_um3": _DENSE_MIN_UM3,
+                "attenuation_correction": "none",
+                **_DENSE_REFINE,
+            },
             "quant2d": {**_DENSE, "min_size_um2": section_area_um2(_DENSE_MIN_UM3)},
         },
         # tuning tables, kept out of the evidence that Methods and --help print: b_spheroid_tuning(_features).csv in benchmarks/results
         evidence="chosen on the CellTouch MaCS training and validation volumes (Grexa et al., "
-        "Zenodo 24563346) as the setting with the highest mean 3D instance F1 at IoU 0.5",
+        "Zenodo 24563346): the threshold, background radius, split distance and size limit "
+        "as the setting with the highest mean 3D instance F1 at IoU 0.5, then the refinement "
+        "of the split's objects (an intensity flood from each object's core over a local-Otsu "
+        "extent, an in-plane opening and a z-trim) as the one with the highest mean F1 over "
+        "IoU 0.5-0.9 on tiles of the same volumes; the test volumes were not used to choose "
+        "either",
         summary="Tuned on CellTouch MaCS spheroids (training and validation volumes).",
         derived={
             "quant2d": f"the 2D size limit is the central cross-section of a sphere of the 3D "

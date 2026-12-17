@@ -306,6 +306,7 @@ def quant3d(
     opening,
     attenuation_correction,
     local_block_um,
+    noise_guard,
     channel_is_labels,
     downsample_xy,
     no_overlays,
@@ -383,6 +384,7 @@ def quant3d(
         opening=opening,
         attenuation_correction=attenuation_correction,
         local_block_um=local_block_um,
+        noise_guard=noise_guard,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
@@ -469,6 +471,7 @@ def quant3d(
 @cli_options.bg_radius_um_option
 @cli_options.opening_2d_option
 @cli_options.local_block_option
+@cli_options.noise_guard_option
 @cli_options.channel_is_labels_option
 @click.option(
     "--auto-crop/--no-auto-crop",
@@ -509,6 +512,7 @@ def quant2d(
     bg_radius_um,
     opening,
     local_block_um,
+    noise_guard,
     channel_is_labels,
     auto_crop,
     no_overlays,
@@ -576,6 +580,7 @@ def quant2d(
         min_size_um2=min_size_um2,
         opening=opening,
         local_block_um=local_block_um,
+        noise_guard=noise_guard,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,

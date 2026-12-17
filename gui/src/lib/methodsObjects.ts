@@ -61,13 +61,27 @@ function splitPhrase(m: Obj, split: number): string {
   return split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
 }
 
+/** How the objects were then redrawn (--split-flood intensity, --object-opening plane, --z-trim), each step said only when on, or "".
+    The core size and the margin are read only by the flood, so they are said only with it. */
+function refinePhrase(m: Obj, is3d: boolean, split: boolean): string {
+  const element = is3d ? "voxels" : "pixels";
+  const extent = asFinite(m.extent_local_otsu_um) ?? 0;
+  const grown = extent > 0 ? `, over the mask grown, for each object, by the ${element} above the Otsu threshold of its bounding box widened by ${pyG(extent)} µm` : "";
+  const flood = str(m.split_flood) === "intensity" ? `${split ? ", then" : ","} each redrawn by a watershed of the negative of the signal from its core (its ${element} at least ${pyG(asFinite(m.split_core_fraction) ?? 0)} of its greatest depth from its edge)${grown}` : "";
+  const trim = asFinite(m.z_trim) ?? 0;
+  // said of each object, in the order they ran, and without an "and" of their own: the sentence's "and reported as count" has the objects for its subject
+  const steps = [str(m.object_opening) === "plane" ? "opened in-plane with a 4-neighbour cross" : "", trim > 0 ? `cleared of its z-slices of area under ${pyG(trim)} of its largest slice's` : ""].filter(Boolean);
+  return `${flood}${steps.length ? `, each ${steps.join(", then ")}` : ""}`;
+}
+
 /** The object count of a folder run (Count objects, or a measure that counts them; a split implies it), or "". */
 export function objectSentence(m: Obj, is3d: boolean): string {
   if (!countsObjects(m)) return "";
   const split = asFinite(m.split_min_distance_um) ?? 0;
+  const first = splitPhrase(m, split);
   const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
   const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
-  return `Objects were counted as connected regions of the segmented signal${splitPhrase(m, split)}${edge} and reported as count, density per ${per}.`;
+  return `Objects were counted as connected regions of the segmented signal${first}${refinePhrase(m, is3d, first !== "")}${edge} and reported as count, density per ${per}.`;
 }
 
 /** Live/Dead's size limit given in µm: a disk of that diameter at each stack's pixel size, or, when no stack has one, the

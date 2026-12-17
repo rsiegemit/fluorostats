@@ -242,7 +242,7 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
         return None, why if isinstance(e, iq_io.READ_ERRORS) else f"{type(e).__name__}: {why}"
 
 
-def segment_with_options(
+def segment_whole(
     img,
     *,
     sigma,
@@ -258,6 +258,7 @@ def segment_with_options(
     bg_radius_um=0.0,
     min_size_um3=0.0,
     min_size_um2=0.0,
+    noise_guard=False,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
@@ -270,7 +271,11 @@ def segment_with_options(
     never foreground, and the run's notes say so (the fractions that count only the
     measured voxels take the same region from `segment.finite_region`). A channel of two
     values is a mask already: the higher value is foreground, as given, and so is a label
-    image's every id when ``channel_is_labels`` says it is one (`qc.read_as_mask`)."""
+    image's every id when ``channel_is_labels`` says it is one (`qc.read_as_mask`).
+    With ``noise_guard``, a threshold in the image's noise is raised to its noise floor
+    (`segment.noise_guarded`), and the run's notes say so.
+    Returns ``(preprocessed image, mask, threshold mask)``: the mask is the threshold's
+    (`segment_whole`'s third) with the objects under the size limit removed."""
     if (valid := segment.finite_region(img)) is not None:
         if not (measured := int(np.count_nonzero(valid))):
             raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
@@ -294,7 +299,7 @@ def segment_with_options(
         )
     given = qc.read_as_mask(img, valid, channel_is_labels=channel_is_labels)
     if given is not None:  # already a segmentation: as given
-        return img.astype(np.float64), given
+        return img.astype(np.float64), given, given
     img, whole = segment.segment_channel(
         img,
         method=threshold,
@@ -309,9 +314,35 @@ def segment_with_options(
         voxel_size_um=voxel_size_um,
         bg_radius_um=bg_radius_um,
     )
+    if noise_guard:
+        whole = _guard_noise(img, whole, valid)
     min_size = min_size_voxels(min_size, min_size_um3 or min_size_um2, voxel_size_um)
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim, min_size_um3 or min_size_um2)
+    return img, mask, whole
+
+
+def _guard_noise(img: np.ndarray, whole: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+    """``whole`` with `segment.noise_guarded` applied, noted (``noise_guard``) when it acted."""
+    guarded, found = segment.noise_guarded(img, whole, valid)
+    if found is not None:
+        kept = np.count_nonzero(guarded) / np.count_nonzero(whole)
+        notes.note(
+            f"the threshold ({found['threshold']:.4g}) lay in the image's noise (median "
+            f"{found['median']:.4g}, noise {found['noise_sigma']:.3g}; it took "
+            f"{np.count_nonzero(whole) / whole.size:.0%} of the field as signal), so signal "
+            f"was taken above the noise floor, the median plus {segment.NOISE_FLOOR_SIGMA:g} "
+            f"times the noise ({found['floor']:.4g}), which kept {kept:.1%} of it.",
+            "noise_guard",
+            **{k: round(v, 4) for k, v in found.items()},
+            kept=round(kept, 4),
+        )
+    return guarded
+
+
+def segment_with_options(img, **options):
+    """`segment_whole`'s ``(preprocessed image, mask)``."""
+    img, mask, _ = segment_whole(img, **options)
     return img, mask
 
 
@@ -483,7 +514,7 @@ def measure_volume(
     with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
         loaded = iq_io.load_volume(fpath)
     arr, meta = pooled_volume(*loaded, downsample_xy)
-    metrics, vol, mask, valid = measure_loaded_volume(
+    metrics, vol, mask, valid, whole = measure_loaded_volume(
         arr,
         meta,
         ch_override=ch_override,
@@ -510,6 +541,7 @@ def measure_volume(
         split_seeds,
         vol,
         refine,
+        whole,
     )
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
@@ -546,7 +578,7 @@ def measure_loaded_volume(
     densities=False,
     split_um=None,
     **seg,
-) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None]:
+) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None, np.ndarray]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
     preprocessed channel, its mask and its measured region (`segment.finite_region`,
     None when every voxel holds a number): the code path both ``quant3d`` and the GUI
@@ -565,7 +597,7 @@ def measure_loaded_volume(
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     note_um_in_pixels(meta, {**seg, **(split_um or {})})
-    vol, mask = segment_with_options(arr[ch], voxel_size_um=voxel_size, **seg)
+    vol, mask, whole = segment_whole(arr[ch], voxel_size_um=voxel_size, **seg)
     valid = segment.finite_region(arr[ch])
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
@@ -588,7 +620,7 @@ def measure_loaded_volume(
     }
     if densities:
         metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size, valid)
-    return metrics, vol, mask, valid
+    return metrics, vol, mask, valid, whole
 
 
 def measure_image(
@@ -626,7 +658,7 @@ def measure_image(
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     split = um_split_settings(split_min_distance_um, split_seeds, refine)
     note_um_in_pixels(meta, {**seg, **(split if count_objects or labels_dir else {})})
-    img, mask = segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
+    img, mask, whole = segment_whole(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
     valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
@@ -640,6 +672,7 @@ def measure_image(
         split_seeds,
         img,
         refine,
+        whole,
     )
     if labels_dir is not None:
         save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
@@ -821,16 +854,24 @@ def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path
     tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
 
 
-def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image, refine):
-    """`object_labels` of ``mask`` (cut from ``image``) with a run's options when
-    ``wanted``, else None."""
+def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image, refine, whole):
+    """`object_labels` of ``mask`` (cut from ``image``, the threshold's mask ``whole``) with a
+    run's options when ``wanted``, else None."""
     if not wanted:
         return None
     exclude = analyses.get("exclude_border_objects", False)
     size_um = seg.get("min_size_um3", 0.0) or seg.get("min_size_um2", 0.0)
     size = min_size_voxels(seg["min_size"], size_um, meta["voxel_size_um"])
     return object_labels(
-        mask, meta, split_min_distance_um, size, exclude, seeds=seeds, image=image, refine=refine
+        mask,
+        meta,
+        split_min_distance_um,
+        size,
+        exclude,
+        seeds=seeds,
+        image=image,
+        refine=refine,
+        threshold_mask=whole,
     )
 
 
@@ -861,13 +902,15 @@ def object_labels(
     seeds="distance",
     image=None,
     refine=split_refine.Refine(),
+    threshold_mask=None,
 ) -> tuple[np.ndarray, int]:
     """The quant commands' objects: the mask's connected components
     (`objects.label_3d`), touching ones split first by `objects.watershed_split` when
     ``split_min_distance_um`` > 0 or ``seeds`` (its spec, `seeds_spec`) seeds from the
     ``image`` the mask was cut from (in µm: the voxel size is its sampling; fragments
     below ``min_size`` dropped), then refined as ``refine`` says (`split_refine.refine`:
-    nothing by default), and with ``exclude_border`` those touching a border left out
+    nothing by default; its extent and unseeded parts read ``threshold_mask``, the mask before
+    the size limit, when given, else ``mask``), and with ``exclude_border`` those touching a border left out
     (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     if cli_objects.splits(split_min_distance_um, seeds):
@@ -882,10 +925,40 @@ def object_labels(
     else:
         labels, n = objects.label_3d(mask)
     if refine.active:
-        labels, n = split_refine.refine(labels, mask, image, vs[-mask.ndim :], refine, min_size)
+        whole = mask if threshold_mask is None else threshold_mask
+        labels, n = split_refine.refine(labels, whole, image, vs[-mask.ndim :], refine, min_size)
+    _note_specks(labels, n, min_size)
     if exclude_border:
         labels, n = objects.clear_border_labels(labels)
     return labels, n
+
+
+# More than this share of the objects under twice the size limit: noise taken for signal, likely.
+SPECK_SHARE = 0.5
+
+
+def _note_specks(labels: np.ndarray, n: int, min_size: int) -> None:
+    """Note (``near_size_limit``) when more than `SPECK_SHARE` of the ``n`` objects ``labels``
+    are under twice the size limit ``min_size`` (voxels): specks of noise more likely than
+    objects, as when a threshold lands in a mostly empty field's noise."""
+    if n == 0 or min_size <= 0:
+        return
+    sizes = segment.label_sizes(labels, int(labels.max()))[1:]
+    sizes = sizes[sizes > 0]
+    share = float(np.mean(sizes < 2 * min_size))
+    if share <= SPECK_SHARE:
+        return
+    unit = "voxels" if labels.ndim == 3 else "px"
+    notes.note(
+        f"{share:.0%} of the {sizes.size} objects are under twice the size limit "
+        f"({2 * min_size} {unit}): they are likely specks of noise rather than objects (a "
+        "threshold in the noise of a mostly empty field); check the overlays, and raise the "
+        "threshold or the size limit if so.",
+        "near_size_limit",
+        share=round(share, 3),
+        n_objects=int(sizes.size),
+        limit_voxels=int(min_size),
+    )
 
 
 def object_metrics(mask, meta, labels, n, valid=None) -> dict:

@@ -142,6 +142,11 @@
    "split_seeds",
    "seed_sigma_um",
    "seed_h",
+   "split_flood",
+   "extent_local_otsu_um",
+   "split_core_fraction",
+   "object_opening",
+   "z_trim",
    "exclude_border_objects",
    "tile_grid",
    "tile_reducer",
@@ -270,6 +275,31 @@
    },
    {
     "name": "seed_h",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_flood",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_core_fraction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_trim",
     "group": null,
     "invert": false
    },
@@ -490,7 +520,11 @@
    "split_min_distance_um",
    "split_seeds",
    "seed_sigma_um",
-   "seed_h"
+   "seed_h",
+   "split_flood",
+   "extent_local_otsu_um",
+   "split_core_fraction",
+   "object_opening"
   ],
   "params": [
    {
@@ -595,6 +629,26 @@
    },
    {
     "name": "seed_h",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_flood",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_core_fraction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_opening",
     "group": null,
     "invert": false
    },
