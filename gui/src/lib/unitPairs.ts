@@ -16,6 +16,7 @@ export interface UnitPair {
   exclusive: boolean;
 }
 
+// the engine's rules for these pairs, held to tests/setting_units_cases.json (settingUnits.test.ts)
 export const UNIT_PAIRS: readonly UnitPair[] = [
   { px: "bg_radius", um: "bg_radius_um", named: "um", exclusive: true },
   { px: "min_size", um: "min_size_um3", named: "px", exclusive: false },
@@ -50,7 +51,7 @@ export function switchUnit(pair: UnitPair, to: Unit, values: Values, params: Rea
 }
 
 /** The settings a command refuses beside another that replaces them, by name, and the one that does. */
-const REPLACED_BY: Readonly<Record<string, string>> = { bg_radius: "bg_radius_um" };
+export const REPLACED_BY: Readonly<Record<string, string>> = { bg_radius: "bg_radius_um" };
 
 /** `values` without a setting another replaces while both are set (a radius in pixels beside one in µm), which a request never
     carries: the command would refuse both ("give the background radius in pixels or in µm, not both"). At 0 a setting is off
