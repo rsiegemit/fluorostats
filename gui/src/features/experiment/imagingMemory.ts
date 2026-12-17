@@ -17,6 +17,8 @@ export interface FolderAnswers {
   time?: TimeAnswer;
   sizeFiles?: string;
   size?: SizeAnswer;
+  /** Whether a size answer was given while settings in µm were set (`useImagingAsk` asks a "pixels" one again otherwise). */
+  sizeUm?: boolean;
 }
 
 const KEY = "fluorostats.imagingAnswers";
