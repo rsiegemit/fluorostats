@@ -3,12 +3,15 @@ depth-attenuation correction."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
 import shutil
 import tempfile
 import time
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +37,24 @@ AUTO_CROP_SAMPLE_PATCH = 9
 # `background_subtract` of a stack says how far it has got about this often (seconds), in
 # the run's log: a large radius on a large stack takes minutes before the stack is done.
 PROGRESS_SECONDS = 10.0
+
+# Where a long step says how far it has got (`reporting`): nowhere unless the caller asks, so a
+# library call or the interface's preview writes nothing of its own.
+_progress: ContextVar[Callable[[str], None] | None] = ContextVar(
+    "preprocess_progress", default=None
+)
+
+
+@contextlib.contextmanager
+def reporting(say: Callable[[str], None]) -> Iterator[None]:
+    """Long steps in the block (`background_subtract` of a stack) tell ``say`` how far they
+    have got, about every `PROGRESS_SECONDS`: a command passes a line printer."""
+    token = _progress.set(say)
+    try:
+        yield
+    finally:
+        _progress.reset(token)
+
 
 # A denoised stack larger than this many bytes is kept in an unnamed temporary file
 # that the system pages in and out (`scratch_array`), not in memory: a real-size
@@ -249,10 +270,9 @@ def background_subtract(
     said = time.monotonic()
     for z in range(arr.shape[0]):
         out[z] = _tophat(arr[z], selem, None if valid is None else valid[z])
-        if time.monotonic() - said > PROGRESS_SECONDS:  # a long stack shows it is moving
-            print(
-                notes.labelled(f"background removed from {z + 1} of {len(arr)} planes"), flush=True
-            )
+        say = _progress.get()
+        if say and time.monotonic() - said > PROGRESS_SECONDS:  # a long stack shows it is moving
+            say(notes.labelled(f"background removed from {z + 1} of {len(arr)} planes"))
             said = time.monotonic()
     return out
 

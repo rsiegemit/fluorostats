@@ -21,6 +21,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import importlib
+import logging
 import os
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
@@ -30,6 +31,8 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from . import notes
+
+_LOG = logging.getLogger(__name__)
 
 AUTO, CPU, GPU = "auto", "cpu", "gpu"
 DEVICES = (AUTO, CPU, GPU)
@@ -51,20 +54,32 @@ def install_extra(extra: str) -> str:
 GPU_EXTRA = f"{install_extra('gpu')} (an NVIDIA GPU with CUDA 12)"
 
 
+# Why the GPU stack, installed, could not be used (`gpu`): the error it raised, for `resolve`'s
+# message; None when it was not installed, or worked.
+_unusable: str | None = None
+
+
 @functools.cache
 def gpu() -> SimpleNamespace | None:
     """The GPU's array modules (``xp``, ``ndi``, ``ski``), its ``name``, the error it
     raises when out of memory (``oom``) and how to give its cached memory back (``free``);
-    None when CuPy or cuCIM is not installed or no CUDA device is visible. Imported once,
-    on first use."""
+    None when CuPy or cuCIM is not installed, or when installed but unusable (no CUDA
+    device, a driver or runtime mismatch, a broken wheel: why is logged and kept for
+    `resolve`). Imported once, on first use."""
+    global _unusable
     try:
         cp = importlib.import_module("cupy")
         ndi = importlib.import_module("cupyx.scipy.ndimage")
         ski = importlib.import_module("cucim.skimage")
         for part in ("feature", "filters", "measure", "morphology"):
             importlib.import_module(f"cucim.skimage.{part}")
+    except ImportError:  # no GPU stack installed: NO_GPU, said by `resolve`
+        return None
+    try:
         name = cp.cuda.runtime.getDeviceProperties(0)["name"]
-    except Exception:  # exception ERR-2: no GPU stack or no device is NO_GPU, said by `resolve`
+    except Exception as e:  # exception ERR-2: CuPy's CUDA errors share no base class; kept, said
+        _unusable = f"{type(e).__name__}: {e}"
+        _LOG.warning("the GPU stack is installed but cannot be used: %s", _unusable)
         return None
     pool = cp.get_default_memory_pool()
     return SimpleNamespace(
@@ -91,6 +106,10 @@ def resolve(device: str) -> str:
     if gpu() is not None:
         return GPU
     if device == GPU:
+        if _unusable:  # installed, yet unusable: never send the user to install what they have
+            raise ValueError(
+                f"--device gpu: {NO_GPU}; CuPy and cuCIM are installed but failed: {_unusable}"
+            )
         raise ValueError(f"--device gpu: {NO_GPU}; it needs {GPU_EXTRA}")
     return CPU
 
