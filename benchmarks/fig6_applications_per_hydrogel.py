@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "producers"))
 import fig6_applications as A  # noqa: E402
 import figstyle as F  # noqa: E402
-from fig6_units import per_hydrogel  # noqa: E402
+from fig6_units import assigned, per_hydrogel  # noqa: E402
 from fluorostats.stats import mann_whitney  # noqa: E402
 
 NAME = "fig6_applications_per_hydrogel"
@@ -74,13 +74,13 @@ def regions_b(ax):
                 x = i + 0.24 + 0.09 * k
                 ax.plot([xh, x], [yh, y], color=A.BLUE, lw=0.6, alpha=0.7, zorder=3)
                 open_marker(ax, x, y, A.BLUE)
-        for y in s.loc[(s.group == g) & s["unit"].isna(), "fold"]:
+        for y in s.loc[(s.group == g) & ~assigned(s["unit"]), "fold"]:
             open_marker(ax, i + 0.27, y, A.BLUE)
 
 
 def regions_d(ax):
     """Panel d: the unassigned day-1 region, live and dead, beside its group."""
-    s = STACK_V[STACK_V["unit"].isna()]
+    s = STACK_V[~assigned(STACK_V["unit"])]
     for di, g in enumerate(A.DAYS):
         for kind, color, x in (("live", A.LIVE, di - 0.16), ("dead", A.DEAD, di + 0.16)):
             for y in s.loc[s.group == g, f"{kind}_cov_pct"]:

@@ -17,13 +17,13 @@ RESULTS = Path(__file__).parents[1] / "benchmarks" / "results"
 @pytest.mark.parametrize(
     "stack, hydrogel",
     [
-        ("4h #1", "4h H1"),
-        ("4h #7", None),
-        ("72h #2", "72h H2"),
-        ("72h #3", "72h H2"),
-        ("72h #4", "72h H4"),
-        ("Day1 #7", None),
-        ("Day5 #6", "Day5 H6"),
+        ("4h #1", "4h-H1"),
+        ("4h #7", "4h-H?"),
+        ("72h #2", "72h-H2"),
+        ("72h #3", "72h-H2"),
+        ("72h #4", "72h-H4"),
+        ("Day1 #7", "Day1-H?"),
+        ("Day5 #6", "Day5-H6"),
     ],
 )
 def test_each_stack_maps_to_its_hydrogel(stack, hydrogel):
@@ -40,7 +40,7 @@ def test_regions_of_one_hydrogel_are_averaged_and_unassigned_ones_dropped():
         }
     )
     h = fig6_units.per_hydrogel(df)
-    assert h.unit.tolist() == ["72h H2", "72h H4", "4h H1"]
+    assert h.unit.tolist() == ["72h-H2", "72h-H4", "4h-H1"]
     assert h.auc.tolist() == [2.0, 5.0, 7.0]
     assert h.n_regions.tolist() == [2, 1, 1]
     assert "label" not in h
@@ -56,5 +56,5 @@ def test_add_unit_puts_the_column_after_stack_once():
 def test_the_committed_tables_have_six_hydrogels_per_group(stem):
     df = pd.read_csv(RESULTS / f"{stem}.csv")
     df = df[df.role.fillna("primary") == "primary"]
-    assert (df["unit"].fillna("") == df["stack"].map(fig6_units.unit).fillna("")).all()
+    assert (df["unit"] == df["stack"].map(fig6_units.unit)).all()
     assert (fig6_units.per_hydrogel(df).groupby("group").size() == 6).all()
