@@ -16,6 +16,8 @@ export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
   if (!preset) return `Settings were those of the ${name} preset.`;
   const params = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
   const words = (key: string, v: unknown) => {
+    // splitting by shape is the distance-transform watershed Methods describes: "split from Shape" says nothing more (r40 L-c)
+    if (key === "split_seeds" && v === "distance") return "";
     const shown = describeSetting(key, v as Json, params, [], true);
     return shown.value === "Off" ? "" : `${shown.label.toLowerCase()} ${shown.value}`;
   };

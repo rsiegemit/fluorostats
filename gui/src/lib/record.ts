@@ -473,7 +473,10 @@ const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Arra
 /** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read,
     nor a splitting option the run's seeds did not use (`unreadSeed`). */
 const unusedIn = (source: Obj, key: string) =>
-  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key);
+  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key);
+
+/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed (r40 L-a). */
+const sizeReplaced = (source: Obj, key: string) => key === "min_size" && ((asFinite(source.min_size_um3) ?? 0) > 0 || (asFinite(source.min_size_um2) ?? 0) > 0);
 
 /** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step (r40 NL-D). */
 const splitOff = (source: Obj, key: string) => key === "split_seeds" && (str(source.split_seeds) ?? "distance") === "distance" && !((asFinite(source.split_min_distance_um) ?? 0) > 0);

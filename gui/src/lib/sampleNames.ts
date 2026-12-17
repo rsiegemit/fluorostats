@@ -134,11 +134,20 @@ export const isNotCondition = (word: string) => notCondition().test(word);
  * "Lab Gel Dextran deep (1)": its material), unless every name has a date or number there
  * ("2024-03-01_WT_rep1": the second word, WT). Null when no place makes two or more groups of two.
  */
+/** Whether `words` are one word, each with a number of its own ("sample1", "sample2"; "a1", "a2"): samples numbered under
+    one name, not conditions; a number two names share ("Day1 a", "Day1 b") may be a condition's. The package's
+    `sample_names._numbered` (r40 dextran N-1). */
+function numbered(words: readonly string[]): boolean {
+  const found = words.map((w) => /^(\p{L}+)(\d+)$/u.exec(w));
+  const unique = new Set(words.map((w) => w.toLowerCase())).size === words.length;
+  return unique && found.every(Boolean) && new Set(found.map((m) => m![1]!.toLowerCase())).size === 1;
+}
+
 function byWordPlace(samples: readonly string[], each = 2, strays = false): [string, string[]][] | null {
   const longest = Math.max(0, ...samples.map((p) => wordsOf(p).length));
   for (let i = 0; i < longest; i += 1) {
     const word = (p: string) => wordsOf(p)[i] ?? "";
-    if (samples.every((p) => isNotCondition(word(p)))) continue;
+    if (samples.every((p) => isNotCondition(word(p))) || numbered(samples.map(word))) continue;
     const split = groupsBy(samples, (p) => word(p).toLowerCase(), word, each, strays);
     if (split) return split;
   }
