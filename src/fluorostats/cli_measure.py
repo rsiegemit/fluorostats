@@ -254,12 +254,16 @@ def segment_with_options(
     attenuation_correction="none",
     local_block_um=0.0,
     voxel_size_um=None,
+    bg_radius_um=0.0,
+    min_size_um3=0.0,
+    min_size_um2=0.0,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
     disk(1) for every choice but "none"; nor --attenuation-correction, for z-stacks
-    only). ``voxel_size_um`` is the image's, which turns --local-block-um into voxels
-    (an uncalibrated image's default of 1 µm: pixels). A channel with one value everywhere is
+    only). ``voxel_size_um`` is the image's, which turns --local-block-um, --bg-radius-um
+    and --min-size-um3 / --min-size-um2 (`min_size_voxels`) into voxels (an uncalibrated image's default of
+    1 µm: pixels). A channel with one value everywhere is
     refused (nothing to segment). Voxels that are not a number (a masked, stitched or
     registered field) are left out: the threshold is found from the others, they are
     never foreground, and the run's notes say so (the fractions that count only the
@@ -302,10 +306,46 @@ def segment_with_options(
         attenuation_correction=None if attenuation_correction == "none" else attenuation_correction,
         local_block_um=local_block_um,
         voxel_size_um=voxel_size_um,
+        bg_radius_um=bg_radius_um,
     )
+    min_size = min_size_voxels(min_size, min_size_um3 or min_size_um2, voxel_size_um)
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim)
     return img, mask
+
+
+# The run's settings given in µm (µm², µm³), each counted in pixels where a file has no calibration.
+UM_SETTINGS = (
+    "bg_radius_um",
+    "local_block_um",
+    "min_size_um3",
+    "min_size_um2",
+    "split_min_distance_um",
+    "seed_sigma_um",
+)
+
+
+def note_um_in_pixels(meta: dict, settings: dict) -> None:
+    """Note (``um_in_pixels``) when settings given in µm (`UM_SETTINGS`, the ones set above 0)
+    measure a file whose y/x pixel size is not calibrated: each µm is then one pixel."""
+    used = [k for k in UM_SETTINGS if (settings.get(k) or 0) > 0]
+    if not used or iq_io.axis_sources(meta).get("x") != "default":
+        return
+    notes.note(
+        f"the file has no pixel size, so {', '.join(used)} were counted in pixels (and slices), "
+        "not µm; give the pixel size (and z-step) to measure them in the sample.",
+        "um_in_pixels",
+        settings=used,
+    )
+
+
+def min_size_voxels(min_size: int, size_um: float, voxel_size_um) -> int:
+    """The size limit a run applies, in voxels (pixels): ``size_um`` (--min-size-um3 of a
+    stack, --min-size-um2 of an image) in voxels of ``voxel_size_um`` when it is set
+    (`segment.size_in_voxels`), else --min-size."""
+    if size_um <= 0:
+        return min_size
+    return segment.size_in_voxels(size_um, tuple(float(v) for v in voxel_size_um))
 
 
 def _note_size_limit(whole: np.ndarray, mask: np.ndarray, min_size: int, ndim: int) -> None:
@@ -427,6 +467,7 @@ def measure_loaded_volume(
         )
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
+    note_um_in_pixels(meta, seg)
     vol, mask = segment_with_options(arr[ch], voxel_size_um=voxel_size, **seg)
     valid = segment.finite_region(arr[ch])
 
@@ -485,6 +526,7 @@ def measure_image(
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
         window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
+    note_um_in_pixels(meta, seg)
     img, mask = segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
     valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
@@ -619,9 +661,9 @@ def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds,
     if not wanted:
         return None
     exclude = analyses.get("exclude_border_objects", False)
-    return object_labels(
-        mask, meta, split_min_distance_um, seg["min_size"], exclude, seeds=seeds, image=image
-    )
+    size_um = seg.get("min_size_um3", 0.0) or seg.get("min_size_um2", 0.0)
+    size = min_size_voxels(seg["min_size"], size_um, meta["voxel_size_um"])
+    return object_labels(mask, meta, split_min_distance_um, size, exclude, seeds=seeds, image=image)
 
 
 def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
@@ -659,6 +701,9 @@ def object_labels(
     left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     if cli_objects.splits(split_min_distance_um, seeds):
+        kind, value = objects.parse_seeds(seeds)
+        split = {"split_min_distance_um": split_min_distance_um}
+        note_um_in_pixels(meta, {**split, "seed_sigma_um": value if kind == "log" else 0})
         labels, n = objects.watershed_split(
             mask,
             min_size=min_size,

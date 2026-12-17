@@ -1,0 +1,123 @@
+// A named preset (Dense nuclei (spheroids)): one menu at the top of the settings that fills them, each staying
+// editable, in Explore (the preview takes the filled values) and in Experiment; a run with it is `--preset`'s on the
+// command line, byte for byte, and its Record and Methods name it, its values and where they were chosen.
+
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Page, Request } from "@playwright/test";
+import { dataRoot, expect, login, openStack, resultPanel, resultTab, runJob, test, violations } from "./fixtures";
+import { E2E_BASE } from "./env";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.resolve(here, "..", "..", "src");
+const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+// the dense_nuclei preset (`presets.PRESETS`), as the catalog serves it
+const DENSE = { threshold: "consensus", threshold_scale: 1, sigma: 0, bg_radius: 0, bg_radius_um: 8, opening: "none", min_size_um3: 50, split_min_distance_um: 1, split_seeds: "distance", attenuation_correction: "none", local_block_um: 0 };
+
+const sends = (want: Record<string, unknown>) => (r: Request) =>
+  r.url().endsWith("/api/preview/quant3d") && Object.entries(want).every(([k, v]) => (r.postDataJSON() as Record<string, unknown>)[k] === v);
+
+test("Explore's preset fills the settings the preview takes, each stays editable, and a change is named", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await openStack(page, ["dense", "Packed"], "p1.tif");
+  const panel = inspector(page);
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  // the first setting, under the analysis it fills
+  const preset = panel.getByRole("combobox", { name: "Preset" });
+  await expect(preset).toHaveValue("none");
+  const filled = page.waitForRequest(sends(DENSE));
+  await preset.selectOption("dense_nuclei");
+  await filled;
+  await expect(panel.getByText(/Tuned on CellTouch MaCS spheroids .* It fills 11 settings below; each stays editable\./)).toBeVisible();
+  await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  expect(await violations(page)).toEqual([]);
+
+  await panel.getByRole("button", { name: /more settings?,/ }).click();
+  const radius = panel.getByLabel("Background correction radius value");
+  await expect(radius).toHaveValue("8");
+  const edited = page.waitForRequest(sends({ bg_radius_um: 5, threshold: "consensus" }));
+  await radius.fill("5");
+  await radius.blur();
+  await edited;
+  await expect(panel.getByText(/Changed since: Background correction radius\./)).toBeVisible();
+  await expect(preset).toHaveValue("dense_nuclei");
+});
+
+test("the Experiment's preset heads its settings and fills them", async ({ page }) => {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "dense"))}`);
+  const heading = page.getByRole("heading", { level: 2, name: "3D network and coverage" });
+  await page.getByRole("heading", { level: 2 }).first().waitFor();
+  if (!(await heading.count())) {
+    await page.getByRole("button", { name: /^Analysis: / }).click();
+    await page.getByRole("menuitemradio", { name: /^3D network and coverage/ }).click();
+  }
+  await expect(heading).toBeVisible();
+  const settings = page.getByRole("region", { name: "Settings" }).or(page.locator("section[aria-labelledby='exp-settings']"));
+  const preset = settings.getByRole("combobox", { name: "Preset" });
+  await preset.selectOption("dense_nuclei");
+  await expect(settings.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(settings.getByText(/It fills 11 settings below; each stays editable\./)).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test("2D coverage takes the preset with its 2D size limit, and None puts the settings back", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await openStack(page, ["dense2d", "Packed"], "p1.tif");
+  const panel = inspector(page);
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant2d");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const preset = panel.getByRole("combobox", { name: "Preset" });
+  const filled = page.waitForRequest((r) => r.url().endsWith("/api/preview/quant2d") && (r.postDataJSON() as Record<string, unknown>).min_size_um2 === 16.4);
+  await preset.selectOption("dense_nuclei");
+  await filled;
+  await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(panel.getByLabel("Ignore specks smaller than (area) value")).toHaveValue("16.4");
+  const back = page.waitForRequest((r) => r.url().endsWith("/api/preview/quant2d") && (r.postDataJSON() as Record<string, unknown>).threshold === "li");
+  await preset.selectOption("none");
+  await back;
+  await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("li");
+  await expect(panel.getByText(/Tuned on/)).toHaveCount(0);
+});
+
+test("a 2D run with the preset is the command line's, and Methods says how its 2D values were derived", async ({ page }) => {
+  test.setTimeout(240_000);
+  const input = path.join(dataRoot(), "dense2d");
+  const params = { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 1, sigma: 0, bg_radius: 0, bg_radius_um: 8, opening: "none", min_size_um2: 16.4, split_min_distance_um: 1, split_seeds: "distance", local_block_um: 0 };
+  const job = await runJob({ kind: "quant2d", label: `E2E preset 2D ${Date.now()}`, input_dir: input, params }, 180_000);
+  expect(job.status).toBe("succeeded");
+  const cli = mkdtempSync(path.join(E2E_BASE, "cli-preset2d-"));
+  const python = process.env.FLUOROSTATS_PYTHON ?? "python3";
+  execFileSync(python, ["-m", "fluorostats", "quant2d", "--input", input, "--output", cli, "--preset", "dense_nuclei"], { env: { ...process.env, PYTHONPATH: SRC }, stdio: "pipe" });
+  for (const table of ["per_file.csv", "objects.csv"]) expect(readFileSync(path.join(cli, table)), table).toEqual(readFileSync(path.join(job.output_dir, table)));
+  await login(page, `/results?job=${job.id}`);
+  await resultTab(page, /^Record/).click();
+  const panel = resultPanel(page);
+  await expect(panel.getByText(/For this analysis, the 2D size limit is the central cross-section of a sphere of the 3D limit's volume \(50 µm³ gives 16\.4 µm²\)/)).toBeVisible();
+  await expect(panel.getByText(/objects smaller than 16\.4 µm² were removed/)).toBeVisible();
+});
+
+test("a run with the preset is the command line's --preset, and its Record and Methods name it", async ({ page }) => {
+  test.setTimeout(240_000);
+  const input = path.join(dataRoot(), "dense");
+  const job = await runJob({ kind: "quant3d", label: `E2E preset ${Date.now()}`, input_dir: input, params: { preset: "dense_nuclei", ...DENSE } }, 180_000);
+  expect(job.status).toBe("succeeded");
+  const cli = mkdtempSync(path.join(E2E_BASE, "cli-preset-"));
+  const python = process.env.FLUOROSTATS_PYTHON ?? "python3";
+  execFileSync(python, ["-m", "fluorostats", "quant3d", "--input", input, "--output", cli, "--preset", "dense_nuclei"], { env: { ...process.env, PYTHONPATH: SRC }, stdio: "pipe" });
+  for (const table of ["per_file.csv", "objects.csv"]) expect(readFileSync(path.join(cli, table)), table).toEqual(readFileSync(path.join(job.output_dir, table)));
+
+  await login(page, `/results?job=${job.id}`);
+  await resultTab(page, /^Record/).click();
+  const panel = resultPanel(page);
+  await expect(panel.getByText(/Preset\s*Dense nuclei \(spheroids\)/).first()).toBeVisible();
+  await expect(panel.getByText(/Background correction radius\s*8 µm/).first()).toBeVisible();
+  await expect(panel.getByText(/Settings were the Dense nuclei \(spheroids\) preset \(.*background correction radius 8 µm.*\), chosen on the CellTouch MaCS training and validation volumes/)).toBeVisible();
+  await expect(panel.getByText(/background-subtracted \(white top-hat, radius 8 µm in-plane\)/)).toBeVisible();
+  await expect(panel.getByText(/objects smaller than 50 µm³ were removed/)).toBeVisible();
+});

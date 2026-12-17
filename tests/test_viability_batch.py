@@ -252,6 +252,17 @@ def test_a_local_threshold_changes_the_live_dead_readouts(tmp_path):
     assert row["live_cov_frac"] < plain_row["live_cov_frac"]
 
 
+def test_a_background_radius_in_um_becomes_pixels_of_the_stack_and_changes_the_readouts(tmp_path):
+    meta = {"voxel_size_um": (2.0, 0.5, 0.25), "voxel_size_source": ""}
+    assert viability_batch.resolved_seg({"bg_radius_um": 2.0}, meta) == {"bg_radius": (4, 8)}
+    assert viability_batch.resolved_seg({"bg_radius_um": 0}, meta) == {}
+    plain = viability_batch.run(_one_stack_manifest(tmp_path))
+    plain_row = pd.read_csv(plain / "viability_per_stack.csv").iloc[0]
+    hat = _one_stack_manifest(tmp_path, seg={"bg_radius_um": 1.0}, output_dir=str(tmp_path / "b"))
+    row = pd.read_csv(viability_batch.run(hat) / "viability_per_stack.csv").iloc[0]
+    assert row["live_cov_frac"] != plain_row["live_cov_frac"]
+
+
 def test_manifest_refuses_a_size_in_both_pixels_and_um(tmp_path):
     seg = {"min_size": 5, "min_diameter_um": 4.0}
     with pytest.raises(ValueError, match="seg.min_size or seg.min_diameter_um, not both"):
@@ -325,6 +336,7 @@ def test_every_stack_of_a_group_aux_leaves_the_group_out(tmp_path):
         ({"min_size": 2.5}, "seg.min_size must be a non-negative integer"),
         ({"threshold_scale": 0}, "seg.threshold_scale must be a positive number"),
         ({"local_block_um": -1}, "seg.local_block_um must be a non-negative number"),
+        ({"bg_radius_um": -1}, "seg.bg_radius_um must be a non-negative number"),
         ({"sigma": 1.0}, "seg: unknown field 'sigma'"),
         ("otsu", "seg must be an object"),
     ],

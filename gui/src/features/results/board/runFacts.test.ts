@@ -52,6 +52,12 @@ describe("the settings a run measured a stack with, for Open in Explore", () => 
     const run = { path: "/runs/r2/output", config: { tool: "quant3d", channel: 0, no_skeleton: true, threshold_scale: 1.2 } };
     expect(runSettingsFor(catalogEntry("quant3d"), run, "/d/A/s1.tif")).toEqual({ values: { channel: 0, no_skeleton: false, threshold_scale: 1.2 }, blank: undefined, blanks: undefined, name: "output" });
   });
+
+  it("reopens a run's preset with the values it ran with, a changed one included", () => {
+    const config = { tool: "quant2d", preset: "dense_nuclei", threshold: "consensus", bg_radius_um: 5, min_size_um2: 16.4 };
+    const { values } = runSettingsFor(catalogEntry("quant2d"), { path: "/runs/r3/output", config }, "/d/A/i.tif");
+    expect(values).toEqual({ preset: "dense_nuclei", threshold: "consensus", bg_radius_um: 5, min_size_um2: 16.4 });
+  });
 });
 
 describe("what a run says about the stacks it counted and left out", () => {

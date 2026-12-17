@@ -1,0 +1,81 @@
+"""Named sets of settings for one kind of sample, chosen on data and citing it (REU-5).
+
+A preset fills a command's settings; any setting given as well wins (`cli_options.preset_option`,
+and the interface's preset menu, which fills its form and leaves every setting editable). A run
+records the preset it was given, and its Record and Methods name the preset, its values and
+where they were chosen (`Preset.evidence`, and `Preset.derived` for a command whose values were
+carried over from another's rather than chosen on its own data).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, NamedTuple
+
+
+class Preset(NamedTuple):
+    """One preset: its name in words; the settings it gives each command it is for (by
+    command, the command's option names and values); the data that chose them (for Methods)
+    and that in a few words (for the interface); and, by command, how values that were not
+    chosen on that command's own data were derived (said in Methods)."""
+
+    label: str
+    settings: dict[str, dict[str, Any]]
+    evidence: str
+    summary: str
+    derived: dict[str, str]
+
+
+# What no preset is called, for a choice that needs a name (`--preset none`).
+NO_PRESET = "none"
+
+
+def section_area_um2(volume_um3: float) -> float:
+    """The area of the central cross-section of a sphere of ``volume_um3`` µm³, in µm²
+    (``π/4 d²`` with ``d = (6V/π)^(1/3)``), to 0.1 µm²: a 3D size limit carried to 2D images."""
+    diameter = (6.0 * volume_um3 / math.pi) ** (1.0 / 3.0)
+    return round(math.pi / 4.0 * diameter**2, 1)
+
+
+# dense_nuclei's segmentation, the same in 3D and 2D but for the size limit and what 2D lacks.
+_DENSE = {
+    "threshold": "consensus",
+    "threshold_scale": 1.0,
+    "sigma": 0.0,
+    "bg_radius": 0,
+    "bg_radius_um": 8.0,
+    "opening": "none",
+    "split_min_distance_um": 1.0,
+    "split_seeds": "distance",
+    "local_block_um": 0.0,
+}
+_DENSE_MIN_UM3 = 50.0
+
+PRESETS: dict[str, Preset] = {
+    "dense_nuclei": Preset(
+        label="Dense nuclei (spheroids)",
+        settings={
+            "quant3d": {**_DENSE, "min_size_um3": _DENSE_MIN_UM3, "attenuation_correction": "none"},
+            "quant2d": {**_DENSE, "min_size_um2": section_area_um2(_DENSE_MIN_UM3)},
+        },
+        evidence="chosen on the CellTouch MaCS training and validation volumes (Grexa et al., "
+        "Zenodo 24563346) as the setting with the highest mean 3D instance F1 at IoU 0.5 "
+        "(benchmarks/results/b_spheroid_tuning.csv and b_spheroid_tuning_features.csv)",
+        summary="Tuned on CellTouch MaCS spheroids (training and validation volumes).",
+        derived={
+            "quant2d": f"the 2D size limit is the central cross-section of a sphere of the 3D "
+            f"limit's volume ({_DENSE_MIN_UM3:g} µm³ gives {section_area_um2(_DENSE_MIN_UM3):g} "
+            "µm²), and the other values are the 3D ones, applied to single planes; on 2D "
+            "planes of the same training and validation volumes no 2D value was clearly better "
+            "(the best split distance, 0.5 µm, raised the mean F1 by 0.02 and won 14 of 24 planes)",
+        },
+    ),
+}
+
+
+def for_command(command: str) -> dict[str, Preset]:
+    """The presets of ``command``, by name."""
+    return {name: p for name, p in PRESETS.items() if command in p.settings}
+
+
+__all__ = ["NO_PRESET", "PRESETS", "Preset", "for_command", "section_area_um2"]

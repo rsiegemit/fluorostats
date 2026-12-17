@@ -1,5 +1,5 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
-import { Notice, Section, SettingsForm, type GivenValues, type SettingValues } from "@/components";
+import { Notice, PRESET, PresetPicker, Section, SettingsForm, withoutPreset, type GivenValues, type SettingValues } from "@/components";
 import { listed } from "@/lib/format";
 import { previewTakes } from "@/lib/settingsRequest";
 import { BlankPicker } from "./BlankPicker";
@@ -15,6 +15,8 @@ interface SettingsSectionProps {
   analysis: Analysis;
   values: SettingValues;
   onChange: (name: string, value: unknown) => void;
+  /** Several settings at once (a preset's); one by one through `onChange` when not given. */
+  onApply?: (set: SettingValues) => void;
   stackPath: string;
   blank: string | null;
   /** The blanks a run would average for this stack, and whether the preview does (no blank chosen yet). */
@@ -32,11 +34,12 @@ interface SettingsSectionProps {
 
 /** The chosen analysis's settings, with the blank picker where it needs one. A
     combination the server cannot run comes back as the preview's error, in the form's words. */
-export function SettingsSection({ analysis, values, onChange, stackPath, blank, blankGroup, blankAveraged, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
-  const params = withRunOnly(analysis).filter((p) => p.name !== "time_points" || timePoints > 1);
+export function SettingsSection({ analysis, values, onChange, onApply, stackPath, blank, blankGroup, blankAveraged, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
+  const params = withoutPreset(withRunOnly(analysis).filter((p) => p.name !== "time_points" || timePoints > 1));
   return (
     // named apart from the app's Settings in the top bar
     <Section title="Settings" name="Analysis settings">
+      <PresetPicker analysis={analysis} values={values} onApply={onApply ?? ((set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)))} />
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} group={blankGroup} averaged={blankAveraged} />}
       <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
       <RunOnlyNote analysis={analysis} values={values} own={given?.values} />
@@ -49,7 +52,7 @@ export function SettingsSection({ analysis, values, onChange, stackPath, blank, 
 export function RunOnlyNote({ analysis, values, own = {} }: { analysis: Analysis; values: SettingValues; own?: SettingValues }) {
   if (!analysis.previewable) return null;
   const start = (p: Analysis["params"][number]) => (p.name in own ? own[p.name] : p.default);
-  const moved = analysis.params.filter((p) => !previewTakes(analysis, p) && p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(start(p)) && p.name !== "workers");
+  const moved = analysis.params.filter((p) => !previewTakes(analysis, p) && p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(start(p)) && p.name !== "workers" && p.name !== PRESET);
   if (!moved.length) return null;
   return <Notice>{`${listed(moved.map((p) => p.label))} ${moved.length === 1 ? "applies" : "apply"} to the run only: this preview does not show ${moved.length === 1 ? "it" : "them"}.`}</Notice>;
 }

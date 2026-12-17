@@ -10,7 +10,7 @@ from typing import Any, Literal
 import click
 from pydantic import BaseModel, model_validator
 
-from .. import stats, stats_omnibus, stats_trend
+from .. import presets, stats, stats_omnibus, stats_trend
 from ..cli import cli as _cli
 from ..manifest import (
     RUN_FIELDS,
@@ -22,6 +22,32 @@ from .forms import (
     Text,
     click_params,
 )
+
+
+class PresetEntry(BaseModel):
+    """One preset as the interface offers it for one analysis: its name in words, the settings
+    it fills there, where they were chosen, that in a few words, and how values not chosen on
+    that analysis's own data were derived ("" when they were) (`presets.Preset`)."""
+
+    label: str
+    settings: dict[str, Any]
+    evidence: str
+    summary: str
+    derived: str = ""
+
+
+def preset_entries(command: str) -> dict[str, PresetEntry]:
+    """``command``'s presets (`presets.for_command`) for its catalog entry."""
+    return {
+        name: PresetEntry(
+            label=p.label,
+            settings=p.settings[command],
+            evidence=p.evidence,
+            summary=p.summary,
+            derived=p.derived.get(command, ""),
+        )
+        for name, p in presets.for_command(command).items()
+    }
 
 
 def form_fields(fields: tuple[str, ...]) -> list[str]:
@@ -53,6 +79,8 @@ class Analysis(BaseModel):
     output_labels: dict[str, str] = {}
     # the per-stack columns each opt-in setting adds (`report.OPTIONAL_METRICS`), by setting
     optional_metrics: dict[str, list[str]] = {}
+    # its named presets (`presets.PRESETS`), by name: label, settings and the data that chose them
+    presets: dict[str, PresetEntry] = {}
     # What the interface does for it, by what the analysis does rather than by its id.
     # Its blank is a no-dye stack (a dye's penetration), not a no-signal image:
     blank_is_dye: bool = False

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import click
 
-from . import backend, ground_truth, preprocess, pubfig, report, segment, spatial, stats
+from . import backend, ground_truth, preprocess, presets, pubfig, report, segment, spatial, stats
 from .items import split_items, split_pairs
 from .manifest import DEVICE_FIELD, reading_of_file
 
@@ -81,6 +81,81 @@ local_block_option = click.option(
     f"{report.CHANGES_RESULTS}",
 )
 
+# The background radius in µm (`segment.segment_channel`'s bg_radius_um) of quant2d and quant3d.
+bg_radius_um_option = click.option(
+    "--bg-radius-um",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Background subtraction radius in µm, in place of --bg-radius in pixels: a white "
+    "top-hat of about this radius on each slice, converted with the pixel size (an ellipse "
+    "for pixels that are not square; pixels on an uncalibrated image); set it above the "
+    f"largest object's radius; 0 = off {report.CHANGES_RESULTS}",
+)
+
+# The size limit in µm³ (`segment.size_in_voxels`) of quant3d, render and project.
+min_size_um3_option = click.option(
+    "--min-size-um3",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Remove objects smaller than this volume in µm³, in place of --min-size in voxels "
+    "(converted with the voxel size, rounded up; voxels on an uncalibrated stack); 0 = use "
+    f"--min-size {report.CHANGES_RESULTS}",
+)
+
+
+# quant2d's size limit in µm² (`segment.size_in_voxels` of a 2D pixel size).
+min_size_um2_option = click.option(
+    "--min-size-um2",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Remove objects smaller than this area in µm², in place of --min-size in pixels "
+    "(converted with the pixel size, rounded up; pixels on an uncalibrated image); 0 = use "
+    f"--min-size {report.CHANGES_RESULTS}",
+)
+
+# quant2d's salt-noise opening: a 2D image is opened with disk(1) or not at all.
+opening_2d_option = click.option(
+    "--opening",
+    type=click.Choice(["disk", "none"]),
+    default="disk",
+    show_default=True,
+    help=f"Salt-noise opening after thresholding: disk (radius 1 px) or none {report.CHANGES_RESULTS}",
+)
+
+
+def _fill_preset(command: str, ctx: click.Context, param: click.Parameter, name: str) -> str:
+    """--preset's callback, run before every other option (eager): its settings become the
+    command's defaults, so an option given as well still wins."""
+    if name != presets.NO_PRESET:
+        own = presets.PRESETS[name].settings[command]
+        ctx.default_map = {**(ctx.default_map or {}), **own}
+    return name
+
+
+def preset_option(command: str):
+    """``command``'s --preset: a named set of its settings (`presets`), which options given as
+    well override; recorded in run_config.json."""
+    named = presets.for_command(command)
+    words = "; ".join(
+        f"{n}: {p.label}, {p.evidence}"
+        + (f"; here {p.derived[command]}" if command in p.derived else "")
+        for n, p in named.items()
+    )
+    return click.option(
+        "--preset",
+        type=click.Choice([presets.NO_PRESET, *named]),
+        default=presets.NO_PRESET,
+        show_default=True,
+        is_eager=True,
+        callback=functools.partial(_fill_preset, command),
+        help=f"Fill the settings from a named preset ({words}); any option given as well "
+        f"overrides it {report.CHANGES_RESULTS}",
+    )
+
+
 # quant3d's segmentation, in its option order: --channel, --threshold,
 # --threshold-scale, --min-size, --sigma, --bg-radius, --opening,
 # --attenuation-correction, --local-block-um, --channel-is-labels.
@@ -115,6 +190,7 @@ _SEGMENTATION = (
         help=f"Remove objects smaller than this, in voxels {report.CHANGES_RESULTS} "
         f"{report.NOT_BENCHMARKED}",
     ),
+    min_size_um3_option,
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
@@ -130,6 +206,7 @@ _SEGMENTATION = (
         show_default=True,
         help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
     ),
+    bg_radius_um_option,
     click.option(
         "--opening",
         type=click.Choice(list(segment.OPENINGS)),
@@ -156,8 +233,10 @@ SEGMENTATION_KEYWORDS = (
     "threshold",
     "threshold_scale",
     "min_size",
+    "min_size_um3",
     "sigma",
     "bg_radius",
+    "bg_radius_um",
     "opening",
     "attenuation_correction",
     "local_block_um",
