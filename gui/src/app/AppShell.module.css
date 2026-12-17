@@ -77,7 +77,7 @@
 /* forced colours: the current workspace underlined, so it still differs from a focused one (outlined) */
 @media (forced-colors: active) {
   .modeOn {
-    text-decoration: underline 2px;
+    text-decoration: underline var(--stroke-w);
     text-underline-offset: var(--space-1);
   }
 }

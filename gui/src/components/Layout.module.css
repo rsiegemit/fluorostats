@@ -122,13 +122,13 @@
   left: var(--space-3);
   right: var(--space-3);
   bottom: -1px;
-  height: 2px;
+  height: var(--stroke-w);
   background: var(--accent);
 }
 /* forced colours drop a background: the selected tab keeps its bar as a border (r13 walk-6 L26) */
 @media (forced-colors: active) {
   .tabOn::after {
-    border-bottom: 2px solid Highlight;
+    border-bottom: var(--stroke-w) solid Highlight;
   }
 }
 

@@ -109,7 +109,7 @@
   font-size: var(--text-md);
 }
 .bar {
-  height: 4px;
+  height: var(--track-h);
 }
 
 /* A run's settings, each name over its value (Running) */
