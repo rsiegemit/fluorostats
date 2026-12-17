@@ -1,0 +1,100 @@
+dataset,volume,pipeline,spacing_zyx_um,shape_zyx,f1,precision,recall,mean_iou,tp,fp,fn,n_pred,n_gt,f1_iou50_90,f1_z1,n_gt_z1,n_pred_z1,f1_z2,n_gt_z2,n_pred_z2,f1_z3,n_gt_z3,n_pred_z3,seconds,device
+HT29,Patch1_sl69,fluorostats(raw Otsu+CC),2/0.5682/0.5682,51x128x128,0.014,0.045,0.008,0.544,4,85,471,89,475,0.002,0.01,176.0,25.0,0.011,154.0,29.0,0.022,145.0,35.0,0.04,CPU
+HT29,Patch1_sl69,fluorostats(denoised Otsu+CC),2/0.5682/0.5682,51x128x128,0.025,0.075,0.015,0.533,7,86,468,93,475,0.003,0.029,176.0,29.0,0.011,154.0,25.0,0.033,145.0,39.0,0.09,CPU
+HT29,Patch1_sl69,fluorostats_watershed (calibrated),2/0.5682/0.5682,51x128x128,0.014,0.043,0.008,0.544,4,90,471,94,475,0.002,0.01,176.0,28.0,0.011,154.0,29.0,0.022,145.0,37.0,0.74,CPU
+HT29,Patch1_sl69,fluorostats_watershed (voxel units),2/0.5682/0.5682,51x128x128,0.024,0.067,0.015,0.59,7,97,468,104,475,0.007,0.038,176.0,35.0,0.011,154.0,32.0,0.022,145.0,37.0,0.74,CPU
+HT29,Patch1_sl69,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),2/0.5682/0.5682,51x128x128,0.39,0.445,0.347,0.618,165,206,310,371,475,0.126,0.429,176.0,141.0,0.421,154.0,126.0,0.281,145.0,104.0,0.84,CPU
+HT29,Patch1_sl69,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",2/0.5682/0.5682,51x128x128,0.376,0.412,0.345,0.612,164,234,311,398,475,0.117,0.478,176.0,138.0,0.343,154.0,143.0,0.275,145.0,117.0,0.74,CPU
+HT29,Patch1_sl69,fluorostats_watershed (min_distance tuned on this dataset),2/0.5682/0.5682,51x128x128,0.36,0.389,0.335,0.617,159,250,316,409,475,0.114,0.404,176.0,146.0,0.376,154.0,144.0,0.265,145.0,119.0,0.41,CPU
+HT29,Patch1_sl69,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),2/0.5682/0.5682,51x128x128,0.173,0.235,0.137,0.586,65,212,410,277,475,0.043,0.246,176.0,117.0,0.115,154.0,89.0,0.12,145.0,71.0,2.85,GPU
+HT29,Patch1_sl69,Cellpose 3D nuclei (anisotropy from calibration),2/0.5682/0.5682,51x128x128,0.127,0.185,0.097,0.58,46,202,429,248,475,0.031,0.224,176.0,118.0,0.1,154.0,87.0,0.011,145.0,43.0,3.42,GPU
+HT29,Patch2_sl99,fluorostats(raw Otsu+CC),2/0.5682/0.5682,26x128x128,0.007,0.071,0.004,0.5,1,13,267,14,268,0.001,0.019,100.0,4.0,0.0,77.0,2.0,0.0,91.0,8.0,0.02,CPU
+HT29,Patch2_sl99,fluorostats(denoised Otsu+CC),2/0.5682/0.5682,26x128x128,0.054,0.258,0.03,0.614,8,23,260,31,268,0.016,0.088,100.0,14.0,0.048,77.0,6.0,0.02,91.0,11.0,0.05,CPU
+HT29,Patch2_sl99,fluorostats_watershed (calibrated),2/0.5682/0.5682,26x128x128,0.007,0.056,0.004,0.5,1,17,267,18,268,0.001,0.019,100.0,4.0,0.0,77.0,6.0,0.0,91.0,8.0,0.46,CPU
+HT29,Patch2_sl99,fluorostats_watershed (voxel units),2/0.5682/0.5682,26x128x128,0.007,0.059,0.004,0.5,1,16,267,17,268,0.001,0.019,100.0,4.0,0.0,77.0,5.0,0.0,91.0,8.0,0.43,CPU
+HT29,Patch2_sl99,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),2/0.5682/0.5682,26x128x128,0.539,0.541,0.537,0.607,144,122,124,266,268,0.16,0.626,100.0,95.0,0.484,77.0,80.0,0.451,91.0,91.0,0.44,CPU
+HT29,Patch2_sl99,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",2/0.5682/0.5682,26x128x128,0.523,0.527,0.519,0.61,139,125,129,264,268,0.156,0.583,100.0,99.0,0.497,77.0,76.0,0.444,91.0,89.0,0.43,CPU
+HT29,Patch2_sl99,fluorostats_watershed (min_distance tuned on this dataset),2/0.5682/0.5682,26x128x128,0.513,0.491,0.537,0.607,144,149,124,293,268,0.152,0.592,100.0,106.0,0.466,77.0,86.0,0.427,91.0,101.0,0.23,CPU
+HT29,Patch2_sl99,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),2/0.5682/0.5682,26x128x128,0.368,0.447,0.313,0.626,84,104,184,188,268,0.125,0.435,100.0,70.0,0.235,77.0,59.0,0.36,91.0,59.0,0.81,GPU
+HT29,Patch2_sl99,Cellpose 3D nuclei (anisotropy from calibration),2/0.5682/0.5682,26x128x128,0.067,0.092,0.052,0.594,14,138,254,152,268,0.016,0.085,100.0,65.0,0.05,77.0,43.0,0.059,91.0,44.0,1.37,GPU
+HT29,Patch3_sl125,fluorostats(raw Otsu+CC),2/0.5682/0.5682,25x128x128,0.037,0.385,0.019,0.608,5,8,253,13,258,0.011,0.072,105.0,6.0,0.0,72.0,3.0,0.024,81.0,4.0,0.01,CPU
+HT29,Patch3_sl125,fluorostats(denoised Otsu+CC),2/0.5682/0.5682,25x128x128,0.049,0.269,0.027,0.655,7,19,251,26,258,0.02,0.086,105.0,11.0,0.0,72.0,7.0,0.045,81.0,8.0,0.02,CPU
+HT29,Patch3_sl125,fluorostats_watershed (calibrated),2/0.5682/0.5682,25x128x128,0.036,0.312,0.019,0.608,5,11,253,16,258,0.011,0.072,105.0,6.0,0.0,72.0,6.0,0.024,81.0,4.0,0.21,CPU
+HT29,Patch3_sl125,fluorostats_watershed (voxel units),2/0.5682/0.5682,25x128x128,0.036,0.263,0.019,0.608,5,14,253,19,258,0.011,0.072,105.0,6.0,0.0,72.0,9.0,0.024,81.0,4.0,0.18,CPU
+HT29,Patch3_sl125,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),2/0.5682/0.5682,25x128x128,0.386,0.402,0.372,0.596,96,143,162,239,258,0.104,0.478,105.0,96.0,0.286,72.0,68.0,0.321,81.0,75.0,0.21,CPU
+HT29,Patch3_sl125,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",2/0.5682/0.5682,25x128x128,0.389,0.394,0.384,0.586,99,152,159,251,258,0.095,0.475,105.0,97.0,0.28,72.0,78.0,0.318,81.0,76.0,0.43,CPU
+HT29,Patch3_sl125,fluorostats_watershed (min_distance tuned on this dataset),2/0.5682/0.5682,25x128x128,0.369,0.366,0.372,0.596,96,166,162,262,258,0.1,0.451,105.0,108.0,0.278,72.0,72.0,0.307,81.0,82.0,0.22,CPU
+HT29,Patch3_sl125,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),2/0.5682/0.5682,25x128x128,0.22,0.288,0.178,0.588,46,114,212,160,258,0.056,0.25,105.0,71.0,0.188,72.0,45.0,0.16,81.0,44.0,1.03,GPU
+HT29,Patch3_sl125,Cellpose 3D nuclei (anisotropy from calibration),2/0.5682/0.5682,25x128x128,0.01,0.016,0.008,0.578,2,126,256,128,258,0.003,0.012,105.0,59.0,0.0,72.0,39.0,0.018,81.0,30.0,1.73,GPU
+HT29,all (counts summed),fluorostats(raw Otsu+CC),,,0.018,0.086,0.01,,10,106,991,116,1001,,,,,,,,,,,0.07,CPU
+HT29,all (counts summed),fluorostats(denoised Otsu+CC),,,0.038,0.147,0.022,,22,128,979,150,1001,,,,,,,,,,,0.16,CPU
+HT29,all (counts summed),fluorostats_watershed (calibrated),,,0.018,0.078,0.01,,10,118,991,128,1001,,,,,,,,,,,1.41,CPU
+HT29,all (counts summed),fluorostats_watershed (voxel units),,,0.023,0.093,0.013,,13,127,988,140,1001,,,,,,,,,,,1.35,CPU
+HT29,all (counts summed),fluorostats_watershed (tuned on separate spheroids: MaCS train/val),,,0.432,0.462,0.405,,405,471,596,876,1001,,,,,,,,,,,1.49,CPU
+HT29,all (counts summed),"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",,,0.42,0.44,0.402,,402,511,599,913,1001,,,,,,,,,,,1.6,CPU
+HT29,all (counts summed),fluorostats_watershed (min_distance tuned on this dataset),,,0.406,0.414,0.399,,399,565,602,964,1001,,,,,,,,,,,0.86,CPU
+HT29,all (counts summed),Cellpose 3D nuclei (BBBC024 call: isotropic voxels),,,0.24,0.312,0.195,,195,430,806,625,1001,,,,,,,,,,,4.69,GPU
+HT29,all (counts summed),Cellpose 3D nuclei (anisotropy from calibration),,,0.081,0.117,0.062,,62,466,939,528,1001,,,,,,,,,,,6.52,GPU
+LSS,Cropped_1040_2048_20_186,fluorostats(raw Otsu+CC),3.7/0.1437/0.1437,21x1008x2048,0.1,0.714,0.054,0.727,10,4,176,14,186,0.057,,0.0,0.0,0.0,44.0,0.0,0.128,142.0,14.0,1.46,CPU
+LSS,Cropped_1040_2048_20_186,fluorostats(denoised Otsu+CC),3.7/0.1437/0.1437,21x1008x2048,0.07,0.467,0.038,0.761,7,8,179,15,186,0.044,,0.0,0.0,0.087,44.0,2.0,0.065,142.0,13.0,4.77,CPU
+LSS,Cropped_1040_2048_20_186,fluorostats_watershed (calibrated),3.7/0.1437/0.1437,21x1008x2048,0.157,0.419,0.097,0.711,18,25,168,43,186,0.083,,0.0,0.0,0.043,44.0,3.0,0.187,142.0,40.0,38.39,CPU
+LSS,Cropped_1040_2048_20_186,fluorostats_watershed (voxel units),3.7/0.1437/0.1437,21x1008x2048,0.101,0.235,0.065,0.694,12,39,174,51,186,0.05,,0.0,0.0,0.042,44.0,4.0,0.116,142.0,47.0,28.65,CPU
+LSS,Cropped_1040_2048_20_186,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),3.7/0.1437/0.1437,21x1008x2048,0.491,0.546,0.446,0.652,83,69,103,152,186,0.192,,0.0,0.0,0.453,44.0,31.0,0.479,142.0,121.0,29.36,CPU
+LSS,Cropped_1040_2048_20_186,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",3.7/0.1437/0.1437,21x1008x2048,0.793,0.826,0.763,0.781,142,30,44,172,186,0.538,,0.0,0.0,0.705,44.0,44.0,0.807,142.0,128.0,122.14,CPU
+LSS,Cropped_1040_2048_20_186,fluorostats_watershed (min_distance tuned on this dataset),3.7/0.1437/0.1437,21x1008x2048,0.505,0.6,0.435,0.677,81,54,105,135,186,0.226,,0.0,0.0,0.448,44.0,23.0,0.496,142.0,112.0,30.14,CPU
+LSS,Cropped_1040_2048_20_186,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),3.7/0.1437/0.1437,21x1008x2048,0.063,0.05,0.086,0.621,16,304,170,320,186,0.019,,0.0,0.0,0.0,44.0,140.0,0.099,142.0,180.0,7.83,GPU
+LSS,Cropped_1040_2048_20_186,Cellpose 3D nuclei (anisotropy from calibration),3.7/0.1437/0.1437,21x1008x2048,0.524,0.458,0.613,0.716,114,135,72,249,186,0.282,,0.0,0.0,0.591,44.0,44.0,0.49,142.0,205.0,14.58,GPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,fluorostats(raw Otsu+CC),3.7/0.1437/0.1437,97x918x620,0.003,0.1,0.001,0.904,1,9,694,10,695,0.003,0.009,207.0,4.0,0.0,373.0,3.0,0.0,115.0,3.0,2.45,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,fluorostats(denoised Otsu+CC),3.7/0.1437/0.1437,97x918x620,0.009,0.5,0.004,0.749,3,3,692,6,695,0.005,0.019,207.0,3.0,0.0,373.0,2.0,0.017,115.0,1.0,5.27,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,fluorostats_watershed (calibrated),3.7/0.1437/0.1437,97x918x620,0.016,0.143,0.009,0.661,6,36,689,42,695,0.007,0.035,207.0,19.0,0.005,373.0,14.0,0.016,115.0,9.0,46.61,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,fluorostats_watershed (voxel units),3.7/0.1437/0.1437,97x918x620,0.003,0.019,0.001,0.904,1,52,694,53,695,0.003,0.009,207.0,11.0,0.0,373.0,37.0,0.0,115.0,5.0,37.95,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),3.7/0.1437/0.1437,97x918x620,0.047,0.075,0.035,0.61,24,298,671,322,695,0.014,0.115,207.0,124.0,0.008,373.0,143.0,0.024,115.0,55.0,43.81,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",3.7/0.1437/0.1437,97x918x620,0.668,0.695,0.643,0.714,447,196,248,643,695,0.354,0.693,207.0,191.0,0.702,373.0,342.0,0.498,115.0,110.0,156.41,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,fluorostats_watershed (min_distance tuned on this dataset),3.7/0.1437/0.1437,97x918x620,0.059,0.109,0.04,0.614,28,230,667,258,695,0.019,0.144,207.0,98.0,0.008,373.0,111.0,0.037,115.0,49.0,44.85,CPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),3.7/0.1437/0.1437,97x918x620,0.0,0.0,0.0,0.0,0,98,695,98,695,0.0,0.0,207.0,53.0,0.0,373.0,45.0,0.0,115.0,0.0,16.98,GPU
+LSS,Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all,Cellpose 3D nuclei (anisotropy from calibration),3.7/0.1437/0.1437,97x918x620,0.003,0.003,0.003,0.533,2,589,693,591,695,0.001,0.008,207.0,289.0,0.0,373.0,297.0,0.0,115.0,5.0,143.42,GPU
+LSS,all (counts summed),fluorostats(raw Otsu+CC),,,0.024,0.458,0.012,,11,13,870,24,881,,,,,,,,,,,3.91,CPU
+LSS,all (counts summed),fluorostats(denoised Otsu+CC),,,0.022,0.476,0.011,,10,11,871,21,881,,,,,,,,,,,10.04,CPU
+LSS,all (counts summed),fluorostats_watershed (calibrated),,,0.05,0.282,0.027,,24,61,857,85,881,,,,,,,,,,,85.0,CPU
+LSS,all (counts summed),fluorostats_watershed (voxel units),,,0.026,0.125,0.015,,13,91,868,104,881,,,,,,,,,,,66.6,CPU
+LSS,all (counts summed),fluorostats_watershed (tuned on separate spheroids: MaCS train/val),,,0.158,0.226,0.121,,107,367,774,474,881,,,,,,,,,,,73.17,CPU
+LSS,all (counts summed),"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",,,0.695,0.723,0.669,,589,226,292,815,881,,,,,,,,,,,278.55,CPU
+LSS,all (counts summed),fluorostats_watershed (min_distance tuned on this dataset),,,0.171,0.277,0.124,,109,284,772,393,881,,,,,,,,,,,74.99,CPU
+LSS,all (counts summed),Cellpose 3D nuclei (BBBC024 call: isotropic voxels),,,0.025,0.038,0.018,,16,402,865,418,881,,,,,,,,,,,24.81,GPU
+LSS,all (counts summed),Cellpose 3D nuclei (anisotropy from calibration),,,0.135,0.138,0.132,,116,724,765,840,881,,,,,,,,,,,158.0,GPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,fluorostats(raw Otsu+CC),3.7/0.1437/0.1437,45x2048x2048,0.02,0.208,0.01,0.609,5,19,473,24,478,0.006,0.082,101.0,21.0,0.0,299.0,3.0,0.0,78.0,0.0,6.3,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,fluorostats(denoised Otsu+CC),3.7/0.1437/0.1437,45x2048x2048,0.025,0.667,0.013,0.585,6,3,472,9,478,0.006,0.093,101.0,7.0,0.007,299.0,2.0,0.0,78.0,0.0,14.46,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,fluorostats_watershed (calibrated),3.7/0.1437/0.1437,45x2048x2048,0.032,0.276,0.017,0.63,8,21,470,29,478,0.011,0.113,101.0,23.0,0.007,299.0,6.0,0.0,78.0,0.0,149.42,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,fluorostats_watershed (voxel units),3.7/0.1437/0.1437,45x2048x2048,0.02,0.185,0.01,0.609,5,22,473,27,478,0.006,0.082,101.0,21.0,0.0,299.0,6.0,0.0,78.0,0.0,140.81,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),3.7/0.1437/0.1437,45x2048x2048,0.0,0.0,0.0,0.0,0,35,478,35,478,0.0,0.0,101.0,21.0,0.0,299.0,14.0,0.0,78.0,0.0,146.43,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",3.7/0.1437/0.1437,45x2048x2048,0.394,0.434,0.36,0.638,172,224,306,396,478,0.143,0.472,101.0,98.0,0.404,299.0,231.0,0.234,78.0,67.0,458.02,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,fluorostats_watershed (min_distance tuned on this dataset),3.7/0.1437/0.1437,45x2048x2048,0.066,0.265,0.038,0.598,18,50,460,68,478,0.018,0.143,101.0,39.0,0.049,299.0,29.0,0.0,78.0,0.0,147.42,CPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),3.7/0.1437/0.1437,45x2048x2048,0.0,0.0,0.0,0.0,0,386,478,386,478,0.0,0.0,101.0,136.0,0.0,299.0,242.0,0.0,78.0,8.0,34.57,GPU
+MaCS_test,20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00,Cellpose 3D nuclei (anisotropy from calibration),3.7/0.1437/0.1437,45x2048x2048,0.206,0.155,0.305,0.703,146,795,332,941,478,0.104,0.263,101.0,233.0,0.199,299.0,626.0,0.125,78.0,82.0,100.21,GPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,fluorostats(raw Otsu+CC),3.7/0.1437/0.1437,62x2048x2048,0.007,0.333,0.004,0.705,1,2,269,3,270,0.004,0.0,16.0,1.0,0.01,204.0,2.0,0.0,50.0,0.0,8.49,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,fluorostats(denoised Otsu+CC),3.7/0.1437/0.1437,62x2048x2048,0.014,0.333,0.007,0.628,2,4,268,6,270,0.005,0.0,16.0,1.0,0.019,204.0,5.0,0.0,50.0,0.0,19.06,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,fluorostats_watershed (calibrated),3.7/0.1437/0.1437,62x2048x2048,0.014,0.125,0.007,0.702,2,14,268,16,270,0.007,0.0,16.0,6.0,0.019,204.0,10.0,0.0,50.0,0.0,176.85,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,fluorostats_watershed (voxel units),3.7/0.1437/0.1437,62x2048x2048,0.007,0.125,0.004,0.705,1,7,269,8,270,0.004,0.0,16.0,2.0,0.01,204.0,6.0,0.0,50.0,0.0,174.07,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),3.7/0.1437/0.1437,62x2048x2048,0.0,0.0,0.0,0.0,0,28,270,28,270,0.0,0.0,16.0,9.0,0.0,204.0,14.0,0.0,50.0,5.0,179.0,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",3.7/0.1437/0.1437,62x2048x2048,0.54,0.555,0.526,0.649,142,114,128,256,270,0.21,0.229,16.0,19.0,0.582,204.0,188.0,0.485,50.0,49.0,634.5,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,fluorostats_watershed (min_distance tuned on this dataset),3.7/0.1437/0.1437,62x2048x2048,0.03,0.076,0.019,0.613,5,61,265,66,270,0.009,0.0,16.0,16.0,0.042,204.0,34.0,0.0,50.0,16.0,168.52,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),3.7/0.1437/0.1437,62x2048x2048,0.017,0.013,0.026,0.588,7,546,263,553,270,0.004,0.028,16.0,56.0,0.017,204.0,369.0,0.011,50.0,128.0,40.61,GPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00,Cellpose 3D nuclei (anisotropy from calibration),3.7/0.1437/0.1437,62x2048x2048,0.223,0.148,0.456,0.674,123,708,147,831,270,0.098,0.298,16.0,31.0,0.212,204.0,712.0,0.275,50.0,88.0,127.47,GPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,fluorostats(raw Otsu+CC),3.7/0.1437/0.1437,73x2048x2048,0.0,0.0,0.0,0.0,0,3,246,3,246,0.0,0.0,13.0,1.0,0.0,137.0,1.0,0.0,96.0,1.0,10.46,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,fluorostats(denoised Otsu+CC),3.7/0.1437/0.1437,73x2048x2048,0.016,0.4,0.008,0.629,2,3,244,5,246,0.005,0.0,13.0,1.0,0.014,137.0,3.0,0.021,96.0,1.0,25.36,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,fluorostats_watershed (calibrated),3.7/0.1437/0.1437,73x2048x2048,0.069,0.692,0.037,0.666,9,4,237,13,246,0.029,0.133,13.0,2.0,0.042,137.0,5.0,0.098,96.0,6.0,273.55,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,fluorostats_watershed (voxel units),3.7/0.1437/0.1437,73x2048x2048,0.0,0.0,0.0,0.0,0,6,246,6,246,0.0,0.0,13.0,1.0,0.0,137.0,2.0,0.0,96.0,3.0,201.75,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,fluorostats_watershed (tuned on separate spheroids: MaCS train/val),3.7/0.1437/0.1437,73x2048x2048,0.015,0.069,0.008,0.525,2,27,244,29,246,0.002,0.0,13.0,5.0,0.013,137.0,14.0,0.019,96.0,10.0,210.24,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",3.7/0.1437/0.1437,73x2048x2048,0.528,0.559,0.5,0.672,123,97,123,220,246,0.23,0.88,13.0,12.0,0.596,137.0,128.0,0.352,96.0,80.0,679.18,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,fluorostats_watershed (min_distance tuned on this dataset),3.7/0.1437/0.1437,73x2048x2048,0.179,0.424,0.114,0.613,28,38,218,66,246,0.055,0.364,13.0,9.0,0.159,137.0,27.0,0.175,96.0,30.0,189.61,CPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,Cellpose 3D nuclei (BBBC024 call: isotropic voxels),3.7/0.1437/0.1437,73x2048x2048,0.004,0.003,0.008,0.607,2,737,244,739,246,0.001,0.041,13.0,36.0,0.0,137.0,415.0,0.005,96.0,288.0,47.45,GPU
+MaCS_test,20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00,Cellpose 3D nuclei (anisotropy from calibration),3.7/0.1437/0.1437,73x2048x2048,0.121,0.072,0.382,0.657,94,1209,152,1303,246,0.049,0.264,13.0,40.0,0.132,137.0,714.0,0.093,96.0,549.0,150.77,GPU
+MaCS_test,all (counts summed),fluorostats(raw Otsu+CC),,,0.012,0.2,0.006,,6,24,988,30,994,,,,,,,,,,,25.25,CPU
+MaCS_test,all (counts summed),fluorostats(denoised Otsu+CC),,,0.02,0.5,0.01,,10,10,984,20,994,,,,,,,,,,,58.88,CPU
+MaCS_test,all (counts summed),fluorostats_watershed (calibrated),,,0.036,0.328,0.019,,19,39,975,58,994,,,,,,,,,,,599.82,CPU
+MaCS_test,all (counts summed),fluorostats_watershed (voxel units),,,0.012,0.146,0.006,,6,35,988,41,994,,,,,,,,,,,516.63,CPU
+MaCS_test,all (counts summed),fluorostats_watershed (tuned on separate spheroids: MaCS train/val),,,0.004,0.022,0.002,,2,90,992,92,994,,,,,,,,,,,535.67,CPU
+MaCS_test,all (counts summed),"fluorostats_watershed (+ candidate features, tuned on separate spheroids)",,,0.468,0.501,0.44,,437,435,557,872,994,,,,,,,,,,,1771.7,CPU
+MaCS_test,all (counts summed),fluorostats_watershed (min_distance tuned on this dataset),,,0.085,0.255,0.051,,51,149,943,200,994,,,,,,,,,,,505.55,CPU
+MaCS_test,all (counts summed),Cellpose 3D nuclei (BBBC024 call: isotropic voxels),,,0.007,0.005,0.009,,9,1669,985,1678,994,,,,,,,,,,,122.63,GPU
+MaCS_test,all (counts summed),Cellpose 3D nuclei (anisotropy from calibration),,,0.178,0.118,0.365,,363,2712,631,3075,994,,,,,,,,,,,378.45,GPU

@@ -1,0 +1,264 @@
+{
+  "table": "b_spheroid_validation.csv",
+  "producer": "benchmarks/producers/b_spheroid_validation.py",
+  "params": {
+    "datasets": {
+      "HT29": "Zenodo 11240362, 3 patches of one specimen (n = 1 specimen)",
+      "LSS": "Zenodo 24563346 LSS.zip, spacing from metadata.csv passed explicitly",
+      "MaCS_test": "Zenodo 24563346 MaCS.zip test volumes, spacing from metadata.csv"
+    },
+    "volumes_not_found": {
+      "LSS": [],
+      "MaCS_test": []
+    },
+    "min_size": 30,
+    "small_object_rule": "keep >= min_size",
+    "watershed_paper_min_distance": 6,
+    "watershed_calibrated_min_distance_unit": "\u00b5m (sampling = (z, y, x) \u00b5m)",
+    "tuned_on_separate_spheroids": {
+      "table": "b_spheroid_tuning.csv",
+      "setting": {
+        "method": "consensus",
+        "sigma_um": 0.0,
+        "min_size_um3": 50.0,
+        "min_distance_um": 1.0
+      },
+      "mean_F1_on_tuning_tiles": 0.0763
+    },
+    "tuned_features_on_separate_spheroids": {
+      "table": "b_spheroid_tuning_features.csv",
+      "setting": {
+        "method": "consensus",
+        "sigma_um": 0.0,
+        "min_size_um3": 50.0,
+        "min_distance_um": 1.0,
+        "seeds": "edt",
+        "depth": "none",
+        "local": "tophat:8"
+      },
+      "mean_F1_on_tuning_tiles": 0.5593
+    },
+    "iou_threshold": 0.5,
+    "scorer": "validate.instance_f1",
+    "z_thirds": "objects assigned whole by centroid z; none without annotated nuclei",
+    "tuned_row_grid_um": [
+      0.25,
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      3.0,
+      4.0,
+      6.0,
+      8.0
+    ],
+    "tuned_row_selection": {
+      "HT29": {
+        "chosen_um": 1.0,
+        "mean_f1_by_um": {
+          "0.25": 0.15795546038113603,
+          "0.5": 0.23075509086536425,
+          "1.0": 0.414109419991773,
+          "1.5": 0.3824997443269654,
+          "2.0": 0.31893366509529414,
+          "3.0": 0.13644019896283185,
+          "4.0": 0.05318249404127998,
+          "6.0": 0.019183037104092096,
+          "8.0": 0.019392321582790296
+        }
+      },
+      "LSS": {
+        "chosen_um": 1.5,
+        "mean_f1_by_um": {
+          "0.25": 0.18167581353119092,
+          "0.5": 0.23383926304718383,
+          "1.0": 0.27981801876681467,
+          "1.5": 0.2817173510115621,
+          "2.0": 0.26779457553363095,
+          "3.0": 0.2161700262927257,
+          "4.0": 0.14960836563307495,
+          "6.0": 0.08674373270606081,
+          "8.0": 0.07066412927781182
+        }
+      },
+      "MaCS_test": {
+        "chosen_um": 1.0,
+        "mean_f1_by_um": {
+          "0.25": 0.07467786139297929,
+          "0.5": 0.08077564675522708,
+          "1.0": 0.09172771672771673,
+          "1.5": 0.09133083425174372,
+          "2.0": 0.09078424403908335,
+          "3.0": 0.08401453191827789,
+          "4.0": 0.059675840402591544,
+          "6.0": 0.038347422962807576,
+          "8.0": 0.0219592632158358
+        }
+      }
+    },
+    "cellpose": {
+      "isotropic/HT29": {
+        "tool": "cellpose",
+        "cellpose": "3.1.1.3",
+        "torch": "2.15.0+cu132",
+        "model": "nuclei",
+        "gpu": true,
+        "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+        "volumes": {
+          "HT29_1024x_Speed400_LineAve2_2um_Crop_3_Patch1_sl69": {
+            "diameter_px": 18.368682025524265,
+            "anisotropy": 1.0,
+            "seconds": 2.85
+          },
+          "HT29_1024x_Speed400_LineAve2_2um_Crop_3_Patch2_sl99": {
+            "diameter_px": 13.446189622059965,
+            "anisotropy": 1.0,
+            "seconds": 0.81
+          },
+          "HT29_1024x_Speed400_LineAve2_2um_Crop_3_Patch3_sl125": {
+            "diameter_px": 11.451662876964601,
+            "anisotropy": 1.0,
+            "seconds": 1.03
+          }
+        },
+        "python": "3.12.3"
+      },
+      "calibrated/HT29": {
+        "tool": "cellpose",
+        "cellpose": "3.1.1.3",
+        "torch": "2.15.0+cu132",
+        "model": "nuclei",
+        "gpu": true,
+        "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+        "volumes": {
+          "HT29_1024x_Speed400_LineAve2_2um_Crop_3_Patch1_sl69": {
+            "diameter_px": 18.368682025524265,
+            "anisotropy": 3.519744290788827,
+            "seconds": 3.42
+          },
+          "HT29_1024x_Speed400_LineAve2_2um_Crop_3_Patch2_sl99": {
+            "diameter_px": 13.446189622059965,
+            "anisotropy": 3.519744290788827,
+            "seconds": 1.37
+          },
+          "HT29_1024x_Speed400_LineAve2_2um_Crop_3_Patch3_sl125": {
+            "diameter_px": 11.451662876964601,
+            "anisotropy": 3.519744290788827,
+            "seconds": 1.73
+          }
+        },
+        "python": "3.12.3"
+      },
+      "isotropic/LSS": {
+        "tool": "cellpose",
+        "cellpose": "3.1.1.3",
+        "torch": "2.15.0+cu132",
+        "model": "nuclei",
+        "gpu": true,
+        "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+        "volumes": {
+          "Cropped_1040_2048_20_186": {
+            "diameter_px": 78.38070662491266,
+            "anisotropy": 1.0,
+            "seconds": 7.83
+          },
+          "Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all": {
+            "diameter_px": 23.90992587997897,
+            "anisotropy": 1.0,
+            "seconds": 16.98
+          }
+        },
+        "python": "3.12.3"
+      },
+      "calibrated/LSS": {
+        "tool": "cellpose",
+        "cellpose": "3.1.1.3",
+        "torch": "2.15.0+cu132",
+        "model": "nuclei",
+        "gpu": true,
+        "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+        "volumes": {
+          "Cropped_1040_2048_20_186": {
+            "diameter_px": 78.38070662491266,
+            "anisotropy": 25.747876652639643,
+            "seconds": 14.58
+          },
+          "Cropped_X1_640_X2_1260_Y1_1130_Y2_2048_Z_all": {
+            "diameter_px": 23.90992587997897,
+            "anisotropy": 25.747876652639643,
+            "seconds": 143.42
+          }
+        },
+        "python": "3.12.3"
+      },
+      "isotropic/MaCS_test": {
+        "tool": "cellpose",
+        "cellpose": "3.1.1.3",
+        "torch": "2.15.0+cu132",
+        "model": "nuclei",
+        "gpu": true,
+        "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+        "volumes": {
+          "20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00": {
+            "diameter_px": 61.46301106543047,
+            "anisotropy": 1.0,
+            "seconds": 34.57
+          },
+          "20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00": {
+            "diameter_px": 60.9115755284516,
+            "anisotropy": 1.0,
+            "seconds": 40.61
+          },
+          "20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00": {
+            "diameter_px": 61.342760767776,
+            "anisotropy": 1.0,
+            "seconds": 47.45
+          }
+        },
+        "python": "3.12.3"
+      },
+      "calibrated/MaCS_test": {
+        "tool": "cellpose",
+        "cellpose": "3.1.1.3",
+        "torch": "2.15.0+cu132",
+        "model": "nuclei",
+        "gpu": true,
+        "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+        "volumes": {
+          "20221107_HeLa_MRC_24hLN_DLS Acquire 2_012_Target_Lng_z00_ch00": {
+            "diameter_px": 61.46301106543047,
+            "anisotropy": 25.747876652639643,
+            "seconds": 100.21
+          },
+          "20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_016_Target_Lng_z00_ch00": {
+            "diameter_px": 60.9115755284516,
+            "anisotropy": 25.747876652639643,
+            "seconds": 127.47
+          },
+          "20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_039_Target_Lng_z00_ch00": {
+            "diameter_px": 61.342760767776,
+            "anisotropy": 25.747876652639643,
+            "seconds": 150.77
+          }
+        },
+        "python": "3.12.3"
+      }
+    },
+    "seconds": "single run each; the device column says CPU (the machine of run.json) or GPU (Cellpose)"
+  },
+  "git_commit": "e9549f95",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.2"
+  },
+  "platform": {
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8580",
+    "cpu_count": 240,
+    "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39"
+  }
+}
