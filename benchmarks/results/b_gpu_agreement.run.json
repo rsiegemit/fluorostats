@@ -15,13 +15,13 @@
     "cupy": "14.2.0",
     "cucim": "26.12.00"
   },
-  "git_commit": "46404569-dirty",
+  "git_commit": "01276834",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.1"
+    "fluorostats": "0.10.2"
   },
   "platform": {
     "machine": "x86_64",
