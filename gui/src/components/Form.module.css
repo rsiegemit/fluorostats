@@ -201,8 +201,16 @@
   white-space: nowrap;
   pointer-events: none;
 }
+/* what a menu that cannot be used says ("Reading the channel names…") is still words to read: the text keeps its contrast, the
+   chevron and the missing hover say it is off */
 .select select:disabled + .shown {
+  color: var(--ink-2);
+}
+.select select:disabled ~ .chev {
   color: var(--ink-off);
+}
+.select:has(select:disabled):hover {
+  background: var(--raise);
 }
 .select select:focus-visible {
   box-shadow: none;
