@@ -432,6 +432,9 @@
   background: transparent;
   color: var(--ink-2);
   font-size: var(--text-md);
+  /* a segment's words stay on one line: the Tables picker measures its natural width to decide between segments and a menu, and a
+     squeezed, wrapped control measures as narrow as the room it was squeezed into (Per / condition at 200 % zoom) */
+  white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
