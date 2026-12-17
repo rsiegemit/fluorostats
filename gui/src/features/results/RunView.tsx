@@ -337,11 +337,13 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
       {/* the Record is a tab, never a second button; Export and Repeat share the index's one row (r12 aes N19) */}
-      <RepeatButton job={job} run={run} footer autoOpen />
+      <RepeatButton job={job} run={run} footer />
     </>
   );
   return (
     <RunLayout runs={runs} header={header} list={list?.(() => setTab("summary"))} footer={footer}>
+      {/* drawn here, not by the footer's button: the index (and its footer) folds away in a narrow window */}
+      <RepeatButton job={job} run={run} autoOpen bare />
       <RunNotices run={run} />
       <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
