@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import scipy.stats as sps
 
-from . import measures, notes, stats
+from . import measures, notes, spheroid, stats
 from .io import (  # noqa: F401  (OPTIONAL_READERS: read from here)
     OPTIONAL_READERS,
     READ_ERRORS,
@@ -177,12 +177,7 @@ OPTIONAL_METRICS = {
         "angular_resultant_length",
         "angular_dominant_deg",
     ],
-    "spheroid_geometry": [
-        "spheroid_volume_um3",
-        "spheroid_eq_diameter_um",
-        "spheroid_core_density_per_mm3",
-        "spheroid_rim_density_per_mm3",
-    ],
+    "spheroid_geometry": list(spheroid.PER_FILE),
     "associate_channel": [
         "assoc_median_distance_um",
         "assoc_mean_distance_um",
@@ -238,7 +233,7 @@ SOURCE_PATH = "path"
 OBJECT_COLUMNS = "object_columns"
 # The row key holding a file's --spheroid-geometry shell and depth rows, for
 # spheroid_profile.csv.
-SPHEROID_PROFILE = "spheroid_profile"
+SPHEROID_PROFILE = spheroid.PROFILE
 
 
 def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:

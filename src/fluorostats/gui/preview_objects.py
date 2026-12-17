@@ -14,17 +14,13 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 from scipy import ndimage as ndi
 
-from .. import cli_measure
-from ..colors import OBJECT_RGB
+from .. import cli_measure, objects
+from ..colors import OBJECT_FILL_ALPHA, OBJECT_RGB
 from .preview_store import Result, counted_objects, object_inks
 from .refusals import RefusalRoute
 from .stacks import Axis, png
 
 router = APIRouter(prefix="/api/preview", tags=["preview"], route_class=RefusalRoute)
-
-# How strongly an object's inside is tinted (0-255), under its solid outline: enough to tell
-# its ink, little enough to see the nucleus through it.
-FILL_ALPHA = 72
 
 
 @router.get("/{key}/objects-overlay")
@@ -41,29 +37,26 @@ def get_objects_overlay(request: Request, key: str, axis: Axis = "z", index: int
     edge &= labels > 0
     rgba = np.zeros((*labels.shape, 4), np.uint8)
     rgba[..., :3] = inks[labels]
-    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, FILL_ALPHA, 0))
+    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, OBJECT_FILL_ALPHA, 0))
     return png(rgba)
 
 
 def object_sizes(res: Result) -> np.ndarray:
-    """Each counted object's voxel count and z, y, x centroid (grid voxels), by label, as
-    rows of an (n + 1, 4) array (row 0 the background): summed a plane at a time, so memory
-    stays a plane's; worked out once per preview."""
+    """Each counted object's size (µm³; µm² on a 2D image), equivalent diameter (µm) and
+    z, y, x centroid (grid voxels), by label, as rows of an (n + 1, 5) array (row 0 and
+    numbers no object holds: NaN), measured as the run measures them (`objects`: its sizes,
+    centroids and diameters, a 2D image's as a circle's); worked out once per preview."""
     if res.sizes is None:
         labels = counted_objects(res)
-        n = int(labels.max(initial=0))
-        sums = np.zeros((n + 1, 4))
-        yy, xx = np.indices(labels.shape[1:])
-        for z, plane in enumerate(labels):
-            flat = plane.ravel()
-            count = np.bincount(flat, minlength=n + 1)
-            sums[:, 0] += count
-            sums[:, 1] += z * count
-            sums[:, 2] += np.bincount(flat, yy.ravel(), minlength=n + 1)
-            sums[:, 3] += np.bincount(flat, xx.ravel(), minlength=n + 1)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            sums[:, 1:] /= sums[:, :1]
-        res.sizes = sums
+        flat = labels.shape[0] == 1  # a 2D image: the run measures its plane
+        lab = labels[0] if flat else labels
+        vs = res.voxel_size_um[-lab.ndim :]
+        ids = np.unique(lab[lab > 0])
+        table = np.full((int(lab.max(initial=0)) + 1, 5), np.nan)
+        table[ids, 0] = objects.object_volumes_voxels(lab) * float(np.prod(vs))
+        table[ids, 1] = objects.equivalent_diameters_um(lab, vs)
+        table[ids, 2:] = np.pad(objects.object_centroids(lab), ((0, 0), (3 - lab.ndim, 0)))
+        res.sizes = table
     return res.sizes
 
 
@@ -72,7 +65,8 @@ class ObjectOut(BaseModel):
     axis, 1 µm per pixel as the run assumes)."""
 
     id: int
-    volume_um3: float
+    volume_um3: float | None  # a stack's object
+    area_um2: float | None  # a 2D image's
     eq_diameter_um: float
     centroid_um: tuple[float, float, float]  # z, y, x
 
@@ -89,13 +83,14 @@ def get_object(request: Request, key: str, z: int, y: int, x: int) -> ObjectOut 
     label = int(labels[z, gy, gx])
     if label == 0:
         return None
-    count, cz, cy, cx = object_sizes(res)[label]
+    size, diameter, cz, cy, cx = (float(v) for v in object_sizes(res)[label])
+    flat = labels.shape[0] == 1
     vz, vy, vx = res.voxel_size_um
-    volume = float(count) * vz * vy * vx
     return ObjectOut(
         id=label,
-        volume_um3=volume,
-        eq_diameter_um=float(2 * np.cbrt(3 * volume / (4 * np.pi))),
+        volume_um3=None if flat else size,
+        area_um2=size if flat else None,
+        eq_diameter_um=diameter,
         centroid_um=(cz * vz, (cy + res.origin[0]) * vy, (cx + res.origin[1]) * vx),
     )
 

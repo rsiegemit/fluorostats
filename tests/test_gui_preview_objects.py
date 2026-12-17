@@ -160,6 +160,44 @@ def test_quant2d_preview_keeps_the_objects_it_counted(env, tmp_path):
     assert plain["objects"] is None
 
 
+def test_the_object_under_the_pointer_is_measured_as_the_run_measures_it(env):
+    """The viewer's size, diameter and centre of an object are the library's (`objects`), which
+    objects.csv takes too: of a stack in µm³ and as a sphere, of a 2D image in µm² and as a
+    circle, numbers no object holds left out."""
+    from fluorostats import objects
+
+    c = env["client"]
+    rng = np.random.default_rng(0)
+    labels = np.zeros((5, 20, 20), np.int32)
+    for k in (1, 2, 4, 7):  # gaps in the numbering
+        z, y, x = rng.integers(0, 3), rng.integers(0, 14), rng.integers(0, 14)
+        labels[z : z + 2 + k % 2, y : y + 3 + k % 3, x : x + 4] = k
+    vs = (2.0, 0.5, 0.25)
+    key = c.app.state.previews.put(Result(labels > 0, vs, 1, objects=labels))
+    ids = np.unique(labels[labels > 0])
+    sizes = objects.object_volumes_voxels(labels) * np.prod(vs)
+    diameters = objects.equivalent_diameters_um(labels, vs)
+    centres = objects.object_centroids(labels) * vs
+    for k, size, diameter, centre in zip(ids, sizes, diameters, centres):
+        z, y, x = (int(v) for v in np.argwhere(labels == k)[0])
+        got = c.get(f"/api/preview/{key}/object", params={"z": z, "y": y, "x": x}).json()
+        assert got["id"] == k and got["area_um2"] is None
+        assert got["volume_um3"] == pytest.approx(size)
+        assert got["eq_diameter_um"] == pytest.approx(diameter)
+        assert got["centroid_um"] == pytest.approx(list(centre))
+
+    flat = labels[2:3]
+    key2 = c.app.state.previews.put(Result(flat > 0, vs, 1, objects=flat))
+    k = int(flat.max())
+    y, x = (int(v) for v in np.argwhere(flat[0] == k)[0])
+    got = c.get(f"/api/preview/{key2}/object", params={"z": 0, "y": y, "x": x}).json()
+    assert got["volume_um3"] is None
+    assert got["area_um2"] == pytest.approx(np.count_nonzero(flat == k) * 0.5 * 0.25)
+    circles = objects.equivalent_diameters_um(flat[0], vs[1:])
+    assert got["eq_diameter_um"] == pytest.approx(circles[list(np.unique(flat[flat > 0])).index(k)])
+    assert got["centroid_um"][0] == 0.0
+
+
 def test_label_tiff_writer_is_save_labels(tmp_path):
     labels = _two_touching()
     path = tmp_path / "x.tif"
