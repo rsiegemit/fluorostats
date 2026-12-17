@@ -399,7 +399,7 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
 describe("measures some values did not make", () => {
   it("are said plainly, by the values that lack them", () => {
     const sw = { names: ["Dense nuclei (spheroids)", "None"], unshared: { n_objects: [1] } };
-    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None, so it is compared at no value."]);
+    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None, so it is left out of this sweep's comparisons."]);
     expect(unsharedNotes({ names: [] }, () => "")).toEqual([]);
   });
 });
