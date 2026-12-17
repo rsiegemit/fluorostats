@@ -1,0 +1,19 @@
+{
+  "table": "validate_stats.csv",
+  "producer": "benchmarks/producers/validate_stats.py",
+  "params": {
+    "seed": 0,
+    "n_boot": 5000,
+    "bootstrap_seed": 1,
+    "tolerance": 1e-09,
+    "stouffer_tolerance": 1e-06
+  },
+  "git_commit": "c94e1c6b",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.1"
+  }
+}
