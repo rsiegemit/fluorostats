@@ -272,12 +272,11 @@ export interface PreviewOut {
   table: Record<string, Scalar>[];
   warnings: string[];
   per_slice?: number[]; // how many structures each z slice cuts through, top slice first (3D previews)
-  /** The central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack. */
-  region?: Region | null;
+  region?: Region | null; // the central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack
+  objects?: number | null; // how many objects it counted, which the viewer can show one by one; null or absent: none
 }
 
-/** [y0, y1, x0, x1] in stack pixels. */
-export type Region = [number, number, number, number];
+export type Region = [number, number, number, number]; // [y0, y1, x0, x1] in stack pixels
 
 /** What a preview of a stack would need before it runs (src/fluorostats/gui/budget.py). */
 export interface PreviewEstimate {
@@ -320,6 +319,7 @@ export interface DepthOut {
 export interface Mesh {
   positions: Float32Array; // x, y, z in µm
   indices: Uint32Array;
+  inks?: Uint8Array; // counted objects: each vertex's ink, 1 to the number of --object-* inks
 }
 
 export type CommandId = "stats" | "power" | "figure" | "project" | "render" | "agreement" | "validate" | "join";

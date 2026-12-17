@@ -9,14 +9,15 @@ import struct
 import threading
 import uuid
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request, Response
 from scipy import ndimage as ndi
 
-from ..colors import DEAD_RGB, LIVE_RGB
+from ..colors import DEAD_RGB, FOUND_FILL_ALPHA, LIVE_RGB, OBJECT_RGB
+from ..label_colours import distinct_colours
 from ..qc import FOUND_RGB
 from ..render3d import laplacian_smooth
 from .refusals import RefusalRoute
@@ -42,6 +43,15 @@ class Result:
     live_dead: bool = False
     # what the mesh draws when it is not ``found`` (a projection's cells at their depths)
     volume: np.ndarray | None = None
+    # the objects the preview counted, as the run counts them (`cli_measure.object_labels`),
+    # on the grid of ``found``: None when it counted none
+    objects: np.ndarray | None = None
+    # whether the stack has a voxel size on every axis (a saved label image then carries it)
+    calibrated: bool = True
+    # each object's ink (`label_colours.distinct_colours`), worked out once when first drawn
+    inks: np.ndarray | None = field(default=None, repr=False)
+    # each object's size, diameter and z, y, x centroid in grid voxels, by label (`object_sizes`)
+    sizes: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def shape(self) -> tuple[int, int, int]:
@@ -52,12 +62,15 @@ class Result:
     @property
     def nbytes(self) -> int:
         """The bytes the store holds for this preview."""
-        return self.found.nbytes + (0 if self.volume is None else self.volume.nbytes)
+        extra = [a.nbytes for a in (self.volume, self.objects) if a is not None]
+        return self.found.nbytes + sum(extra)
 
-    def plane(self, axis: Axis, index: int) -> np.ndarray:
-        """The plane at ``index`` along ``axis`` of the whole grid, empty outside the region."""
+    def plane(self, axis: Axis, index: int, of: np.ndarray | None = None) -> np.ndarray:
+        """The plane at ``index`` along ``axis`` of the whole grid of ``found`` (or of ``of``,
+        an array on its grid), empty outside the region."""
+        of = self.found if of is None else of
         if self.grid is None:
-            return take_plane(self.found, axis, index)
+            return take_plane(of, axis, index)
         ax = "zyx".index(axis)
         if not 0 <= index < self.grid[ax]:
             raise HTTPException(
@@ -66,12 +79,12 @@ class Result:
         # where the region sits on the grid, per axis (z: all of it)
         place = [
             slice(0, self.grid[0]),
-            *(slice(o, o + n) for o, n in zip(self.origin, self.found.shape[1:])),
+            *(slice(o, o + n) for o, n in zip(self.origin, of.shape[1:])),
         ]
-        out = np.zeros([n for i, n in enumerate(self.grid) if i != ax], self.found.dtype)
+        out = np.zeros([n for i, n in enumerate(self.grid) if i != ax], of.dtype)
         inside = place.pop(ax)
         if inside.start <= index < inside.stop:
-            out[tuple(place)] = np.take(self.found, index - inside.start, axis=ax)
+            out[tuple(place)] = np.take(of, index - inside.start, axis=ax)
         return out
 
 
@@ -145,7 +158,7 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
         checker = np.indices(labels.shape).sum(0) % 2 == 0
         rgba[(labels == 1) | ((labels == 3) & checker), :3] = LIVE_RGB
         rgba[(labels == 2) | ((labels == 3) & ~checker), :3] = DEAD_RGB
-    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, 56, 0))
+    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, FOUND_FILL_ALPHA, 0))
     return png(rgba)
 
 
@@ -156,15 +169,52 @@ THIN_SLICES = 20
 THIN_SMOOTHING = 3
 
 
+def counted_objects(res: Result) -> np.ndarray:
+    """The objects ``res`` counted; HTTP 409 when its preview counted none."""
+    if res.objects is None:
+        raise HTTPException(409, "this preview counted no objects: turn on Count objects")
+    return res.objects
+
+
+def object_inks(res: Result) -> np.ndarray:
+    """Each object's ink, 1 to the number of `OBJECT_RGB` (0 the background), by label:
+    touching objects never share one (`distinct_colours`); worked out once per preview."""
+    if res.inks is None:
+        res.inks = distinct_colours(counted_objects(res), len(OBJECT_RGB))
+    return res.inks
+
+
+def vertex_inks(labels: np.ndarray, verts: np.ndarray, res: Result) -> np.ndarray:
+    """The ink of the object each surface vertex (µm, z y x, of the volume padded by one
+    voxel) lies on: the highest label among the eight voxels round it, as ``uint8``."""
+    at = verts / np.asarray(res.voxel_size_um) - 1  # back to voxels, unpadded
+    low = np.floor(at).astype(np.int64)
+    best = np.zeros(len(verts), labels.dtype)
+    for corner in np.ndindex(2, 2, 2):
+        idx = [np.clip(low[:, i] + corner[i], 0, labels.shape[i] - 1) for i in range(3)]
+        best = np.maximum(best, labels[idx[0], idx[1], idx[2]])
+    return object_inks(res)[best].astype(np.uint8)
+
+
 @router.get("/{key}/mesh")
-def get_mesh(request: Request, key: str, max_vertices: int = 400_000, label: int | None = None):
+def get_mesh(
+    request: Request,
+    key: str,
+    max_vertices: int = 400_000,
+    label: int | None = None,
+    objects: bool = False,
+):
     """An isosurface of everything found (or of one class, ``label``, of a two-class
     finding, a voxel in both classes in each), in µm: little-endian ``uint32`` vertex and face counts, then ``float32`` xyz
-    vertices and ``uint32`` triangle indices."""
+    vertices and ``uint32`` triangle indices. With ``objects``, of the objects the preview
+    counted, followed by each vertex's ink (``uint8``, 1 to the number of inks:
+    `object_inks`); HTTP 409 when it counted none."""
     from skimage.measure import marching_cubes
 
     res = request.app.state.previews.get(key)
     vol = res.found if res.volume is None else res.volume
+    if objects:
+        vol = counted_objects(res)
     found = vol > 0 if label is None else (vol & label) > 0 if res.live_dead else vol == label
     if not found.any():
         return Response(struct.pack("<II", 0, 0), media_type="application/octet-stream")
@@ -179,13 +229,17 @@ def get_mesh(request: Request, key: str, max_vertices: int = 400_000, label: int
     # a stack of few slices: each slice is a thick step, and the staircase reads as extruded
     # columns; a few smoothing passes round it as the structures are (`render3d`'s, which keep
     # every face, so nothing found is lost)
+    inks = b"" if not objects else vertex_inks(vol, verts, res).tobytes()
     if found.shape[0] < THIN_SLICES:
         verts = laplacian_smooth(verts, faces, n_iter=THIN_SMOOTHING)
     # unpad, and place a central region's surface where the region is in the stack
     shift = np.array(res.voxel_size_um) * (1, 1 - res.origin[0], 1 - res.origin[1])
     verts = (verts - shift).astype("<f4")[:, ::-1]  # to x, y, z
     body = (
-        struct.pack("<II", len(verts), len(faces)) + verts.tobytes() + faces.astype("<u4").tobytes()
+        struct.pack("<II", len(verts), len(faces))
+        + verts.tobytes()
+        + faces.astype("<u4").tobytes()
+        + inks
     )
     return Response(
         body, media_type="application/octet-stream", headers={"Cache-Control": "no-store"}

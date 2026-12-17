@@ -57,12 +57,13 @@ export function useVolumes(path: string, channels: number[], maxDim: number) {
   };
 }
 
-/** The isosurfaces of what a preview found, one per class (live and dead apart), when they should be drawn. */
-export function useFoundMesh(previewId: string | null, classes: readonly FoundClass[]): Pick<UseQueryResult<Mesh[]>, "isError" | "data"> {
+/** The isosurfaces of what a preview found, one per class (live and dead apart), or of the objects it counted, each
+    vertex in its object's ink (`objects`), when they should be drawn. */
+export function useFoundMesh(previewId: string | null, classes: readonly FoundClass[], objects = false): Pick<UseQueryResult<Mesh[]>, "isError" | "data"> {
   return useQueries({
     queries: classes.map((c) => ({
-      queryKey: ["volume3d-mesh", previewId, c.label],
-      queryFn: () => api.mesh(previewId!, undefined, c.label),
+      queryKey: ["volume3d-mesh", previewId, c.label, objects],
+      queryFn: () => api.mesh(previewId!, undefined, c.label, objects),
       enabled: !!previewId,
       staleTime: Infinity,
       gcTime: VOLUME_GC_MS,

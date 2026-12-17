@@ -8,6 +8,13 @@ export function overlayName(overlay: Pick<Overlay, "label" | "analysis">, kindLa
   return overlay.label?.trim() || kindLabel(overlay.analysis);
 }
 
+/** Whether the overlay shows each counted object in its own ink: the preview counted some, and the user has not chosen
+    to see everything found in one ink instead. */
+export const showsObjects = (overlay: Pick<Overlay, "objects" | "show"> | null): boolean => !!overlay?.objects && overlay.show !== "found";
+
+/** The object inks' tokens, in the order the server numbers them (colors.py OBJECT_COLORS). */
+export const OBJECT_TOKENS = ["--object-1", "--object-2", "--object-3", "--object-4", "--object-5"] as const;
+
 /** The overlay's opacity in [0, 1] (absent means fully opaque). */
 export const overlayOpacity = (overlay: Pick<Overlay, "opacity"> | null): number =>
   Math.min(1, Math.max(0, overlay?.opacity ?? 1));

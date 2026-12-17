@@ -13,7 +13,7 @@ from __future__ import annotations
 import click
 import numpy as np
 
-from . import objects, point_patterns, report, spatial, texture
+from . import objects, point_patterns, report, spatial, spheroid, texture
 
 RADIAL_CENTRES = ("off", "image", "objects")
 # --object-homogeneity's tiles per side: `spatial.DEFAULT_TILES`, as the methods paper's
@@ -28,6 +28,7 @@ OPTION_NAMES = (
     "radial_centre",
     "exclude_border_objects",
     "associate_channel",
+    "spheroid_geometry",
 )
 
 
@@ -91,7 +92,22 @@ def options(dims: int):
             f"{report.ADDS_COLUMNS}",
         )(f)
         if dims == 3:
-            return f
+            return click.option(
+                "--spheroid-geometry",
+                is_flag=True,
+                help="Where the counted nuclei sit in a spheroid: its outline is a smoothed "
+                "hull of the foreground (closed by a ball whose radius is the larger of the "
+                "nuclei's median diameter and their median spacing), each "
+                f"nucleus is placed in one of {spheroid.SHELLS} shells by its distance in "
+                f"from the outline (core to rim) and one of {spheroid.DEPTH_BANDS} bands by "
+                "its depth below the top surface. per_file.csv gains the spheroid's volume and "
+                "diameter and the nucleus density in its core and rim shells; objects.csv "
+                "every nucleus's volume, centroid, mean intensity, depth, distances to the rim "
+                "and the centre, and shell; spheroid_profile.csv the count, volume and density "
+                "of every shell and band. Volumes, distances and densities are in µm only for "
+                "a stack with a pixel size and z-step (else in pixels, said in a note); "
+                f"implies --count-objects {report.ADDS_COLUMNS} {report.NOT_BENCHMARKED}",
+            )(f)
         return click.option(
             "--object-shape",
             is_flag=True,
@@ -127,6 +143,7 @@ def counts_objects(config: dict) -> bool:
         or opts["radial_centre"] != "off"
         or opts["exclude_border_objects"]
         or opts["associate_channel"] is not None
+        or opts.get("spheroid_geometry")
     )
     split = splits(config["split_min_distance_um"], config["split_seeds"])
     redrawn = (
