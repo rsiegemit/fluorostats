@@ -108,6 +108,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -201,6 +209,46 @@
     "kind": "number",
     "invert": false,
     "flag": "--seed-h",
+    "advanced": true
+   },
+   {
+    "name": "split_flood",
+    "label": "Draw objects by",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-flood",
+    "advanced": true
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "label": "Local threshold margin",
+    "kind": "number",
+    "invert": false,
+    "flag": "--extent-local-otsu-um",
+    "advanced": true
+   },
+   {
+    "name": "split_core_fraction",
+    "label": "Core size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--split-core-fraction",
+    "advanced": true
+   },
+   {
+    "name": "object_opening",
+    "label": "Smooth object outlines",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--object-opening",
+    "advanced": true
+   },
+   {
+    "name": "z_trim",
+    "label": "Trim object tops and bottoms",
+    "kind": "number",
+    "invert": false,
+    "flag": "--z-trim",
     "advanced": true
    },
    {
@@ -434,6 +482,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -503,6 +559,38 @@
     "kind": "number",
     "invert": false,
     "flag": "--seed-h",
+    "advanced": true
+   },
+   {
+    "name": "split_flood",
+    "label": "Draw objects by",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-flood",
+    "advanced": true
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "label": "Local threshold margin",
+    "kind": "number",
+    "invert": false,
+    "flag": "--extent-local-otsu-um",
+    "advanced": true
+   },
+   {
+    "name": "split_core_fraction",
+    "label": "Core size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--split-core-fraction",
+    "advanced": true
+   },
+   {
+    "name": "object_opening",
+    "label": "Smooth object outlines",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--object-opening",
     "advanced": true
    },
    {
@@ -1646,6 +1734,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -1809,6 +1905,14 @@
     "kind": "number",
     "invert": false,
     "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
     "advanced": true
    },
    {
