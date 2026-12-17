@@ -7,11 +7,11 @@
       "fig6_viability_per_stack.csv"
     ]
   },
-  "git_commit": "08f8bc71-dirty",
+  "git_commit": "7a487157",
   "versions": {
     "python": "3.13.5",
-    "numpy": "2.4.6",
-    "scipy": "1.17.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
     "scikit-image": "0.26.0",
     "fluorostats": "0.10.2"
   }
