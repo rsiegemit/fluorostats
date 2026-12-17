@@ -10,6 +10,7 @@ import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../boar
 import { CI_WORDS } from "@/lib/copy";
 import { isObj } from "@/lib/jsonValues";
 import { sizeReplaced, unreadSeed } from "@/lib/recordCompute";
+import { sdBelowN } from "@/lib/omnibusMin";
 
 
 /** The settings of a manifest run that are options of its command, never swept. */
@@ -237,6 +238,17 @@ export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: R
     return `${label(measure)} was not measured at ${at}; it is compared among the other values.`;
   });
 }
+
+/** How a measure's means are drawn: ± SD when every mean with a sample has fewer than `sdBelowN` of them, else ± SEM: the
+    rule of the board's charts and the run's own figures (`stats.spread_is_sd`; review r1b M4: the sweep drew ± SEM at n = 3). */
+export function sweepSpread(sweep: Pick<Sweep, "means">, measure: string): "SD" | "SEM" {
+  const n = sweep.means.filter((m) => m.measure === measure && m.mean !== null && m.n > 0).map((m) => m.n);
+  return n.length > 0 && n.every((k) => k < sdBelowN()) ? "SD" : "SEM";
+}
+
+/** A mean's spread as drawn (`sweepSpread`): its SEM, or its SD (the SEM × √n); null without one. */
+export const spreadOf = (mean: { sem?: number | null; n: number }, kind: "SD" | "SEM"): number | null =>
+  mean.sem === null || mean.sem === undefined ? null : kind === "SD" ? mean.sem * Math.sqrt(mean.n) : mean.sem;
 
 /** Said where a trend is claimed: the sweep tests it itself, the run's board does not. */
 export const TREND_NOTE = "The trend is this sweep's own Spearman test along the conditions' order, not one of the board's tests.";
