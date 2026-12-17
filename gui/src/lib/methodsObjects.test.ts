@@ -60,11 +60,11 @@ describe("the dense-nuclei options in Methods", () => {
   });
 
   it("describe the local threshold in µm, per voxel or pixel", () => {
-    expect(methodsParagraph({ ...quant3d, local_block_um: 15 })).toContain("a voxel counting as signal only if it was also above the local mean over a block about 15 µm across");
+    expect(methodsParagraph({ ...quant3d, local_block_um: 15 })).toContain("a voxel counting as signal only if it was also above the Gaussian-weighted local mean over a block about 15 µm across");
     expect(methodsParagraph({ ...quant3d, tool: "quant2d", local_block_um: 15 })).toContain("a pixel counting as signal only if");
     const seg = { method: "otsu", local_block_um: 20 };
     const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };
-    expect(methodsParagraph(viability)).toContain("a pixel counting as signal only if it was also above the local mean over a block about 20 µm across");
+    expect(methodsParagraph(viability)).toContain("a pixel counting as signal only if it was also above the Gaussian-weighted local mean over a block about 20 µm across");
     const plain = { ...viability, resolved: { ...viability.resolved, seg: { ...seg, local_block_um: 0 } } };
     expect(methodsParagraph(plain)).not.toContain("local mean");
   });
@@ -85,7 +85,7 @@ describe("the background radius, size limit and preset in Methods", () => {
     expect(um).toContain("objects smaller than 50 µm³ were removed");
     expect(um).not.toContain("64 voxels");
     const px = methodsParagraph({ ...quant3d, bg_radius: 12 });
-    expect(px).toContain("background-subtracted (rolling radius 12 px)");
+    expect(px).toContain("background-corrected (white top-hat, disk radius 12 px)");
     expect(px).toContain("objects smaller than 64 voxels were removed");
     const seg = { method: "otsu", bg_radius_um: 6 };
     const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };

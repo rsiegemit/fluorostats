@@ -13,7 +13,7 @@ from pathlib import Path
 import click
 import matplotlib.colors as mcolors
 
-from . import cli_measure, cli_options, cli_paths, render3d, report
+from . import cli_measure, cli_options, cli_paths, cli_units, render3d, report
 from .cli_figures import (
     channel_index,
     echo_written,
@@ -153,6 +153,7 @@ def render(stack, output_dir, kinds, channel, mesh, style, font_scale, overwrite
     ch = channel_index(meta, arr.shape[0], channel, "--channel")
     seg = {k: opts[k] for k in cli_options.SEGMENTATION_KEYWORDS}
     mask = cli_measure.segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)[1]
+    cli_units.note_um_in_pixels(meta, seg)  # a setting in µm on a file with no calibration
     voxel = meta["voxel_size_um"]
     surface = _mesh(mask, voxel, opts) if mesh else None
     use_style(style, font_scale)

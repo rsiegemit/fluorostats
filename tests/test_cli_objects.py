@@ -299,3 +299,14 @@ def test_counts_objects_reads_the_shared_cases():
     for case in shared["cases"]:
         config = {**shared["base"], **case["set"]}
         assert (case["set"], cli_objects.counts_objects(config)) == (case["set"], case["counts"])
+
+
+def test_the_blob_size_is_a_nucleus_radius_over_the_root_of_the_dimensions():
+    # a LoG blob's scale is its radius / √ndim: / 1.7 in a stack, / 1.4 in an image
+    from fluorostats.cli import cli
+    from fluorostats.gui import catalog
+
+    (flag,) = [p for p in cli.commands["quant2d"].params if p.name == "seed_sigma_um"]
+    assert "/ 1.7 in 3D (/ 1.4 in 2D)" in " ".join(flag.help.split())
+    assert "divided by 1.7" in catalog.QUANT_TEXT["seed_sigma_um"].help
+    assert "divided by 1.4" in catalog.QUANT2D_TEXT["seed_sigma_um"].help

@@ -466,7 +466,8 @@ def quant3d(
     type=click.IntRange(min=0),
     default=0,
     show_default=True,
-    help="Background subtraction disk radius in pixels; 0 = off. Set it above the radius of "
+    help="Background correction: a white top-hat's disk radius in pixels; 0 = off. Set it "
+    "above the radius of "
     "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
     f"{report.CHANGES_RESULTS}",
 )
