@@ -12,6 +12,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
+import { countsObjects, deviceWords, GPU_FACTS, gpuOf, unreadSeed } from "./recordCompute";
 import { isBlankName } from "./names";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
@@ -50,6 +51,8 @@ export interface RecordView {
   version: string | null;
   commit: string | null;
   python: string | null;
+  /** The GPU the run computed on, its name and library versions in words (`backend.record`); null for a run on the CPU. */
+  gpu: string | null;
   manifest: string | null;
   title: string | null;
   settings: Setting[];
@@ -165,6 +168,7 @@ export const RECORD_LABELS: Record<string, string> = {
   pruning: "Pruning",
   ch_override: "Channel override",
   count_seg_method: "Counting threshold",
+  device: "Computed on",
   input_dir: "Input folder",
   pred: "Segmentation",
 };
@@ -198,8 +202,8 @@ const UNITS: Record<string, string> = {
 const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length", "local_block_um", "bg_radius_um", "min_size_um3", "min_size_um2"]);
 
 /** What a manifest keeps and the record has again beside it, said once: how the run read its files (`manifest.READING_FIELDS`)
- * and the dataset folder it was filled from (`run_record`'s `data_folder`). */
-const BESIDE_MANIFEST = new Set(["time_points", "pixel_size_um", "z_step_um", "planes", "data_folder"]);
+ * the dataset folder it was filled from (`run_record`'s `data_folder`) and the device it computed on (`backend.record`). */
+const BESIDE_MANIFEST = new Set(["time_points", "pixel_size_um", "z_step_um", "planes", "data_folder", "device"]);
 
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
@@ -239,6 +243,7 @@ const NOT_SETTINGS = new Set([
   "contrast_rows", // the rows the run's contrasts tested, which `fluorostats stats` reads: bookkeeping, not a setting
   "rows_from", // the run record a stats run took those rows from: said by its where filters
   "n_per_group", // a figure's n for each group: said by measure and group (`sizeSettings`)
+  ...GPU_FACTS, // the GPU a run computed on, said with its device: "GPU (NVIDIA H100; …)"
 ]);
 
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
@@ -462,9 +467,10 @@ const READ_BY: Record<string, string> = { factor: "srh", strata: "stratified", n
 /** A table command setting that none of its run's tests read (`READ_BY`): never shown, as though it changed a result (r14 walk-4). */
 const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Array.isArray(source.analyses) && !!READ_BY[key] && !source.analyses.includes(READ_BY[key]);
 
-/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read. */
+/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read,
+    nor a splitting option the run's seeds did not use (`unreadSeed`). */
 const unusedIn = (source: Obj, key: string) =>
-  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key);
+  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key);
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
 const TEST_WORDS: Record<string, (groups: number) => string> = {
@@ -569,11 +575,11 @@ export function readRecord(
     complete: config.status === undefined || config.status === "complete" || namesMissed(config),
     version: str(packages.fluorostats),
     commit: str(env.fluorostats_commit),
-    python: str(env.python),
+    python: str(env.python), gpu: gpuOf(config),
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }) })),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: "On (counted by another setting)" }) })),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),

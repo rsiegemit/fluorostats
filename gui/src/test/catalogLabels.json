@@ -71,7 +71,7 @@
    },
    {
     "name": "attenuation_correction",
-    "label": "Correct fading with depth",
+    "label": "Correct for dimming with depth",
     "kind": "choice",
     "invert": false
    },
@@ -1241,7 +1241,7 @@
    },
    {
     "name": "attenuation_correction",
-    "label": "Correct fading with depth",
+    "label": "Correct for dimming with depth",
     "kind": "choice",
     "invert": false
    },
@@ -1367,7 +1367,7 @@
    },
    {
     "name": "attenuation_correction",
-    "label": "Correct fading with depth",
+    "label": "Correct for dimming with depth",
     "kind": "choice",
     "invert": false
    },

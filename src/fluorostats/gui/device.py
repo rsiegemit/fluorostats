@@ -27,11 +27,13 @@ router = APIRouter(prefix="/api", tags=["device"])
 
 
 class Device(BaseModel):
-    """The choice, and the GPU found (its name; None without one) in words (`backend.status`)."""
+    """The choice, the GPU found (its name; None without one) in words (`backend.status`), and
+    what a GPU needs, which the page says where there is none."""
 
     choice: Literal["auto", "cpu", "gpu"]
     gpu: str | None = None
     message: str = ""
+    install: str = backend.GPU_EXTRA
 
 
 def chosen_device(workdir: Path) -> str:

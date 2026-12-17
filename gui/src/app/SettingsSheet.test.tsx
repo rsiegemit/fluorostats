@@ -19,6 +19,8 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.removeAttribute("open");
 };
 
+const INSTALL = "an install line only the engine knows";
+
 const wrap = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -28,7 +30,7 @@ const wrap = () =>
 
 beforeEach(() => {
   api.roots.mockResolvedValue({ roots: ["/home/me"], workdir: "/home/me/.fluorostats/gui", start: "/home/me/Documents" });
-  api.device.mockReset().mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found" });
+  api.device.mockReset().mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found", install: INSTALL });
   api.setDevice.mockReset();
   useSettingsSheet.setState({ open: false });
 });
@@ -64,18 +66,38 @@ describe("the settings sheet", () => {
 
 describe("the settings sheet's device", () => {
   it("says no supported GPU was found and offers no GPU on a computer without one", async () => {
-    api.device.mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found" });
+    api.device.mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found", install: INSTALL });
     wrap();
     act(() => openSettings());
     const select = await screen.findByRole("combobox", { name: "Run analyses on" });
     expect(select).toHaveValue("auto");
-    expect(screen.getByRole("option", { name: "GPU" })).toBeDisabled();
-    expect(screen.getByText(/^No supported GPU found: analyses run on the CPU/)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "GPU (not available)" })).toBeDisabled();
+    const hint = screen.getByText(/^No supported GPU found, so Automatic uses the CPU/);
+    expect(select).toHaveAccessibleDescription(hint.textContent!);
+    // what a GPU needs is the engine's wording, never the page's
+    expect(hint).toHaveTextContent(`To use one: ${INSTALL}.`);
+  });
+
+  it("shows the group at once, with the choice disabled, while the engine looks for a GPU", async () => {
+    api.device.mockReturnValue(new Promise(() => undefined));
+    wrap();
+    act(() => openSettings());
+    expect(screen.getByRole("region", { name: "Computing" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Run analyses on" })).toBeDisabled();
+    expect(screen.getByText("Looking for a GPU…")).toBeInTheDocument();
+  });
+
+  it("says so when the engine does not answer", async () => {
+    api.device.mockRejectedValue(new Error("down"));
+    wrap();
+    act(() => openSettings());
+    expect(await screen.findByText("The engine did not say which GPU this computer has.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Run analyses on" })).toBeDisabled();
   });
 
   it("names the GPU and keeps the choice made", async () => {
-    api.device.mockResolvedValue({ choice: "auto", gpu: "NVIDIA H100", message: "NVIDIA H100" });
-    api.setDevice.mockResolvedValueOnce({ choice: "gpu", gpu: "NVIDIA H100", message: "NVIDIA H100" });
+    api.device.mockResolvedValue({ choice: "auto", gpu: "NVIDIA H100", message: "NVIDIA H100", install: INSTALL });
+    api.setDevice.mockResolvedValueOnce({ choice: "gpu", gpu: "NVIDIA H100", message: "NVIDIA H100", install: INSTALL });
     wrap();
     act(() => openSettings());
     const select = await screen.findByRole("combobox", { name: "Run analyses on" });

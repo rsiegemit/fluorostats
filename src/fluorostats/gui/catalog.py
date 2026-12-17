@@ -80,6 +80,7 @@ QUANT_TEXT: dict[str, Text] = {
         "counts, and counts objects even when that is off.",
         True,
         unit="µm",
+        needs="split_seeds=distance",  # Blobs and Bright peaks ignore it
         range=(0.0, 30.0, 0.5),
     ),
     "split_seeds": Text(
