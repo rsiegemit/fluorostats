@@ -6,8 +6,8 @@ per-stack functions the batch commands run, and batch runs execute the command l
 itself in a subprocess, so every GUI result matches a command-line run and carries
 the same ``run_config.json``.
 
-Needs the ``gui`` extra (``pip install "fluorostats[gui]"``): FastAPI, uvicorn and
-Pillow. Modules: `settings` (roots, workdir, token), `security` (local-only
+Needs the ``gui`` extra (`backend.install_extra`, as the README installs it): FastAPI,
+uvicorn and Pillow. Modules: `settings` (roots, workdir, token), `security` (local-only
 middleware, path confinement), `files` (folder browsing), `stacks` (viewer data),
 `preview` (live previews), `jobs` (background CLI runs), `catalog` (analyses and
 their settings), `routes` (jobs, manifests, results API), `app` (application and

@@ -9,6 +9,7 @@ GPU code. tests/test_backend_gpu.py compares the real GPU with the CPU where the
 from __future__ import annotations
 
 import json
+import re
 import sys
 from types import SimpleNamespace
 
@@ -447,3 +448,16 @@ def test_dense_nuclei_options_run_the_same_on_a_gpu(tmp_path, device_arrays, com
         rows[device] = (out / "per_file.csv").read_text()
     assert rows["cpu"] == rows["gpu"]
     assert device_arrays.xp.made
+
+
+def test_install_hints_install_as_the_readme_does():
+    """fluorostats is not on PyPI: every hint installs an extra from the source the README
+    names, never a bare ``pip install "fluorostats[...]"``."""
+    from pathlib import Path
+
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    assert backend.install_extra("all") in readme and backend.install_extra("gui") in readme
+    assert backend.GPU_EXTRA.startswith(backend.install_extra("gpu"))
+    src = Path(backend.__file__).parent  # no hint names the extra without its source
+    bare = re.compile(r"fluorostats\[\w+\]\"")
+    assert not [p.name for p in src.rglob("*.py") if bare.search(p.read_text())]
