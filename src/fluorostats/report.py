@@ -139,6 +139,7 @@ QUANT_OUTPUTS = {
     "omnibus": f"{PLOTS_DIR}/{OMNIBUS_FILE}",
     "failures": FAILURES_FILE,
     "objects": "objects.csv",
+    "spheroid_profile": "spheroid_profile.csv",
 }
 LABELS_DIR = "labels"
 # The quant runs' one-figure summary of every measure, in PLOTS_DIR.
@@ -175,6 +176,12 @@ OPTIONAL_METRICS = {
         "angular_gini",
         "angular_resultant_length",
         "angular_dominant_deg",
+    ],
+    "spheroid_geometry": [
+        "spheroid_volume_um3",
+        "spheroid_eq_diameter_um",
+        "spheroid_core_density_per_mm3",
+        "spheroid_rim_density_per_mm3",
     ],
     "associate_channel": [
         "assoc_median_distance_um",
@@ -229,6 +236,9 @@ SOURCE_PATH = "path"
 # The row key holding a file's extra per-object columns ({column: one value per
 # object}, e.g. --object-shape's), for objects.csv.
 OBJECT_COLUMNS = "object_columns"
+# The row key holding a file's --spheroid-geometry shell and depth rows, for
+# spheroid_profile.csv.
+SPHEROID_PROFILE = "spheroid_profile"
 
 
 def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
@@ -437,6 +447,22 @@ def write_objects_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
     df = pd.DataFrame(
         records, columns=["file", "condition", "replicate", "object", "eq_diameter_um", *extra]
     )
+    df.to_csv(Path(out_path), index=False)
+    return df
+
+
+def write_spheroid_profile_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
+    """Write ``spheroid_profile.csv``: each file's (file, condition, replicate)
+    `SPHEROID_PROFILE` rows, its nuclei per shell (core to rim) and per depth band.
+    Returns the DataFrame."""
+    records = [
+        {"file": r["file"], "condition": r["condition"], "replicate": r["replicate"], **p}
+        for r in rows
+        for p in r.get(SPHEROID_PROFILE, ())
+    ]
+    columns = ["file", "condition", "replicate", "profile", "bin", "from", "to"]
+    columns += ["n_objects", "volume_um3", "density_per_mm3"]
+    df = pd.DataFrame(records, columns=columns)
     df.to_csv(Path(out_path), index=False)
     return df
 

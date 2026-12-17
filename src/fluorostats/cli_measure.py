@@ -27,7 +27,10 @@ from . import io as iq_io
 from .io_canonical import PLANES, TIME_POINTS_ENV
 from .manifest import reading_of_file
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
-from . import skeleton, spatial
+from . import skeleton, spatial, spheroid
+
+# A TIFF's resolution unit of a 32-bit label image (ImageJ's format holds none).
+UM_PER_CM = 1e4
 
 
 def _workers(ctx, param, value: str) -> int | str:
@@ -505,9 +508,20 @@ def measure_volume(
     )
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
-        save_labels(found[0], mask.shape, whole, labels_path(fpath, input_root, labels_dir))
+        path = labels_path(fpath, input_root, labels_dir)
+        save_labels(found[0], mask.shape, whole, path, meta)
     counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
+    if analyses.get("spheroid_geometry"):
+        ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
+        counted = with_object_columns(counted, spheroid.geometry(found[0], mask, meta, arr[ch]))
     return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses, valid)}
+
+
+def with_object_columns(counted: dict, more: dict) -> dict:
+    """``counted`` with ``more``'s columns, the per-object columns of both kept
+    (`report.OBJECT_COLUMNS`)."""
+    columns = {**counted.get(report.OBJECT_COLUMNS, {}), **more.get(report.OBJECT_COLUMNS, {})}
+    return {**counted, **more, report.OBJECT_COLUMNS: columns}
 
 
 def pooled_volume(arr: np.ndarray, meta: dict, factor: int) -> tuple[np.ndarray, dict]:
@@ -632,7 +646,8 @@ def measure_image(
         img,
     )
     if labels_dir is not None:
-        save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
+        path = labels_path(fpath, input_root, labels_dir)
+        save_labels(found[0], full_shape, window, path, meta)
     counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
     return {
         "shape": str(arr.shape),
@@ -721,7 +736,8 @@ def save_labels_option(f):
         is_flag=True,
         help=f"Save each file's objects as a label image, {report.LABELS_DIR}/<subfolder>/<name>.tif "
         "(0 = background, each object its own number: the objects --count-objects counts, "
-        "else the mask's connected objects), e.g. to score them against a ground truth "
+        "else the mask's connected objects; with the file's pixel size and z-step as ImageJ "
+        "reads them when it records every axis's size), e.g. to score them against a ground truth "
         "with `fluorostats validate --batch`. Results do not change",
     )(f)
 
@@ -732,17 +748,58 @@ def labels_path(fpath: Path, input_root: Path, labels_dir: Path) -> Path:
     return labels_dir / fpath.relative_to(input_root).parent / f"{cli_paths.sample_stem(fpath)}.tif"
 
 
-def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path) -> None:
+def save_labels(
+    labels: np.ndarray, shape, window: tuple[slice, ...], path: Path, meta: dict | None = None
+) -> None:
     """Write ``labels`` (the field at ``window`` of an image of ``shape``, e.g. what
-    auto-crop kept) as a ``shape`` label image at ``path``: 16-bit, 32-bit past
-    65,535 objects, its axes named so that a stack reads back as slices (grey levels: a
-    stack of 3 or 4 slices is otherwise stored as one RGB(A) image)."""
-    dtype = np.uint16 if labels.max(initial=0) <= np.iinfo(np.uint16).max else np.uint32
-    full = np.zeros(shape, dtype)
+    auto-crop kept) as a ``shape`` label image at ``path`` (`write_label_tiff`), with the
+    voxel size of the file's ``meta`` when the file gives every axis one."""
+    full = np.zeros(shape, labels.dtype)
     full[window] = labels
     path.parent.mkdir(parents=True, exist_ok=True)
-    axes = "ZYX" if full.ndim == 3 else "YX"
-    tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
+    write_label_tiff(path, full, label_calibration(meta))
+
+
+def label_calibration(meta: dict | None) -> tuple[float, ...] | None:
+    """The voxel size a label image of ``meta``'s file is saved with: None (no calibration
+    tags) when the file leaves an axis without a size (`report.missing_axes`)."""
+    if meta is None or report.missing_axes(meta.get("voxel_size_source")):
+        return None
+    return tuple(float(v) for v in meta["voxel_size_um"])
+
+
+def write_label_tiff(target, labels: np.ndarray, voxel_size_um: tuple[float, ...] | None) -> None:
+    """Write the 2D or 3D ``labels`` as a label image to ``target`` (a path or a binary
+    file): 16-bit, 32-bit past 65,535 objects, its axes named so that a stack reads back as
+    slices (grey levels: a stack of 3 or 4 slices is otherwise stored as one RGB(A) image),
+    and with ``voxel_size_um`` ((z,) y, x) its calibration as ImageJ reads it (pixels per
+    µm in x and y, the z-step as the spacing). Without one, no calibration is written."""
+    dtype = np.uint16 if labels.max(initial=0) <= np.iinfo(np.uint16).max else np.uint32
+    data = labels.astype(dtype, copy=False)
+    axes = "ZYX" if data.ndim == 3 else "YX"
+    if voxel_size_um is None:
+        tifffile.imwrite(target, data, photometric="minisblack", metadata={"axes": axes})
+        return
+    vy, vx = voxel_size_um[-2:]
+    extra = {"spacing": voxel_size_um[0]} if data.ndim == 3 else {}
+    if dtype == np.uint16:
+        tifffile.imwrite(
+            target,
+            data,
+            imagej=True,
+            resolution=(1 / vx, 1 / vy),
+            metadata={"axes": axes, "unit": "um", **extra},
+        )
+        return
+    # ImageJ's format holds no 32-bit integers: the TIFF's own resolution (per cm) instead
+    tifffile.imwrite(
+        target,
+        data,
+        photometric="minisblack",
+        resolution=(UM_PER_CM / vx, UM_PER_CM / vy),
+        resolutionunit="CENTIMETER",
+        metadata={"axes": axes, "unit": "um", **extra},
+    )
 
 
 def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image):

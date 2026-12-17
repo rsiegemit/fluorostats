@@ -324,6 +324,7 @@ def quant3d(
     radial_centre,
     exclude_border_objects,
     associate_channel,
+    spheroid_geometry,
     texture,
     intensity_morphometry,
     tile_grid,

@@ -760,6 +760,38 @@ spatial = centroid_homogeneity(centroids, mask.shape, tiles=8)
 
 Right tool for nuclei sizing (DAPI), cluster-size distributions, and centroid-based homogeneity checks.
 
+### Spheroid geometry (nuclei by shell and depth)
+
+```bash
+fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei --spheroid-geometry
+```
+
+`--spheroid-geometry` places every counted nucleus in its spheroid. The spheroid's outline
+is a smoothed hull of the segmented foreground: a closing by a ball as wide as the nuclei's
+median equivalent diameter, holes filled, the largest piece kept. Each nucleus then falls
+in one of 5 shells by its distance in from that outline, normalised by the deepest point
+(equal-width shells: 1 is the core, 5 the rim), and in one of 5 bands by its depth below
+the hull's top surface in its own (y, x) column (slice 0 is the top; equal bands down to
+the hull's deepest point). Each shell's and band's density is its nuclei over its share
+of the hull's volume.
+
+- `per_file.csv` gains `spheroid_volume_um3`, `spheroid_eq_diameter_um`,
+  `spheroid_core_density_per_mm3` and `spheroid_rim_density_per_mm3`.
+- `objects.csv` gains, per nucleus, `volume_um3`, `centroid_z_um`, `centroid_y_um`,
+  `centroid_x_um`, `mean_intensity` (of the measured channel as read), `depth_um`,
+  `rim_distance_um`, `centre_distance_um` (from the hull's centroid) and `shell`; a nucleus
+  outside the spheroid (another piece of foreground) has no shell, depth or rim distance.
+- `spheroid_profile.csv` lists, per stack, the count, volume and density of every shell
+  (`profile` = `shell`, `from`/`to` the normalised radius) and depth band
+  (`profile` = `depth`, `from`/`to` in µm).
+
+Volumes, distances and densities are in µm only when the file records the pixel size and
+z-step; otherwise 1 µm per pixel (slice) is assumed and a note says so (the shells,
+normalised, still compare). A spheroid reaching the first slice (its top at or above the
+stack: depths are lower bounds) or the last (it continues below: the shells are biased
+there) is noted too. The hull's width, the equal-width shells and the 5 bins are a
+documented choice, not benchmarked. More in [docs/spheroids.md](docs/spheroids.md).
+
 ### FOV-normalised densities (digital-zoom-safe)
 
 ```python
@@ -1064,13 +1096,14 @@ options and their defaults.
 | `--split-seeds` | `distance` | Where the split starts each object: `distance` (the distance-transform peaks above), `log` (Laplacian-of-Gaussian blob centres of the signal at `--seed-sigma-um`) or `hmax` (h-maxima of the signal at `--seed-h`), `objects.watershed_split`; `log` and `hmax` split dense nuclei whose outline has no neck and imply `--count-objects`; changes the counts |
 | `--seed-sigma-um` | `3.0` | `log` seeds' scale, about a nucleus radius / 1.7 in 3D (pixels on an uncalibrated stack); not benchmarked |
 | `--seed-h` | `0.1` | `hmax` seeds' height, a fraction of the 1-99th percentile signal range inside the mask; not benchmarked |
-| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop; 16-bit, 32-bit past 65,535 objects; with the file's pixel size and z-step as ImageJ reads them when the file records every axis's size), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
 | `--object-homogeneity` | off | Adds `object_centroid_gini` and `object_centroid_cv`: how unevenly the objects' centres spread over an 8 × 8 grid of tiles (0 = even; `objects.centroid_homogeneity`); implies `--count-objects` |
 | `--point-pattern` | off | Adds the classical point-pattern statistics of the objects' centres in the image plane (`point_patterns.pattern_statistics`): `morisita_index` and `quadrat_vmr` over an 8 × 8 grid, the gliding-box `lacunarity`, `ripley_l_minus_r_um` (Ripley's L(r) − r at r a tenth of the shorter side, no edge correction) and `clark_evans_field` (over the field's own area); implies `--count-objects` |
 | `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
 | `--exclude-border-objects` | off | Leave out objects touching any border, including the first and last slice (`objects.clear_border_labels`); implies `--count-objects`; changes the counts |
 | `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
+| `--spheroid-geometry` | off | Nuclei by shell (core to rim) and depth band in a spheroid outlined by a smoothed hull of the foreground: adds `spheroid_volume_um3`, `spheroid_eq_diameter_um`, `spheroid_core_density_per_mm3`, `spheroid_rim_density_per_mm3` to `per_file.csv`, each nucleus's volume, centroid, mean intensity, depth, rim and centre distances and shell to `objects.csv`, and writes `spheroid_profile.csv` (see [Spheroid geometry](#spheroid-geometry-nuclei-by-shell-and-depth)); µm only on a calibrated stack; implies `--count-objects` |
 | `--texture` | off | Adds `texture_coherence` and `texture_orientation_deg` of the preprocessed channel's maximum projection (`texture.orientation_anisotropy`) and the mask's `mesh_size_um` (`texture.mesh_size`) |
 | `--intensity-morphometry` | off | Adds `lateral_intensity_gini`, `lateral_intensity_cv` (`morphometry.lateral_homogeneity`), `depth_span_um` (`morphometry.depth_span`) and `depth_centroid_um`, `depth_p25_um`, `depth_p50_um`, `depth_p75_um` (`morphometry.depth_centroid`) of the preprocessed channel, no mask involved |
 | `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
@@ -1122,7 +1155,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--split-seeds`, `--seed-sigma-um`, `--seed-h` | `distance`, `3.0`, `0.1` | As quant3d's |
 | `--local-block-um` | `0` | As quant3d's (pixels on an uncalibrated image; 0 = off) |
-| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop; 16-bit, 32-bit past 65,535 objects; with the file's pixel size as ImageJ reads it when the file records one), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
 | `--object-spacing`, `--object-homogeneity`, `--point-pattern`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
 | `--texture` | off | As quant3d, on the image itself |
