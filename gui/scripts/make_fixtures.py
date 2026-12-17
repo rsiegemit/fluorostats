@@ -400,8 +400,8 @@ def make_dense(root: Path) -> dict[str, str]:
 
 def make_spheroid(root: Path) -> dict[str, str]:
     """spheroid/Packed/sph1.tif: nuclei 12 µm across packed edge to edge
-    (`test_dense_hint.nuclei`), which `dense_hint` judges dense: Explore suggests the preset."""
-    from test_dense_hint import PX, nuclei
+    (`dense_data.nuclei`), which `dense_hint` judges dense: Explore suggests the preset."""
+    from dense_data import PX, nuclei
 
     folder = root / "spheroid" / "Packed"
     folder.mkdir(parents=True)
