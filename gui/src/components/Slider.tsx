@@ -97,7 +97,7 @@ interface SliderProps extends Omit<NumberInputProps, "width" | "bare"> {
   limits?: [number | null, number | null];
   /** Whether the limits themselves are refused. */
   open?: [boolean, boolean];
-  /** Why the setting does not apply (another replaced it): shown under the track, which is then disabled. */
+  /** Why the setting does not apply (another replaced it): said in the track's place, the value box disabled. */
   off?: string;
 }
 
@@ -125,7 +125,7 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
   return (
     <Hint help={help || ends ? hintOf(help, ends) : undefined} anchor={head}>
       {(hover) => (
-        <div className={clsx(s.slider, heading != null && s.sliderRow, off && s.sliderOff)}>
+        <div className={clsx(s.slider, heading != null && s.sliderRow)}>
           <div ref={head} className={s.sliderHead} {...hover}>
             {heading != null && (
               <label className={s.sliderLabel} htmlFor={id ?? auto}>
@@ -134,11 +134,13 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
             )}
             {valueBox}
           </div>
-          <SliderTrack label={label} value={value} onChange={(v) => inside(v) && onChange(v)} min={min} max={max} step={st} pct={pct} unit={unit} off={off ? why : undefined} />
-          {off && (
+          {/* in the track's place, so the form below does not move when another setting replaces this one */}
+          {off ? (
             <p id={why} className={s.sliderWhy}>
               {off}
             </p>
+          ) : (
+            <SliderTrack label={label} value={value} onChange={(v) => inside(v) && onChange(v)} min={min} max={max} step={st} pct={pct} unit={unit} />
           )}
         </div>
       )}
@@ -146,7 +148,7 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
   );
 }
 
-function SliderTrack({ label, value, onChange, min, max, step, pct, unit, off }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; pct: number; unit?: string | null; off?: string }) {
+function SliderTrack({ label, value, onChange, min, max, step, pct, unit }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; pct: number; unit?: string | null }) {
   const describedBy = useFieldDescription();
   return (
     <input
@@ -159,8 +161,7 @@ function SliderTrack({ label, value, onChange, min, max, step, pct, unit, off }:
       aria-label={label}
       // the value set, not the track's step it snaps to (1, never 1.008: r40 L1)
       aria-valuetext={unit ? `${value} ${unit}` : String(value)}
-      aria-describedby={off ?? describedBy}
-      disabled={!!off}
+      aria-describedby={describedBy}
       style={{ "--pct": `${pct}%` } as CSSProperties}
       onPointerUp={focusOnPress}
       onChange={(e) => onChange(Number(e.target.value))}
