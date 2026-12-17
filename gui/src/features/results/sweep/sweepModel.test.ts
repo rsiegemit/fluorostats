@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, spreadOf, sweepSpread, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -418,5 +418,18 @@ describe("measures some values did not make", () => {
     const v = verdict([], 0, false, { unmeasured: true });
     expect(v.claim).toBeNull();
     expect(v.sentence).toBe("This run did not measure it at its own value, so there is no conclusion to test; the other values are shown.");
+  });
+});
+
+// review r1b M4: the sweep drew ± SEM at n = 3 where the run's own figures draw ± SD
+describe("a sweep's error bars", () => {
+  const mean = (n: number, sem: number | null = 0.1) => ({ measure: "m", value: 0, condition: "A", mean: 1, sem, n });
+  it("are ± SD when every mean has fewer samples than the figures' rule, ± SEM otherwise", () => {
+    expect(sweepSpread({ means: [mean(3), mean(4)] } as unknown as Sweep, "m")).toBe("SD");
+    expect(sweepSpread({ means: [mean(3), mean(12)] } as unknown as Sweep, "m")).toBe("SEM");
+    expect(sweepSpread({ means: [] } as unknown as Sweep, "m")).toBe("SEM");
+    expect(spreadOf(mean(4, 0.5), "SD")).toBeCloseTo(1);
+    expect(spreadOf(mean(4, 0.5), "SEM")).toBe(0.5);
+    expect(spreadOf(mean(4, null), "SD")).toBeNull();
   });
 });
