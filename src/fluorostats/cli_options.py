@@ -192,7 +192,7 @@ _SEGMENTATION = (
     click.option(
         "--threshold-scale",
         type=click.FloatRange(min=0, min_open=True),
-        default=0.9,
+        default=segment.DEFAULT_THRESHOLD_SCALE,
         show_default=True,
         help="Scale threshold by this factor; lower = more sensitive "
         f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
@@ -209,7 +209,7 @@ _SEGMENTATION = (
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
-        default=1.0,
+        default=segment.DEFAULT_SIGMA,
         show_default=True,
         help="Gaussian blur sigma in pixels, in-plane per z-slice "
         f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",

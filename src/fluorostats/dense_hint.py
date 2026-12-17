@@ -21,6 +21,9 @@ import numpy as np
 from scipy import ndimage as ndi
 from skimage.filters import threshold_otsu
 
+from .objects import log_response, log_window
+from .segment import DEFAULT_SIGMA, DEFAULT_THRESHOLD_SCALE
+
 # what the check looks at: about 1 µm a pixel, a central block at most BLOCK_UM across,
 # at most MAX_PLANES z-slices spread evenly through the stack
 GRID_UM = 1.0
@@ -29,7 +32,7 @@ MAX_PLANES = 12
 # blob scales tried (µm; a blob of scale sigma is a disc of radius √2·sigma): wider than nuclei,
 # so that pixel noise (the finest) and smooth fields or large patches (the coarsest) answer as such
 SIGMAS_UM = (1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0)
-THRESHOLD_SCALE = 0.9  # quant3d's default scale of the Otsu level
+THRESHOLD_SCALE = DEFAULT_THRESHOLD_SCALE  # quant3d's default scale of the Otsu level
 STRONG = (
     0.25  # a blob answers with at least this share of the 99th percentile inside the foreground
 )
@@ -70,13 +73,8 @@ def _planes(channel: np.ndarray, pixel_um: float) -> tuple[np.ndarray, float]:
     return np.nan_to_num(_pool(block, f)), pixel_um * f
 
 
-def _laplace_in_plane(image: np.ndarray, sigma_px: float) -> np.ndarray:
-    """The Laplacian of Gaussian of each plane of ``image`` (N, Y, X), never across planes
-    (sigma 0 along z skips that axis; written out, as older SciPy takes no ``axes``)."""
-    sigma = (0, sigma_px, sigma_px)
-    return ndi.gaussian_filter(image, sigma, order=(0, 2, 0)) + ndi.gaussian_filter(
-        image, sigma, order=(0, 0, 2)
-    )
+# the planes' axes: blobs are found within each plane, never across planes (`objects.log_response`)
+_IN_PLANE = (1, 2)
 
 
 def _roundness(image: np.ndarray, sigma_px: float, points: tuple) -> np.ndarray:
@@ -100,21 +98,21 @@ def measure(channel: np.ndarray, pixel_um: float) -> dict[str, Any]:
     the blobs found, the share of them whose region holds `JOINED_BLOBS` or more, their median
     roundness, the median size of those regions in blob areas, and the blob scale."""
     image, px_um = _planes(np.asarray(channel), float(pixel_um))
-    smooth = ndi.gaussian_filter(image, (0, 1.0, 1.0))
+    smooth = ndi.gaussian_filter(image, (0, DEFAULT_SIGMA, DEFAULT_SIGMA))
     if float(smooth.max()) <= float(smooth.min()):
         return dict(NOTHING)
     fg = smooth > THRESHOLD_SCALE * threshold_otsu(smooth)
     best: tuple[float, float, np.ndarray] = (-math.inf, 0.0, smooth)
     for s in SIGMAS_UM:
-        r = -(s**2) * _laplace_in_plane(image, s / px_um)
+        r = log_response(image, s, (1.0, px_um, px_um), _IN_PLANE)
         inside = np.sort(r[fg])
         score = float(inside[-max(1, inside.size // 100) :].mean())
         if score > best[0]:
             best = (score, s, r)
     _, sigma, response = best
-    w = 2 * max(1, round(sigma / px_um)) + 1
+    window = log_window(sigma, (1.0, px_um, px_um), _IN_PLANE)
     strong = response > STRONG * float(np.percentile(response[fg], 99))
-    points = np.nonzero((response == ndi.maximum_filter(response, size=(1, w, w))) & fg & strong)
+    points = np.nonzero((response == ndi.maximum_filter(response, size=window)) & fg & strong)
     blobs = len(points[0])
     labels, _ = ndi.label(fg, _ALONE)
     per_region = np.bincount(labels[points])

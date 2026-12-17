@@ -28,6 +28,12 @@ from skimage.morphology import opening as binary_opening
 from . import backend, notes
 from .preprocess import attenuation_correct, background_radii, background_subtract, denoise
 
+# quant3d's default threshold scale (--threshold-scale) and in-plane Gaussian sigma (--sigma, px):
+# named here, the measurement layer, for the options and for `dense_hint`, which checks a stack as
+# the default segmentation would see it
+DEFAULT_THRESHOLD_SCALE = 0.9
+DEFAULT_SIGMA = 1.0
+
 # A size limit (``min_size``) that leaves less than this share of a channel's segmented
 # signal is noted (``size_limit``): at a low magnification a cell is fewer pixels than it.
 SIZE_LIMIT_KEPT = 0.5
