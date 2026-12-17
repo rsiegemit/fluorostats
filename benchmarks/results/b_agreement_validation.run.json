@@ -1,0 +1,18 @@
+{
+  "table": "b_agreement_validation.csv",
+  "producer": "benchmarks/producers/b_agreement_validation.py",
+  "params": {
+    "seed": 0,
+    "n_pairs": 60,
+    "tolerance": 1e-09,
+    "ccc_decomposition_tolerance": 1e-12
+  },
+  "git_commit": "c94e1c6b",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.1"
+  }
+}

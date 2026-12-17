@@ -1,0 +1,19 @@
+{
+  "table": "validate_power.csv",
+  "producer": "benchmarks/producers/validate_power.py",
+  "params": {
+    "seed": 0,
+    "sims": 400,
+    "calibration_tolerance": 0.2,
+    "monotonic_slack": 0.05,
+    "null_power_max": 0.15
+  },
+  "git_commit": "c94e1c6b",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.1"
+  }
+}

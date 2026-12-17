@@ -1,0 +1,27 @@
+{
+  "table": "connectivity_discrimination_raw.csv",
+  "producer": "benchmarks/producers/b_connectivity_discrimination.py",
+  "params": {
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "bridge_levels": 11,
+    "grid": 3,
+    "spacing": 14,
+    "radius": 4,
+    "bridge_radius": 1.6,
+    "margin": 6
+  },
+  "git_commit": "c94e1c6b",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.1"
+  }
+}
