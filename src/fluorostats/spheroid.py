@@ -1,9 +1,11 @@
 """Spheroid geometry: where counted nuclei sit in a spheroid, by shell and by depth.
 
 quant3d --spheroid-geometry (`geometry`). The spheroid's outline is a smoothed hull of
-the segmented foreground: a closing by a ball of `HULL_SCALE` times the objects' median
-equivalent diameter (gaps between nuclei close, the outline keeps the spheroid's shape),
-holes filled, the largest piece kept. Each nucleus is then placed by its distance in from
+the segmented foreground: a closing by a ball whose radius is `HULL_SCALE` times the larger
+of the objects' median equivalent diameter and the median distance between neighbouring
+objects' centres (`closing_radius_um`: gaps between nuclei close, also where they lie apart,
+and the outline keeps the spheroid's shape), holes filled, the largest piece kept. When that
+piece holds fewer than `ENCLOSED_MIN` of the nuclei, the run says so. Each nucleus is then placed by its distance in from
 that outline, normalised by the deepest point (`SHELLS` equal-width shells, core to rim),
 and by its depth below the hull's top surface in its (y, x) column (slice 0 is the top, as
 in `surface`; `DEPTH_BANDS` equal bands from the top to the hull's deepest point). Each
@@ -22,8 +24,12 @@ from scipy import ndimage as ndi
 from . import io as iq_io
 from . import notes, objects, report
 
-# The closing radius, in median nucleus diameters: a documented choice, not benchmarked.
+# The closing radius, in the larger of the median nucleus diameter and the median spacing
+# of neighbouring nuclei: a documented choice, not benchmarked.
 HULL_SCALE = 1.0
+# The share of the nuclei the outline should enclose; below it the run says the shells
+# describe only part of them (nuclei too sparse to outline, or several spheroids).
+ENCLOSED_MIN = 0.9
 # Pooled voxels per closing radius along each axis (the hull's resolution).
 POOL_STEPS = 4
 SHELLS = 5
@@ -40,31 +46,43 @@ def _pool(mask: np.ndarray, factors: tuple[int, ...]) -> np.ndarray:
     return m.reshape(shape).mean(axis=(1, 3, 5)) >= 0.5
 
 
-def _ball(radii: np.ndarray) -> np.ndarray:
-    """An ellipsoid structuring element of ``radii`` voxels per axis (at least one voxel)."""
-    half = np.floor(radii).astype(int)
-    grid = np.ogrid[tuple(slice(-h, h + 1) for h in half)]
-    return sum((g / max(r, 1e-9)) ** 2 for g, r in zip(grid, radii)) <= 1
-
-
 def hull(
-    mask: np.ndarray, voxel_size_um: tuple[float, float, float], radius_um: float
+    mask: np.ndarray,
+    voxel_size_um: tuple[float, float, float],
+    radius_um: float,
+    resolution_um: float | None = None,
 ) -> tuple[np.ndarray, tuple[int, int, int]]:
-    """The spheroid's smoothed hull of ``mask`` on a pooled grid, and the pooling factors
-    (z, y, x): closed by an ellipsoid of ``radius_um``, holes filled in 3D and in each
-    slice, the largest connected piece kept."""
+    """The spheroid's smoothed hull of ``mask`` on a grid pooled to about
+    ``resolution_um`` / `POOL_STEPS` per voxel (default ``radius_um``'s), and the pooling
+    factors (z, y, x): closed by a ball of ``radius_um`` (by distance transforms, so a wide
+    ball costs no more than a narrow one), holes filled in 3D and in each slice, the
+    largest connected piece kept."""
     vs = np.asarray(voxel_size_um, float)
-    factors = tuple(int(max(1, radius_um / POOL_STEPS // v)) for v in vs)
+    step = (resolution_um or radius_um) / POOL_STEPS
+    factors = tuple(int(max(1, step // v)) for v in vs)
     pooled = _pool(mask, factors)
-    radii = radius_um / (vs * factors)
-    pad = np.ceil(radii).astype(int)
-    closed = ndi.binary_closing(np.pad(pooled, [(p, p) for p in pad]), structure=_ball(radii))
+    pvs = vs * factors
+    pad = np.ceil(radius_um / pvs).astype(int) + 1
+    padded = np.pad(pooled, [(p, p) for p in pad])
+    grown = ndi.distance_transform_edt(~padded, sampling=pvs) <= radius_um
+    closed = ndi.distance_transform_edt(grown, sampling=pvs) > radius_um
     h = ndi.binary_fill_holes(closed[tuple(slice(p, p + n) for p, n in zip(pad, pooled.shape))])
     h = np.stack([ndi.binary_fill_holes(s) for s in h])
     lab, n = ndi.label(h)
     if n > 1:
         h = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
     return h, (factors[0], factors[1], factors[2])
+
+
+def closing_radius_um(centroids_um: np.ndarray, diameters_um: np.ndarray) -> float:
+    """The hull's closing radius: `HULL_SCALE` times the larger of the median diameter and
+    the median distance from each object's centre to its nearest neighbour's (µm)."""
+    spacing = 0.0
+    if len(centroids_um) > 1:
+        from scipy.spatial import cKDTree
+
+        spacing = float(np.median(cKDTree(centroids_um).query(centroids_um, k=2)[0][:, 1]))
+    return HULL_SCALE * max(float(np.median(diameters_um)), spacing)
 
 
 def _bins(values: np.ndarray, top: float, n: int) -> np.ndarray:
@@ -130,7 +148,9 @@ def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray
     if not ids.size:
         return _empty()
     diam = objects.equivalent_diameters_um(labels, tuple(vs))
-    h, f = hull(mask, (vs[0], vs[1], vs[2]), HULL_SCALE * float(np.median(diam)))
+    cent = objects.object_centroids(labels)  # voxels, label order
+    radius = closing_radius_um(cent * vs, diam)
+    h, f = hull(mask, (vs[0], vs[1], vs[2]), radius, HULL_SCALE * float(np.median(diam)))
     _note_limits(meta, h)
     pvs = vs * f
     voxel_um3 = float(np.prod(pvs))
@@ -145,9 +165,16 @@ def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray
     voxel_shell = _bins(1 - dist[h] / deepest, 1.0, SHELLS)
     voxel_band = _bins(voxel_depth, thickest, DEPTH_BANDS)
 
-    cent = objects.object_centroids(labels)  # voxels, label order
     at = tuple(np.minimum((cent[:, i] // f[i]).astype(int), h.shape[i] - 1) for i in range(3))
     inside = h[at]
+    if inside.mean() < ENCLOSED_MIN:
+        notes.note(
+            f"--spheroid-geometry: the outline drawn round the foreground encloses "
+            f"{int(inside.sum())} of the {inside.size} nuclei: they lie too far apart to "
+            "outline as one spheroid (or the stack holds several), so the shells and depths "
+            "describe the nuclei in its largest piece only.",
+            "spheroid",
+        )
     # below the top hull voxel's centre in the nucleus's column, in voxels (never above it)
     obj_depth = np.maximum(0.0, cent[:, 0] - (top[at[1], at[2]] * f[0] + (f[0] - 1) / 2))
     obj_depth = np.where(inside, obj_depth * vs[0], np.nan)
