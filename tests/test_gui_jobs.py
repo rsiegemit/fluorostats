@@ -401,6 +401,27 @@ def test_results_tables_and_raw_files(env):
     assert len(c.get("/api/analyses").json()) == 5
 
 
+def test_a_figure_is_listed_by_a_small_print_of_it(env):
+    """(design r1b L4) /raw with ``max_dim`` is the image shrunk to fit, in colour, so a list of
+    forty figures never loads forty whole files; a file that is no image has none (204)."""
+    from PIL import Image
+
+    c, run = env["client"], env["paths"]["run"]
+    Image.new("RGB", (900, 450), (200, 40, 40)).save(os.path.join(run, "wide.png"))
+    small = c.get("/api/raw", params={"path": f"{run}/wide.png", "max_dim": 64})
+    assert small.status_code == 200 and small.headers["content-type"] == "image/png"
+    with Image.open(io.BytesIO(small.content)) as im:
+        # its shape kept, its colour kept
+        assert im.size == (64, 32) and im.convert("RGB").getpixel((5, 5)) == (200, 40, 40)
+    # without it, the file as it is
+    whole = c.get("/api/raw", params={"path": f"{run}/wide.png"})
+    assert whole.content == (Path(run) / "wide.png").read_bytes()
+    # a table has no picture; a size outside 8..1024 is refused
+    assert c.get("/api/raw", params={"path": f"{run}/table.csv", "max_dim": 64}).status_code == 204
+    assert c.get("/api/raw", params={"path": f"{run}/wide.png", "max_dim": 4}).status_code == 422
+    assert c.get("/api/raw", params={"path": f"{run}/nowhere.png", "max_dim": 64}).status_code == 404
+
+
 def test_a_run_downloads_whole_as_one_zip(env):
     c, run = env["client"], env["paths"]["run"]
     r = c.get("/api/run/zip", params={"path": run})
