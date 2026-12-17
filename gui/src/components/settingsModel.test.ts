@@ -136,13 +136,13 @@ describe("settingProblem", () => {
 
   it("takes two whole numbers of 1 or more for the tiles, as the command does", () => {
     for (const ok of ["5,5", "4, 6", "", null]) expect(settingProblem(grid, ok)).toBeNull();
-    for (const bad of ["5", "5,0", "a,b", "5,5,5", "5;5"]) expect(settingProblem(grid, bad)).toBe("Tiles for coverage uniformity: type rows,columns as two whole numbers of 1 or more, e.g. 5,5.");
+    for (const bad of ["5", "5,0", "a,b", "5,5,5", "5;5"]) expect(settingProblem(grid, bad)).toBe("Tiles for coverage uniformity: give rows and columns as two whole numbers of 1 or more, e.g. 5 and 5.");
   });
 
   it("checks only the free-text settings shown, and lists their problems", () => {
     expect(settingProblem(param("title"), "anything")).toBeNull();
     const hidden = { ...grid, needs: "uniformity=true" };
-    expect(settingProblems([grid, hidden], { tile_grid: "5", uniformity: false })).toEqual(["Tiles for coverage uniformity: type rows,columns as two whole numbers of 1 or more, e.g. 5,5."]);
+    expect(settingProblems([grid, hidden], { tile_grid: "5", uniformity: false })).toEqual(["Tiles for coverage uniformity: give rows and columns as two whole numbers of 1 or more, e.g. 5 and 5."]);
     expect(settingProblems([workers, hidden], { workers: "0", tile_grid: "x", uniformity: false })).toEqual([]);
   });
 });
