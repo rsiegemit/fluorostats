@@ -134,6 +134,24 @@ describe("TablesTab", () => {
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   });
 
+  // review r2 N11: each family's correction down its rows, in a column cut at the pane's edge
+  it("says each family's correction once above the table, and keeps the short family column", () => {
+    const tests: Table = {
+      columns: ["metric", "group_a", "q", "family", "correction"],
+      rows: [
+        ["volume_fraction", "A", 0.1, "main", "Benjamini-Hochberg FDR across 7 measures"],
+        ["volume_fraction", "B", 0.2, "main", "Benjamini-Hochberg FDR across 7 measures"],
+        ["euler_number", "A", 0.3, "secondary", "Benjamini-Hochberg FDR across 2 measures"],
+      ],
+      truncated: false,
+    };
+    TABLES["/run/families.csv"] = tests;
+    render(<TablesTab files={[file("families.csv")]} tool="domains" />);
+    expect(screen.queryByRole("columnheader", { name: /Correction/ })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /Family/ })).toBeInTheDocument();
+    expect(screen.getByText(/Benjamini–Hochberg FDR across 7 measures; .*Benjamini–Hochberg FDR across 2 measures/)).toBeInTheDocument();
+  });
+
   // r15 walk-6 N7: the cell is the smaller U, the file's U is of the first condition: the heading says which
   it("heads a comparisons table's U as the smaller of the two, as its cells give it", () => {
     TABLES["/run/u.csv"] = { columns: ["metric", "group_a", "group_b", "n_a", "n_b", "U", "q"], rows: [["volume_fraction", "A", "B", 6, 8, 36, 0.01]], truncated: false };
