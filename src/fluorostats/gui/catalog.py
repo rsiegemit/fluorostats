@@ -209,6 +209,17 @@ QUANT2D_TEXT: dict[str, Text] = {
     "min_size": QUANT_TEXT["min_size"]._replace(
         help="Objects with fewer pixels are removed as noise.", unit="px"
     ),
+    "min_size_um2": QUANT_TEXT["min_size_um3"]._replace(
+        label="Ignore specks smaller than (area)",
+        help="The limit above as an area in the sample, so it holds at any magnification; when "
+        "set it replaces the pixel count. Without a calibration, in pixels. 0 uses the pixels.",
+        unit="µm²",
+        range=(0.0, 100.0, 1.0),
+    ),
+    "opening": QUANT_TEXT["opening"]._replace(
+        help="Clean-up after thresholding: removes specks one pixel across.",
+        labels={"disk": "On", "none": "Off"},
+    ),
 }
 
 
@@ -268,6 +279,7 @@ def catalog() -> list[Analysis]:
             secondary_metrics=list(SWITCHED_ON_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
+            presets=preset_entries("quant2d"),
         ),
         viability_analysis(),
         depth_analysis(),

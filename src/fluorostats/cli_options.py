@@ -105,11 +105,33 @@ min_size_um3_option = click.option(
 )
 
 
+# quant2d's size limit in µm² (`segment.size_in_voxels` of a 2D pixel size).
+min_size_um2_option = click.option(
+    "--min-size-um2",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Remove objects smaller than this area in µm², in place of --min-size in pixels "
+    "(converted with the pixel size, rounded up; pixels on an uncalibrated image); 0 = use "
+    f"--min-size {report.CHANGES_RESULTS}",
+)
+
+# quant2d's salt-noise opening: a 2D image is opened with disk(1) or not at all.
+opening_2d_option = click.option(
+    "--opening",
+    type=click.Choice(["disk", "none"]),
+    default="disk",
+    show_default=True,
+    help=f"Salt-noise opening after thresholding: disk (radius 1 px) or none {report.CHANGES_RESULTS}",
+)
+
+
 def _fill_preset(ctx: click.Context, param: click.Parameter, name: str) -> str:
     """--preset's callback, run before every other option (eager): its settings become the
     command's defaults, so an option given as well still wins."""
     if name != presets.NO_PRESET:
-        ctx.default_map = {**(ctx.default_map or {}), **presets.PRESETS[name].settings}
+        own = presets.PRESETS[name].settings[ctx.command.name]  # this command's values
+        ctx.default_map = {**(ctx.default_map or {}), **own}
     return name
 
 
@@ -117,7 +139,11 @@ def preset_option(command: str):
     """``command``'s --preset: a named set of its settings (`presets`), which options given as
     well override; recorded in run_config.json."""
     named = presets.for_command(command)
-    words = "; ".join(f"{n}: {p.label}, {p.evidence}" for n, p in named.items())
+    words = "; ".join(
+        f"{n}: {p.label}, {p.evidence}"
+        + (f"; here {p.derived[command]}" if command in p.derived else "")
+        for n, p in named.items()
+    )
     return click.option(
         "--preset",
         type=click.Choice([presets.NO_PRESET, *named]),

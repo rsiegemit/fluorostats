@@ -211,6 +211,8 @@ class Quant2DIn(Reading):
     bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
     local_block_um: float = bounded(_Q2["local_block_um"], _Q2B["local_block_um"])
     bg_radius_um: float = bounded(_Q2["bg_radius_um"], _Q2B["bg_radius_um"])
+    min_size_um2: float = bounded(_Q2["min_size_um2"], _Q2B["min_size_um2"])
+    opening: Literal["disk", "none"] = _Q2["opening"]
     channel_is_labels: bool = _Q2["channel_is_labels"]
     auto_crop: bool = _Q2["auto_crop"]
     count_objects: bool = _Q2["count_objects"]
@@ -244,7 +246,7 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         raise HTTPException(422, f"{st.path.name} has {n} slices; 2D coverage measures 2D images")
     t0 = time.perf_counter()
     notes = list(st.warnings)
-    seg = body.model_dump(include=set(cli_options.SEGMENTATION_KEYWORDS))
+    seg = body.model_dump(include={*cli_options.SEGMENTATION_KEYWORDS, "min_size_um2"})
     metrics = run_on_file(
         request,
         st,

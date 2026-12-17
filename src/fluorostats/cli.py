@@ -417,6 +417,7 @@ def quant3d(
 @cli_options.conditions_option
 @_leave_out_option
 @cli_options.label_images_option
+@cli_options.preset_option("quant2d")
 @_channel_option
 @click.option(
     "--threshold",
@@ -441,6 +442,7 @@ def quant3d(
     help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS} "
     f"{report.NOT_BENCHMARKED}",
 )
+@cli_options.min_size_um2_option
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
@@ -458,6 +460,7 @@ def quant3d(
     f"{report.CHANGES_RESULTS}",
 )
 @cli_options.bg_radius_um_option
+@cli_options.opening_2d_option
 @cli_options.local_block_option
 @cli_options.channel_is_labels_option
 @click.option(
@@ -487,13 +490,16 @@ def quant2d(
     conditions,
     leave_out,
     label_images,
+    preset,
     channel,
     threshold,
     threshold_scale,
     min_size,
+    min_size_um2,
     sigma,
     bg_radius,
     bg_radius_um,
+    opening,
     local_block_um,
     channel_is_labels,
     auto_crop,
@@ -555,6 +561,8 @@ def quant2d(
         sigma=sigma,
         bg_radius=bg_radius,
         bg_radius_um=bg_radius_um,
+        min_size_um2=min_size_um2,
+        opening=opening,
         local_block_um=local_block_um,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
