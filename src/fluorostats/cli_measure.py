@@ -432,6 +432,7 @@ def _note_size_limit(
             f"{'--min-size-um2' if area else '--min-size-um3'}.",
             "size_limit",
             min_size_px=min_size,
+            removed=round(1 - n_kept / n_whole, 3),
             **given,
         )
         return
@@ -441,6 +442,7 @@ def _note_size_limit(
         "smaller --min-size.",
         "size_limit",
         min_size_px=min_size,
+        removed=round(1 - n_kept / n_whole, 3),
     )
 
 

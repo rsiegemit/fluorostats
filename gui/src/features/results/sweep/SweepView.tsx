@@ -17,7 +17,7 @@ import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
 import { valueText } from "../board/words";
 import { fmtSig, sigFigureDecimals } from "@/lib/format";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, unsharedNotes, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, unsharedNotes, verdict, waitingFor, spreadOf, sweepSpread } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { orderedSeries } from "@/lib/series";
@@ -148,6 +148,10 @@ interface MeasureProps {
   order: string[];
 }
 
+/** Why a measure has no chart: a second value still running, or none other that measured it (r43 SW-1). */
+const chartWaitText = (rs: readonly { name: string }[], waiting: readonly string[]) =>
+  waiting.length || !rs.length ? "The chart appears once a second value has finished." : `No chart: only ${rs[0]!.name} measured it.`;
+
 /** One measure: its mean per condition against the setting, the verdict, and the values behind them. */
 function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: MeasureProps) {
   const info = metricInfo(measure, isAnalysisId(sweep.tool) ? sweep.tool : null);
@@ -176,7 +180,7 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
           {v.sentence}
         </p>
       )}
-      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
+      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>{chartWaitText(rs, waitingFor(sweep))}</p>}
       <SweepTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
     </section>
   );
@@ -199,28 +203,30 @@ function sweepColors(conditions: readonly string[], order: readonly string[], or
   return conditions.map((c) => hex[all.indexOf(c)] ?? "");
 }
 
-/** A number setting's values as a line per condition; a choice's or folder's, which have no order between them, as dots with ± SEM. */
+/** A number setting's values as a line per condition; a choice's or folder's, which have no order between them, as dots;
+    each mean ± SD or ± SEM by the run's figures' rule (`sweepSpread`). */
 function MeasureChart({ sweep, measure, values, info, colours, hex }: ChartProps) {
   const format = info.format === "percent" ? "percent" : "number";
+  const kind = sweepSpread(sweep, measure);
   if (sweep.names?.length) {
-    const rows = categoryRows(sweep, measure, values, info, colours);
-    return <DotChart rows={rows} axis={{ title: `${axisTitle(info)}, mean ± SEM`, format }} ariaLabel={`${info.label} at each ${inSentence(sweep.label)}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />;
+    const rows = categoryRows(sweep, measure, values, info, colours, kind);
+    return <DotChart rows={rows} axis={{ title: `${axisTitle(info)}, mean ± ${kind}`, format }} ariaLabel={`${info.label} at each ${inSentence(sweep.label)}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />;
   }
   const series: ProfileSeries[] = sweep.conditions.map((c, i) => {
     const means = sweep.means.filter((mn) => mn.measure === measure && mn.condition === c && mn.mean !== null);
-    return { name: c, series: colours[i]!, ...(hex[i] && { color: hex[i] }), n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem, n: mn.n })) };
+    return { name: c, series: colours[i]!, ...(hex[i] && { color: hex[i] }), n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: spreadOf(mn, kind), n: mn.n })) };
   });
-  return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} />;
+  return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} spread={kind} />;
 }
 
-/** Each value and condition as a dot with ± SEM, grouped by value: the values a choice or folder sweep tried side by side. */
-function categoryRows(sweep: Sweep, measure: string, values: readonly number[], info: ChartProps["info"], colours: readonly number[]): DotRow[] {
+/** Each value and condition as a dot with its spread (`kind`), grouped by value: the values a choice or folder sweep tried side by side. */
+function categoryRows(sweep: Sweep, measure: string, values: readonly number[], info: ChartProps["info"], colours: readonly number[], kind: "SD" | "SEM"): DotRow[] {
   return values.flatMap((value) =>
     sweep.conditions.flatMap((c, i) => {
       const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
       if (!mn || mn.mean === null) return [];
-      const sem = mn.sem ?? null;
-      // its SEM at the mean's decimals, without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
+      const sem = spreadOf(mn, kind);
+      // its SEM (or SD) at the mean's decimals, without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
       const k = info.format === "percent" ? 100 : 1;
       const spread = sem === null ? "" : ` ± ${fmtSig(sem * k, sigFigureDecimals(mn.mean * k))}`;
       return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${valueText(mn.mean, info)}${spread} (n = ${mn.n})` }];

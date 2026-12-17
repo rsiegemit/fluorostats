@@ -80,8 +80,13 @@ function useDepthInSlices(ex: Experiment) {
   // does the z-step answered for the file before, which the run takes again (r41: "slices" over windows in µm)
   const zStep = given.z_step_um || (meta && rememberedZSteps().get(meta.path));
   const lacking = meta ? new Set([...missingAxesOf(meta)].filter((a) => !(a === "z" ? zStep : given.pixel_size_um))) : null;
-  usePixelUnits(!!ex.analysis?.fits_windows && lacking ? depthUnitsOf(lacking) : false);
+  usePixelUnits(!!ex.analysis?.fits_windows && lacking ? depthUnitsOf(lacking) : inPixels(ex.imagingAsks, given));
 }
+
+/** Whether every stack of the experiment records no pixel size and none is given for the run: its settings in µm are then in
+    pixels (px, px²), as Explore's inspector says them for one such stack, never µm² here and px² there (review r1b M2). */
+export const inPixels = (asks: Experiment["imagingAsks"], given: Record<string, unknown>): boolean =>
+  !!asks && asks.uncalibrated.n > 0 && (asks.uncalibrated.others ?? 0) === 0 && asks.uncalibrated.xy !== false && !given.pixel_size_um;
 
 /** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
 const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!ex.manifestKind, timeLapse: ex.timeLapse }).filter((p) => !(p.name === SHORTCUTS_2D && ex.unavailable?.[SHORTCUTS_2D]));
