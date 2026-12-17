@@ -67,6 +67,11 @@ export const SHORTCUTS = {
   exportRun: { label: "Export the run's tables", keys: ["mod", "E"] },
   saveExperiment: { label: "Save the experiment", keys: ["mod", "S"] },
   undoRemove: { label: "Undo leaving out stacks or removing a condition", keys: ["mod", "Z"] },
+  stackArrows: { label: "Move among a condition's stacks", keys: ["Arrow keys"] },
+  stackMove: { label: "Move a stack along its condition, or to another", keys: ["Alt", "Arrow keys"] },
+  stackMenu: { label: "Open a stack's menu", keys: ["Shift", "F10"] },
+  stackRename: { label: "Rename a stack", keys: ["F2"] },
+  stackLeaveOut: { label: "Leave a stack out of the run", keys: ["Delete"] },
   settings: { label: "Settings", keys: ["mod", ","] },
   help: { label: "Help", keys: ["mod", "?"] },
 } satisfies Record<string, Shortcut>;
@@ -83,6 +88,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   { title: "Comparing stacks", items: ["compareAdd", "compareEnd"] },
   { title: "3D view", items: ["view3dReset", "view3dTop", "view3dSide", "view3dOblique"] },
   { title: "Analysis and results", items: ["refreshPreview", "saveExperiment", "undoRemove", "exportRun"] },
+  { title: "Stacks in an experiment", items: ["stackArrows", "stackMove", "stackMenu", "stackRename", "stackLeaveOut"] },
 ];
 
 /** Whether a key pressed with focus on `target` was typed into a text field, where no shortcut applies. */
