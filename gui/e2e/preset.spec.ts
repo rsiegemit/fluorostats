@@ -121,3 +121,18 @@ test("a run with the preset is the command line's --preset, and its Record and M
   await expect(panel.getByText(/background-subtracted \(white top-hat, radius 8 µm in-plane\)/)).toBeVisible();
   await expect(panel.getByText(/objects smaller than 50 µm³ were removed/)).toBeVisible();
 });
+
+// Regression (r40 NL-A, NL-B): a stack with its pixel size and no z-step took its µm³ size limit at 1 µm per slice while
+// Methods said 50 µm³; now the Record says once, in the form's words, what was assumed and the voxels applied
+test("on a stack with no z-step, the Record and Methods say the size limit in the voxels it applied", async ({ page }) => {
+  test.setTimeout(240_000);
+  const job = await runJob({ kind: "quant3d", label: `E2E preset no z-step ${Date.now()}`, input_dir: path.join(dataRoot(), "nozstep"), params: { preset: "dense_nuclei", ...DENSE } }, 180_000);
+  expect(job.status).toBe("succeeded");
+  await login(page, `/results?job=${job.id}`);
+  await resultTab(page, /^Record/).click();
+  const panel = resultPanel(page);
+  await expect(panel.getByText("1 file with no z-step: “Ignore specks smaller than (volume)” and “Split touching objects” measured with 1 µm per slice assumed (the 50 µm³ size limit came to 79 voxels)", { exact: false })).toHaveCount(1);
+  await expect(panel.getByText(/objects smaller than 79 voxels were removed/)).toBeVisible();
+  await expect(panel.getByText(/In one file with no z-step, the settings given in µm \(.*\) were applied with 1 µm per slice assumed/)).toBeVisible();
+  await expect(panel.getByText(/objects smaller than 50 µm³ were removed|min_size_um3|split_min_distance_um/)).toHaveCount(0);
+});

@@ -4,7 +4,7 @@
 // record and its Methods paragraph, never only in its log.
 
 import { listed, upperFirst, countWord, numberWord, count, sig3 } from "./format";
-import { inInterfaceWords } from "./flagWords";
+import { inInterfaceWords, settingLabelOf } from "./flagWords";
 import type { PixelUnits } from "./metrics";
 import { isObj } from "./record";
 import { pyG } from "./windows";
@@ -216,6 +216,48 @@ const labelSwitches = (notes: readonly DataNote[]) =>
   // exception SIN-2: runs written before the note carried `switch` named the one switch a single-channel analysis has
   [...new Set(notes.map((n) => (typeof n.switch === "string" ? n.switch : "--channel-is-labels")))].map((k) => inInterfaceWords(k)).join(" or ");
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** The settings in µm the `um_in_pixels` notes name (their `settings`), once each, by their labels in quotes. */
+const umSettings = (notes: readonly DataNote[]) => listed([...new Set(notes.flatMap((n) => strings(n.settings)))].map((k) => `“${settingLabelOf(k)}”`));
+
+/** What the files of `um_in_pixels` notes lack and what was assumed instead, from the axes the notes name (`axes`). */
+function umAssumed(notes: readonly DataNote[]): { lacks: string; per: string } {
+  // exception SIN-2: runs written before the note carried `axes` checked the pixel size only
+  const axes = new Set(notes.flatMap((n) => (Array.isArray(n.axes) ? strings(n.axes) : ["y", "x"])));
+  const xy = axes.has("y") || axes.has("x");
+  return { lacks: [xy ? "pixel size" : "", axes.has("z") ? "z-step" : ""].filter(Boolean).join(" or "), per: [xy ? "pixel" : "", axes.has("z") ? "slice" : ""].filter(Boolean).join(" and per ") };
+}
+
+/** "the 50 µm³ size limit came to 25 voxels" ("25–30 voxels" over files of different sizes), from the notes' `size_um3`
+    (`size_um2`) and `size_voxels`; "" when no note gives the size limit. */
+function umSizeLimit(notes: readonly DataNote[]): string {
+  const sized = notes.filter((n) => typeof n.size_voxels === "number" && (typeof n.size_um3 === "number" || typeof n.size_um2 === "number"));
+  if (!sized.length) return "";
+  const volume = typeof sized[0]!.size_um3 === "number";
+  const voxels = sized.map((n) => n.size_voxels as number);
+  const [lo, hi] = [Math.min(...voxels), Math.max(...voxels)];
+  return `the ${pyG((volume ? sized[0]!.size_um3 : sized[0]!.size_um2) as number)} ${volume ? "µm³" : "µm²"} size limit came to ${lo === hi ? lo : `${lo}–${hi}`} ${volume ? "voxels" : "px"}`;
+}
+
+/** The size limit a run applied, in voxels (pixels), when every file it measured noted that its µm³ (µm²) limit was
+    applied along an axis with no size (`um_in_pixels` with `size_voxels`): "25 voxels", "25–30 voxels"; null otherwise,
+    when the limit in µm stands as given. */
+export function appliedSizeLimit(config: unknown): string | null {
+  const sized = runDataNotes(config).filter((n) => n.code === "um_in_pixels" && typeof n.size_voxels === "number");
+  if (!sized.length || new Set(sized.map((n) => noteFile(n.text))).size < filesMeasured(config)) return null;
+  const voxels = sized.map((n) => n.size_voxels as number);
+  const [lo, hi] = [Math.min(...voxels), Math.max(...voxels)];
+  return `${lo === hi ? lo : `${lo}–${hi}`} ${typeof sized[0]!.size_um3 === "number" ? "voxels" : "pixels"}`;
+}
+
+/** The size limit the `size_limit` notes say in the sample: "50 µm³" (`size_um3`, `size_um2`) or "6.8 µm across"
+    (Live/Dead's `across_um`), when every note gives one; "" when any limit was counted in pixels. */
+function sizeLimitInSample(notes: readonly DataNote[]): string {
+  const said = notes.map((n) => (typeof n.size_um3 === "number" ? `${pyG(n.size_um3)} µm³` : typeof n.size_um2 === "number" ? `${pyG(n.size_um2)} µm²` : typeof n.across_um === "number" ? `${pyG(n.across_um)} µm across` : ""));
+  return said.length && said.every(Boolean) ? listed([...new Set(said)]) : "";
+}
+
 const SUMMARY: Record<string, Words> = {
   uncalibrated: (n, _texts, blanks, notes) => {
     if (lacksOnlyZ(notes)) return `${filesAndBlanks(n, blanks)} with no z-step${unreadUnitsSaid(notes)} (${inPlaneOf(notes)}): depths, volumes and lengths along z are in slices`;
@@ -239,7 +281,12 @@ const SUMMARY: Record<string, Words> = {
   },
   looks_like_labels: (n, _texts, _blanks, notes) => `${files(n)} with a channel that looks like a label image, measured as a picture: if it is one, turn on ${labelSwitches(notes)}`,
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,
-  size_limit: (n) => `${files(n)} where the size limit (in pixels) dropped most of the signal`,
+  size_limit: (n, _texts, _blanks, notes) => `${files(n)} where the size limit (${sizeLimitInSample(notes) || "in pixels"}) dropped most of the signal`,
+  um_in_pixels: (n, _texts, blanks, notes) => {
+    const { lacks, per } = umAssumed(notes);
+    const size = umSizeLimit(notes);
+    return `${filesAndBlanks(n, blanks)} with no ${lacks}: ${umSettings(notes)} measured with 1 µm per ${per} assumed${size ? ` (${size})` : ""}`;
+  },
   saturated: (n) => `${files(n)} with saturated pixels`,
   nan: (n) => `${files(n)} with voxels that are not a number`,
   negative: (n) => `${files(n)} with values below zero`,
@@ -305,7 +352,17 @@ const SENTENCE: Record<string, Words> = {
   channel_position: (n) => `In ${count(n, "file", undefined, true)}, no channel name showed which channel to measure, so it was taken by position.`,
   channel_by_elimination: (n) => `In ${count(n, "file", undefined, true)}, no channel name showed which channel to measure, so the one channel that is no nuclear stain or transmitted light was measured.`,
   series_as_samples: (n) => `${Files(n, "multi-image")} held several images (series, scenes or positions); each image was measured as a sample.`,
-  size_limit: (n) => `In ${count(n, "file", undefined, true)}, the minimum object size (counted in pixels, not micrometres) removed most of the segmented signal; at a low magnification a whole cell can be fewer pixels than the limit.`,
+  size_limit: (n, _texts, _blanks, notes) => {
+    const inSample = sizeLimitInSample(notes);
+    // a limit in µm is the same size at any magnification: what it removed was signal in pieces smaller than that (r40 HV-B)
+    if (inSample) return `In ${count(n, "file", undefined, true)}, the minimum object size (${inSample}) removed most of the segmented signal, which there lay in pieces smaller than that.`;
+    return `In ${count(n, "file", undefined, true)}, the minimum object size (counted in pixels, not micrometres) removed most of the segmented signal; at a low magnification a whole cell can be fewer pixels than the limit.`;
+  },
+  um_in_pixels: (n, _texts, _blanks, notes) => {
+    const { lacks, per } = umAssumed(notes);
+    const size = umSizeLimit(notes);
+    return `In ${count(n, "file", undefined, true)} with no ${lacks}, the settings given in µm (${umSettings(notes)}) were applied with 1 µm per ${per} assumed, not measured in the sample${size ? `; ${size}` : ""}.`;
+  },
   saturated: (n) => `${Files(n)} had saturated pixels (at the largest value of the data type), so the brightest intensities are clipped.`,
   nan: (n) => `${Files(n)} held voxels that are not a number (masked, or outside a registered field); they were left out of intensity profiles and counted as background where the signal was segmented.`,
   negative: (n, texts) => (texts.some((t) => /set to 0/.test(t)) ? `In ${files(n)}, values below zero (signed data) were set to 0 before the depth profiles were measured.` : `${Files(n)} held values below zero (signed data).`),
