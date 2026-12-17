@@ -178,6 +178,18 @@ export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Ui
   return out;
 }
 
+/** Where analyses compute (gui/device.py): auto (the GPU when there is one), the CPU, or the GPU.
+    (Here, not in types.ts, which is at its size limit.) */
+export type DeviceChoice = "auto" | "cpu" | "gpu";
+
+export interface Device {
+  choice: DeviceChoice;
+  /** The GPU found, by name; null without one. */
+  gpu: string | null;
+  /** The GPU's name, or that none was found. */
+  message: string;
+}
+
 export const api = {
   health: () => get<{ status: string; version: string; help: string }>("/health"),
   roots: () => get<Roots>("/roots"),
@@ -185,6 +197,9 @@ export const api = {
   grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
   /** The desktop app: save remembered values (null removes one) in the engine's prefs file. */
   savePrefs: (changes: Record<string, string | null>) => post<unknown>("/prefs", changes),
+  /** The device analyses compute on (Settings) and the GPU this machine has, if any (gui/device.py). */
+  device: () => get<Device>("/device"),
+  setDevice: (choice: DeviceChoice) => post<Device>("/device", { choice }),
   files: (path: string) => listing(path),
   /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
   dataset: (path: string) => get<{ path: string }>("/dataset", { path }),

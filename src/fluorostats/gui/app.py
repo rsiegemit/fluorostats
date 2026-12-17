@@ -16,6 +16,7 @@ from .. import __version__
 from ..gui_defaults import APP_NAME
 from . import (
     datasets,
+    device,
     duplicates,
     files,
     manifests,
@@ -64,7 +65,7 @@ DESKTOP_CSP = "; ".join(
 # the modules whose routes make the API, each with its own router
 API_MODULES = (
     files, datasets, duplicates, stacks, stack_headers, preview, preview_store, prefs, routes, manifests, results,
-    sweep_start, sweeps, repeats, omnibus, pooled,
+    sweep_start, sweeps, repeats, omnibus, pooled, device,
 )  # fmt: skip
 
 

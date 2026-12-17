@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { singleKeysOn } from "@/lib/shortcuts";
 import { useMenuFlag, useMenuState } from "@/lib/host/menuState";
 import { middlePath } from "@/lib/format";
@@ -8,7 +8,7 @@ import type { Updates } from "@/lib/host/types";
 import { openSettings, SettingsHost, useSettingsSheet } from "./SettingsSheet";
 import { useUpdateSheet } from "./UpdateSheet";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), device: vi.fn(), setDevice: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 // jsdom has no <dialog> methods
@@ -28,6 +28,8 @@ const wrap = () =>
 
 beforeEach(() => {
   api.roots.mockResolvedValue({ roots: ["/home/me"], workdir: "/home/me/.fluorostats/gui", start: "/home/me/Documents" });
+  api.device.mockReset().mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found" });
+  api.setDevice.mockReset();
   useSettingsSheet.setState({ open: false });
 });
 afterEach(() => localStorage.clear());
@@ -57,6 +59,33 @@ describe("the settings sheet", () => {
     expect(singleKeysOn()).toBe(false);
     fireEvent.click(toggle);
     expect(singleKeysOn()).toBe(true);
+  });
+});
+
+describe("the settings sheet's device", () => {
+  it("says no supported GPU was found and offers no GPU on a computer without one", async () => {
+    api.device.mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found" });
+    wrap();
+    act(() => openSettings());
+    const select = await screen.findByRole("combobox", { name: "Run analyses on" });
+    expect(select).toHaveValue("auto");
+    expect(screen.getByRole("option", { name: "GPU" })).toBeDisabled();
+    expect(screen.getByText(/^No supported GPU found: analyses run on the CPU/)).toBeInTheDocument();
+  });
+
+  it("names the GPU and keeps the choice made", async () => {
+    api.device.mockResolvedValue({ choice: "auto", gpu: "NVIDIA H100", message: "NVIDIA H100" });
+    api.setDevice.mockResolvedValueOnce({ choice: "gpu", gpu: "NVIDIA H100", message: "NVIDIA H100" });
+    wrap();
+    act(() => openSettings());
+    const select = await screen.findByRole("combobox", { name: "Run analyses on" });
+    expect(screen.getByText(/^GPU: NVIDIA H100\./)).toBeInTheDocument();
+    await act(async () => fireEvent.change(select, { target: { value: "gpu" } }));
+    expect(api.setDevice).toHaveBeenCalledWith("gpu");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Run analyses on" })).toHaveValue("gpu"));
+    api.setDevice.mockRejectedValueOnce(new Error("refused")); // refused: the engine's choice is asked again
+    await act(async () => fireEvent.change(select, { target: { value: "cpu" } }));
+    await waitFor(() => expect(api.device).toHaveBeenCalledTimes(2));
   });
 });
 
