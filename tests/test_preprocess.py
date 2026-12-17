@@ -7,7 +7,7 @@ import warnings
 import numpy as np
 import pytest
 
-from fluorostats import notes, preprocess
+from fluorostats import notes, preprocess, report
 
 
 # ---------------------------------------------------------------------------
@@ -431,7 +431,11 @@ def test_background_subtract_equals_skimage_exactly(dtype):
 
 def test_background_subtract_says_how_far_a_long_stack_has_got(monkeypatch, capsys):
     monkeypatch.setattr(preprocess, "PROGRESS_SECONDS", -1.0)
-    with notes.about("A/s1.tif"):
+    # a library call says nothing of its own
+    preprocess.background_subtract(np.zeros((2, 8, 8)), radius=2)
+    assert capsys.readouterr().out == ""
+    # a command asks, and is told
+    with notes.about("A/s1.tif"), preprocess.reporting(report.say_progress):
         preprocess.background_subtract(np.zeros((2, 8, 8)), radius=2)
     assert capsys.readouterr().out.splitlines() == [
         "A/s1.tif: background removed from 1 of 2 planes",

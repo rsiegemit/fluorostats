@@ -57,7 +57,7 @@ describe("PrefsStorage", () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 
-  // r43: a reload aborted a save in flight, and WebKit raised it as a page error
+  // a reload aborted a save in flight, and WebKit raised it as a page error
   it("warns of no save the page dropped as it went, and keeps its changes", async () => {
     const send = vi.fn(async (_: Record<string, string | null>): Promise<unknown> => Promise.reject(new DOMException("The operation was aborted.", "AbortError")));
     const onFail = vi.fn();

@@ -14,7 +14,7 @@ import click
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
-from . import cli_measure, cli_options, cli_paths, projections, pubfig, report
+from . import cli_measure, cli_options, cli_paths, cli_units, projections, pubfig, report
 from .cli_figures import (
     channel_index,
     figure_of,
@@ -186,6 +186,8 @@ def project(stack, output_dir, panels, channel, dead_channel, overlay, overwrite
     bar = _scalebar(meta, opts["scalebar"], arr.shape[-1])
     look = {"percentile_clip": clip, "gamma": opts["gamma"]}
     seg = {k: opts[k] for k in cli_options.SEGMENTATION_KEYWORDS}
+    if overlay:  # the mask's settings in µm on a file with no calibration
+        cli_units.note_um_in_pixels(meta, seg)
     ctx = {
         "arr": arr,
         "names": meta["channel_names"],

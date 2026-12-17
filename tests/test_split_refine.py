@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from scipy import ndimage as ndi
 
+from fluorostats import cli_units
 from fluorostats import cli_measure, segment
 from fluorostats.split_refine import (
     Refine,
@@ -47,11 +48,11 @@ def test_the_defaults_change_nothing():
     before = cli_measure.object_labels(mask, meta, 1.0, 50, image=img)
     after = cli_measure.object_labels(mask, meta, 1.0, 50, image=img, refine=Refine())
     assert before[1] == after[1] and before[0].tobytes() == after[0].tobytes()
-    assert cli_measure.um_split_settings(1.0, "distance", Refine()) == {
+    assert cli_units.um_split_settings(1.0, "distance", Refine()) == {
         "split_min_distance_um": 1.0,
         "seed_sigma_um": 0,
     }
-    assert cli_measure.um_split_settings(0.0, "distance", V2)["extent_local_otsu_um"] == 3.0
+    assert cli_units.um_split_settings(0.0, "distance", V2)["extent_local_otsu_um"] == 3.0
 
 
 def test_trim_z_drops_the_planes_under_the_fraction():

@@ -145,6 +145,29 @@ def test_gpu_imports_cupy_and_cucim_once_and_none_without_them(monkeypatch):
     backend.gpu.cache_clear()
 
 
+def test_an_installed_gpu_stack_that_fails_says_why_never_to_install_it(monkeypatch, caplog):
+    # engineering review M2: a CUDA driver mismatch was said as "no supported GPU found; it needs pip install ..."
+    def no_device(i):
+        raise RuntimeError("cudaErrorInsufficientDriver: CUDA driver version is insufficient")
+
+    cupy = SimpleNamespace(
+        cuda=SimpleNamespace(runtime=SimpleNamespace(getDeviceProperties=no_device))
+    )
+    modules = {"cupy": cupy}
+    backend.gpu.cache_clear()
+    monkeypatch.setattr(backend, "_unusable", None)
+    monkeypatch.setattr(backend.importlib, "import_module", lambda n: modules.get(n, n))
+    with caplog.at_level("WARNING", logger="fluorostats.backend"):
+        assert backend.gpu() is None
+    assert "CUDA driver version is insufficient" in caplog.text
+    with pytest.raises(
+        ValueError, match="installed but failed: RuntimeError: cudaErrorInsufficientDriver"
+    ):
+        backend.resolve("gpu")
+    assert backend.resolve("auto") == "cpu"
+    backend.gpu.cache_clear()
+
+
 def _no_module(name):
     raise ImportError(name)
 

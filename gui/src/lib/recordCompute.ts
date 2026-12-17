@@ -1,11 +1,12 @@
 // What a run's record says in more than one key: where it computed (`backend.record`), which splitting options its
 // seeds used, and whether it counted objects (kept apart from record.ts, which holds the Record's rules for every analysis).
 
+import type { DeviceChoice } from "@/api/client";
 import { asFinite } from "./format";
 import { str, type Obj } from "./jsonValues";
 
-/** The devices a run may compute on (`backend.DEVICES`), by the names Settings gives them. */
-const DEVICE_WORDS: Record<string, string> = { auto: "Automatic", cpu: "CPU", gpu: "GPU" };
+/** The devices a run may compute on (`DEVICES`), by the names Settings and the Record give them. */
+export const DEVICE_WORDS: Record<DeviceChoice, string> = { auto: "Automatic", cpu: "CPU", gpu: "GPU" };
 
 /** The keys a GPU run records beside its device: said with the device, never as settings of their own. */
 export const GPU_FACTS = ["gpu_name", "cupy", "cucim"];
@@ -21,7 +22,7 @@ export function gpuOf(config: Obj): string | null {
 export function deviceWords(config: Obj): string {
   const device = str(config.device) ?? "";
   const gpu = gpuOf(config);
-  return `${DEVICE_WORDS[device] ?? device}${gpu ? ` (${gpu})` : ""}`;
+  return `${DEVICE_WORDS[device as DeviceChoice] ?? device}${gpu ? ` (${gpu})` : ""}`;
 }
 
 /** The measures that count objects although Count objects is off (each says "Counts objects" in its help; `cli_objects.counts_objects`). */
@@ -53,8 +54,8 @@ export function unreadSeed(source: Obj, key: string): boolean {
   return reading !== undefined && (str(source[reading[0]]) ?? "distance") !== reading[1];
 }
 
-/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed (r40 L-a). */
+/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed. */
 export const sizeReplaced = (source: Obj, key: string) => key === "min_size" && ((asFinite(source.min_size_um3) ?? 0) > 0 || (asFinite(source.min_size_um2) ?? 0) > 0);
 
-/** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step (r40 NL-D). */
+/** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step. */
 export const splitOff = (source: Obj, key: string) => key === "split_seeds" && (str(source.split_seeds) ?? "distance") === "distance" && !((asFinite(source.split_min_distance_um) ?? 0) > 0);

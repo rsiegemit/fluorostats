@@ -5,6 +5,7 @@ a dense field is left as it was."""
 import numpy as np
 from scipy import ndimage as ndi
 
+from fluorostats import cli_units
 from fluorostats import cli_measure, notes, segment
 
 SPACING = (2.0, 0.4, 0.4)
@@ -38,7 +39,7 @@ def _count(img, guard):
         vol, mask, whole = cli_measure.segment_whole(
             img, voxel_size_um=SPACING, noise_guard=guard, **SEG
         )
-        size = cli_measure.min_size_voxels(64, 50.0, SPACING)
+        size = cli_units.min_size_voxels(64, 50.0, SPACING)
         _, n = cli_measure.object_labels(
             mask, {"voxel_size_um": SPACING}, 1.0, size, image=vol, threshold_mask=whole
         )

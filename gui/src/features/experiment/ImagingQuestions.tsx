@@ -73,7 +73,7 @@ const inPixels = (size: SizeAnswer | undefined) => size === "pixels" || !!size?.
 /** The settings given in µm that files with no size measure in pixels (`cli_measure.UM_SETTINGS`); the blob size only
     when blobs seed the split, and the local threshold margin only when objects are drawn by signal: the settings that read them. */
 const UM_SETTINGS = ["bg_radius_um", "local_block_um", "min_size_um3", "min_size_um2", "split_min_distance_um", "seed_sigma_um", "extent_local_otsu_um"];
-/** Whether settings in µm are set: then a "measure in pixels" given while none was is asked again (r40). */
+/** Whether settings in µm are set: then a "measure in pixels" given while none was is asked again. */
 const umSettingSet = (settings: Record<string, unknown> | undefined) =>
   UM_SETTINGS.some((k) => Number(settings?.[k]) > 0 && (k !== "seed_sigma_um" || settings?.split_seeds === "log") && (k !== "extent_local_otsu_um" || settings?.split_flood === "intensity"));
 

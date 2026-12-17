@@ -28,7 +28,7 @@ describe("the command line's options in the interface's text", () => {
   it("leaves a text with no option as it is", () => expect(inInterfaceWords("Nothing to say.")).toBe("Nothing to say."));
 });
 
-// Regression (design r1 H1): "--min-size-um3" stopped at its digit and read "its setting3" in the uncalibrated-data note
+// Regression: "--min-size-um3" stopped at its digit and read "its setting3" in the uncalibrated-data note
 describe("an option with a digit in its name", () => {
   it("is said whole", () => {
     expect(inInterfaceWords("the background correction radius, --min-size-um3, the split distance")).toBe("the background correction radius, the minimum object size (volume), the split distance");

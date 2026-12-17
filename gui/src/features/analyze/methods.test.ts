@@ -90,7 +90,7 @@ describe("the Analyze panel's methods", () => {
     expect(off).not.toContain("background-subtracted");
     expect(off).toContain("Volume fraction, connectivity and coverage uniformity were measured per stack.");
     const on = methods(a, { ...v, bg_radius: 25, no_skeleton: true, prune: true });
-    expect(on).toContain("background-subtracted (rolling radius 25 px)");
+    expect(on).toContain("background-corrected (white top-hat, disk radius 25 px)");
     expect(on).toContain("skeleton length and branching (spurs shorter than 5 µm pruned)");
   });
 

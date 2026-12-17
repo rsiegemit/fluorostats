@@ -65,26 +65,34 @@ def test_the_server_asks_a_process_of_its_own_once(monkeypatch):
         )
 
     monkeypatch.setattr(device.subprocess, "run", run)
-    device.gpu_status.cache_clear()
+    device._asked.cache_clear()
     assert device.gpu_status() == FOUND
     assert device.gpu_status() == FOUND
     assert len(calls) == 1 and calls[0][:2] == [sys.executable, "-c"]
-    device.gpu_status.cache_clear()
-    monkeypatch.setattr(
-        device.subprocess, "run", lambda cmd, **kw: (_ for _ in ()).throw(OSError())
-    )
+    device._asked.cache_clear()
+    failed = []
+
+    def fails(cmd, **kw):
+        failed.append(kw["timeout"])
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+
+    monkeypatch.setattr(device.subprocess, "run", fails)
     assert device.gpu_status() == NO_GPU_STATUS
-    device.gpu_status.cache_clear()
+    # a failure is not remembered: installing the GPU stack needs no restart
+    monkeypatch.setattr(device.subprocess, "run", run)
+    assert device.gpu_status() == FOUND
+    assert failed == [device.GPU_PROBE_SECONDS]
+    device._asked.cache_clear()
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert device.gpu_status() == NO_GPU_STATUS  # the desktop app's engine has no CUDA
-    device.gpu_status.cache_clear()
+    device._asked.cache_clear()
 
 
 def test_the_real_check_runs_and_answers(monkeypatch):
-    device.gpu_status.cache_clear()
+    device._asked.cache_clear()
     got = device.gpu_status()
     assert set(got) == {"gpu", "message"}
-    device.gpu_status.cache_clear()
+    device._asked.cache_clear()
 
 
 def test_a_job_runs_on_the_device_chosen(tmp_path, monkeypatch):

@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { Analysis, Param } from "@/api/types";
-import { PresetPicker, changedFromPreset, withoutPreset } from "./PresetPicker";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { NO_PRESET } from "@/api/presets";
+import { PRESET as PRESET_SETTING, PresetPicker, changedFromPreset, presetChange, withoutPreset } from "./PresetPicker";
 
 const PRESET = { name: "preset", label: "Preset", help: "", kind: "choice", default: "none", choices: ["none", "dense_nuclei"], choice_labels: { none: "None", dense_nuclei: "Dense nuclei (spheroids)" }, advanced: false } as unknown as Param;
 const THRESHOLD = { name: "threshold", label: "Signal threshold", help: "", kind: "choice", default: "otsu", choices: ["otsu", "consensus"], advanced: false } as unknown as Param;
@@ -53,5 +56,21 @@ describe("PresetPicker", () => {
     expect(withoutPreset(ANALYSIS.params).map((p) => p.name)).toEqual(["threshold", "bg_radius_um"]);
     expect(changedFromPreset(ANALYSIS, { preset: "none", threshold: "li" })).toEqual([]);
     expect(changedFromPreset(ANALYSIS, { preset: "dense_nuclei", threshold: "li", bg_radius_um: 8 })).toEqual(["threshold"]);
+  });
+});
+
+interface PresetCases {
+  setting: string;
+  none: string;
+  presets: Record<string, Record<string, unknown>>;
+  defaults: Record<string, unknown>;
+  cases: { values: Record<string, unknown>; to: string; expect: Record<string, unknown> }[];
+}
+const shared = JSON.parse(readFileSync(resolve(__dirname, "../../../tests/preset_values_cases.json"), "utf8")) as PresetCases;
+
+describe("presetChange, as the shared cases read it (presets.chosen_values)", () => {
+  it("puts what the current preset filled back to its default, then fills the new one's", () => {
+    expect([PRESET_SETTING, NO_PRESET]).toEqual([shared.setting, shared.none]);
+    for (const c of shared.cases) expect([c, { ...c.values, ...presetChange(c.values, c.to, shared.presets, shared.defaults) }]).toEqual([c, c.expect]);
   });
 });

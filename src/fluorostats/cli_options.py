@@ -52,8 +52,10 @@ def device_option(f):
         default=None,
         envvar=backend.DEVICE_ENV,
         help="Where the heavy image steps run: auto (an NVIDIA GPU when one is set up, else "
-        "the CPU), cpu, or gpu (refused without one). Counts and masks are the same; "
-        "measurements agree to rounding. Unset: the manifest's device, else the "
+        "the CPU), cpu, or gpu (refused without one). On the benchmark data the GPU's counts "
+        "and masks matched the CPU's and its measurements agreed to rounding, so a GPU run "
+        "can differ in the last digits; cpu for the CPU's exactly. Unset: the manifest's "
+        "device, else the "
         f"{backend.DEVICE_ENV} environment variable, else auto",
     )(run)
 
@@ -77,7 +79,7 @@ local_block_option = click.option(
     default=0.0,
     show_default=True,
     help="Adaptive threshold for uneven signal (dense or deep tissue): a voxel is signal "
-    "only if it is also brighter than the weighted mean of a block about this many µm "
+    "only if it is also brighter than the Gaussian-weighted mean of a block about this many µm "
     "across around it (pixels on an uncalibrated image); 0 = off "
     f"{report.CHANGES_RESULTS}",
 )
@@ -102,7 +104,7 @@ bg_radius_um_option = click.option(
     type=click.FloatRange(min=0),
     default=0.0,
     show_default=True,
-    help="Background subtraction radius in µm, in place of --bg-radius in pixels: a white "
+    help="Background correction radius in µm, in place of --bg-radius in pixels: a white "
     "top-hat of about this radius on each slice, converted with the pixel size (an ellipse "
     "for pixels that are not square; pixels on an uncalibrated image); set it above the "
     f"largest object's radius; 0 = off {report.CHANGES_RESULTS}",
@@ -192,7 +194,7 @@ _SEGMENTATION = (
     click.option(
         "--threshold-scale",
         type=click.FloatRange(min=0, min_open=True),
-        default=0.9,
+        default=segment.DEFAULT_THRESHOLD_SCALE,
         show_default=True,
         help="Scale threshold by this factor; lower = more sensitive "
         f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
@@ -209,7 +211,7 @@ _SEGMENTATION = (
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
-        default=1.0,
+        default=segment.DEFAULT_SIGMA,
         show_default=True,
         help="Gaussian blur sigma in pixels, in-plane per z-slice "
         f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
@@ -219,7 +221,8 @@ _SEGMENTATION = (
         type=click.IntRange(min=0),
         default=0,
         show_default=True,
-        help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
+        help="Background correction: a white top-hat's disk radius in pixels; 0 = off "
+        f"{report.CHANGES_RESULTS}",
     ),
     bg_radius_um_option,
     click.option(

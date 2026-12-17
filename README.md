@@ -128,13 +128,17 @@ one is found, else the CPU), and the interface has the same choice in Settings �
 Computing, which also names the GPU or says "no supported GPU found". The desktop app
 always computes on the CPU: its engine does not carry CUDA.
 
-The GPU takes the in-plane Gaussian denoise, the top-hat background subtraction, the
+The GPU takes the in-plane Gaussian denoise, the top-hat background correction, the
 opening after thresholding, connected-component labelling and the small-object filter,
 object sizes and centroids, the Euler number and skeleton neighbour counts, the
 distance transform (distances only) and the domains analysis's binary morphology and
-percentile filter. Counts, labels and masks are the CPU's exactly, and intensities agree
-to rounding (the Gaussian sums in another order); `benchmarks/results/b_gpu_agreement.csv`
-compares every table and label image of every analysis run both ways. These stay on the
+percentile filter. On the agreement benchmark (`benchmarks/results/b_gpu_agreement.csv`,
+every table and label image of every analysis run both ways) the counts, labels and masks
+matched the CPU's exactly and intensities agreed to rounding (the Gaussian sums in another
+order). That is what was measured, not a guarantee: a voxel right at the threshold can fall
+the other way. With `auto`, the default, a run on a computer with the `gpu` extra may
+therefore differ from a CPU run in the last digits; `--device cpu` gives the CPU's results
+exactly. These stay on the
 CPU: the threshold itself (its histogram), the local threshold, the depth-attenuation
 correction and the Laplacian-of-Gaussian and h-maxima seeds of `--split-seeds` (all run
 the same on every device), the watershed and peak finding (cuCIM has no
@@ -462,7 +466,7 @@ stack has a pixel size and none is given, as the run will apply them. A folder r
 "Show the results it wrote" button opens them.
 
 "Stop the run" stops the run's own processes, the command and the workers it started, also
-in the middle of a stack's background subtraction, and never signals another program's; a long stack's progress lines
+in the middle of a stack's background correction, and never signals another program's; a long stack's progress lines
 (`background removed from k of n planes`) show in the running view.
 
 The interface does not have its own analysis code. Previews call the same library
@@ -1101,8 +1105,8 @@ options and their defaults.
 | `--min-size` | `64` | Min object size in voxels (smaller objects are removed); counts voxels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
 | `--min-size-um3` | `0` | Min object volume in µm³, in place of `--min-size` (converted with the voxel size, rounded up; voxels on an uncalibrated stack; 0 = use `--min-size`) |
 | `--sigma` | `1.0` | Gaussian blur sigma |
-| `--bg-radius` | `0` | Background subtraction radius (0 = off) |
-| `--bg-radius-um` | `0` | Background subtraction radius in µm, in place of `--bg-radius`: a white top-hat per slice, the radius converted with the pixel size on y and x (an ellipse when pixels are not square; pixels on an uncalibrated stack; 0 = off); changes the results |
+| `--bg-radius` | `0` | Background correction: a white top-hat's disk radius in pixels (0 = off) |
+| `--bg-radius-um` | `0` | Background correction radius in µm, in place of `--bg-radius`: a white top-hat per slice, the radius converted with the pixel size on y and x (an ellipse when pixels are not square; pixels on an uncalibrated stack; 0 = off); changes the results |
 | `--opening` | `ball` | Noise opening: `ball` (3D; erases structures thinner than 3 slices), `disk` (per slice) or `none` |
 | `--attenuation-correction` | `none` | Correct the signal's fading with depth before thresholding: every z-slice's mean scaled to the brightest slice's (`max`), the first's (`first`) or the mean of all (`mean`), `preprocess.attenuation_correct`; changes the results |
 | `--local-block-um` | `0` | Local threshold as well as the global one: a voxel is signal only if also above `skimage.filters.threshold_local` over a block about this many µm across (pixels on an uncalibrated stack; 0 = off); for uneven signal such as dense nuclei; changes the results |
@@ -1137,6 +1141,7 @@ options and their defaults.
 | `--no-plots` | off | Skip comparison plots |
 | `--plot-order` | sorted | Conditions in the comparison plots, comma-separated, left to right; conditions not named follow, sorted. Plots only |
 | `--plot-colors` | theme | Condition colours in the comparison plots, comma-separated `CONDITION=#RRGGBB`. Plots only |
+| `--device` | `auto` | Where the heavy image steps run: `auto` (an NVIDIA GPU when one is set up, else the CPU), `cpu`, or `gpu` (refused without one); unset, the `FLUOROSTATS_DEVICE` environment variable chooses, else `auto`. A GPU run's numbers can differ from the CPU's in the last digits ([GPU acceleration](#gpu-acceleration)); the device is recorded in `run_config.json` |
 | `--plot-percent` | off | Draw `volume_fraction`, `area_fraction` and `largest_component_fraction` as percentages (0–100, axis "(%)") in the comparison plots; the tables keep fractions |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
 
@@ -1171,13 +1176,13 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--min-size` | `64` | Min object size in pixels (smaller objects are removed); counts pixels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
 | `--min-size-um2` | `0` | Min object area in µm², in place of `--min-size` (converted with the pixel size, rounded up; pixels on an uncalibrated image; 0 = use `--min-size`) |
 | `--sigma` | `1.0` | Gaussian blur sigma |
-| `--bg-radius` | `0` | Background subtraction radius in pixels (0 = off); set it above the largest object's radius at this magnification |
+| `--bg-radius` | `0` | Background correction: a white top-hat's disk radius in pixels (0 = off); set it above the largest object's radius at this magnification |
 | `--bg-radius-um` | `0` | As quant3d's, a radius in µm on y and x (pixels on an uncalibrated image; 0 = off) |
 | `--opening` | `disk` | Salt-noise opening after thresholding: `disk` (radius 1 px, as quant2d always opened) or `none` |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
-| `--split-seeds`, `--seed-sigma-um`, `--seed-h` | `distance`, `3.0`, `0.1` | As quant3d's |
+| `--split-seeds`, `--seed-sigma-um`, `--seed-h` | `distance`, `3.0`, `0.1` | As quant3d's, but a blob scale of about a nucleus radius / 1.4 in 2D |
 | `--split-flood`, `--split-core-fraction`, `--extent-local-otsu-um`, `--object-opening` | `distance`, `0.3`, `0`, `none` | As quant3d's, on the image plane (no `--z-trim`) |
 | `--local-block-um` | `0` | As quant3d's (pixels on an uncalibrated image; 0 = off) |
 | `--noise-guard` | off | As quant3d's |
@@ -1190,6 +1195,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--device` | `auto` | As quant3d |
 | `--plot-order`, `--plot-colors`, `--plot-percent` | | As quant3d: the comparison plots only |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
 
@@ -1220,6 +1226,10 @@ a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) f
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
 `reason` for any comparison that could not be tested.
+
+`depth`, `domains` and `viability` take `--device auto|cpu|gpu` as quant3d does; unset, the
+manifest's `device` field chooses, else the `FLUOROSTATS_DEVICE` environment variable, else
+`auto`.
 
 A depth, Live/Dead or domains manifest may carry `"sweep": {"setting": ..., "value": ...,
 "parent": ...}`, which the interface writes on a run repeated at another value of one

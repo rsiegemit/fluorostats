@@ -1,0 +1,7 @@
+{
+  "about": "Names the engine and the interface both use: tests/test_shared_names.py holds the engine to them (backend.DEVICES, presets) and gui/src/api/sharedNames.test.ts the interface (DEVICES, PRESET, NO_PRESET, DENSE_NUCLEI).",
+  "devices": ["auto", "cpu", "gpu"],
+  "preset_setting": "preset",
+  "no_preset": "none",
+  "dense_nuclei": "dense_nuclei"
+}

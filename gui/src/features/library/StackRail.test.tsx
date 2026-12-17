@@ -140,7 +140,7 @@ describe("LibrarySheet", () => {
     wrap(<LibrarySheet start={Agar} onClose={() => {}} />);
     const path = await screen.findByRole("navigation", { name: "Folder path" });
     await waitFor(() => expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("aria-current", "location"));
-    expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("title", "Agar 1.5%"); // whole on hover when cut (r41 app-real L2)
+    expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("title", "Agar 1.5%"); // whole on hover when cut
     expect(within(path).getByRole("button", { name: "Exp" })).toBeInTheDocument();
   });
 

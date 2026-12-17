@@ -149,7 +149,8 @@ SEGMENTATION_TEXT: dict[str, Text] = {
     "sigma": Text("Smoothing", "Gaussian blur before thresholding, in pixels.", True, unit="px"),
     "bg_radius": Text(
         "Uneven background correction",
-        "Rolling radius in pixels; 0 turns it off. Recommended for confocal.",
+        "A white top-hat's disk radius in pixels: set it above the radius of the largest "
+        "object. 0 turns it off. Recommended for confocal.",
         True,
         unit="px",
     ),

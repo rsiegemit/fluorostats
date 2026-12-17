@@ -245,7 +245,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
   const side = SIDE_RUNS.includes(job.kind ?? "");
   const again = side ? "Run it again from where you set it up." : "Run it again from Experiment.";
   if (job.status === "cancelled") return `You stopped this run. ${again}`;
-  if (job.status === "interrupted") return `${APP_NAME} was closed while this ran, so it stopped part-way. ${again}`;
+  if (job.status === "interrupted") return `${APP_NAME} closed while this run was going, so it stopped part-way: you did not stop it. ${again}`;
   const error = job.error ?? "";
   if (!side && /no (volume|image) files found/i.test(error)) {
     return `Choose a folder that holds ${DATASET_LAYOUT}, and check that the stacks' file type is supported.`;

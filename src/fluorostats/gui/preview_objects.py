@@ -14,7 +14,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 from scipy import ndimage as ndi
 
-from .. import cli_measure, objects
+from .. import cli_labels
+from .. import objects
 from ..colors import OBJECT_FILL_ALPHA, OBJECT_RGB
 from .preview_store import Result, counted_objects, object_inks
 from .refusals import RefusalRoute
@@ -112,7 +113,7 @@ def get_labels_tif(request: Request, key: str) -> Response:
     buf = io.BytesIO()
     one = labels[0] if labels.shape[0] == 1 else labels
     size = res.voxel_size_um if res.calibrated else None
-    cli_measure.write_label_tiff(buf, one, None if size is None else size[-one.ndim :])
+    cli_labels.write_label_tiff(buf, one, None if size is None else size[-one.ndim :])
     return Response(buf.getvalue(), media_type="image/tiff", headers={"Cache-Control": "no-store"})
 
 
