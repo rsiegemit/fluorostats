@@ -96,7 +96,9 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
   useLayoutEffect(() => {
     if (!open || !anchor.current || !tip.current) return;
     const next = place(anchor.current.getBoundingClientRect(), tip.current.getBoundingClientRect(), placement);
-    setPos((p) => (p && p.top === next.top && p.left === next.left ? p : next));
+    // under a pixel apart is the same place: Firefox measures a tip at a fractional left a hair wider or narrower, and an
+    // exact match placed it again on every render, without end (React's update-depth error)
+    setPos((p) => (p && Math.abs(p.top - next.top) < 1 && Math.abs(p.left - next.left) < 1 ? p : next));
   }, [open, anchor, placement, content]); // content: a new text may change its size
 
   useTipDismissal(open, hide, anchor, tip);

@@ -239,3 +239,18 @@ export const resultTab = (page: Page, name: RegExp) => page.getByRole("tablist",
 
 /** The open result view. */
 export const resultPanel = (page: Page) => page.getByRole("region", { name: "Run" }).getByRole("tabpanel");
+
+/** The analysis overlay drawn over the first pane of the image. */
+export const objectsOverlay = (page: Page) => page.locator("img[data-overlay-pane]").first();
+
+/** The packed stack of touching nuclei (opened already, or now from the library) in 3D network and coverage, split by
+    Blobs, its preview done: a preview that counted objects. */
+export async function splitPacked(page: Page, open = true): Promise<void> {
+  if (open) await openStack(page, ["dense", "Packed"], "p1.tif");
+  const panel = page.getByRole("complementary", { name: "Inspector" });
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await panel.getByRole("button", { name: /more settings?,/ }).click();
+  await panel.getByRole("combobox", { name: "Split from" }).selectOption("log");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+}

@@ -3,24 +3,9 @@
 // a stack of touching nuclei that the intensity seeds split.
 
 import path from "node:path";
-import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, openStack, runJob, showView, test, violations } from "./fixtures";
+import { dataRoot, expect, login, objectsOverlay as overlay, runJob, showView, splitPacked, test, violations } from "./fixtures";
 import { asDesktopApp, opened } from "./desktopHost";
 import { TOKEN } from "./env";
-
-const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
-const overlay = (page: Page) => page.locator("img[data-overlay-pane]").first();
-
-/** The packed stack (opened already, or now from the library) in 3D network and coverage, split by Blobs, its preview done. */
-async function splitPacked(page: Page, open = true): Promise<void> {
-  if (open) await openStack(page, ["dense", "Packed"], "p1.tif");
-  const panel = inspector(page);
-  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
-  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await panel.getByRole("button", { name: /more settings?,/ }).click();
-  await panel.getByRole("combobox", { name: "Split from" }).selectOption("log");
-  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
-}
 
 test("Explore shows each counted object in its own colour, the one under the pointer, and saves them as labels", async ({ page }) => {
   test.setTimeout(120_000);
@@ -63,10 +48,13 @@ test("Explore shows each counted object in its own colour, the one under the poi
   const bytes = await (await page.request.get(saved.url())).body();
   expect(bytes.subarray(0, 2).toString("latin1")).toMatch(/^(II|MM)$/);
 
-  // in 3D, the surface of the objects, each vertex in its object's ink
-  const mesh = page.waitForRequest((r) => r.url().includes("/mesh?") && r.url().includes("objects=true"));
+  // in 3D, the surface of the objects, each vertex in its object's ink; a browser with no WebGL 2 (a GPU-less
+  // machine's Firefox) says 3D cannot draw there instead, and asks for no surface (the test below)
+  const webgl = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
+  const mesh = webgl ? page.waitForRequest((r) => r.url().includes("/mesh?") && r.url().includes("objects=true")) : null;
   await page.getByRole("radio", { name: "3D" }).click();
-  await mesh;
+  if (mesh) await mesh;
+  else await expect(page.getByText("3D needs WebGL 2, which this browser has turned off")).toBeVisible();
 });
 
 test("a run with Spheroid shells and depth charts nucleus density from core to rim, and offers scoring", async ({ page }) => {
