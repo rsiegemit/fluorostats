@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Button, Notice, NoticeActions } from "@/components";
 import { basename, listed } from "@/lib/format";
-import type { OddChannels } from "./useChannelCheck";
+import { channelsOf, channelsPhrase, refused, type OddChannels } from "./useChannelCheck";
 import type { Unblanked } from "./useRunQuestions";
 import s from "./RunPanel.module.css";
 
@@ -12,21 +12,9 @@ function useFirstAnswer() {
   return first;
 }
 
-/** " (DAPI, Alexa Fluor 647)", or nothing when the file names none. */
-const channelsOf = (o: OddChannels) => (o.channels.length ? ` (${o.channels.join(", ")})` : "");
-
-/** What the server's channel note says of a stack the run will refuse for its channels (`viability.channel_note`). */
-const CANNOT_MEASURE = "cannot be measured";
-
 /** The channel question in one line, saying what the run will do: refuse the stacks (no live or dead dye; if counted,
     the run skips them: r13 aes N1), or take their channels by position. Its answers carry the choice. */
-function channelsSentence(odd: readonly OddChannels[]): string {
-  const one = odd.length === 1;
-  const refused = odd.every((o) => o.note.includes(CANNOT_MEASURE));
-  const who = one ? odd[0]!.label : `${odd.length} stacks`;
-  const channels = one ? channelsOf(odd[0]!) : "";
-  return refused ? `${who} ${one ? "has" : "have"} no live or dead dye${channels}. If counted, the run skips ${one ? "it" : "them"}.` : `${who}${channels} may be measured on the wrong channels.`;
-}
+const channelsSentence = (odd: readonly OddChannels[]): string => `${channelsPhrase(odd, true)}.${refused(odd) ? ` If counted, the run skips ${odd.length === 1 ? "it" : "them"}.` : ""}`;
 
 /**
  * Run's question about stacks whose channel names show no live or dead dye and differ from the

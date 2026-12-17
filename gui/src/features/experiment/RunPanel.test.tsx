@@ -204,7 +204,7 @@ describe("RunPanel", () => {
     const ask = { settings: [{ name: "channel", label: "Channel to measure", guess: 1 }], channels: [{ index: 0, name: "C1" }, { index: 1, name: "C2" }] };
     const ex = { ...experiment(run), counts: { conditions: 2, suggestions: 0 }, channelAsk: ask, setSetting } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByText("Ready to run · 1 question first (which channel to measure).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run. 1 question comes first: which channel to measure.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.getByRole("combobox", { name: "Channel to measure" })).toHaveValue("1");
@@ -217,7 +217,7 @@ describe("RunPanel", () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
     // a question is still to come: never "Ready to run." above it
-    expect(screen.getByText("Ready to run · 1 question first (extra fields).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run. 1 question comes first: extra fields.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
@@ -389,6 +389,26 @@ describe("RunPanel: notes on the stacks", () => {
     expect(screen.queryByText("Sizes are fitted to the pixels.")).toBeNull();
     rerender(<RunPanel ex={base} onJump={() => {}} />);
     expect(screen.getByText("Sizes are fitted to the pixels.")).toBeInTheDocument();
+  });
+});
+
+describe("RunPanel: stacks on other channels, before Run is pressed", () => {
+  const NOTE = "GelMA 5 days (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647), and the channel left for dead is a nuclear stain or transmitted light, so it cannot be measured until its dead channel is chosen.";
+  const odd = [{ stackId: "a", label: "GelMA 5 days (1)", sentence: NOTE, condition: "GelMA 5 days", note: "cannot be measured", channels: ["DAPI", "Alexa Fluor 647"] }];
+  const base = { ...experiment(vi.fn(() => Promise.resolve())), counts: { conditions: 2, suggestions: 0 }, channelNotes: [NOTE], oddChannels: odd } as unknown as Experiment;
+
+  it("says it in one plain line naming the stack; the technical sentence and its remedy wait in a fold", async () => {
+    render(<RunPanel ex={base} onJump={() => {}} />);
+    expect(screen.getByText("Ready to run. 1 question comes first: GelMA 5 days (1) has no live or dead dye.")).toBeInTheDocument();
+    const fold = screen.getByText("1 note on the stacks").closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(fold).getByText(NOTE)).toBeInTheDocument();
+    expect(within(fold).getByRole("button", { name: "Leave GelMA 5 days (1) out" })).toBeInTheDocument();
+  });
+
+  it("keeps the sentence in view for a folder run, which asks no such question", () => {
+    render(<RunPanel ex={{ ...base, manifestKind: null } as unknown as Experiment} onJump={() => {}} />);
+    expect(screen.getByText(NOTE).closest("details")).toBeNull();
   });
 });
 
