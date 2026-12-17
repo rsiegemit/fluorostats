@@ -98,6 +98,7 @@ jobs:
       - name: End-to-end tests
         run: npx playwright test --project=${{ matrix.browser }}
         env:
+          PW_PROJECT: ${{ matrix.browser }}
           FLUOROSTATS_PYTHON: python
       - name: Upload the Playwright report
         if: failure()
