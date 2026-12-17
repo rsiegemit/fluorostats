@@ -4,7 +4,7 @@ import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/app/store";
-import { dirname, namesApart } from "@/lib/format";
+import { dirname, namesApart, upperFirst } from "@/lib/format";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
@@ -13,6 +13,7 @@ import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
 import { StackTile } from "./StackTile";
+import { TILE_KEYS, tileAfter } from "./tileNav";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
@@ -163,6 +164,27 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   const [captions, fileNames] = [tileCaptions(own, room, compact), namesApart(c.stacks.map((st) => st.path))];
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
+  // the tiles are one Tab stop (roving): the one last focused, else the first; the arrow keys move among them
+  const [lastFocused, setLastFocused] = useState<string | null>(null);
+  const stop = c.stacks.some((st) => st.id === lastFocused) ? lastFocused : c.stacks[0]?.id;
+  const picks = () => [...(tiles.current?.querySelectorAll<HTMLElement>("[data-pick]") ?? [])];
+  const onTileKey = (ev: KeyboardEvent<HTMLDivElement>) => {
+    const here = ev.target instanceof HTMLElement && ev.target.matches("[data-pick]") ? ev.target : null;
+    if (!here || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || !TILE_KEYS.includes(ev.key)) return;
+    ev.preventDefault();
+    const all = picks();
+    const boxes = all.map((el) => {
+      const at = el.getBoundingClientRect();
+      return { left: Math.round(at.left), top: Math.round(at.top) };
+    });
+    all[tileAfter(boxes, all.indexOf(here), ev.key)]?.focus();
+  };
+  // a stack left out by the keyboard hands focus to its neighbour, else to Add, never to the page
+  const leaveOutFocused = (i: number) => {
+    const next = c.stacks[i + 1] ?? c.stacks[i - 1];
+    onLeaveOut([c.stacks[i]!.id]);
+    requestAnimationFrame(() => (next ? document.querySelector<HTMLElement>(`[data-stack="${next.id}"] [data-pick]`) : addRef.current?.querySelector<HTMLElement>("button"))?.focus());
+  };
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
     if (!action || action.type !== "moveStacks") return;
@@ -173,7 +195,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-stack="${stackId}"] [role="button"]`)?.focus());
   };
   return (
-    <div ref={tiles} className={s.tiles} {...drag.row(c)}>
+    <div ref={tiles} className={s.tiles} role="group" aria-label={`${upperFirst(noun)}s of ${c.name || "this condition"}`} onKeyDown={onTileKey} {...drag.row(c)}>
       {c.stacks.map((st, i) => (
         <div key={st.id} data-stack={st.id} className={s.tileSlot}>
           <StackTile
@@ -183,6 +205,8 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
             lifted={!!drag.dragging?.includes(st.id)}
             slotBefore={slot === i}
             usesExtras={usesExtras}
+            tabStop={st.id === stop}
+            onFocusPick={() => setLastFocused(st.id)}
             missing={missing.has(st.id)}
             unreadable={unreadable.get(st.path)}
             unfit={unfit?.has(st.path)}
@@ -193,7 +217,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
             onExtra={(extra) => dispatch({ type: "setRole", id: c.id, stackId: st.id, role: extra ? ROLE.aux : ROLE.primary })}
             onKeep={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
-            onLeaveOut={() => onLeaveOut([st.id])}
+            onLeaveOut={() => leaveOutFocused(i)}
             onOpen={() => openInExplore(st.path)}
           />
         </div>

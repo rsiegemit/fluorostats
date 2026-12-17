@@ -27,14 +27,17 @@ interface ActionsOf {
   /** The file can be shown in Explore (it was read). */
   openable: boolean;
   onOpen: () => void;
+  onRename: () => void;
   onLeaveOut: () => void;
   onExtra: (extra: boolean) => void;
 }
 
-/** A tile's context-menu actions: what its buttons and double-click do, in one place for the keyboard and the pointer. */
-function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
+/** A tile's context-menu actions: what its buttons and double-click do, in one place for the keyboard and the pointer.
+    The tile is one Tab stop of its condition, so its other controls (Leave out, Extra field, its label) are reached here. */
+function tileActions({ name, extra, usesExtras, openable, onOpen, onRename, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
   return [
     ...(openable ? [{ key: "open", label: "Open in Explore", onSelect: onOpen }] : []),
+    { key: "rename", label: "Rename", onSelect: onRename },
     ...(usesExtras ? [{ key: "extra", label: extra ? "Count as a sample" : "Mark as an extra field", onSelect: () => onExtra(!extra) }] : []),
     { key: "out", label: `Leave ${name} out`, onSelect: onLeaveOut },
   ];
@@ -51,6 +54,10 @@ interface StackTileProps {
   /** The insertion bar shows before this tile. */
   slotBefore: boolean;
   usesExtras: boolean;
+  /** The tile its condition's tiles take Tab to (roving: the others are reached by the arrow keys). */
+  tabStop: boolean;
+  /** The tile took focus: it is now the one Tab takes. */
+  onFocusPick: () => void;
   /** The file is gone: the tile says so instead of showing an empty square. */
   missing?: boolean;
   /** Why the server cannot read the file (or, `unfit`, why the analysis cannot measure it): the tile says so instead of showing a picture. */
@@ -79,12 +86,17 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, fileName, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, fileName, shortName, selected, lifted, slotBefore, usesExtras, tabStop, onFocusPick, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const extra = usesExtras && stack.role === ROLE.aux;
+  const rename = () => {
+    const field = box.current?.querySelector<HTMLInputElement>("input");
+    field?.focus();
+    field?.select();
+  };
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
   const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${stack.label ? `${stack.label} (${file})` : file}. Double-click to open it in Explore, or Shift+F10 for its menu.`; // a label tells the folder apart (r31 real-data G-1)
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
@@ -94,26 +106,34 @@ export function StackTile({ stack, fileName, shortName, selected, lifted, slotBe
     } else if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
       ev.preventDefault();
       onMove(ev.key);
+    } else if (ev.key === "F2") {
+      ev.preventDefault();
+      rename();
+    } else if ((ev.key === "Delete" || ev.key === "Backspace") && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      ev.preventDefault();
+      onLeaveOut();
     } else if (ev.key === " " || ev.key === "Enter") {
       ev.preventDefault();
       onSelect(modifiers(ev));
     }
   };
-  const actions = tileActions({ name, extra, usesExtras, openable: !mark || mark === "unmeasurable", onOpen, onLeaveOut, onExtra });
+  const actions = tileActions({ name, extra, usesExtras, openable: !mark || mark === "unmeasurable", onOpen, onRename: rename, onLeaveOut, onExtra });
   return (
     <div ref={box} className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="" onContextMenu={(ev) => (ev.preventDefault(), setMenu(true))}>
       {menu && <TileMenu anchor={box} label={`Actions for ${name}`} actions={actions} onClose={() => setMenu(false)} />}
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={tabStop ? 0 : -1}
+        data-pick=""
         aria-pressed={selected}
         aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark === "unmeasurable" ? "cannot be measured" : mark}` : ""}`}
-        aria-keyshortcuts="Shift+F10 Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+        aria-keyshortcuts="Shift+F10 F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
         aria-describedby={mark === "unreadable" || mark === "unmeasurable" ? describedBy : undefined}
         title={title}
         className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
         onClick={(ev) => onSelect(modifiers(ev))}
         onDoubleClick={mark && mark !== "unmeasurable" ? undefined : onOpen}
+        onFocus={onFocusPick}
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
@@ -125,10 +145,10 @@ export function StackTile({ stack, fileName, shortName, selected, lifted, slotBe
         )}
       </div>
       {usesExtras && stack.suggestion && <SuggestionMark name={name} suggestion={stack.suggestion} onMark={() => onExtra(true)} onKeep={onKeep} onLeaveOut={onLeaveOut} />}
-      <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X {...ICON_STRONG} />} onClick={onLeaveOut} />
+      <IconButton size="sm" className={s.leaveOut} label={`Leave out ${name}`} icon={<X {...ICON_STRONG} />} tabIndex={-1} onClick={onLeaveOut} />
       {usesExtras && (
         <span className={clsx(s.extra, extra && s.extraOn)}>
-          <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING}>
+          <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING} tabIndex={-1}>
             <span className={s.hollow} aria-hidden="true" />
             <span className={s.extraWord}>Extra field</span>
           </Tag>
@@ -150,6 +170,7 @@ function TileName({ name, caption, file, onLabel }: { name: string; caption: str
         value={name}
         title={caption === name ? undefined : name}
         aria-label={`Label for ${file}`}
+        tabIndex={-1}
         spellCheck={false}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}
