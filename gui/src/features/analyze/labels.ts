@@ -4,7 +4,7 @@
 
 import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
-import { FULL_WINDOW } from "@/lib/windows";
+import { FULL_WINDOW, pyG } from "@/lib/windows";
 import { channelUsed } from "@/lib/channelName";
 import { inInterfaceWords } from "@/lib/flagWords";
 import { asFinite, fmtNumber, fmtPercent, fmtSig, MISSING, r2Text } from "@/lib/format";
@@ -332,6 +332,19 @@ function depthColumns(out: DepthOut): Record<string, Scalar> {
  * setting shows its effect at once. A per-window metric shows the first window the
  * preview computed. Without a result yet the same rows come back with "—".
  */
+/** The size limit's note a 2D or 3D preview carries (`PreviewOut.size_limit`, `cli_measure._note_size_limit`'s fields): its
+    pixels, the share it removed, and the limit given in µm; none when it removed little. */
+export type SizeLimitNote = { min_size_px: number; removed: number; size_um3?: number; size_um2?: number };
+
+/** The size limit that removed most of what the threshold found, said beside the readout's numbers by the run's own rule
+    (its `size_limit` note; review r1b M1: 0 % and 0 pieces with no word of why): the limit as given (µm³, µm², or pixels) and
+    the share it removed, with the setting to lower. */
+export function sizeLimitSaid(note: SizeLimitNote, volume: boolean): string {
+  const limit = note.size_um3 !== undefined ? `${pyG(note.size_um3)} ${shownUnits("µm³")}` : note.size_um2 !== undefined ? `${pyG(note.size_um2)} ${shownUnits("µm²")}` : `${note.min_size_px} ${volume ? "voxels" : "px"}`;
+  const share = note.removed >= 0.995 ? "Everything the threshold found was" : `${Math.round(note.removed * 100)} % of what the threshold found was`;
+  return `${share} smaller than the size limit (${limit}) and was removed: lower “Ignore specks smaller than” if those are the cells.`;
+}
+
 export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null): StatRow[] {
   const depth = out && "profile" in out ? out : null;
   const values = depth ? depthColumns(depth) : (out && "summary" in out ? out.summary : {});

@@ -47,6 +47,7 @@ from .preview_read import (  # re-exported: callers import clean and found_per_s
     blank_value,
     bounded,
     clean,
+    size_limit_of,
     found_per_slice,
     given_path,
     read_stack,
@@ -153,6 +154,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     st = read_stack(request, body)
     t0 = time.perf_counter()
     notes = list(st.warnings)
+    coded: list[dict[str, Any]] = []
     f = body.downsample_xy
     data, region, origin = _region(st.data, body.region, f)
     data, meta = cli_measure.pooled_volume(data, st.meta, f)
@@ -181,6 +183,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         channel_is_labels=body.channel_is_labels,
         notes=notes,
         again=st,
+        coded=coded,
     )
     metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body, vol)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
@@ -194,6 +197,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         shape=result.shape,
         summary=clean(metrics),
         warnings=notes,
+        size_limit=size_limit_of(coded),
         per_slice=found_per_slice(mask),
         region=region,
     )
@@ -247,6 +251,7 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         raise HTTPException(422, f"{st.path.name} has {n} slices; 2D coverage measures 2D images")
     t0 = time.perf_counter()
     notes = list(st.warnings)
+    coded: list[dict[str, Any]] = []
     seg = body.model_dump(include={*cli_options.SEGMENTATION_KEYWORDS, "min_size_um2"})
     metrics = run_on_file(
         request,
@@ -263,6 +268,7 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         split_min_distance_um=body.split_min_distance_um,
         split_seeds=_seeds(body),
         notes=notes,
+        coded=coded,
         **seg,
     )
     mask = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
@@ -276,6 +282,7 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         shape=result.shape,
         summary=clean(metrics),
         warnings=notes,
+        size_limit=size_limit_of(coded),
     )
 
 

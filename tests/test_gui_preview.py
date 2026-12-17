@@ -287,6 +287,17 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
     assert stack.status_code == 422 and "2D images" in stack.json()["detail"]
 
 
+def test_a_preview_says_when_the_size_limit_removed_what_the_threshold_found(env):
+    # review r1b M1: Explore read 0 % and 0 pieces with no word of the size limit that removed them
+    c, p = env["client"], env["paths"]
+    for kind, path, size in (("quant2d", p["image"], 4000), ("quant3d", p["b1"], 50000)):
+        big = c.post(f"/api/preview/{kind}", json={"path": path, "min_size": size}).json()
+        assert big["size_limit"]["min_size_px"] == size
+        assert big["size_limit"]["removed"] > 0.5
+        none = c.post(f"/api/preview/{kind}", json={"path": path, "min_size": 0}).json()
+        assert none["size_limit"] is None
+
+
 def test_a_depth_check_says_before_the_run_why_a_stack_would_be_skipped(env):
     """With its blank, a stack whose surface holds no signal cannot be normalised: said
     as a problem (HTTP 200), never as a refused request; a measurable stack has none."""
