@@ -101,7 +101,7 @@ describe("the preset's provenance on uncalibrated files (r40 NL-C)", () => {
   it("stays in µm as derived, while what the run applied is said in pixels", () => {
     setPixelUnits(true); // as the run's view holds it
     const text = methodsParagraph(plain2d, catalog);
-    expect(text).toContain("preset (background correction radius 8 µm, ignore specks smaller than (area) 16.4 µm² and split touching objects 1 µm), chosen on the training volumes.");
+    expect(text).toContain("preset (background correction radius 8 µm, ignore specks smaller than 16.4 µm² and split touching objects 1 µm), chosen on the training volumes.");
     expect(text).toContain("(50 µm³ gives 16.4 µm²)");
     expect(text).toContain("the best split distance, 0.5 µm,");
     expect(text).toContain("white top-hat, radius 8 px in-plane");

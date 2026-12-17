@@ -416,8 +416,15 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   return verdictOf(claim, false, true, `The conclusion (${claim}) ${where}`, lost.map((w) => w.why!), [notTested, waitingText(waiting), note]);
 }
 
+/** What every one of `verdicts` says, when two or more of them say the same words: said once above the measures, never once
+    per measure (review r2 N8). Null for fewer than two, for a measure with none, or when any differs. */
+export function commonVerdict(verdicts: readonly (Verdict | null)[]): Verdict | null {
+  const [first, ...rest] = verdicts;
+  return first && rest.length > 0 && rest.every((v) => v?.sentence === first.sentence && v.broken === first.broken) ? first : null;
+}
+
 /** A job's states that end it without its results. */
-const ENDED = ["failed", "cancelled", "interrupted"];
+const ENDED =["failed", "cancelled", "interrupted"];
 const STILL = ["queued", "running"];
 
 /** The values whose runs are still to finish, as people name them. */

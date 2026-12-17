@@ -18,7 +18,7 @@ describe("changeSentence", () => {
     const prev = snap({ params: { min_diameter_um: 10, enrich: 1.5 } }, "115", "41.2");
     const next = snap({ params: { min_diameter_um: 20, enrich: 1.5 } }, "103", "38.4");
     expect(changeSentence(prev, next, PARAMS)).toBe(
-      "With smallest structure at 20\u202fµm instead of 10\u202fµm, 12 fewer structures found and share of gel volume fell from 41.2\u202f% to 38.4\u202f%.",
+      "With smallest structure at 20\u202fµm instead of 10\u202fµm, structures found fell by 12 and share of gel volume fell from 41.2\u202f% to 38.4\u202f%.",
     );
   });
 
@@ -26,7 +26,7 @@ describe("changeSentence", () => {
     const count = [...PARAMS, param("count_objects", "Count objects", null, { kind: "boolean" })];
     const prev = snap({ count_objects: false }, "7", "4.1");
     const next = { ...snap({ count_objects: true }, "7", "4.1"), rows: [...prev.rows, { key: "n_objects", label: "Objects", value: "13" }, { key: "mean_area", label: "Mean area", value: "2.5", unit: "µm²" }] };
-    expect(changeSentence(prev, next, count)).toBe("Turning on “Count objects” added 2 results: objects 13 and mean area 2.5 µm².");
+    expect(changeSentence(prev, next, count)).toBe("Turning on “Count objects”, 2 results were added: objects 13 and mean area 2.5 µm².");
     expect(changeSentence(next, prev, count)).toBe("Turning off “Count objects”, the readout did not change.");
   });
 
@@ -34,10 +34,10 @@ describe("changeSentence", () => {
     const count = [...PARAMS, param("count_objects", "Count objects", null, { kind: "boolean" })];
     const prev = { ...snap({ count_objects: false }, "7", "4.1"), results: 9 };
     const next = { ...snap({ count_objects: true }, "7", "4.1"), results: 12 };
-    expect(changeSentence(prev, next, count)).toBe("Turning on “Count objects” added 3 results.");
-    expect(changeSentence(next, prev, count)).toBe("Turning off “Count objects” removed 3 results.");
+    expect(changeSentence(prev, next, count)).toBe("Turning on “Count objects”, 3 results were added.");
+    expect(changeSentence(next, prev, count)).toBe("Turning off “Count objects”, 3 results were removed.");
     const moved = { ...snap({ count_objects: true }, "8", "4.1"), results: 12 };
-    expect(changeSentence(prev, moved, count)).toBe("Turning on “Count objects”, structures found rose from 7 to 8, and added 3 results.");
+    expect(changeSentence(prev, moved, count)).toBe("Turning on “Count objects”, structures found rose from 7 to 8. 3 results were added.");
   });
 
   // Regression (r31 synthetic N42): "Turning on the channel is a label image ..., 1 more separate pieces."
@@ -46,7 +46,7 @@ describe("changeSentence", () => {
     const prev = snap({ channel_is_labels: false }, "7", "4.1");
     const next = snap({ channel_is_labels: true }, "8", "4.1");
     expect(changeSentence(prev, next, labels)).toBe("Turning on “The channel is a label image”, structures found rose from 7 to 8.");
-    expect(changeSentence(prev, snap({ channel_is_labels: true }, "9", "4.1"), labels)).toBe("Turning on “The channel is a label image”, 2 more structures found.");
+    expect(changeSentence(prev, snap({ channel_is_labels: true }, "9", "4.1"), labels)).toBe("Turning on “The channel is a label image”, structures found rose by 2.");
   });
 
   it("counts several changed settings, and says when the readout held still", () => {
@@ -61,7 +61,7 @@ describe("changeSentence", () => {
     const prev = snap({ surface: "detect" }, "2", "1.0");
     const next = snap({ surface: "first_slice" }, "5", "1.5");
     expect(changeSentence(prev, next, PARAMS)).toBe(
-      "With gel surface set to “First slice” instead of “Detect automatically”, 3 more structures found and share of gel volume rose from 1.0\u202f% to 1.5\u202f%.",
+      "With gel surface set to “First slice” instead of “Detect automatically”, structures found rose by 3 and share of gel volume rose from 1.0\u202f% to 1.5\u202f%.",
     );
     const blank = { ...next, request: { ...next.request, body: { ...next.request.body, blank: "/d/blank 2.oib" } } };
     expect(changeSentence(next, blank, PARAMS)).toBe("With the blank at blank 2.oib instead of control.oib, the readout did not change.");
@@ -94,5 +94,64 @@ describe("settingText and changedSettings", () => {
     expect(changedSettings({ kind: "domains", body: { path: "/a", channel: 0 } }, { kind: "domains", body: { path: "/b", channel: 1 } })).toEqual([
       { name: "channel", before: 0, after: 1 },
     ]);
+  });
+});
+
+// design review r2 N1: "After changing 7 settings, volume fraction fell from 70.9 % to 60.7 % and 3 more separate pieces, and added 3 results."
+describe("changeSentence grammar", () => {
+  const row = (key: string, label: string, value: string, unit?: string) => ({ key, label, value, ...(unit ? { unit } : {}) });
+  type R = ReturnType<typeof row>;
+  const N = " ";
+  const snapshot = (rows: R[], results: number, shift: number): Snapshot => ({
+    request: { kind: "quant3d", body: { path: "/d/s.oib", params: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`s${i}`, i + shift])) } },
+    rows,
+    results,
+  });
+  const moved = (vf: string, sep: string, len: string) => [row("vf", "Volume fraction", vf, "%"), row("sep", "Separate pieces", sep), row("len", "Network length", len, "µm")];
+  const prev = snapshot(moved("70.9", "1", "120"), 9, 0);
+  const after = (rows: R[], results = 9) => snapshot(rows, results, 1);
+
+  it.each([
+    ["one row moved by more than one", moved("70.9", "4", "120"), "After changing 7 settings, separate pieces rose by 3."],
+    ["one row moved by one", moved("70.9", "2", "120"), "After changing 7 settings, separate pieces rose from 1 to 2."],
+    ["one row with a unit", moved("60.7", "1", "120"), `After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}%.`],
+    ["two rows, each with its own verb", moved("60.7", "2", "120"), `After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}% and separate pieces rose from 1 to 2.`],
+    ["three rows, as a list", moved("60.7", "4", "90"), `After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}%, separate pieces rose by 3 and network length fell from 120${N}µm to 90${N}µm.`],
+  ])("gives %s its verb", (_, rows, expected) => {
+    expect(changeSentence(prev, after(rows), [])).toBe(expected);
+  });
+
+  it("says added results in a sentence of their own, after the rows that moved", () => {
+    const rows = [...moved("60.7", "2", "120"), row("obj", "Objects", "13"), row("area", "Mean area", "2.5", "µm²")];
+    expect(changeSentence(prev, after(rows, 11), [])).toBe(
+      `After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}% and separate pieces rose from 1 to 2. 2 results were added: objects 13 and mean area 2.5${N}µm².`,
+    );
+  });
+
+  it("counts one result added, or results added or removed below the readout, in the same second sentence", () => {
+    const one = [...moved("60.7", "1", "120"), row("obj", "Objects", "13")];
+    expect(changeSentence(prev, after(one, 10), [])).toBe(`After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}%. 1 result was added: objects 13.`);
+    expect(changeSentence(prev, after(moved("60.7", "1", "120"), 12), [])).toBe(`After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}%. 3 results were added.`);
+    expect(changeSentence(prev, after(moved("60.7", "1", "120"), 8), [])).toBe(`After changing 7 settings, volume fraction fell from 70.9${N}% to 60.7${N}%. 1 result was removed.`);
+  });
+
+  it("names two of the results added when more came, and says so when nothing moved", () => {
+    const rows = [...moved("70.9", "1", "120"), row("a", "Aa", "1"), row("b", "Bb", "2"), row("c", "Cc", "3")];
+    expect(changeSentence(prev, after(rows, 12), [])).toBe("After changing 7 settings, 3 results were added: aa 1 and bb 2 and more.");
+    expect(changeSentence(prev, after(moved("70.9", "1", "120")), [])).toBe("After changing 7 settings, the readout did not change.");
+  });
+
+  it("reads the uncalibrated case as two sentences, never one that runs on", () => {
+    const flat = snapshot([row("vf", "Volume fraction", "13.1", "%"), row("sep", "Separate pieces", "1")], 9, 0);
+    const next = after([row("vf", "Volume fraction", "6.0", "%"), row("sep", "Separate pieces", "4"), row("x", "Objects", "3")], 10);
+    expect(changeSentence(flat, next, [])).toBe(`After changing 7 settings, volume fraction fell from 13.1${N}% to 6.0${N}% and separate pieces rose by 3. 1 result was added: objects 3.`);
+  });
+
+  it("says a row that is not a number as changed, and counts the rows past three", () => {
+    const four = snapshot([row("a", "Aa", "1"), row("b", "Bb", "2"), row("c", "Cc", "3"), row("d", "Dd", "4")], 9, 0);
+    const next = after([row("a", "Aa", "5"), row("b", "Bb", "7"), row("c", "Cc", "9"), row("d", "Dd", "12")]);
+    expect(changeSentence(four, next, [])).toBe("After changing 7 settings, aa rose by 4, bb rose by 5, cc rose by 6 and 1 more changed.");
+    const text = snapshot([row("a", "Aa", "1.0", "%")], 9, 0);
+    expect(changeSentence(text, after([row("a", "Aa", "—", "%")]), [])).toBe(`After changing 7 settings, aa changed from 1.0${N}% to —${N}%.`);
   });
 });

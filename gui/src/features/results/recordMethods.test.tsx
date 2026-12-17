@@ -62,8 +62,9 @@ function methods(run: Partial<Run> & { config: Record<string, unknown>; tool: st
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  // the paragraph is the first line of the Methods section (a note on reading it follows)
-  return screen.getByRole("region", { name: "Methods paragraph" }).querySelector("p")?.textContent ?? "";
+  // the paragraph is the Methods section's parts, read as one (a note on reading it follows them)
+  const parts = [...screen.getByRole("region", { name: "Methods paragraph" }).querySelectorAll("p")];
+  return parts.slice(0, -1).map((p) => p.textContent ?? "").join(" ");
 }
 
 describe("D5: Methods says which tests the run saved", () => {

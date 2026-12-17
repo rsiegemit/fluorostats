@@ -125,10 +125,26 @@ const METHOD_COLUMNS = ["test", "correction", "family"];
  * as Prism heads a results sheet with its parameters, not repeated down a wide column.
  */
 export function liftedColumns(columns: readonly Column[], rows: readonly Scalar[][]): Column[] {
+  const byFamily = correctionsByFamily(columns, rows);
   return columns.filter((c) => {
     const first = rows[0]?.[c.index];
+    if (c.name === "correction" && byFamily) return true;
     return METHOD_COLUMNS.includes(c.name) && typeof first === "string" && first !== "" && rows.every((r) => r[c.index] === first);
   });
+}
+
+/** The correction each family was given, when the table has families and each has one text: the correction column then only
+    repeats its family's down the rows, so it is said once per family above the table (review r2 N11). Null otherwise. */
+export function correctionsByFamily(columns: readonly Column[], rows: readonly Scalar[][]): Map<Scalar, Scalar> | null {
+  const [ci, fi] = ["correction", "family"].map((name) => columns.find((c) => c.name === name)?.index);
+  if (ci === undefined || fi === undefined) return null;
+  const by = new Map<Scalar, Scalar>();
+  for (const row of rows) {
+    const [family, correction] = [row[fi], row[ci]];
+    if (typeof family !== "string" || typeof correction !== "string" || !correction || (by.get(family) ?? correction) !== correction) return null;
+    by.set(family, correction);
+  }
+  return by.size > 1 ? by : null;
 }
 
 export type SortDir = "asc" | "desc";
