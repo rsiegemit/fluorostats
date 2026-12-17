@@ -159,6 +159,22 @@ def test_an_unreadable_stack_is_an_error(tmp_path):
     assert res.exit_code == 1 and "cannot read" in res.output
 
 
+@pytest.mark.parametrize("command", ["project", "render"])
+def test_a_setting_in_um_on_an_uncalibrated_stack_is_noted(tmp_path, command):
+    # the segmentation settings page promises the um_in_pixels note for render and project too
+    (tmp_path / "data").mkdir()
+    vol = np.random.default_rng(0).uniform(0, 40, (6, 32, 32))
+    vol[1:5, 8:24, 8:24] += 900
+    tifffile.imwrite(tmp_path / "data" / "u.tif", vol.astype(np.uint16))
+    extra = ["--overlay"] if command == "project" else []
+    out = tmp_path / "o"
+    res = run(command, tmp_path / "data" / "u.tif", "--output", out, "--bg-radius-um", 5, *extra)
+    assert res.exit_code == 0, res.output
+    record = json.loads((out / "run_config.json").read_text())
+    (said,) = [n for n in record["notes"] if n["code"] == "um_in_pixels"]
+    assert said["settings"] == ["bg_radius_um"] and said["axes"] == ["y", "x"]
+
+
 def test_help_lists_the_panels():
     res = run("project", "--help")
     assert res.exit_code == 0

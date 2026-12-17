@@ -79,7 +79,7 @@ local_block_option = click.option(
     default=0.0,
     show_default=True,
     help="Adaptive threshold for uneven signal (dense or deep tissue): a voxel is signal "
-    "only if it is also brighter than the weighted mean of a block about this many µm "
+    "only if it is also brighter than the Gaussian-weighted mean of a block about this many µm "
     "across around it (pixels on an uncalibrated image); 0 = off "
     f"{report.CHANGES_RESULTS}",
 )
@@ -104,7 +104,7 @@ bg_radius_um_option = click.option(
     type=click.FloatRange(min=0),
     default=0.0,
     show_default=True,
-    help="Background subtraction radius in µm, in place of --bg-radius in pixels: a white "
+    help="Background correction radius in µm, in place of --bg-radius in pixels: a white "
     "top-hat of about this radius on each slice, converted with the pixel size (an ellipse "
     "for pixels that are not square; pixels on an uncalibrated image); set it above the "
     f"largest object's radius; 0 = off {report.CHANGES_RESULTS}",
@@ -221,7 +221,8 @@ _SEGMENTATION = (
         type=click.IntRange(min=0),
         default=0,
         show_default=True,
-        help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
+        help="Background correction: a white top-hat's disk radius in pixels; 0 = off "
+        f"{report.CHANGES_RESULTS}",
     ),
     bg_radius_um_option,
     click.option(
