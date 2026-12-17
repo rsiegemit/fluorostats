@@ -9,7 +9,7 @@ import { basename, dirname } from "@/lib/format";
 import { groupedSettings } from "@/lib/settingGroups";
 import { lastSeen, readsFrom } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
-import { choiceName, exampleValues, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
+import { choiceName, exampleValues, optionLabel, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { naturalCompare } from "@/lib/names";
 
@@ -202,7 +202,7 @@ function SettingField({ params, setting, onSetting }: { params: Param[]; setting
   const id = useId();
   const option = (p: Param) => (
     <option key={p.name} value={p.name}>
-      {p.kind === "folder" ? "Folder (the same analysis on other folders)" : p.label}
+      {p.kind === "folder" ? "Folder (the same analysis on other folders)" : optionLabel(p, params)}
     </option>
   );
   // the settings form's own sections: the settings it shows first, then its labelled groups of the rest
