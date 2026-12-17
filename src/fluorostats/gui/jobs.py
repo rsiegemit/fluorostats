@@ -30,6 +30,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from .. import backend
 from ..gui_defaults import APP_NAME
 from ..report import (
     LABELS_DIR,
@@ -41,6 +42,7 @@ from ..report import (
 )
 from ..run_record import read_record
 from .commands import COMMAND_KINDS
+from .device import chosen_device
 from .job_spec import (  # re-exported: callers import these from here
     GROUPED_KINDS,
     MANIFEST_FILE,
@@ -354,7 +356,8 @@ class JobManager:
                 "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
                 *args,
             ]
-            env = job_env(os.environ)
+            # the device chosen in Settings, which the analysis's --device reads
+            env = {**job_env(os.environ), backend.DEVICE_ENV: chosen_device(self.root.parent)}
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, **_GROUP
             )
