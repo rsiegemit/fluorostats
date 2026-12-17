@@ -71,7 +71,7 @@ function Suggestion({ analysis, values, stackPath, label, onApply, onDismiss }: 
   });
   if (hint.data?.preset !== DENSE_NUCLEI) return null;
   return (
-    <Notice tone="info" live title="Looks like dense nuclei">
+    <Notice tone="info" live plain title="Looks like dense nuclei">
       {`Try the ${label} preset.`}
       <NoticeActions>
         <Button size="sm" onClick={onApply}>
