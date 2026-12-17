@@ -23,6 +23,7 @@ from . import (
     omnibus,
     pooled,
     prefs,
+    preset_hint,
     preview,
     preview_store,
     repeats,
@@ -64,7 +65,7 @@ DESKTOP_CSP = "; ".join(
 
 # the modules whose routes make the API, each with its own router
 API_MODULES = (
-    files, datasets, duplicates, stacks, stack_headers, preview, preview_store, prefs, routes, manifests, results,
+    files, datasets, duplicates, stacks, stack_headers, preview, preview_store, preset_hint, prefs, routes, manifests, results,
     sweep_start, sweeps, repeats, omnibus, pooled, device,
 )  # fmt: skip
 
@@ -89,6 +90,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
     app.state.stacks = stacks.StackCache()
     app.state.previews = preview.PreviewStore(settings.previews)
     app.state.blanks = preview.Memo()
+    app.state.hints = preview.Memo(64)  # `preset_hint`'s checks, by stack, channel and size
     app.state.jobs = JobManager(settings.workdir, settings.max_jobs)
     app.add_middleware(LocalOnlyMiddleware, token=settings.token)
     if settings.desktop:  # its refusals name the app's menu, never a command-line flag
