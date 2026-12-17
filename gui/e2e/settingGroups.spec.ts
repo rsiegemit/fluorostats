@@ -19,12 +19,14 @@ async function openDense(page: Page) {
   return panel;
 }
 
-test("the advanced settings are in labelled groups, shut at first, in the order a person works down them", async ({ page }) => {
+test("the advanced settings are in labelled groups of three or more, shut at first, in the order a person works down them", async ({ page }) => {
   test.setTimeout(90_000);
   const panel = await openDense(page);
-  const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Depth|Measures|Output|Reading and running)/ });
-  await expect(heads).toHaveText([/^Image preparation/, /^Threshold/, /^Splitting touching objects/, /^Depth/, /^Measures/, /^Output/, /^Reading and running/]);
+  const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Depth|Object measures|Coverage uniformity|Output|Reading and running)/ });
+  // a group of fewer than three settings has no header: its rows are shown (design r2 N2)
+  await expect(heads).toHaveText([/^Image preparation/, /^Splitting touching objects/, /^Object measures/, /^Output/, /^Reading and running/]);
   for (const head of await heads.all()) await expect(head).toHaveAttribute("aria-expanded", "false");
+  for (const name of ["Local threshold", "Speck removal", "Correct for dimming with depth", "Tiles for coverage uniformity", "Coverage per tile"]) await expect(panel.getByText(name, { exact: true }).first()).toBeVisible();
   // one group alone opens, and holds what belongs with it
   await panel.getByRole("button", { name: /^Splitting touching objects/ }).click();
   await expect(panel.getByRole("combobox", { name: "Split from" })).toBeVisible();
@@ -40,6 +42,34 @@ test("the advanced settings are in labelled groups, shut at first, in the order 
   await panel.getByRole("button", { name: /^Splitting touching objects/ }).click();
   await expect(panel.getByRole("combobox", { name: "Split from" })).toHaveValue("log");
   await expect(panel.getByLabel("Blob size value")).toBeVisible();
+});
+
+// design r2 N3: what only means something beside a switch is under it, indented, while it is on; the tile grid is rows and columns
+test("the settings of a switch sit under it while it is on, and the tiles are rows and columns", async ({ page }) => {
+  test.setTimeout(90_000);
+  const panel = await openDense(page);
+  const branches = panel.getByRole("switch", { name: "Measure network branches" });
+  const prune = panel.getByRole("switch", { name: "Prune short spurs" });
+  await expect(branches).toBeChecked();
+  const [a, b] = [await panel.getByText("Measure network branches", { exact: true }).boundingBox(), await panel.getByText("Prune short spurs", { exact: true }).boundingBox()];
+  // the next row after the switch, its label indented under the switch's, with no header between
+  expect(b!.y).toBeGreaterThan(a!.y);
+  expect(b!.y - a!.y).toBeLessThan(80);
+  expect(b!.x).toBeGreaterThan(a!.x);
+  expect(await panel.getByRole("button", { name: /Prune/ }).count()).toBe(0);
+  await expect(panel.getByRole("slider", { name: "Shortest branch kept" })).toBeVisible();
+  await branches.click();
+  await expect(prune).toHaveCount(0);
+  await expect(panel.getByRole("slider", { name: "Shortest branch kept" })).toHaveCount(0);
+  // the tiles: two small numbers, sent as the one text the command takes
+  const rows = panel.getByRole("textbox", { name: "Tiles for coverage uniformity, rows" });
+  const columns = panel.getByRole("textbox", { name: "Tiles for coverage uniformity, columns" });
+  await expect(rows).toHaveValue("5");
+  await expect(columns).toHaveValue("5");
+  const seen = page.waitForRequest((r) => isPreview(r) && previewBody(r).tile_grid === "3,5");
+  await rows.fill("3");
+  await seen;
+  expect(await violations(page)).toEqual([]);
 });
 
 test("a label is nearer its own control than the row above, in every kind of row", async ({ page }) => {
@@ -66,8 +96,8 @@ test("a label is nearer its own control than the row above, in every kind of row
   for (const g of gaps) expect(g.own, `${g.label}: ${g.own} px to its own control, ${g.above} px to the one above`).toBeLessThan(g.above);
   // one kind of row for a menu and a field: the same height, the same left edge as their label
   const edges = await panel.evaluate((root) =>
-    // (a slider's unit menu sits by its value, not under its label)
-    Array.from(root.querySelectorAll<HTMLElement>("[class*='stack'] select, [class*='stack'] input[class*='text']")).filter((el) => !el.closest("[class*='valueUnit']")).map((el) => {
+    // (a slider's unit menu sits by its value, not under its label; the tiles' columns by their rows)
+    Array.from(root.querySelectorAll<HTMLElement>("[class*='stack'] select, [class*='stack'] input[class*='text']")).filter((el) => !el.closest("[class*='valueUnit']") && !el.matches("[aria-label$=', columns']")).map((el) => {
       const box = (el.closest("[class*='select']") ?? el).getBoundingClientRect();
       const label = el.closest("[class*='stack']")!.querySelector("label")!.getBoundingClientRect();
       return { height: Math.round(box.height), left: Math.round(box.left - label.left) };
@@ -104,7 +134,7 @@ test("a radius in pixels set beside the preset's µm one is never an error: one 
 test("0 reads Off where it switches a setting off, and a value typed over it is the number", async ({ page }) => {
   test.setTimeout(90_000);
   const panel = await openDense(page);
-  await openSettingGroups(panel, "Image preparation", "Threshold");
+  await openSettingGroups(panel, "Image preparation");
   const block = panel.getByLabel("Local threshold value");
   await expect(block).toHaveValue("Off");
   // smoothing is on by default: it reads its number

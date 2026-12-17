@@ -153,7 +153,8 @@
     "kind": "boolean",
     "invert": false,
     "flag": "--prune",
-    "advanced": true
+    "advanced": true,
+    "needs": "no_skeleton=true"
    },
    {
     "name": "min_branch_length",
@@ -161,7 +162,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--min-branch-length",
-    "advanced": true
+    "advanced": true,
+    "needs": "no_skeleton=true"
    },
    {
     "name": "count_objects",
@@ -177,7 +179,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--split-min-distance-um",
-    "advanced": true
+    "advanced": true,
+    "needs": "split_seeds=distance"
    },
    {
     "name": "split_seeds",
@@ -193,7 +196,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--seed-sigma-um",
-    "advanced": true
+    "advanced": true,
+    "needs": "split_seeds=log"
    },
    {
     "name": "seed_h",
@@ -201,7 +205,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--seed-h",
-    "advanced": true
+    "advanced": true,
+    "needs": "split_seeds=hmax"
    },
    {
     "name": "save_labels",
@@ -293,7 +298,7 @@
    },
    {
     "name": "densities",
-    "label": "Densities per mm\u00b3",
+    "label": "Densities per mm³",
     "kind": "boolean",
     "invert": false,
     "flag": "--densities",
@@ -479,7 +484,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--split-min-distance-um",
-    "advanced": true
+    "advanced": true,
+    "needs": "split_seeds=distance"
    },
    {
     "name": "split_seeds",
@@ -495,7 +501,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--seed-sigma-um",
-    "advanced": true
+    "advanced": true,
+    "needs": "split_seeds=log"
    },
    {
     "name": "seed_h",
@@ -503,7 +510,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--seed-h",
-    "advanced": true
+    "advanced": true,
+    "needs": "split_seeds=hmax"
    },
    {
     "name": "save_labels",
@@ -669,7 +677,7 @@
     "kind": "number",
     "invert": false,
     "flag": null,
-    "advanced": true
+    "advanced": false
    },
    {
     "name": "threshold_scale",
@@ -677,7 +685,7 @@
     "kind": "number",
     "invert": false,
     "flag": null,
-    "advanced": true
+    "advanced": false
    },
    {
     "name": "bg_radius_um",
@@ -741,7 +749,7 @@
     "kind": "boolean",
     "invert": false,
     "flag": null,
-    "advanced": false
+    "advanced": true
    },
    {
     "name": "figures",
@@ -749,7 +757,7 @@
     "kind": "boolean",
     "invert": false,
     "flag": null,
-    "advanced": false
+    "advanced": true
    },
    {
     "name": "time_points",
@@ -855,7 +863,7 @@
    },
    {
     "name": "fit_r2_threshold",
-    "label": "Accept a fit from R\u00b2",
+    "label": "Accept a fit from R²",
     "kind": "number",
     "invert": false,
     "flag": null,
@@ -1095,7 +1103,8 @@
     "kind": "columns",
     "invert": false,
     "flag": "--stratum",
-    "advanced": false
+    "advanced": false,
+    "needs": "analyses=stratified"
    },
    {
     "name": "factor",
@@ -1103,7 +1112,8 @@
     "kind": "column",
     "invert": false,
     "flag": "--factor",
-    "advanced": false
+    "advanced": false,
+    "needs": "analyses=srh"
    },
    {
     "name": "order",
@@ -1111,7 +1121,8 @@
     "kind": "order",
     "invert": false,
     "flag": "--order",
-    "advanced": false
+    "advanced": false,
+    "needs": "analyses=trend"
    },
    {
     "name": "secondary",
@@ -1127,7 +1138,8 @@
     "kind": "integer",
     "invert": false,
     "flag": "--n-boot",
-    "advanced": true
+    "advanced": true,
+    "needs": "analyses=bootstrap"
    },
    {
     "name": "seed",
@@ -1135,7 +1147,8 @@
     "kind": "integer",
     "invert": false,
     "flag": "--seed",
-    "advanced": true
+    "advanced": true,
+    "needs": "analyses=bootstrap"
    }
   ]
  },
@@ -1533,7 +1546,8 @@
     "kind": "folder",
     "invert": false,
     "flag": "--against",
-    "advanced": false
+    "advanced": false,
+    "needs": "batch=true"
    },
    {
     "name": "pair_by",
@@ -1541,7 +1555,8 @@
     "kind": "choice",
     "invert": false,
     "flag": "--pair-by",
-    "advanced": false
+    "advanced": false,
+    "needs": "batch=true"
    }
   ]
  },
@@ -1571,7 +1586,8 @@
     "kind": "choice",
     "invert": false,
     "flag": "--threshold",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "threshold_scale",
@@ -1579,7 +1595,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--threshold-scale",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "min_size",
@@ -1587,7 +1604,8 @@
     "kind": "integer",
     "invert": false,
     "flag": "--min-size",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "min_size_um3",
@@ -1595,7 +1613,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--min-size-um3",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "sigma",
@@ -1603,7 +1622,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--sigma",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "bg_radius",
@@ -1611,7 +1631,8 @@
     "kind": "integer",
     "invert": false,
     "flag": "--bg-radius",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "bg_radius_um",
@@ -1619,7 +1640,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--bg-radius-um",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "opening",
@@ -1627,7 +1649,8 @@
     "kind": "choice",
     "invert": false,
     "flag": "--opening",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "attenuation_correction",
@@ -1635,7 +1658,8 @@
     "kind": "choice",
     "invert": false,
     "flag": "--attenuation-correction",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "local_block_um",
@@ -1643,7 +1667,8 @@
     "kind": "number",
     "invert": false,
     "flag": "--local-block-um",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "channel_is_labels",
@@ -1651,7 +1676,8 @@
     "kind": "boolean",
     "invert": false,
     "flag": "--channel-is-labels",
-    "advanced": true
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "dead_channel",
