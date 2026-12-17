@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysisGist, datasetName, defaultRunTitle, distinctTitle, fmtWhen, runGist, runTitle, sideRunParts } from "./runName";
+import { analysisGist, datasetName, defaultRunTitle, distinctTitle, fmtDateTime, fmtWhen, runGist, runTitle, sideRunParts } from "./runName";
 
 const job = (over: Partial<Parameters<typeof runTitle>[0]> = {}) => ({ kind: "domains" as const, label: "", source: null, parent: null, ...over });
 
@@ -54,6 +54,11 @@ describe("run names", () => {
     expect(fmtWhen(at(new Date(2026, 11, 3, 9, 5)), now)).toBe("Thu 09:05");
     expect(fmtWhen(at(new Date(2026, 10, 19, 9, 5)), now)).toBe("19 Nov 2026");
     expect(fmtWhen(undefined, now)).toBe("—");
+  });
+
+  it("says date and time together, to tell two runs of one name apart", () => {
+    expect(fmtDateTime(new Date(2026, 11, 8, 14, 32).getTime() / 1000)).toBe("8 Dec 2026, 14:32");
+    expect(fmtDateTime(null)).toBe("—");
   });
 });
 

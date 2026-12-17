@@ -4,6 +4,7 @@ its tables (or a sample sheet beside the stacks) and any file as it is."""
 from __future__ import annotations
 
 import csv
+import io
 import os
 import re
 import tempfile
@@ -15,7 +16,8 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from PIL import Image
 from pydantic import BaseModel
 
 from ..report import RUN_RECORD, read_record  # what makes a folder a run
@@ -308,14 +310,36 @@ def _read_table(p: Path, max_rows: int) -> Table:
     return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
 
 
+def _small(p: Path, max_dim: int) -> Response:
+    """The image at ``p`` shrunk to at most ``max_dim`` on a side, in colour, as a PNG: a
+    list's small print of a figure, never the whole file. A file no reader opens has none (204)."""
+    try:
+        with Image.open(p) as im:
+            im.thumbnail((max_dim, max_dim))
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+    except (OSError, Image.DecompressionBombError):  # not an image, or one too large to open
+        return Response(status_code=204)
+    return Response(buf.getvalue(), media_type="image/png")
+
+
 @router.get("/raw")
-def get_raw(request: Request, path: str, download: bool = False, name: str | None = None):
+def get_raw(
+    request: Request,
+    path: str,
+    download: bool = False,
+    name: str | None = None,
+    max_dim: int | None = Query(None, ge=8, le=1024),
+):
     """The file at ``path``; with ``download``, saved as ``name`` (the interface's name for
     it, "<run> — Per stack.csv"), else as the file's own name: a browser takes the
-    header's name over the link's (r15 quant walk N-L1)."""
+    header's name over the link's (r15 quant walk N-L1). With ``max_dim``, an image shrunk to
+    at most that many pixels a side (`_small`): what a list of figures draws."""
     p = confine(path, request.app.state.settings.readable)
     if not p.is_file():
         raise HTTPException(404, f"{p} is not a file")
+    if max_dim:
+        return _small(p, max_dim)
     saved = PurePath(name).name if name else p.name  # a name, never a path
     return FileResponse(p, filename=saved if download else None)
 

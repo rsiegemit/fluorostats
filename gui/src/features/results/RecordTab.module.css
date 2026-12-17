@@ -5,9 +5,14 @@
   max-width: var(--record-max-w);
   padding: var(--space-4);
 }
+/* every section head is as tall as the one that holds a button, so heads side by side sit on one line */
 .h2 {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-sm);
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
+  line-height: var(--leading-lg);
 }
 .head {
   display: flex;
