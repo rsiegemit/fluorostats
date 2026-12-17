@@ -3,7 +3,7 @@
 // and share of material volume fell from 41.2 % to 38.4 %." Pure functions.
 
 import type { Param } from "@/api/types";
-import { basename, fmtNumber, isFiniteNumber } from "@/lib/format";
+import { basename, fmtNumber, isFiniteNumber, listed } from "@/lib/format";
 import { windowLabelOf, windowTitle } from "@/lib/windows";
 import type { StatRow } from "./labels";
 import type { PreviewRequest } from "./requests";
@@ -86,13 +86,10 @@ function rowClause(before: StatRow, after: StatRow): string {
   return `${label} ${verb} ${range}`;
 }
 
-/** "a", "a and b", "a, b and c". */
-const listOf = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
-
 /** The rows that moved, each with its verb, as one list; past three, the rest are counted. */
 function movedClause(moved: { before: StatRow; row: StatRow }[]): string {
   const said = moved.slice(0, 3).map((m) => rowClause(m.before, m.row));
-  return listOf(moved.length > 3 ? [...said, `${moved.length - 3} more changed`] : said);
+  return listed(moved.length > 3 ? [...said, `${moved.length - 3} more changed`] : said);
 }
 
 /** The results that came or went, as a sentence of its own: "3 results were added: objects 13 and mean area 2.5 µm²."
