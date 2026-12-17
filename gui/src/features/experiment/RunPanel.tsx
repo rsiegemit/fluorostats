@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
-import { Button, Field, Menu, Notice, NoticeActions, PresetPicker, Segmented, SettingsForm, TextInput, useSkipTo, withoutPreset } from "@/components";
+import { Button, Field, FocusHelpLine, FocusHelpProvider, Menu, Notice, NoticeActions, PresetPicker, Segmented, SettingsForm, TextInput, useSkipTo, withoutPreset } from "@/components";
 import { basename, listed } from "@/lib/format";
 import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { APP_NAME } from "@/lib/appName";
@@ -53,6 +53,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
   useSkipTo("Skip to Run", focusRun);
   useDepthInSlices(ex);
   return (
+    <FocusHelpProvider>
     <div className={s.panel}>
       <div className={s.scroll}>
         <AnalysisHead ex={ex} />
@@ -72,8 +73,10 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
         )}
         <ResultsLocation ex={ex} />
       </div>
+      <FocusHelpLine className={s.focusHelp} />
       <RunFooter ex={ex} onJump={onJump} />
     </div>
+    </FocusHelpProvider>
   );
 }
 

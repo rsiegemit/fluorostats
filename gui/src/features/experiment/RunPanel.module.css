@@ -133,6 +133,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The help of the setting the keyboard is on, between the settings and the foot: a line that is always there (`FocusHelpLine`) */
+.focusHelp {
+  flex: none;
+  padding: var(--space-1) var(--space-4);
+  border-top: 1px solid var(--line-soft);
+}
+
 /* What will run (or why it cannot) on its own full-width line, the button under it:
    a sentence beside a button in a 320 px column wraps into a narrow column. */
 .foot {
@@ -231,6 +238,10 @@
   }
   .foot {
     max-height: none;
+  }
+  /* the column scrolls as one: a line at its end is out of sight from the setting; the help is a tooltip again */
+  .focusHelp {
+    display: none;
   }
   .scope {
     overflow: visible;

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
-import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
+import { Button, FocusHelpLine, FocusHelpProvider, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
@@ -92,7 +92,12 @@ function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   }, [dataset, opening, settleAnalysis]);
   const analysis = owner === dataset ? analyses.find((a) => a.id === shown) : undefined;
   if (!analysis) return <Loading label="Reading the stack to choose an analysis" />;
-  return <Analyze stackPath={stackPath} analyses={analyses} analysis={analysis} />;
+  // the help of the setting the keyboard is on is said in a line at the panel's foot (`FocusHelpLine`, in `Foot`)
+  return (
+    <FocusHelpProvider>
+      <Analyze stackPath={stackPath} analyses={analyses} analysis={analysis} />
+    </FocusHelpProvider>
+  );
 }
 
 /** Whose numbers these are: the first pane's when comparing, and the run's settings when opened from a result. */
@@ -232,6 +237,7 @@ function Gutter({ note, hint }: { note: string; hint: ReactNode }) {
 function Foot({ onRun, ...cost }: { kind: string; analysis: Analysis; estimate: PreviewEstimate | null | undefined; planes: number | null; onRun: () => void }) {
   return (
     <div className={s.foot}>
+      <FocusHelpLine className={s.focusHelp} />
       <RunCost {...cost} />
       <Tooltip content="These settings, on every stack of the experiment: choose its conditions next, then run" placement="top">
         <Button variant="primary" onClick={onRun} className={s.run} data-command="run">
