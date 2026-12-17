@@ -59,8 +59,8 @@ PRESETS: dict[str, Preset] = {
             "quant2d": {**_DENSE, "min_size_um2": section_area_um2(_DENSE_MIN_UM3)},
         },
         evidence="chosen on the CellTouch MaCS training and validation volumes (Grexa et al., "
-        "Zenodo 24563346) as the setting with the highest mean 3D instance F1 at IoU 0.5 "
-        "(benchmarks/results/b_spheroid_tuning.csv and b_spheroid_tuning_features.csv)",
+        "Zenodo 24563346) as the setting with the highest mean 3D instance F1 at IoU 0.5; "
+        "its test volumes were not used to choose it",
         summary="Tuned on CellTouch MaCS spheroids (training and validation volumes).",
         derived={
             "quant2d": f"the 2D size limit is the central cross-section of a sphere of the 3D "
