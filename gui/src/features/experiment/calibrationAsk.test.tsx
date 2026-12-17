@@ -93,7 +93,7 @@ describe("the pixel-size question on stacks that lack both sizes", () => {
     expect(ask({ z_step_um: "2" }, undefined, { ...uncalibrated, xy: false }).current.due.calibration).toBe(false);
   });
 
-  // r40 walk-extrusion: a "measure in pixels" from before a preset was chosen let its µm settings run in pixels unasked
+  // r40: a "measure in pixels" from before a preset was chosen let its µm settings run in pixels unasked
   it("asks again once settings in µm are set, if pixels were chosen without them, and then remembers", () => {
     const first = ask({});
     act(() => first.current.calibration(() => {}).onPixels());

@@ -43,7 +43,7 @@ test("Bright regions in a material previews on b1: 2 structures, their share of 
   await expect(outlines).toHaveAttribute("aria-checked", "true");
   // The depth column beside the image counts what each slice cuts through.
   await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
-  // a six-digit count still fits beside the column's axis, never cut by the inspector (r40 extrusion N-2: "12072 in this slic…")
+  // a six-digit count still fits beside the column's axis, never cut by the inspector (r40 N-2: "12072 in this slic…")
   const found = page.getByRole("region", { name: "Viewer" }).getByText(/^\d+ found$/);
   const overflow = await found.evaluate((el) => {
     el.textContent = "120720 found";
