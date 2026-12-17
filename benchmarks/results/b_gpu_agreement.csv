@@ -1,0 +1,7 @@
+dataset,analysis,cpu_s,gpu_s,speedup,tables,values,discrete_mismatches,max_abs_diff,max_rel_diff
+synthetic,quant3d,26.13,8.38,3.12,5,134217971,0,0.0,0.0
+synthetic,quant2d,0.34,0.28,1.21,2,90,0,0.0,0.0
+synthetic,viability,8.65,4.93,1.75,3,200,0,0.0,0.0
+synthetic,depth,13.27,13.4,0.99,4,3280,0,0.0,0.0
+synthetic,domains,82.18,44.45,1.85,5,3374,0,0.0,0.0
+cells3d,quant3d,1.0,0.58,1.71,4,3932374,0,0.0,0.0
