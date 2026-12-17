@@ -20,10 +20,13 @@
   min-height: 0;
   background: var(--sunk);
 }
+/* its notebook scrolls above its foot (AnalyzePanel's `.scroll`), so nothing is ever under the foot's button */
 .inspector {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-  /* the Run footer is sticky: a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
+  overflow: hidden;
+  /* the Run footer is sticky where the workspace scrolls as one column (300 % zoom): a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
   scroll-padding-bottom: var(--sticky-foot-h);
   background: var(--paper);
   border-left: 1px solid var(--line-soft);
@@ -62,7 +65,7 @@
     overflow: hidden;
   }
   .inspector {
-    overflow-y: auto;
+    overflow: hidden;
   }
 }
 

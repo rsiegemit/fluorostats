@@ -69,6 +69,17 @@ test("a run repeated at two other values shows each measure against the setting"
   }
 });
 
+// Regression (design review v0.11): the dialog was drawn by the footer's button, which goes with the run index when the
+// window is narrow (1100 px, 200 % zoom): the Record's own button then opened nothing
+test("the Record's Repeat button opens its dialog when the run index has folded away", async ({ page }) => {
+  test.setTimeout(240_000);
+  const jobId = await runExperimentJob(`${LABEL} narrow`, 150_000);
+  await page.setViewportSize({ width: 1100, height: 750 });
+  await login(page, `/results?job=${jobId}&tab=record`);
+  await tabPanel(page).getByRole("button", { name: "Repeat at other values…" }).click();
+  await expect(page.getByRole("dialog", { name: `Repeat “${LABEL} narrow” at other values` })).toBeVisible();
+});
+
 test("a sweep of many conditions reads each value's test across all of them", async ({ page }) => {
   // Regression (corr L8, L9.1): with no clear pair among many conditions, the verdict states the run's own
   // Kruskal–Wallis q (or that the conditions differ overall), never only the pair's
