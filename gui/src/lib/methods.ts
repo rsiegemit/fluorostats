@@ -15,7 +15,7 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { defaultSizeLimit, runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, objectSentence, sizeLimitStep, SPHEROID_WORDS, topHat } from "./methodsObjects";
+import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, noiseGuardStep, objectSentence, sizeLimitStep, SPHEROID_WORDS, topHat } from "./methodsObjects";
 import { presetSentence } from "./methodsPreset";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -494,6 +494,7 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
     bg ? `${sigma ? "," : ""} ${bg}` : "",
     `${sigma || bg || corrected ? " and" : ""} segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null && scale !== 1 ? ` scaled by ${pyG(scale)}` : ""}`,
     localThresholdStep(m.local_block_um, is3d ? "voxel" : "pixel"),
+    noiseGuardStep(m),
     opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
     sizeLimitStep(m, is3d),
   ];

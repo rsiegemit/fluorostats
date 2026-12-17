@@ -99,6 +99,8 @@ describe("the pixel-size question on stacks that lack both sizes", () => {
     act(() => first.current.calibration(() => {}).onPixels());
     expect(ask({}).current.due.calibration).toBe(false);
     expect(ask({ seed_sigma_um: 3, split_seeds: "distance" }).current.due.calibration).toBe(false); // a blob size no split reads
+    expect(ask({ extent_local_otsu_um: 3, split_flood: "distance" }).current.due.calibration).toBe(false); // a margin only objects drawn by signal read
+    expect(ask({ extent_local_otsu_um: 3, split_flood: "intensity" }).current.due.calibration).toBe(true);
     const preset = { bg_radius_um: 8, min_size_um3: 50 };
     const again = ask(preset);
     expect(again.current.due.calibration).toBe(true);

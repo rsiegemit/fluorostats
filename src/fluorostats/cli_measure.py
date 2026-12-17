@@ -27,7 +27,7 @@ from . import io as iq_io
 from .io_canonical import PLANES, TIME_POINTS_ENV
 from .manifest import reading_of_file
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
-from . import skeleton, spatial, spheroid
+from . import skeleton, spatial, spheroid, split_refine
 
 # A TIFF's resolution unit of a 32-bit label image (ImageJ's format holds none).
 UM_PER_CM = 1e4
@@ -245,7 +245,7 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
         return None, why if isinstance(e, iq_io.READ_ERRORS) else f"{type(e).__name__}: {why}"
 
 
-def segment_with_options(
+def segment_whole(
     img,
     *,
     sigma,
@@ -261,6 +261,7 @@ def segment_with_options(
     bg_radius_um=0.0,
     min_size_um3=0.0,
     min_size_um2=0.0,
+    noise_guard=False,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
@@ -273,7 +274,11 @@ def segment_with_options(
     never foreground, and the run's notes say so (the fractions that count only the
     measured voxels take the same region from `segment.finite_region`). A channel of two
     values is a mask already: the higher value is foreground, as given, and so is a label
-    image's every id when ``channel_is_labels`` says it is one (`qc.read_as_mask`)."""
+    image's every id when ``channel_is_labels`` says it is one (`qc.read_as_mask`).
+    With ``noise_guard``, a threshold in the image's noise is raised to its noise floor
+    (`segment.noise_guarded`), and the run's notes say so.
+    Returns ``(preprocessed image, mask, threshold mask)``: the mask is the threshold's
+    (`segment_whole`'s third) with the objects under the size limit removed."""
     if (valid := segment.finite_region(img)) is not None:
         if not (measured := int(np.count_nonzero(valid))):
             raise ValueError("no contrast: no voxel holds a number, so there is nothing to segment")
@@ -297,7 +302,7 @@ def segment_with_options(
         )
     given = qc.read_as_mask(img, valid, channel_is_labels=channel_is_labels)
     if given is not None:  # already a segmentation: as given
-        return img.astype(np.float64), given
+        return img.astype(np.float64), given, given
     img, whole = segment.segment_channel(
         img,
         method=threshold,
@@ -313,8 +318,36 @@ def segment_with_options(
         bg_radius_um=bg_radius_um,
     )
     min_size = min_size_voxels(min_size, min_size_um3 or min_size_um2, voxel_size_um)
+    if noise_guard:
+        whole = _guard_noise(img, whole, min_size, valid)
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim, min_size_um3 or min_size_um2)
+    return img, mask, whole
+
+
+def _guard_noise(img: np.ndarray, whole: np.ndarray, min_size: int, valid) -> np.ndarray:
+    """``whole`` with `segment.noise_guarded` applied, noted (``noise_guard``) when it acted."""
+    guarded, found = segment.noise_guarded(img, whole, min_size, valid)
+    if found is not None:
+        kept = int(np.count_nonzero(guarded)) / int(np.count_nonzero(whole))
+        fields: dict[str, Any] = {k: round(v, 4) for k, v in found.items()}
+        notes.note(
+            f"the threshold ({found['threshold']:.4g}) lay in the image's noise (median "
+            f"{found['median']:.4g}, pixel noise {found['noise_sigma']:.3g}) and cut the field "
+            f"into {found['pieces']:.1f} times more pieces than objects of the size limit could "
+            f"fill it with, so it was raised to the median plus {found['floor_sigmas']:g} times "
+            f"the noise ({found['floor']:.4g}), the lowest such level at which they could all "
+            f"be objects; that kept {kept:.1%} of the signal.",
+            "noise_guard",
+            **fields,
+            kept=round(kept, 4),
+        )
+    return guarded
+
+
+def segment_with_options(img, **options):
+    """`segment_whole`'s ``(preprocessed image, mask)``."""
+    img, mask, _ = segment_whole(img, **options)
     return img, mask
 
 
@@ -326,6 +359,7 @@ UM_SETTINGS = (
     "min_size_um2",
     "split_min_distance_um",
     "seed_sigma_um",
+    "extent_local_otsu_um",
     "min_diameter_um",  # Live/Dead's size limit, a disk's diameter
 )
 
@@ -393,15 +427,20 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "", default_px: i
     )
 
 
-def um_split_settings(split_min_distance_um: float, seeds: str) -> dict:
+def um_split_settings(
+    split_min_distance_um: float, seeds: str, refine: split_refine.Refine = split_refine.Refine()
+) -> dict:
     """The settings in µm a split of touching objects reads (`note_um_in_pixels`): its
-    distance, and the blob size of ``seeds`` (`seeds_spec`) "log"; none without a split."""
-    if not cli_objects.splits(split_min_distance_um, seeds):
+    distance, the blob size of ``seeds`` (`seeds_spec`) "log", and the local-Otsu margin of
+    ``refine``'s intensity flood; none without a split."""
+    flooded = refine.flood == "intensity"
+    if not (cli_objects.splits(split_min_distance_um, seeds) or flooded):
         return {}
     kind, value = objects.parse_seeds(seeds)
     return {
         "split_min_distance_um": split_min_distance_um,
         "seed_sigma_um": value if kind == "log" else 0,
+        **({"extent_local_otsu_um": refine.extent_um} if flooded else {}),
     }
 
 
@@ -461,6 +500,7 @@ def measure_volume(
     count_objects=False,
     split_min_distance_um=0.0,
     split_seeds="distance",
+    refine=split_refine.Refine(),
     analyses=None,
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
@@ -479,7 +519,7 @@ def measure_volume(
     with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
         loaded = iq_io.load_volume(fpath)
     arr, meta = pooled_volume(*loaded, downsample_xy)
-    metrics, vol, mask, valid = measure_loaded_volume(
+    metrics, vol, mask, valid, threshold_mask = measure_loaded_volume(
         arr,
         meta,
         ch_override=ch_override,
@@ -489,7 +529,7 @@ def measure_volume(
         tile_grid=tile_grid,
         tile_reducer=tile_reducer,
         densities=densities,
-        split_um=um_split_settings(split_min_distance_um, split_seeds)
+        split_um=um_split_settings(split_min_distance_um, split_seeds, refine)
         if count_objects or labels_dir
         else None,
         **seg,
@@ -505,6 +545,8 @@ def measure_volume(
         analyses,
         split_seeds,
         vol,
+        refine,
+        threshold_mask,
     )
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
@@ -554,7 +596,7 @@ def measure_loaded_volume(
     densities=False,
     split_um=None,
     **seg,
-) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None]:
+) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None, np.ndarray]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
     preprocessed channel, its mask and its measured region (`segment.finite_region`,
     None when every voxel holds a number): the code path both ``quant3d`` and the GUI
@@ -573,7 +615,7 @@ def measure_loaded_volume(
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
     note_um_in_pixels(meta, {**seg, **(split_um or {})})
-    vol, mask = segment_with_options(arr[ch], voxel_size_um=voxel_size, **seg)
+    vol, mask, whole = segment_whole(arr[ch], voxel_size_um=voxel_size, **seg)
     valid = segment.finite_region(arr[ch])
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
@@ -596,7 +638,7 @@ def measure_loaded_volume(
     }
     if densities:
         metrics = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, voxel_size, valid)
-    return metrics, vol, mask, valid
+    return metrics, vol, mask, valid, whole
 
 
 def measure_image(
@@ -609,6 +651,7 @@ def measure_image(
     count_objects=False,
     split_min_distance_um=0.0,
     split_seeds="distance",
+    refine=split_refine.Refine(),
     analyses=None,
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
@@ -631,9 +674,9 @@ def measure_image(
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
         window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    split = um_split_settings(split_min_distance_um, split_seeds)
+    split = um_split_settings(split_min_distance_um, split_seeds, refine)
     note_um_in_pixels(meta, {**seg, **(split if count_objects or labels_dir else {})})
-    img, mask = segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
+    img, mask, whole = segment_whole(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
     valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
@@ -646,6 +689,8 @@ def measure_image(
         analyses,
         split_seeds,
         img,
+        refine,
+        whole,
     )
     if labels_dir is not None:
         path = labels_path(fpath, input_root, labels_dir)
@@ -728,6 +773,72 @@ def object_options(f):
     )(f)
 
 
+def refine_options(ndim: int):
+    """quant2d and quant3d's refinement of the split's objects (`split_refine.Refine`), each
+    off by default; --z-trim for z-stacks (``ndim`` 3) only."""
+
+    def apply(f):
+        if ndim == 3:
+            f = click.option(
+                "--z-trim",
+                type=click.FloatRange(min=0, max=1),
+                default=0.0,
+                show_default=True,
+                help="Remove each object's z-planes whose area is under this fraction of its "
+                "largest plane's (trims the axial blur above and below a nucleus); 0 = off; "
+                f"implies --count-objects {report.CHANGES_RESULTS}",
+            )(f)
+        f = click.option(
+            "--object-opening",
+            type=click.Choice(split_refine.OBJECT_OPENINGS),
+            default="none",
+            show_default=True,
+            help="plane: open each object with the one-pixel in-plane cross, removing "
+            "one-pixel spurs (never across z); none = off; implies --count-objects "
+            f"{report.CHANGES_RESULTS}",
+        )(f)
+        f = click.option(
+            "--split-core-fraction",
+            type=click.FloatRange(min=0, max=1),
+            default=split_refine.Refine().core_fraction,
+            show_default=True,
+            help="--split-flood intensity: each object's start is its core, the voxels at "
+            "least this fraction of its deepest distance from its own edge (0-1) "
+            f"{report.CHANGES_RESULTS}",
+        )(f)
+        f = click.option(
+            "--extent-local-otsu-um",
+            type=click.FloatRange(min=0),
+            default=0.0,
+            show_default=True,
+            help="--split-flood intensity: grow the mask, per object, by the voxels above "
+            "the Otsu threshold of its bounding box widened by this many µm on each axis "
+            f"(pixels on an uncalibrated image); 0 = off {report.CHANGES_RESULTS}",
+        )(f)
+        return click.option(
+            "--split-flood",
+            type=click.Choice(split_refine.FLOODS),
+            default="distance",
+            show_default=True,
+            help="How the split's objects are drawn: distance (as split) or intensity (a "
+            "watershed of the signal from each object's core, so cuts follow the dark gap "
+            f"between nuclei); intensity implies --count-objects {report.CHANGES_RESULTS}",
+        )(f)
+
+    return apply
+
+
+def refine_of(config: dict) -> split_refine.Refine:
+    """The `split_refine.Refine` of a command's parameters ``config``."""
+    return split_refine.Refine(
+        flood=config["split_flood"],
+        extent_um=config["extent_local_otsu_um"],
+        core_fraction=config["split_core_fraction"],
+        opening=config["object_opening"],
+        z_trim=config.get("z_trim", 0.0),
+    )
+
+
 # Where --save-labels writes each file's objects, under the output folder.
 
 
@@ -804,15 +915,27 @@ def write_label_tiff(target, labels: np.ndarray, voxel_size_um: tuple[float, ...
     )
 
 
-def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image):
-    """`object_labels` of ``mask`` (cut from ``image``) with a run's options when
-    ``wanted``, else None."""
+def _objects_if(
+    wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image, refine, whole
+):
+    """`object_labels` of ``mask`` (cut from ``image``, the threshold's mask ``whole``) with a
+    run's options when ``wanted``, else None."""
     if not wanted:
         return None
     exclude = analyses.get("exclude_border_objects", False)
     size_um = seg.get("min_size_um3", 0.0) or seg.get("min_size_um2", 0.0)
     size = min_size_voxels(seg["min_size"], size_um, meta["voxel_size_um"])
-    return object_labels(mask, meta, split_min_distance_um, size, exclude, seeds=seeds, image=image)
+    return object_labels(
+        mask,
+        meta,
+        split_min_distance_um,
+        size,
+        exclude,
+        seeds=seeds,
+        image=image,
+        refine=refine,
+        threshold_mask=whole,
+    )
 
 
 def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
@@ -841,13 +964,17 @@ def object_labels(
     *,
     seeds="distance",
     image=None,
+    refine=split_refine.Refine(),
+    threshold_mask=None,
 ) -> tuple[np.ndarray, int]:
     """The quant commands' objects: the mask's connected components
     (`objects.label_3d`), touching ones split first by `objects.watershed_split` when
     ``split_min_distance_um`` > 0 or ``seeds`` (its spec, `seeds_spec`) seeds from the
     ``image`` the mask was cut from (in µm: the voxel size is its sampling; fragments
-    below ``min_size`` dropped), and with ``exclude_border`` those touching a border
-    left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
+    below ``min_size`` dropped), then refined as ``refine`` says (`split_refine.refine`:
+    nothing by default; its extent and unseeded parts read ``threshold_mask``, the mask before
+    the size limit, when given, else ``mask``), and with ``exclude_border`` those touching a border left out
+    (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     if cli_objects.splits(split_min_distance_um, seeds):
         labels, n = objects.watershed_split(
@@ -860,9 +987,41 @@ def object_labels(
         )
     else:
         labels, n = objects.label_3d(mask)
+    if refine.active:
+        whole = mask if threshold_mask is None else threshold_mask
+        labels, n = split_refine.refine(labels, whole, image, vs[-mask.ndim :], refine, min_size)
+    _note_specks(labels, n, min_size)
     if exclude_border:
         labels, n = objects.clear_border_labels(labels)
     return labels, n
+
+
+# More than this share of the objects under twice the size limit: noise taken for signal, likely.
+SPECK_SHARE = 0.5
+
+
+def _note_specks(labels: np.ndarray, n: int, min_size: int) -> None:
+    """Note (``near_size_limit``) when more than `SPECK_SHARE` of the ``n`` objects ``labels``
+    are under twice the size limit ``min_size`` (voxels): specks of noise more likely than
+    objects, as when a threshold lands in a mostly empty field's noise."""
+    if n == 0 or min_size <= 0:
+        return
+    sizes = segment.label_sizes(labels, int(labels.max()))[1:]
+    sizes = sizes[sizes > 0]
+    share = float(np.mean(sizes < 2 * min_size))
+    if share <= SPECK_SHARE:
+        return
+    unit = "voxels" if labels.ndim == 3 else "px"
+    notes.note(
+        f"{share:.0%} of the {sizes.size} objects are under twice the size limit "
+        f"({2 * min_size} {unit}): they are likely specks of noise rather than objects (a "
+        "threshold in the noise of a mostly empty field); check the overlays, and raise the "
+        "threshold or the size limit if so.",
+        "near_size_limit",
+        share=round(share, 3),
+        n_objects=int(sizes.size),
+        limit_voxels=int(min_size),
+    )
 
 
 def object_metrics(mask, meta, labels, n, valid=None) -> dict:

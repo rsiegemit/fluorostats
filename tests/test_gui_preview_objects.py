@@ -198,6 +198,44 @@ def test_the_object_under_the_pointer_is_measured_as_the_run_measures_it(env):
     assert got["centroid_um"][0] == 0.0
 
 
+def test_the_viewers_objects_are_the_dense_nuclei_runs_label_image(env, tmp_path):
+    """With the dense_nuclei preset (its split, its intensity flood from each core, its
+    opening and z-trim), the objects the preview keeps are the label image the run saves,
+    voxel for voxel."""
+    from click.testing import CliRunner
+
+    from fluorostats.cli import cli
+    from fluorostats.presets import PRESETS
+    from scipy import ndimage as ndi
+
+    rng = np.random.default_rng(1)
+    vol = np.zeros((16, 48, 48), np.float32)
+    for z, y, x in [(8, 14, 14), (8, 14, 22), (8, 30, 30), (7, 33, 24), (9, 20, 36)]:
+        vol[z, y, x] = 1
+    vol = ndi.gaussian_filter(vol, (1.2, 2.5, 2.5))
+    vol = (vol / vol.max() * 3000 + rng.normal(100, 10, vol.shape)).clip(0).astype(np.uint16)
+    folder = env["root"] / "dense_v2" / "A"
+    folder.mkdir(parents=True)
+    path = folder / "s1.tif"
+    meta = {"spacing": 1.0, "unit": "um", "axes": "ZYX"}
+    tifffile.imwrite(path, vol, imagej=True, resolution=(2.0, 2.0), metadata=meta)
+
+    out = tmp_path / "run"
+    args = ["quant3d", "--input", str(folder.parent), "--output", str(out)]
+    args += ["--preset", "dense_nuclei", "--save-labels", "--no-skeleton", "--workers", "1"]
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 0, result.output
+    saved = tifffile.imread(out / "labels" / "A" / "s1.tif")
+
+    settings = PRESETS["dense_nuclei"].settings["quant3d"]
+    c = env["client"]
+    preview = c.post("/api/preview/quant3d", json={"path": str(path), **settings})
+    assert preview.status_code == 200, preview.text
+    kept = c.app.state.previews.get(preview.json()["id"]).objects
+    assert kept is not None and int(saved.max()) > 1
+    assert np.array_equal(kept, saved)
+
+
 def test_label_tiff_writer_is_save_labels(tmp_path):
     labels = _two_touching()
     path = tmp_path / "x.tif"

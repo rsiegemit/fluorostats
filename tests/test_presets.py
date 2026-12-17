@@ -71,9 +71,25 @@ def test_the_dense_nuclei_preset_fills_the_settings_and_is_recorded(tmp_path):
     numbers |= {"split-min-distance-um": 1.0}
     args = [a for pair in zip(spelled, values) for a in pair]
     args += [a for k, v in numbers.items() for a in (f"--{k}", str(v))]
-    by_hand, _ = _run(tmp_path, "by_hand", *args)
+    refined = ["--split-flood", "intensity", "--extent-local-otsu-um", "3", "--split-core-fraction"]
+    refined += ["0.3", "--object-opening", "plane", "--z-trim", "0.2"]
+    by_hand, _ = _run(tmp_path, "by_hand", *args, *refined)
     for column in ("volume_fraction", "n_objects", "median_eq_diameter_um"):
         assert row[column] == by_hand[column]
+
+
+def test_the_preset_with_its_refinement_off_is_the_previous_preset(tmp_path):
+    """Every new option at its disabling value: the labels of the preset before v2 (its
+    settings given by hand, the new options left at their defaults), byte for byte."""
+    off = ["--split-flood", "distance", "--object-opening", "none", "--z-trim", "0"]
+    _run(tmp_path, "off", "--preset", "dense_nuclei", "--save-labels", *off)
+    before = ["--threshold", "consensus", "--opening", "none", "--threshold-scale", "1"]
+    before += ["--sigma", "0", "--bg-radius-um", "8", "--min-size-um3", "50"]
+    _run(tmp_path, "before", *before, "--split-min-distance-um", "1", "--save-labels")
+    labels = [(tmp_path / d / "labels" / "A" / "s.tif").read_bytes() for d in ("off", "before")]
+    assert labels[0] == labels[1]
+    tables = [(tmp_path / d / "objects.csv").read_bytes() for d in ("off", "before")]
+    assert tables[0] == tables[1]
 
 
 def test_an_option_given_with_a_preset_wins(tmp_path):

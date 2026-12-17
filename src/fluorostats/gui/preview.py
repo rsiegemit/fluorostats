@@ -31,6 +31,7 @@ from .. import (
     qc,
     segment,
     report,
+    split_refine,
     surface,
     viability_batch,
 )
@@ -84,6 +85,7 @@ class Quant3DIn(Reading):
         "attenuation_correction"
     ]
     local_block_um: float = bounded(_Q3["local_block_um"], _Q3B["local_block_um"])
+    noise_guard: bool = _Q3["noise_guard"]
     bg_radius_um: float = bounded(_Q3["bg_radius_um"], _Q3B["bg_radius_um"])
     min_size_um3: float = bounded(_Q3["min_size_um3"], _Q3B["min_size_um3"])
     channel_is_labels: bool = _Q3["channel_is_labels"]
@@ -97,6 +99,11 @@ class Quant3DIn(Reading):
     split_seeds: Literal[*cli_measure.SPLIT_SEEDS] = _Q3["split_seeds"]  # type: ignore[valid-type]
     seed_sigma_um: float = bounded(_Q3["seed_sigma_um"], _Q3B["seed_sigma_um"])
     seed_h: float = bounded(_Q3["seed_h"], _Q3B["seed_h"])
+    split_flood: Literal[*split_refine.FLOODS] = _Q3["split_flood"]  # type: ignore[valid-type]
+    extent_local_otsu_um: float = bounded(_Q3["extent_local_otsu_um"], _Q3B["extent_local_otsu_um"])
+    split_core_fraction: float = bounded(_Q3["split_core_fraction"], _Q3B["split_core_fraction"])
+    object_opening: Literal[*split_refine.OBJECT_OPENINGS] = _Q3["object_opening"]  # type: ignore[valid-type]
+    z_trim: float = bounded(_Q3["z_trim"], _Q3B["z_trim"])
     exclude_border_objects: bool = _Q3["exclude_border_objects"]
     tile_grid: str = _Q3["tile_grid"]
     tile_reducer: Literal["mean", "median"] = _Q3["tile_reducer"]
@@ -108,20 +115,27 @@ def _seeds(body: Quant3DIn | Quant2DIn) -> str:
     return cli_measure.seeds_spec(body.split_seeds, body.seed_sigma_um, body.seed_h)
 
 
+def _refine(body: Quant3DIn | Quant2DIn) -> split_refine.Refine:
+    """The run's `split_refine.Refine` for the preview's settings."""
+    return cli_measure.refine_of(body.model_dump())
+
+
 def _counted(
     mask: np.ndarray,
     valid: np.ndarray | None,
     meta: dict,
     body: Quant3DIn | Quant2DIn,
     image: np.ndarray,
+    whole: np.ndarray,
     exclude_border: bool = False,
 ) -> tuple[dict[str, Any], np.ndarray | None]:
     """The object count of the previewed mask (`cli_measure.object_metrics`) cut from
-    ``image``, as the run counts it (a split counts objects too), and the objects
-    counted, which the viewer shows; ({}, None) when it is not asked for. The per-object
-    list (objects.csv) is the run's alone."""
+    ``image`` (``whole``: the threshold's mask, which a refined split floods into), as the
+    run counts it (a split or a refinement counts objects too), and the objects counted,
+    which the viewer shows; ({}, None) when it is not asked for. The per-object list
+    (objects.csv) is the run's alone."""
     split = cli_objects.splits(body.split_min_distance_um, body.split_seeds)
-    if not (body.count_objects or split or exclude_border):
+    if not (body.count_objects or split or _refine(body).active or exclude_border):
         return {}, None
     size_um = getattr(body, "min_size_um3", 0.0) or getattr(body, "min_size_um2", 0.0)
     found = cli_measure.object_labels(
@@ -132,6 +146,8 @@ def _counted(
         exclude_border,
         seeds=_seeds(body),
         image=image,
+        refine=_refine(body),
+        threshold_mask=whole,
     )
     counted = cli_measure.object_metrics(mask, meta, *found, valid)
     counted.pop(OBJECT_DIAMETERS)
@@ -166,7 +182,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     f = body.downsample_xy
     data, region, origin = _region(st.data, body.region, f)
     data, meta = cli_measure.pooled_volume(data, st.meta, f)
-    metrics, vol, mask, valid = run_analysis(
+    metrics, vol, mask, valid, whole = run_analysis(
         cli_measure.measure_loaded_volume,
         data,
         meta,
@@ -177,7 +193,9 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         tile_grid=run_analysis(cli_options.parse_tile_grid, body.tile_grid),
         tile_reducer=body.tile_reducer,
         densities=body.densities,
-        split_um=cli_measure.um_split_settings(body.split_min_distance_um, _seeds(body)),
+        split_um=cli_measure.um_split_settings(
+            body.split_min_distance_um, _seeds(body), _refine(body)
+        ),
         sigma=body.sigma,
         bg_radius=body.bg_radius,
         threshold=body.threshold,
@@ -186,6 +204,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         attenuation_correction=body.attenuation_correction,
         local_block_um=body.local_block_um,
+        noise_guard=body.noise_guard,
         bg_radius_um=body.bg_radius_um,
         min_size_um3=body.min_size_um3,
         channel_is_labels=body.channel_is_labels,
@@ -194,7 +213,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         coded=coded,
     )
     counted, labels = run_analysis(
-        _counted, mask, valid, meta, body, vol, body.exclude_border_objects
+        _counted, mask, valid, meta, body, vol, whole, body.exclude_border_objects
     )
     metrics = {**metrics, **counted}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
@@ -230,6 +249,7 @@ class Quant2DIn(Reading):
     sigma: float = bounded(_Q2["sigma"], _Q2B["sigma"])
     bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
     local_block_um: float = bounded(_Q2["local_block_um"], _Q2B["local_block_um"])
+    noise_guard: bool = _Q2["noise_guard"]
     bg_radius_um: float = bounded(_Q2["bg_radius_um"], _Q2B["bg_radius_um"])
     min_size_um2: float = bounded(_Q2["min_size_um2"], _Q2B["min_size_um2"])
     opening: Literal["disk", "none"] = _Q2["opening"]
@@ -242,6 +262,10 @@ class Quant2DIn(Reading):
     split_seeds: Literal[*cli_measure.SPLIT_SEEDS] = _Q2["split_seeds"]  # type: ignore[valid-type]
     seed_sigma_um: float = bounded(_Q2["seed_sigma_um"], _Q2B["seed_sigma_um"])
     seed_h: float = bounded(_Q2["seed_h"], _Q2B["seed_h"])
+    split_flood: Literal[*split_refine.FLOODS] = _Q2["split_flood"]  # type: ignore[valid-type]
+    extent_local_otsu_um: float = bounded(_Q2["extent_local_otsu_um"], _Q2B["extent_local_otsu_um"])
+    split_core_fraction: float = bounded(_Q2["split_core_fraction"], _Q2B["split_core_fraction"])
+    object_opening: Literal[*split_refine.OBJECT_OPENINGS] = _Q2["object_opening"]  # type: ignore[valid-type]
 
 
 def _quant2d_mask(
@@ -257,11 +281,11 @@ def _quant2d_mask(
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], body.channel)
     full = np.zeros(data.shape[1:], bool)
     vs = meta["voxel_size_um"]
-    img, mask = cli_measure.segment_with_options(arr[ch], voxel_size_um=vs, **seg)
+    img, mask, whole = cli_measure.segment_whole(arr[ch], voxel_size_um=vs, **seg)
     full[0, y0:y1, x0:x1] = mask
     # counted on the image plane, as `measure_image` counts it: its (y, x) pixel size only
     plane = {**meta, "voxel_size_um": tuple(vs)[-2:]}
-    labels = _counted(mask, None, plane, body, img)[1]
+    labels = _counted(mask, None, plane, body, img, whole)[1]
     if labels is None:
         return full, None
     objects = np.zeros(full.shape, labels.dtype)
@@ -290,9 +314,11 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         input_root=None,
         # as `cli.quant2d`: a split counts objects
         count_objects=body.count_objects
-        or cli_objects.splits(body.split_min_distance_um, body.split_seeds),
+        or cli_objects.splits(body.split_min_distance_um, body.split_seeds)
+        or _refine(body).active,
         split_min_distance_um=body.split_min_distance_um,
         split_seeds=_seeds(body),
+        refine=_refine(body),
         notes=notes,
         coded=coded,
         **seg,

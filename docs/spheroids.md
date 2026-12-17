@@ -5,10 +5,13 @@ the objects so they can be scored against a ground truth.
 
 ## Count the nuclei
 
-Start from the `dense_nuclei` preset. It splits touching nuclei by their shape: a
-distance-transform watershed (`--split-seeds distance`). The other seeds split from the
-signal instead: Blobs (`--split-seeds log`) and Bright peaks (`--split-seeds hmax`).
-The app's Preset menu lists every setting the preset fills.
+Start from the `dense_nuclei` preset. It splits touching nuclei by their shape, a
+distance-transform watershed (`--split-seeds distance`). It then redraws each object by
+a watershed of the signal from the object's core (`--split-flood intensity`), so the cut
+between two nuclei follows the dark gap between them. The other seeds split from the
+signal from the start: Blobs (`--split-seeds log`) and Bright peaks (`--split-seeds hmax`).
+The app's Preset menu lists every setting the preset fills. The viewer's objects and a
+run's saved labels come from this same pipeline.
 
 ```bash
 fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei
