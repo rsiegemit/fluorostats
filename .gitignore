@@ -59,7 +59,6 @@ gui/*.tsbuildinfo
 docs/ENGINEERING.md
 CHANGELOG.md
 benchmarks/README.md
-benchmarks/VALIDATION.md
 benchmarks/DATA_MANIFEST.md
 PRODUCT.md
 DESIGN.md
