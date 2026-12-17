@@ -213,7 +213,7 @@ def test_settings_in_um_on_a_file_with_no_pixel_size_say_they_counted_pixels():
         "the file has no pixel size, so --bg-radius-um, --min-size-um2 were measured with "
         "1 µm per pixel assumed, not in the sample (the 16.4 µm² size limit came to 17 px); "
         "give the pixel size to measure them in the sample."
-    )  # an image has no slices to name (r40 NL-B)
+    )  # an image has no slices to name
     assert note.fields == {
         "settings": ["bg_radius_um", "min_size_um2"],
         "axes": ["y", "x"],
@@ -226,7 +226,7 @@ def test_settings_in_um_on_a_file_with_no_pixel_size_say_they_counted_pixels():
 
 
 def test_a_stack_with_only_z_calibrated_says_the_size_limit_it_applied():
-    """r40 NL-A: z 2 µm, no pixel size: 50 µm³ is 25 voxels, and the note says so."""
+    """z 2 µm, no pixel size: 50 µm³ is 25 voxels, and the note says so."""
     z_only = {"voxel_size_um": (2.0, 1.0, 1.0), "voxel_size_source": "z:file,y:default,x:default"}
     (note,) = _um_notes(z_only, {"min_size_um3": 50.0, "bg_radius_um": 8.0})
     assert note.fields["axes"] == ["y", "x"] and note.fields["size_voxels"] == 25
@@ -235,7 +235,7 @@ def test_a_stack_with_only_z_calibrated_says_the_size_limit_it_applied():
 
 
 def test_a_stack_with_only_xy_calibrated_notes_the_z_its_um_settings_assumed():
-    """r40 NL-A: 0.4 µm in-plane, no z-step: the size limit and split read z at 1 µm per
+    """0.4 µm in-plane, no z-step: the size limit and split read z at 1 µm per
     slice (313 voxels), so they are noted; the background radius is in-plane only."""
     xy_only = {"voxel_size_um": (1.0, 0.4, 0.4), "voxel_size_source": "z:default,y:file,x:file"}
     (note,) = _um_notes(
@@ -257,7 +257,7 @@ def test_a_stack_with_only_xy_calibrated_notes_the_z_its_um_settings_assumed():
 
 
 def test_one_note_per_file_names_the_split_with_the_segmentation(tmp_path):
-    """r40 NL-B: the segmentation's and the split's settings in µm are one note per file."""
+    """the segmentation's and the split's settings in µm are one note per file."""
     from fluorostats import cli_measure, notes
 
     plain = {"voxel_size_um": (1.0, 1.0), "voxel_size_source": "y:default,x:default"}

@@ -51,8 +51,9 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "", default_px: i
     µm³ (``size_um3``; µm², ``size_um2``) given and the voxels (pixels) it came to
     (``size_voxels``).
     A Live/Dead size limit (``min_diameter_um``) is not measured so but replaced by the
-    pixels ``default_px``: recorded as ``diameter_um`` and ``size_px`` (r41 HV-C).
-    The text names each by its option, or by its manifest key in ``group`` (seg.bg_radius_um); which settings and axes are `in_pixels`'."""
+    pixels ``default_px``: recorded as ``diameter_um`` and ``size_px``.
+    The text names each by its option, or by its manifest key in ``group`` (seg.bg_radius_um);
+    which settings and axes are `in_pixels`'."""
     used, axes = in_pixels(meta, settings)
     if not used:
         return
@@ -72,7 +73,7 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "", default_px: i
     def named(k: str) -> str:
         return f"{group}.{k}" if group else f"--{k.replace('_', '-')}"
 
-    # a replaced size limit is said apart: it was not measured at 1 µm per pixel (r42 HV-E)
+    # a replaced size limit is said apart: it was not measured at 1 µm per pixel
     replaced = "min_diameter_um" in used and default_px > 0
     measured = [k for k in used if not (replaced and k == "min_diameter_um")]
     clauses = []
