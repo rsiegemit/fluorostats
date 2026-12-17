@@ -2,8 +2,9 @@
 // by number and size, a switch back to everything found, and the objects saved as a label image. Fixture: dense/Packed,
 // a stack of touching nuclei that the intensity seeds split.
 
+import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, test, violations } from "./fixtures";
+import { dataRoot, expect, login, openStack, runJob, showView, test, violations } from "./fixtures";
 import { asDesktopApp } from "./desktopHost";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
@@ -64,6 +65,22 @@ test("Explore shows each counted object in its own colour, the one under the poi
   const mesh = page.waitForRequest((r) => r.url().includes("/mesh?") && r.url().includes("objects=true"));
   await page.getByRole("radio", { name: "3D" }).click();
   await mesh;
+});
+
+test("a run with Spheroid shells and depth charts nucleus density from core to rim, and offers scoring", async ({ page }) => {
+  test.setTimeout(240_000);
+  const params = { split_seeds: "log", spheroid_geometry: true };
+  const job = await runJob({ kind: "quant3d", label: `E2E spheroid ${Date.now()}`, input_dir: path.join(dataRoot(), "dense"), params }, 180_000);
+  expect(job.status).toBe("succeeded");
+  await login(page, `/results?path=${encodeURIComponent(job.output_dir)}`);
+  // a run that split touching objects offers scoring
+  await expect(page.getByText(/Score how well this run split its objects/)).toBeVisible();
+  await showView(page, "Spheroid");
+  const summary = page.getByRole("tabpanel", { name: "summary" });
+  await expect(summary.getByRole("heading", { name: "Nuclei from core to rim" })).toBeVisible();
+  await expect(summary.getByText(/Shell, from the core \(1\) to the rim \(5\)/)).toBeVisible();
+  await expect(summary.getByText(/Depth band, from the top \(1\) down \(5\)/)).toBeVisible();
+  expect(await violations(page)).toEqual([]);
 });
 
 test("the desktop app's window shows the counted objects too", async ({ page }) => {

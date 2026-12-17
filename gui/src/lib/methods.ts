@@ -15,7 +15,7 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { defaultSizeLimit, runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, objectSentence, sizeLimitStep, topHat } from "./methodsObjects";
+import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, objectSentence, sizeLimitStep, SPHEROID_WORDS, topHat } from "./methodsObjects";
 import { presetSentence } from "./methodsPreset";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -502,10 +502,6 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   if (m.channel_is_labels === true) return `${pooled}The measured channel of each ${is3d ? "stack" : "image"} was a label image (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening.`;
   return `${pooled}${is3d ? "Stacks" : "Images"} were${steps.join("")}.`;
 }
-
-/** --spheroid-geometry in Methods' words: the outline, the shells and bands, and what a density is (`spheroid.py`). */
-const SPHEROID_WORDS =
-  "the spheroid's outline (the segmented signal closed over gaps about one median object diameter across, its holes filled, the largest piece kept), its volume and equivalent diameter, and the object density (objects whose centre lay within, per volume) in five shells of equal width in distance from the outline, scaled to the spheroid's deepest point (core to rim), and in five bands of equal depth below its top surface (a documented choice, not benchmarked)";
 
 /** The optional measures a folder run switched on, in one sentence, or "". */
 function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {

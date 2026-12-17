@@ -3,7 +3,7 @@ import type { Run, Table } from "@/api/types";
 import { Skeleton } from "@/components";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { ProfileChart, type XAxis } from "./ProfileChart";
-import { profileBins, SPHEROID_PROFILE, spheroidSeries, type SpheroidProfile } from "./spheroidModel";
+import { PROFILES, profileBins, SPHEROID_PROFILE, spheroidSeries, type SpheroidProfile } from "./spheroidModel";
 import { fileNamed } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
@@ -64,8 +64,9 @@ export function SpheroidSection({ run, perFile, order, control }: { run: Run; pe
         <p>{table.error.message}</p>
       ) : (
         <>
-          <SpheroidChart table={table.data} profile="shell" order={order} control={control} axis={axis} />
-          <SpheroidChart table={table.data} profile="depth" order={order} control={control} axis={axis} />
+          {PROFILES.map((profile) => (
+            <SpheroidChart key={profile} table={table.data} profile={profile} order={order} control={control} axis={axis} />
+          ))}
         </>
       )}
     </section>

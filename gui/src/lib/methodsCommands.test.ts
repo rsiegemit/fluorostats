@@ -48,6 +48,13 @@ describe("a figure's Methods in words (r33 real-data N3)", () => {
 });
 
 describe("a command's Methods in words", () => {
+  it("says the strict mean F1 of a scoring run that asked for it, and only then", () => {
+    const validate = { tool: "validate", pred: "/runs/a/labels", truth: "/d/truth", iou: 0.5, _environment: env };
+    const strict = /The strict mean F1 is the F1 at each intersection-over-union threshold from 0\.5 to 0\.9 in steps of 0\.05, averaged/;
+    expect(methodsParagraph({ ...validate, strict_f1: true })).toMatch(strict);
+    expect(methodsParagraph(validate)).not.toMatch(strict);
+  });
+
   const stats = {
     tool: "stats",
     table: "/runs/r/per_stack.csv",

@@ -259,7 +259,9 @@ def _quant2d_mask(
     vs = meta["voxel_size_um"]
     img, mask = cli_measure.segment_with_options(arr[ch], voxel_size_um=vs, **seg)
     full[0, y0:y1, x0:x1] = mask
-    labels = _counted(mask, None, meta, body, img)[1]
+    # counted on the image plane, as `measure_image` counts it: its (y, x) pixel size only
+    plane = {**meta, "voxel_size_um": tuple(vs)[-2:]}
+    labels = _counted(mask, None, plane, body, img)[1]
     if labels is None:
         return full, None
     objects = np.zeros(full.shape, labels.dtype)

@@ -10,7 +10,8 @@ import { groupOrder, meanSem, type ProfileSeries } from "./summaryModel";
 export const SPHEROID_PROFILE = "spheroid_profile.csv";
 
 /** Its two profiles: by shell, core (1) to rim, and by band below the spheroid's top surface. */
-export type SpheroidProfile = "shell" | "depth";
+export const PROFILES = ["shell", "depth"] as const;
+export type SpheroidProfile = (typeof PROFILES)[number];
 
 /** The bins a profile has in the table, in order (1 = the core, or the top band). */
 export function profileBins(table: Table, profile: SpheroidProfile): number[] {

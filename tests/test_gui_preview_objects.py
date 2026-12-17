@@ -152,6 +152,10 @@ def test_quant2d_preview_keeps_the_objects_it_counted(env, tmp_path):
     tif = c.get(f"/api/preview/{out.json()['id']}/labels.tif").content
     saved = tifffile.imread(io.BytesIO(tif))
     assert saved.shape == (40, 40) and len(np.unique(saved)) == 3
+    # a split counts on the image plane, at its (y, x) pixel size, as the run does
+    split = c.post("/api/preview/quant2d", json={**body, "split_min_distance_um": 2.0})
+    assert split.status_code == 200, split.text
+    assert split.json()["objects"] == split.json()["summary"]["n_objects"]
     plain = c.post("/api/preview/quant2d", json={**body, "count_objects": False}).json()
     assert plain["objects"] is None
 

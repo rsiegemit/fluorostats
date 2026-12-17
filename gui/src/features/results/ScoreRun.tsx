@@ -146,7 +146,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
           </Button>
         </p>
       )}
-      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={truthStart(read, roots)} onClose={close} />}
+      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem", strict_f1: true }} run={parentRunOf(run)} browseFrom={truthStart(read, roots)} onClose={close} />}
       {open && !saved && <NotSaved path={path} onClose={close} />}
     </>
   );

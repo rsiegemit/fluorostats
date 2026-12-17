@@ -81,3 +81,27 @@ F1 at each IoU from 0.5 to 0.9 in steps of 0.05, averaged (objects matched once,
 0.5), which rewards outlines that fit the true nuclei closely. It is a column of
 `validation.csv` and, with `--batch`, a measure of `validation_summary.csv` (and of
 `validation_paired.csv` with `--against`); the other scores do not change.
+
+## In the app
+
+- **Explore.** Open a stack, choose "3D network and coverage" (or "2D coverage") and the
+  Dense nuclei preset. Once the preview has counted objects, "Outlines show Objects" (beside
+  Outlines above the image) draws each object in its own colour on the slice, in the side
+  views and in 3D. The five colours are colour-blind-safe, touching objects never share
+  one, and every object is outlined, so a split shows without colour too. The line under
+  the image names the object under the pointer: its number, volume, diameter and centre
+  (in voxels and pixels when the stack has no voxel size). "Found" goes back to everything
+  found in one colour. These are the preview's own objects, cut by the code a run uses,
+  so the viewer shows what the run counts.
+- **Save object labels…** (the viewer's ⋯ menu) saves the preview's objects as a label
+  image, exactly as `--save-labels` writes it, calibration included. A preview of a central
+  region of a very large stack saves none: preview the whole stack first.
+- **Spheroid shells and depth** (under More settings, or set at Run) is
+  `--spheroid-geometry`. The run's Results gain a Spheroid view: each condition's nucleus
+  density per shell, core to rim, and per depth band, mean ± SEM over its stacks. The
+  Tables tab lists `objects.csv` (every nucleus, sortable, savable) and
+  `spheroid_profile.csv`, and Methods describe the shells.
+- **Score against ground truth…** is offered above the results of any run that split
+  touching objects (the Dense nuclei preset does). If the run saved no label images, the
+  app runs it again saving them. The scores include the strict mean F1 and are recorded
+  in the scoring run's Record and Methods.
