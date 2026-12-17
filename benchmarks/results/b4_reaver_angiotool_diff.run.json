@@ -1,0 +1,18 @@
+{
+  "table": "b4_reaver_angiotool_diff.csv",
+  "producer": "benchmarks/producers/b4_reaver_angiotool_diff.py",
+  "params": {
+    "seed": 0,
+    "n_boot": 10000,
+    "ci": 0.95,
+    "difference": "|fluorostats - manual| - |AngioTool - manual|"
+  },
+  "git_commit": "e1dc3a1f",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.2"
+  }
+}
