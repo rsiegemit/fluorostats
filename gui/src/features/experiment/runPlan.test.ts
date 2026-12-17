@@ -66,7 +66,7 @@ describe("a run's settings in words", () => {
     const offByDefault = param({ name: "quiet", label: "Quiet", kind: "boolean", default: false, advanced: true });
     const both = makePlan({ jobId: "j5", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), onByDefault, offByDefault] }, title: "Run", draft: d, settings: { enrich: 1.5 }, channels });
     expect(both.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Fill holes", value: "On" }]);
-    // the voxel size limit a limit in µm³ replaced is not said, as the Record has it (r41 app-real N-1)
+    // the voxel size limit a limit in µm³ replaced is not said, as the Record has it
     const sizes = [param({ name: "min_size", label: "Ignore specks smaller than", kind: "integer", default: 64 }), param({ name: "min_size_um3", label: "Ignore specks smaller than (volume)", default: 0 })];
     const um3 = makePlan({ jobId: "j6", analysis: { ...analysis, params: sizes }, title: "Run", draft: d, settings: { min_size: 64, min_size_um3: 50 }, channels });
     expect(um3.settings.map((s) => s.label)).toEqual(["Ignore specks smaller than (volume)"]);

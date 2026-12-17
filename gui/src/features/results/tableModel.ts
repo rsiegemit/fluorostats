@@ -134,7 +134,7 @@ export function liftedColumns(columns: readonly Column[], rows: readonly Scalar[
 }
 
 /** The correction each family was given, when the table has families and each has one text: the correction column then only
-    repeats its family's down the rows, so it is said once per family above the table (review r2 N11). Null otherwise. */
+    repeats its family's down the rows, so it is said once per family above the table. Null otherwise. */
 export function correctionsByFamily(columns: readonly Column[], rows: readonly Scalar[][]): Map<Scalar, Scalar> | null {
   const [ci, fi] = ["correction", "family"].map((name) => columns.find((c) => c.name === name)?.index);
   if (ci === undefined || fi === undefined) return null;

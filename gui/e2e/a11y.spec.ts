@@ -27,7 +27,7 @@ test.describe("axe", () => {
     await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
     await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
     expect(await violations(page)).toEqual([]);
-    // a stack left out: "Put back" starts its name, so a voice-control user saying it reaches it (r40 HV-A)
+    // a stack left out: "Put back" starts its name, so a voice-control user saying it reaches it
     const tile = page.getByRole("region", { name: /^Condition / }).first().locator("[data-stack] [role='button']").first();
     const name = (await tile.getAttribute("aria-label"))!;
     await tile.hover();

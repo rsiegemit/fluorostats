@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from scipy import ndimage
 from fluorostats import stats
 import pytest
 
@@ -645,3 +646,18 @@ def test_distance_seeds_ignore_a_given_image():
     image, mask = _two_nuclei()
     plain = objects.watershed_split(mask, min_distance=3)
     np.testing.assert_array_equal(plain[0], objects.watershed_split(mask, 3, image=image)[0])
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32])
+def test_the_log_response_is_scipys_over_every_axis_and_skips_the_axes_left_out(dtype):
+    # one blob detector for the split's seeds and the preset hint: over every axis it is
+    # gaussian_laplace's, term for term; over some axes the others are neither smoothed nor differentiated
+    img = np.random.default_rng(3).random((5, 20, 24)).astype(dtype)
+    spacing = (2.0, 0.5, 0.5)
+    ours = objects.log_response(img, 1.5, spacing)
+    theirs = -(1.5**2) * ndimage.gaussian_laplace(img, sigma=[1.5 / s for s in spacing])
+    np.testing.assert_array_equal(ours, theirs)
+    plane = objects.log_response(img, 1.5, spacing, axes=(1, 2))
+    np.testing.assert_array_equal(plane[2], objects.log_response(img[2], 1.5, spacing[1:]))
+    assert objects.log_window(1.5, spacing) == (3, 7, 7)
+    assert objects.log_window(1.5, spacing, axes=(1, 2)) == (1, 7, 7)

@@ -27,7 +27,7 @@ function Harness({ seen }: { seen: unknown[] }) {
 }
 
 describe("SettingsForm choices", () => {
-  // design r1 H2: one row type for every menu and field: under its label, whatever the label and the choices (never beside it for a short one
+  // one row type for every menu and field: under its label, whatever the label and the choices (never beside it for a short one
   // and under it for a long one, which put a label nearer the control above it than its own)
   it("puts every menu and field under its label, whichever its choice and whatever its length", () => {
     const FROM = { name: "condition_from", label: "Condition comes from", help: "", kind: "choice", default: "parent", choices: ["parent", "name"], choice_labels: { parent: "Folder the file is in", name: "Name" }, advanced: false } as unknown as Param;
@@ -244,7 +244,7 @@ describe("SettingsForm free-text checks", () => {
     expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity, rows" })).toHaveAttribute("aria-invalid", "true");
   });
 
-  // review r1 L7: the tiles were one free text, "5,5"; they are rows and columns, two small numbers, sent as the one text the command takes
+  // the tiles were one free text, "5,5"; they are rows and columns, two small numbers, sent as the one text the command takes
   it("takes the tile grid as rows and columns typed apart, and sends them as one text", () => {
     const grid = { name: "tile_grid", label: "Tiles for coverage uniformity", help: "", kind: "text", default: "5,5", advanced: false } as Param;
     const seen: unknown[] = [];
@@ -360,7 +360,7 @@ describe("SettingsForm dense-nuclei settings", () => {
   });
 });
 
-// r40 L-a: the voxel size limit looked live beside the µm³ one that replaced it; design r1 H3, M2, M3: one row for a size set in
+// the voxel size limit looked live beside the µm³ one that replaced it; one row for a size set in
 // two units, in the unit in force, so neither looks live beside the other and no pair can be set to conflict
 describe("a size set in two units", () => {
   const SIZE = { name: "min_size", label: "Ignore specks smaller than", help: "", kind: "integer", default: 64, min: 0, max: 500, unit: "voxels", advanced: false } as unknown as Param;
@@ -396,7 +396,7 @@ describe("a size set in two units", () => {
     expect(seen).toEqual([["min_size_um3", 64]]);
   });
 
-  // review r44 UM-1: with the pixel size known the other unit is the same size, not the same number
+  // with the pixel size known the other unit is the same size, not the same number
   it("converts the size to the other unit where the pixel size is known, both ways", () => {
     const cal = { xy: 0.5, z: 2 };
     const seen: unknown[] = [];
@@ -474,7 +474,7 @@ describe("a size set in two units", () => {
   });
 });
 
-// design r1 H3: the advanced settings in labelled groups that open and close, instead of one list of thirty
+// the advanced settings in labelled groups that open and close, instead of one list of thirty
 describe("SettingsForm groups", () => {
   const p = (name: string, label: string, extra: object = {}) => ({ name, label, help: "", kind: "number", default: 0, min: 0, max: 10, advanced: true, ...extra }) as unknown as Param;
   const params = [
@@ -495,7 +495,7 @@ describe("SettingsForm groups", () => {
   ];
   const values = { threshold_scale: 1, sigma: 0, downsample_xy: 1, auto_crop: true, local_block_um: 0, split_seeds: "distance", seed_sigma_um: 3, seed_h: 0.1, workers: "" };
 
-  // design r2 N2: a group of fewer than three settings is not a group; its rows are shown, after the first settings
+  // a group of fewer than three settings is not a group; its rows are shown, after the first settings
   it("shows the first settings, then a closed header for each group of three, and the rows of a smaller group in its place", () => {
     const { container } = render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
     const heads = screen.getAllByRole("button").map((b) => b.textContent);
@@ -567,7 +567,7 @@ describe("SettingsForm groups", () => {
     expect(screen.getByRole("button", { name: /^6 more settings, all at their defaults/ })).toBeInTheDocument();
   });
 
-  // design r2 N3: a setting that only means something beside a switch is under it, not in a group a long way off
+  // a setting that only means something beside a switch is under it, not in a group a long way off
   it("draws the settings of a switch under it while it is on, indented, and in no group", () => {
     const withSwitch = [
       p("no_skeleton", "Measure network branches", { kind: "boolean", default: true, advanced: false }),

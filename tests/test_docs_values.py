@@ -1,0 +1,116 @@
+"""The preset's values and the dense-nuclei hint's limits that docs/SEGMENTATION.md and the
+README print are the code's (`presets.PRESETS`, `dense_hint`): a retuned preset or limit fails
+here until the docs say it too."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from fluorostats import dense_hint, presets
+from fluorostats.cli import cli
+
+ROOT = Path(__file__).parents[1]
+SEGMENTATION = (ROOT / "docs" / "SEGMENTATION.md").read_text("utf-8")
+README = (ROOT / "README.md").read_text("utf-8")
+DENSE = presets.PRESETS[presets.DENSE_NUCLEI].settings
+
+
+def _number(text: str) -> float:
+    return float(re.match(r"-?[\d.]+", text).group())
+
+
+def _value(text: str):
+    """A table cell's value: the first word, as a number when it is one."""
+    word = text.strip().strip("`").split()[0].strip("`")
+    if word in ("on", "off"):  # a switch (--noise-guard)
+        return word == "on"
+    return _number(word) if re.match(r"-?[\d.]+$", word) else word
+
+
+def _preset_table() -> dict[str, tuple[str, str]]:
+    section = SEGMENTATION.split("### dense_nuclei", 1)[1].split("\n\n", 2)[1]
+    rows = [r.split("|")[1:4] for r in section.splitlines() if r.startswith("| ")]
+    return {name.strip().strip("`"): (v3.strip(), v2.strip()) for name, v3, v2 in rows[1:]}
+
+
+def test_the_preset_table_is_the_presets_values():
+    table = _preset_table()
+    for command, column in (("quant3d", 0), ("quant2d", 1)):
+        own = DENSE[command]
+        shown = {}
+        for name, cells in table.items():
+            cell = cells[column]
+            if name == "size limit":  # "`--min-size-um3 50`"
+                flag, value = cell.strip("`").split()
+                shown[flag.removeprefix("--").replace("-", "_")] = _number(value)
+            elif cell != "(3D only)":
+                shown[name.removeprefix("--").replace("-", "_")] = _value(cell)
+        # every value the preset sets but the pixel radius it clears (0, as the µm one replaces
+        # it) is shown as set; a setting it leaves is shown at the command's default, or unused
+        defaults = {p.name: p.default for p in cli.commands[command].params}
+        for name, value in shown.items():
+            want = own.get(name, defaults.get(name))
+            assert value == "(unused)" or value == want, (command, name, value, want)
+        assert {k for k in own if k != "bg_radius"} <= set(shown), command
+
+
+def test_the_readme_gives_the_presets_values():
+    q3 = DENSE["quant3d"]
+    row = next(line for line in README.splitlines() if line.startswith("| `--preset`"))
+    flags = dict(re.findall(r"--([a-z0-9-]+) ([^ `]+)", row.split("`dense_nuclei`", 1)[1]))
+    for flag, value in flags.items():
+        expect = q3[flag.replace("-", "_")]
+        assert (flag, _value(value)) == (flag, expect), flag
+    prose = " ".join(README.split("### Dense nuclei / spheroids", 1)[1].split("```", 1)[0].split())
+    assert f"an {q3['bg_radius_um']:g} µm background radius" in prose
+    assert f"{q3['min_size_um3']:g} µm³ size limit" in prose
+    assert f"a {q3['split_min_distance_um']:g} µm split" in prose
+    assert f"{q3['threshold']} threshold" in prose
+    assert (q3["sigma"], q3["opening"]) == (0.0, "none")  # "no smoothing", "no opening"
+    assert "no smoothing" in prose and "no opening" in prose
+
+
+def _hint_section() -> str:
+    return " ".join(
+        SEGMENTATION.split("**What triggers it.**", 1)[1].split("**How the limits")[0].split()
+    )
+
+
+def test_the_hint_page_gives_dense_hints_constants():
+    text = _hint_section()
+    assert f"up to {dense_hint.MAX_PLANES} z-slices" in text
+    assert f"about {dense_hint.GRID_UM:g} µm a pixel" in text
+    assert f"at most {dense_hint.BLOCK_UM:g} µm across" in text
+    assert f"times {dense_hint.THRESHOLD_SCALE:g}" in text
+    sigmas = [f"{s:g}" for s in dense_hint.SIGMAS_UM]
+    assert f"σ = {', '.join(sigmas[:-1])} and {sigmas[-1]} µm" in text
+    assert dense_hint.STRONG == 0.25 and "a quarter of its 99th percentile" in text
+
+
+@pytest.mark.parametrize(
+    "measure, limit",
+    [
+        ("blob scale σ", f"{dense_hint.MIN_SIGMA_UM:g} to {dense_hint.MAX_SIGMA_UM:g} µm"),
+        ("blobs found", f"at least {dense_hint.MIN_BLOBS}"),
+        ("holds {} or more".format(dense_hint.JOINED_BLOBS), f"at least {dense_hint.MIN_JOINED:g}"),
+        ("median roundness", f"at least {dense_hint.MIN_ROUND:g}"),
+        ("median size of those joined regions", f"at least {dense_hint.MIN_REGION_BLOBS:g}"),
+    ],
+)
+def test_the_hint_limits_table_is_dense_hints(measure, limit):
+    lines = SEGMENTATION.split("It suggests the preset only when", 1)[1].splitlines()
+    (row,) = [r for r in lines if r.startswith("| ") and measure in r]
+    assert row.split("|")[2].strip() == limit
+
+
+def test_the_noise_guard_row_gives_segments_constants():
+    from fluorostats import segment
+
+    words = {0.5: "half", 1.0: "one", 2.0: "twice"}
+    (row,) = [r for r in SEGMENTATION.splitlines() if r.startswith("| `--noise-guard/")]
+    assert f"within {words[segment.NOISE_CLOSE_SIGMA]} a pixel-noise level" in row
+    assert segment.NOISE_PIECES_CLOSE == 1.0 and "into more pieces than objects" in row
+    assert f"or within {words[segment.NOISE_DETECT_SIGMA]} level" in row
+    assert f"more than {words[segment.NOISE_PIECES]} as many" in row
+    assert f"raised in {words[segment.NOISE_STEP_SIGMA]} noise levels" in row

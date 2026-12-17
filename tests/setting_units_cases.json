@@ -1,0 +1,33 @@
+{
+  "about": "How the settings form reads sizes given in pixels or in µm, and which settings a 0 switches off: tests/test_setting_units.py holds the engine to these, and the form's UNIT_PAIRS, REPLACED_BY and ZERO_IS_OFF read them too.",
+  "unit_pairs": [
+    {
+      "px": "bg_radius",
+      "um": "bg_radius_um",
+      "exclusive": true
+    },
+    {
+      "px": "min_size",
+      "um": "min_size_um3",
+      "exclusive": false
+    },
+    {
+      "px": "min_size",
+      "um": "min_size_um2",
+      "exclusive": false
+    }
+  ],
+  "zero_is_off": [
+    "sigma",
+    "bg_radius",
+    "split_min_distance_um",
+    "smooth_sigma_um",
+    "min_branch_length",
+    "local_block_um",
+    "bg_radius_um",
+    "min_size_um3",
+    "min_size_um2",
+    "extent_local_otsu_um",
+    "z_trim"
+  ]
+}

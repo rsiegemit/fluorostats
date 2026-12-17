@@ -5,7 +5,7 @@ const at = (d: Date) => d.getTime() / 1000;
 // years back, so "the day" never reads "today" or a weekday whenever the test runs
 const job = (started: Date, source: string | null = "/data/Gel HUVEC") => ({ source, started: at(started), created: at(started) });
 
-// design r1b L2: "Find rounded structures, 2026-12-08" three times on Home, with nothing to tell the runs apart
+// "Find rounded structures, 2026-12-08" three times on Home, with nothing to tell the runs apart
 describe("a listed run's second line", () => {
   const first = job(new Date(2020, 11, 8, 14, 32));
   it("says the day, as before, for a run whose name is its own", () => {

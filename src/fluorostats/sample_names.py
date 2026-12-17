@@ -171,7 +171,7 @@ def is_well(name: str) -> bool:
 
 def _numbered(words: Sequence[str]) -> bool:
     """Whether ``words`` are one word, each with a number of its own ("sample1", "sample2";
-    "a1", "a2"): samples numbered under one name, not conditions (r40 N-1). A number
+    "a1", "a2"): samples numbered under one name, not conditions. A number
     two names share ("Day1 a", "Day1 b") may be a condition's, and so may a plate well
     (A1, A2: `_WELL`), which is never read as a sample number."""
     found = [_WORD_NUMBER.match(w) for w in words]

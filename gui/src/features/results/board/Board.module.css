@@ -141,7 +141,7 @@
   text-wrap: pretty; /* never one word alone on its second line (r13 aes X12) */
 }
 /* A panel's statistics lines, kept at its foot: panels of one row stretch to one height, so the foot of each ends on one line
-   however many lines the chart above it took (design r1b L5). */
+   however many lines the chart above it took. */
 .foot {
   display: flex;
   flex-direction: column;

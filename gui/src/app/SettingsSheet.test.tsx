@@ -74,7 +74,7 @@ describe("the settings sheet's device", () => {
     expect(screen.getByRole("option", { name: "GPU (not available)" })).toBeDisabled();
     const hint = screen.getByText(/^No supported GPU found, so Automatic uses the CPU/);
     expect(select).toHaveAccessibleDescription(hint.textContent!);
-    // the sentence says what happens; how to get a GPU is behind its own line, never prose in the hint (design r2 N4)
+    // the sentence says what happens; how to get a GPU is behind its own line, never prose in the hint
     expect(hint).toHaveTextContent(/^No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen\.$/);
     expect(hint).not.toHaveTextContent(INSTALL);
   });

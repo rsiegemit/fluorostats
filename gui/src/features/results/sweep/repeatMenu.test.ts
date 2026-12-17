@@ -9,7 +9,7 @@ const PARAMS = [
   { name: "sigma", label: "Smoothing", unit: "px" },
 ];
 
-// review r44 HLP-1: the Repeat menu listed the radius twice, under two names
+// the Repeat menu listed the radius twice, under two names
 describe("a setting's name in the Repeat menu", () => {
   it("is its row's name and the unit it is typed in, for a size in two units", () => {
     expect(optionLabel(PARAMS[0]!, PARAMS)).toBe("Background correction radius (px)");

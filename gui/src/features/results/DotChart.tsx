@@ -100,7 +100,7 @@ export function labelWidth(labels: readonly string[], w: number): number {
 
 /**
  * The value axis over the plot's width: fixed, or padded round every value, interval end and reference. A share's, whose means
- * are all shares, ends at 100 % though a mean ± SEM runs past it: the interval is drawn to the axis's end (design r1 L5).
+ * are all shares, ends at 100 % though a mean ± SEM runs past it: the interval is drawn to the axis's end.
  */
 function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: number): ScaleLinear<number, number> {
   const finite = (vs: readonly (number | null | undefined)[]) => vs.filter((v): v is number => typeof v === "number" && Number.isFinite(v));

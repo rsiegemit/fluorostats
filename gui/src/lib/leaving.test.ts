@@ -1,4 +1,4 @@
-// A page being left drops the requests on their way as aborted: never a page error, wherever they were asked for (r43).
+// A page being left drops the requests on their way as aborted: never a page error, wherever they were asked for.
 import { describe, expect, it, vi } from "vitest";
 
 describe("requests the page drops as it is left", () => {

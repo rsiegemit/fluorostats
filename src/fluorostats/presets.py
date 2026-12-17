@@ -28,6 +28,10 @@ class Preset(NamedTuple):
 
 # What no preset is called, for a choice that needs a name (`--preset none`).
 NO_PRESET = "none"
+# The setting a preset is chosen by (`cli_options.preset_option`, the interface's preset menu).
+SETTING = "preset"
+# The preset for packed nuclei (`PRESETS`), which the interface suggests (`dense_hint`).
+DENSE_NUCLEI = "dense_nuclei"
 
 
 def section_area_um2(volume_um3: float) -> float:
@@ -61,7 +65,7 @@ _DENSE_REFINE = {
 }
 
 PRESETS: dict[str, Preset] = {
-    "dense_nuclei": Preset(
+    DENSE_NUCLEI: Preset(
         label="Dense nuclei (spheroids)",
         settings={
             "quant3d": {
@@ -103,4 +107,29 @@ def for_command(command: str) -> dict[str, Preset]:
     return {name: p for name, p in PRESETS.items() if command in p.settings}
 
 
-__all__ = ["NO_PRESET", "PRESETS", "Preset", "for_command", "section_area_um2"]
+def chosen_values(
+    values: dict[str, Any],
+    to: str,
+    filled: dict[str, dict[str, Any]],
+    defaults: dict[str, Any],
+) -> dict[str, Any]:
+    """``values`` (a command's settings) at preset ``to``, as the preset menu sets them: the
+    settings the current preset (``values[SETTING]``) filled put back to their ``defaults``,
+    then those ``to`` fills (``filled``: each preset's settings, by name), so that a run at
+    another preset differs only by what that one fills; `NO_PRESET` fills nothing. The
+    interface's menu does the same (tests/preset_values_cases.json)."""
+    old, new = filled.get(str(values.get(SETTING)), {}), filled.get(str(to), {})
+    reset = {k: defaults[k] for k in old if k in defaults}
+    return {**values, **reset, **new, SETTING: to}
+
+
+__all__ = [
+    "DENSE_NUCLEI",
+    "NO_PRESET",
+    "PRESETS",
+    "Preset",
+    "SETTING",
+    "chosen_values",
+    "for_command",
+    "section_area_um2",
+]

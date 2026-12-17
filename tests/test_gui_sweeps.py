@@ -210,7 +210,7 @@ def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
 def test_a_sweep_whose_repeats_made_other_measures_compares_the_shared_ones(
     env, params, setting, value, counted_by_parent
 ):
-    """r41 NL-F: a repeat that counted no objects (counting turned off beside a run that
+    """A repeat that counted no objects (counting turned off beside a run that
     split) made the sweep unreadable ('n_objects'); its shared measures are compared, and
     the others said, by the values that lack them."""
     c, p = env["client"], env["paths"]
@@ -231,7 +231,7 @@ def test_a_sweep_whose_repeats_made_other_measures_compares_the_shared_ones(
     mine = next(run["value"] for run in body["runs"] if run["parent"])
     counted, uncounted = (mine, child) if counted_by_parent else (child, mine)
     assert body["unshared"]["n_objects"] == [uncounted]
-    # r42: compared among the values that made it, never dropped from every value
+    # compared among the values that made it, never dropped from every value
     assert "n_objects" in body["measures"] + body["separate"]
     assert {m["value"] for m in body["means"] if m["measure"] == "n_objects"} == {counted}
     assert "volume_fraction" in body["measures"]
@@ -353,7 +353,7 @@ def test_a_value_is_written_where_the_setting_lives():
 
 
 def test_a_repeat_at_another_preset_sets_what_that_preset_fills():
-    # r40 H2: a repeat at None kept every value the preset had filled, so it ran the preset again
+    # a repeat at None kept every value the preset had filled, so it ran the preset again
     from fluorostats.gui import sweep_start
     from fluorostats.gui.catalog import analysis
 

@@ -418,21 +418,12 @@ def repeat_run(
     return started
 
 
-# The setting a preset is chosen by (`cli_options.preset_option`).
-PRESET = "preset"
-
-
 def with_preset(kind: str, params: dict, value: Value) -> dict:
-    """A folder analysis's ``params`` at preset ``value`` as the form's preset menu sets them:
-    the preset's settings, after those the run's own preset filled are put back to their
-    defaults (all a "none" does), so a repeat at another preset differs by what it fills
-    (r40 H2: a repeat at None kept every value the preset had filled)."""
-    chosen = presets.for_command(kind)
-    old, new = chosen.get(str(params.get(PRESET))), chosen.get(str(value))
+    """A folder analysis's ``params`` at preset ``value`` as the form's preset menu sets them
+    (`presets.chosen_values`): a repeat at None does not keep what the run's preset filled."""
+    filled = {name: p.settings[kind] for name, p in presets.for_command(kind).items()}
     defaults = {p.name: p.default for p in analysis(kind).params}
-    filled = old.settings[kind] if old else {}
-    reset = {k: defaults[k] for k in filled if k in defaults}
-    return {**params, **reset, **(new.settings[kind] if new else {})}
+    return presets.chosen_values(params, str(value), filled, defaults)
 
 
 def _repeat_spec(kind: Kind, held: dict, param: Param, v: Value, parent_out: str) -> dict:
@@ -450,7 +441,7 @@ def _repeat_spec(kind: Kind, held: dict, param: Param, v: Value, parent_out: str
             "sweep": {"setting": param.name, "value": v, "parent": parent_out},
         }
     base = held.get("params", {})
-    base = with_preset(kind, base, v) if param.name == PRESET else base
+    base = with_preset(kind, base, v) if param.name == presets.SETTING else base
     again = with_value(base, param, v, parent_out)
     spec = {**held, "params": {k: x for k, x in again.items() if k != "sweep"}}
     return {**spec, "sweep": again["sweep"]}

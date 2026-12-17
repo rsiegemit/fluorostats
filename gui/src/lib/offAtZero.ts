@@ -1,4 +1,5 @@
-/** Settings a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning, no local threshold, no margin
+// The engine holds the same list (tests/setting_units_cases.json, read by settingUnits.test.ts and the pytest).
+/** Settings a 0 switches off (no smoothing, no background correction, no splitting, no pruning, no local threshold, no margin
     grown around objects, no z-trim, no size limit in µm): said "Off", never "0 µm", in the settings form and in the record of a run. */
 export const ZERO_IS_OFF: ReadonlySet<string> = new Set([
   "sigma",

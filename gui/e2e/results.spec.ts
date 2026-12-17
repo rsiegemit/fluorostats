@@ -478,7 +478,7 @@ test.describe("a finished domains run", () => {
     const [pane, print] = [(await view.boundingBox())!, (await img.boundingBox())!];
     expect(print.x + print.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
     expect(print.y + print.height).toBeLessThanOrEqual(pane.y + pane.height + 0.5);
-    // each row's print is the figure shrunk by the server (design r1b L4), loaded, never a whole file drawn at 32 px
+    // each row's print is the figure shrunk by the server, loaded, never a whole file drawn at 32 px
     const prints = rows.locator("img");
     await expect(prints).toHaveCount(8);
     await expect
@@ -515,7 +515,7 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByRole("heading", { name: "Methods paragraph" })).toBeVisible();
     const methods = panel.getByText(/^Regions brighter than the material around them were segmented with fluorostats /i);
     await expect(methods).toContainText(VERSION);
-    // the conditions are a part of their own (review r2 N9c)
+    // the conditions are a part of their own
     await expect(panel.getByText("Conditions: Control (n = 2) and Treated (n = 2).", { exact: true })).toBeVisible();
     const conditions = panel.getByRole("table");
     await expect(conditions.getByRole("rowheader", { name: "Control" })).toBeVisible();

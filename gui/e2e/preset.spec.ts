@@ -125,11 +125,11 @@ test("a run with the preset is the command line's --preset, and its Record and M
   await expect(panel.getByText(/Preset\s*Dense nuclei \(spheroids\)/).first()).toBeVisible();
   await expect(panel.getByText(/Background correction radius\s*8 µm/).first()).toBeVisible();
   await expect(panel.getByText(/Settings were the Dense nuclei \(spheroids\) preset \(.*background correction radius 8 µm.*\), chosen on the CellTouch MaCS training and validation volumes/)).toBeVisible();
-  await expect(panel.getByText(/background-subtracted \(white top-hat, radius 8 µm in-plane\)/)).toBeVisible();
+  await expect(panel.getByText(/background-corrected \(white top-hat, radius 8 µm in-plane\)/)).toBeVisible();
   await expect(panel.getByText(/objects smaller than 50 µm³ were removed/)).toBeVisible();
 });
 
-// Regression (r40 NL-A, NL-B): a stack with its pixel size and no z-step took its µm³ size limit at 1 µm per slice while
+// Regression: a stack with its pixel size and no z-step took its µm³ size limit at 1 µm per slice while
 // Methods said 50 µm³; now the Record says once, in the form's words, what was assumed and the voxels applied
 test("on a stack with no z-step, the Record and Methods say the size limit in the voxels it applied", async ({ page }) => {
   test.setTimeout(240_000);
@@ -144,7 +144,7 @@ test("on a stack with no z-step, the Record and Methods say the size limit in th
   await expect(panel.getByText(/objects smaller than 50 µm³ were removed|min_size_um3|split_min_distance_um/)).toHaveCount(0);
 });
 
-// Regression (r40 H2): a repeat at Preset None kept every value the preset filled, so it ran the preset again and the
+// Regression: a repeat at Preset None kept every value the preset filled, so it ran the preset again and the
 // Sweep tab found nothing it changed; it now runs None's defaults, as the form's menu sets them
 test("a run repeated at Preset None runs the defaults, the command line's without --preset", async ({ page }) => {
   test.setTimeout(300_000);
@@ -165,11 +165,11 @@ test("a run repeated at Preset None runs the defaults, the command line's withou
   } finally {
     await api.dispose();
   }
-  // r41 NL-F: None counts no objects, and the Sweep tab could not be read ('n_objects'); r42: the objects are compared
+  // None counts no objects, and the Sweep tab could not be read ('n_objects'); the objects are compared
   // among the values that counted them, and None is said not to: once, naming the measures
   await login(page, `/results?job=${run.id}`);
   await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: "Sweep", exact: true }).click();
-  // r43 SW-1: of two values, only the preset's counted: said so once, naming the measures, never "finished so far" or a chart still to come
+  // of two values, only the preset's counted: said so once, naming the measures, never "finished so far" or a chart still to come
   await expect(page.getByText(/objects counted.* were measured only at Dense nuclei \(spheroids\), so there is nothing to compare\./i)).toHaveCount(1, { timeout: 60_000 });
   await expect(page.getByText(/finished so far|appears once a second value/)).toHaveCount(0);
   await expect(page.getByText(/No chart: only Dense nuclei \(spheroids\) measured it\./).first()).toBeVisible();

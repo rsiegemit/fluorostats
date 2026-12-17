@@ -253,6 +253,28 @@ def _scores(jobs: list[Job], runs: list[SweepRun]) -> list[Score]:
     ]
 
 
+def _measures(
+    tool: str, per_sample: pd.DataFrame, read: list[SweepRun], tables: dict[str, pd.DataFrame]
+) -> tuple[list[str], list[str], dict[str, list[float]]]:
+    """The measures any of the ``read`` runs made (their per-sample ``tables``), the parent's
+    (``per_sample``) first, each compared among the values that made it: a repeat at Preset
+    None counts no objects, one at Dense nuclei from a run at None does. Returns the measures,
+    those of them kept in their own tables (`separate_of`), and per measure some value did not
+    make, those values (the Sweep tab says so, never dropping the measure from every value)."""
+    columns = list(dict.fromkeys([*per_sample.columns, *(c for t in tables.values() for c in t.columns)]))  # fmt: skip
+    main = measures_of(tool, columns)
+    separate = list(
+        dict.fromkeys(m for r in read for m in separate_of(Path(r.path), tool, columns, main))
+    )
+    measures = main + separate
+    unshared = {
+        m: [r.value for r in read if m not in tables[r.path].columns]
+        for m in measures
+        if any(m not in t.columns for t in tables.values())
+    }
+    return measures, separate, unshared
+
+
 def sweep_summary(
     folder: Path,
     jobs: list[Job],
@@ -298,23 +320,9 @@ def sweep_summary(
     read = [r for r in runs if _has_tables(r)]
     col = group_column(tool)
     tables = {r.path: read_per_sample(Path(r.path))[1] for r in read}
-    # the measures any run made, the parent's first (a repeat at Preset None counts no objects;
-    # one at Dense nuclei from a run at None does): each compared among the values that made it
-    columns = list(dict.fromkeys([*per_sample.columns, *(c for t in tables.values() for c in t.columns)]))  # fmt: skip
-    main = measures_of(tool, columns)
-    separate = list(
-        dict.fromkeys(m for r in read for m in separate_of(Path(r.path), tool, columns, main))
-    )
-    measures = main + separate
+    measures, separate, unshared = _measures(tool, per_sample, read, tables)
     own_conditions = {
         path: list(dict.fromkeys(t[col].dropna().astype(str))) for path, t in tables.items()
-    }
-    # the values that did not make a measure, said by the Sweep tab (r41 NL-F, the sweep could
-    # not be read; r42: compared among the others, never dropped from every value)
-    unshared = {
-        m: [r.value for r in read if m not in tables[r.path].columns]
-        for m in measures
-        if any(m not in t.columns for t in tables.values())
     }
     conditions, rename = _series(kind, own_conditions, groups, order)
 

@@ -209,7 +209,7 @@ describe("failure advice", () => {
     expect(failureAdvice({ status: "failed", error: "MemoryError" })).toMatch(/out of memory/);
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);
-    expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this ran/);
+    expect(failureAdvice({ status: "interrupted", error: null })).toMatch(/closed while this run was going, so it stopped part-way: you did not stop it/);
   });
 
   it("tells a score that found no ground truth which folder to choose, never to look for a column", () => {

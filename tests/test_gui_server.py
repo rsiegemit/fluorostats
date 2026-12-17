@@ -555,7 +555,7 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     used = inspect.signature(viability._mask).parameters
     for name in ("threshold_scale", "opening"):
         assert via[name].default == used[name].default
-    # one place per setting: Sensitivity and the size limit are first settings here as in the quant analyses (design r2 N2)
+    # one place per setting: Sensitivity and the size limit are first settings here as in the quant analyses
     assert (
         via["opening"].advanced
         and not via["threshold_scale"].advanced

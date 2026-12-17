@@ -1,4 +1,4 @@
-"""The interface's help for a setting never points at another setting by where it sits (design review r44 HLP-1)."""
+"""The interface's help for a setting never points at another setting by where it sits."""
 
 from __future__ import annotations
 

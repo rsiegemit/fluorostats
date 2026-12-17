@@ -47,3 +47,6 @@ def test_a_flat_or_empty_channel_is_never_suggested():
     assert flat == dense_hint.NOTHING and not dense_hint.suggests(flat)
     nan = dense_hint.measure(np.full((1, 64, 64), np.nan, np.float32), PX)
     assert not dense_hint.suggests(nan)
+    # all negative (a background-subtracted float export): 0.9 of the Otsu level is above every voxel
+    below = np.random.default_rng(0).uniform(-100, -95, (3, 64, 64)).astype(np.float32)
+    assert dense_hint.measure(below, PX) == dense_hint.NOTHING

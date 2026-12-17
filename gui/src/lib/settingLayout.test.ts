@@ -8,7 +8,7 @@ import { FOLD_AT_LEAST, rowCount, settingLayout } from "./settingLayout";
 type Entry = { id: string; params: { name: string; label: string; kind: string; advanced: boolean; needs?: string | null }[] };
 const analyses = (labelsJson as Entry[]).filter((e) => CATALOG.some((a) => a.id === e.id));
 
-// design r2 N2, N3: one rule for where a setting sits, the same in every analysis (the rule is in settingGroups.ts' header).
+// one rule for where a setting sits, the same in every analysis (the rule is in settingGroups.ts' header).
 // Commands (tables, figures) keep their one "N more settings": they have no groups.
 describe("the layout of the advanced settings", () => {
   const rest = (a: Entry) => a.params.filter((p) => p.advanced && !switchOf(p, a.params));
@@ -21,7 +21,7 @@ describe("the layout of the advanced settings", () => {
     expect(layout.flatMap((g) => g.params).map((p) => p.name).sort()).toEqual(rest(a).map((p) => p.name).sort());
   });
 
-  // review r2 N2: Sensitivity was at the top in 3D network and behind a header on Live/Dead
+  // Sensitivity was at the top in 3D network and behind a header on Live/Dead
   it("puts a setting at the same level in every analysis that has it", () => {
     const where = new Map<string, Set<boolean>>();
     for (const a of analyses) for (const p of a.params) where.set(p.name, new Set([...(where.get(p.name) ?? []), p.advanced]));

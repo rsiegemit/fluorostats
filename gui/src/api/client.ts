@@ -187,9 +187,10 @@ export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Ui
   return out;
 }
 
-/** Where analyses compute (gui/device.py): auto (the GPU when there is one), the CPU, or the GPU.
-    (Here, not in types.ts, which is at its size limit.) */
-export type DeviceChoice = "auto" | "cpu" | "gpu";
+/** Where analyses compute (`backend.DEVICES`, pinned by tests/shared_names.json): auto (the GPU when there is one), the
+    CPU, or the GPU. (Here, not in types.ts, which is at its size limit.) */
+export const DEVICES = ["auto", "cpu", "gpu"] as const;
+export type DeviceChoice = (typeof DEVICES)[number];
 
 export interface Device {
   choice: DeviceChoice;

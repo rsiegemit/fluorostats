@@ -190,7 +190,7 @@ function SliderTrack({ label, value, onChange, min, max, step, pct, unit, zeroLa
       step={step}
       value={value}
       aria-label={label}
-      // the value set, not the track's step it snaps to (1, never 1.008: r40 L1)
+      // the value set, not the track's step it snaps to (1, never 1.008)
       aria-valuetext={value === 0 && zeroLabel !== undefined ? zeroLabel : unit ? `${shownNumber(value)} ${unit}` : shownNumber(value)}
       aria-describedby={describedBy}
       style={{ "--pct": `${pct}%` } as CSSProperties}

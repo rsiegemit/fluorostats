@@ -79,7 +79,7 @@ const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi
 /** The lowest a band reaches: a share never below 0 (r10 injection N7); any other measure its mean − SEM. */
 const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
 
-/** The highest a band reaches: a share never above 100 % (design r1 L5), any other measure its mean + SEM. */
+/** The highest a band reaches: a share never above 100 %, any other measure its mean + SEM. */
 const bandHigh = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.min(1, p.mean + (p.sem ?? 0)) : p.mean + (p.sem ?? 0));
 
 /** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0 to at most 100 %). */

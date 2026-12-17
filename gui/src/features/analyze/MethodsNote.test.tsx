@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { host } from "@/lib/host";
 import { MethodsNote } from "./MethodsNote";
 
-// r43 r1b L11: a copy that fails says so in the words of where the page runs
+// a copy that fails says so in the words of where the page runs
 describe("a methods note whose copy fails", () => {
   afterEach(() => vi.restoreAllMocks());
   const fail = async () => {

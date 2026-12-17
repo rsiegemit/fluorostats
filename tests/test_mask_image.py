@@ -546,7 +546,7 @@ def test_a_right_channel_question_names_the_channel_it_is_about():
     named, unnamed = (str(w.message) for w in caught)
     assert named.endswith("is the dead channel the right one?")
     assert unnamed.endswith("is this the right channel?")
-    # and from its start (r40 synthetic L-1: both channels' lines opened "this channel was read ...")
+    # and from its start (both channels' lines opened "this channel was read ...")
     assert named.startswith("the dead channel was read as a label image")
     assert unnamed.startswith("this channel was read as a label image")
     # a two-valued mask, and a picture that looks like labels, name it too

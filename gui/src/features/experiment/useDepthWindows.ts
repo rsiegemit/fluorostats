@@ -56,8 +56,8 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const metas = useQueries({ queries: byPixels.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
   // each stack's shape and voxel size: undefined while unknown, null for a stack that cannot be read
   // a z-step given for the run (typed, the answer to Run's question, or that answer remembered for the file) is the one a
-  // stack without its own is measured at: the windows are fitted to that depth, never to 1 µm per slice (r40 synthetic
-  // F2b: 0–5 µm offered at 2.5 µm per slice)
+  // stack without its own is measured at: the windows are fitted to that depth, never to 1 µm per slice (0–5 µm
+  // offered at 2.5 µm per slice)
   const remembered = rememberedZSteps();
   const withZ = (path: string, layout: StackLayout, missing: readonly string[] | undefined): StackLayout => {
     const z = Number(settings.z_step_um) || remembered.get(path) || 0;

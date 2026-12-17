@@ -67,7 +67,7 @@ describe("what an experiment's samples are called (r15 Live/Dead R15-6)", () => 
   });
 });
 
-// review r1b L10: the empty Experiment showed the shortcuts off while Explore showed them on for its stack
+// the empty Experiment showed the shortcuts off while Explore showed them on for its stack
 describe("the 2D shortcuts before the experiment has stacks", () => {
   it("are said to be set from the stacks, unless chosen or carried on from Explore", () => {
     expect(shortcutsWaiting([PARAM], [], {}, undefined)).toBe("Set from the stacks once they are added.");

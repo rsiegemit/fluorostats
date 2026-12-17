@@ -134,7 +134,7 @@ describe("TablesTab", () => {
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   });
 
-  // review r2 N11: each family's correction down its rows, in a column cut at the pane's edge
+  // each family's correction down its rows, in a column cut at the pane's edge
   it("says each family's correction once above the table, and keeps the short family column", () => {
     const tests: Table = {
       columns: ["metric", "group_a", "q", "family", "correction"],

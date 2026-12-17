@@ -128,7 +128,7 @@ describe("the Methods hint (r15 quant walk S5)", () => {
   });
 });
 
-// review r2 N9c: the Methods was one block; it is read in parts, and copied with a blank line between them
+// the Methods was one block; it is read in parts, and copied with a blank line between them
 describe("the Methods in parts", () => {
   it("draws the conditions and the statistics as paragraphs of their own, and copies them apart", () => {
     renderRecord(depth(() => "/data/exp/blank.tif"));
@@ -140,7 +140,7 @@ describe("the Methods in parts", () => {
   });
 });
 
-// review r2 N12: "Output folder: output" named a place by its last word
+// "Output folder: output" named a place by its last word
 describe("the Output folder in the Record", () => {
   it("is shown as a path, not only its last folder's name", () => {
     renderRecord(depth(() => "/data/exp/blank.tif"));

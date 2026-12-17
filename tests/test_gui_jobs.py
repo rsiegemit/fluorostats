@@ -402,7 +402,7 @@ def test_results_tables_and_raw_files(env):
 
 
 def test_a_figure_is_listed_by_a_small_print_of_it(env):
-    """(design r1b L4) /raw with ``max_dim`` is the image shrunk to fit, in colour, so a list of
+    """/raw with ``max_dim`` is the image shrunk to fit, in colour, so a list of
     forty figures never loads forty whole files; a file that is no image has none (204)."""
     from PIL import Image
 

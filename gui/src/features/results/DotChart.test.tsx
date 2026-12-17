@@ -20,7 +20,7 @@ describe("a dot chart's notes", () => {
   });
 });
 
-// design r1 L5: a sweep of "In the largest piece (%)" read to 110 beside a mean of 99 %
+// a sweep of "In the largest piece (%)" read to 110 beside a mean of 99 %
 describe("a dot chart of shares", () => {
   const ticksOf = (container: HTMLElement) => [...container.querySelectorAll("text")].map((t) => Number((t.textContent ?? "").replace("−", "-"))).filter((n) => Number.isFinite(n));
   const chart = (rows: { key: string; label: string; value: number; low: number; high: number }[], format: "percent" | "number") => render(<DotChart ariaLabel="shares" axis={{ title: "In the largest piece, mean ± SEM", format }} rows={rows} />);

@@ -51,7 +51,7 @@ export function rememberAnswers(folder: string | null, answers: FolderAnswers): 
 }
 
 /** The z-step answered for each file that records none (µm, by path), from every folder's remembered size answer: what a
-    run of that file takes without asking again, so its depth windows are fitted at that z-step too (r40 F2b). */
+    run of that file takes without asking again, so its depth windows are fitted at that z-step too. */
 export function rememberedZSteps(): ReadonlyMap<string, number> {
   return new Map(
     Object.values(readAll()).flatMap((a) => {

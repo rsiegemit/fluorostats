@@ -73,10 +73,11 @@ def ready_line(port: int, token: str) -> str:
 
 
 def stop_jobs(jobs: JobManager) -> None:
-    """Cancel every queued or running analysis."""
+    """Stop every queued or running analysis as the app closes: each is ``interrupted``,
+    which the run says after a restart (never "you stopped this run")."""
     for job in jobs.list():
         if job.status not in FINAL:
-            jobs.cancel(job.id)
+            jobs.cancel(job.id, closing=True)
 
 
 def watch_stdin(stream: Iterable[str], on_stop: Callable[[], None]) -> threading.Thread:
