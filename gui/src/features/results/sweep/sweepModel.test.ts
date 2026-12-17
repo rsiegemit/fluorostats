@@ -408,6 +408,9 @@ describe("measures some values did not make", () => {
   it("say a measure only one value made is measured there alone, never waiting for a second value", () => {
     const sw = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: { n_objects: [1] } };
     expect(unsharedNotes(sw, () => "Objects counted")).toEqual(["Objects counted was measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
+    // split touching objects 1 → 0: the value 0 counts none
+    const split = { names: [], runs: runs([0, 1]), unshared: { n_objects: [0], median_eq_diameter_um: [0], density_per_mm3: [0] } };
+    expect(unsharedNotes(split, (m) => m)).toEqual(["n_objects", "median_eq_diameter_um", "density_per_mm3"].map((m) => `${m} was measured only at 1, so there is nothing to compare.`));
     const one = [{ value: 0, name: "Dense nuclei (spheroids)", highest: "Dense", q: null, rho: null, p: null, trendQ: null, overallQ: null, unknown: null, censored: 0, missing: [], failed: false }];
     const done = verdict(one, 0, false, { waiting: [], conditions: 2 }).sentence;
     expect(done).toContain("The higher mean is Dense at Dense nuclei (spheroids), the only value that measured it.");
