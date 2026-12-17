@@ -255,7 +255,7 @@ def _scores(jobs: list[Job], runs: list[SweepRun]) -> list[Score]:
 
 def _measures(
     tool: str, per_sample: pd.DataFrame, read: list[SweepRun], tables: dict[str, pd.DataFrame]
-) -> tuple[list[str], list[str], dict[str, list[Value]]]:
+) -> tuple[list[str], list[str], dict[str, list[float]]]:
     """The measures any of the ``read`` runs made (their per-sample ``tables``), the parent's
     (``per_sample``) first, each compared among the values that made it: a repeat at Preset
     None counts no objects, one at Dense nuclei from a run at None does. Returns the measures,
