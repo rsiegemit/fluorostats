@@ -20,7 +20,9 @@ SPACING = (1.0, 1.0, 1.0)
 def _two_balls() -> np.ndarray:
     """Two touching balls of radius 5 (centres 8 apart along x) in a 20 x 30 x 30 stack, as a mask."""
     z, y, x = np.ogrid[:20, :30, :30]
-    return ((z - 10) ** 2 + (y - 15) ** 2 + (x - 11) ** 2 <= 25) | ((z - 10) ** 2 + (y - 15) ** 2 + (x - 19) ** 2 <= 25)
+    return ((z - 10) ** 2 + (y - 15) ** 2 + (x - 11) ** 2 <= 25) | (
+        (z - 10) ** 2 + (y - 15) ** 2 + (x - 19) ** 2 <= 25
+    )
 
 
 def test_without_a_split_touching_balls_are_one_object():
@@ -35,7 +37,7 @@ def test_the_distance_split_separates_touching_balls():
 
 def test_a_third_without_annotated_nuclei_has_no_f1():
     gt = np.zeros((9, 6, 6), np.int32)
-    gt[4:6, 1:5, 1:5] = 1   # centred in the middle third
+    gt[4:6, 1:5, 1:5] = 1  # centred in the middle third
     row = val.score(gt.copy(), gt)
     assert row["f1"] == 1.0 and row["f1_z2"] == 1.0
     assert np.isnan(row["f1_z1"]) and np.isnan(row["f1_z3"]) and row["n_gt_z1"] == 0
