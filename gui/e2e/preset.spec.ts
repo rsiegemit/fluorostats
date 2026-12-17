@@ -158,9 +158,10 @@ test("a run repeated at Preset None runs the defaults, the command line's withou
   } finally {
     await api.dispose();
   }
-  // r41 NL-F: None counts no objects, and the Sweep tab could not be read ('n_objects'); it compares what both made
+  // r41 NL-F: None counts no objects, and the Sweep tab could not be read ('n_objects'); r42: the objects are compared
+  // among the values that counted them, and None is said not to
   await login(page, `/results?job=${run.id}`);
   await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: "Sweep", exact: true }).click();
-  await expect(page.getByText(/was not measured at None, so it is left out of this sweep's comparisons\./).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/was not measured at None; it is compared among the other values\./).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/could not be read/)).toHaveCount(0);
 });

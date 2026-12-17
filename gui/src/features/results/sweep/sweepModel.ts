@@ -226,13 +226,12 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
   return n > 1 ? `Corrected for multiple testing among themselves (${n} tests in each run), apart from the main measures, as the run tested them.` : "Corrected for multiple testing apart from the main measures, as the run tested them.";
 }
 
-/** The measures some values did not make, said plainly ("Number of objects was not measured at None, so it is left out of
-    this sweep's comparisons": compared at no value, `Sweep.unshared`), one sentence each; none when every run made every
-    measure (r41 NL-F, r42). */
+/** The measures some values did not make, said plainly ("Number of objects was not measured at None; it is compared among
+    the other values": `Sweep.unshared`), one sentence each; none when every run made every measure (r41 NL-F, r42). */
 export function unsharedNotes(sw: Pick<Sweep, "names"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
   return Object.entries(sw.unshared ?? {}).map(([measure, values]) => {
     const at = listNames(values.map((v) => nameOf(sw, v)));
-    return `${label(measure)} was not measured at ${at}, so it is left out of this sweep's comparisons.`;
+    return `${label(measure)} was not measured at ${at}; it is compared among the other values.`;
   });
 }
 
@@ -263,6 +262,8 @@ interface VerdictContext {
   untested?: string | null;
   /** How many conditions the sweep compares: two have a higher one, not a highest. */
   conditions?: number;
+  /** The run did not make the measure at its own value (`Sweep.unshared`): nothing of it to test there. */
+  unmeasured?: boolean;
 }
 
 /** "highest", or "higher" of two conditions. */
@@ -338,6 +339,7 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   if (context.untested) return none(context.untested);
   const top = topWord(context);
   const base = rs.find((r) => r.value === parentValue);
+  if (context.unmeasured) return none("This run did not measure it at its own value, so there is no conclusion to test; the other values are shown.");
   if (!base || !base.highest) {
     const why = base?.unknown === "censored" ? `${noHighest(base, top)}. Compare the AUC, which is not censored` : `no one condition is ${top}`;
     return none(`There is no conclusion to test at this run's own value: ${why}.`);
