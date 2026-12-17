@@ -27,7 +27,7 @@ from . import io as iq_io
 from .io_canonical import PLANES, TIME_POINTS_ENV
 from .manifest import reading_of_file
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
-from . import skeleton, spatial
+from . import skeleton, spatial, split_refine
 
 
 def _workers(ctx, param, value: str) -> int | str:
@@ -323,6 +323,7 @@ UM_SETTINGS = (
     "min_size_um2",
     "split_min_distance_um",
     "seed_sigma_um",
+    "extent_local_otsu_um",
     "min_diameter_um",  # Live/Dead's size limit, a disk's diameter
 )
 
@@ -390,15 +391,20 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "", default_px: i
     )
 
 
-def um_split_settings(split_min_distance_um: float, seeds: str) -> dict:
+def um_split_settings(
+    split_min_distance_um: float, seeds: str, refine: split_refine.Refine = split_refine.Refine()
+) -> dict:
     """The settings in µm a split of touching objects reads (`note_um_in_pixels`): its
-    distance, and the blob size of ``seeds`` (`seeds_spec`) "log"; none without a split."""
-    if not cli_objects.splits(split_min_distance_um, seeds):
+    distance, the blob size of ``seeds`` (`seeds_spec`) "log", and the local-Otsu margin of
+    ``refine``'s intensity flood; none without a split."""
+    flooded = refine.flood == "intensity"
+    if not (cli_objects.splits(split_min_distance_um, seeds) or flooded):
         return {}
     kind, value = objects.parse_seeds(seeds)
     return {
         "split_min_distance_um": split_min_distance_um,
         "seed_sigma_um": value if kind == "log" else 0,
+        **({"extent_local_otsu_um": refine.extent_um} if flooded else {}),
     }
 
 
@@ -458,6 +464,7 @@ def measure_volume(
     count_objects=False,
     split_min_distance_um=0.0,
     split_seeds="distance",
+    refine=split_refine.Refine(),
     analyses=None,
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
@@ -486,7 +493,7 @@ def measure_volume(
         tile_grid=tile_grid,
         tile_reducer=tile_reducer,
         densities=densities,
-        split_um=um_split_settings(split_min_distance_um, split_seeds)
+        split_um=um_split_settings(split_min_distance_um, split_seeds, refine)
         if count_objects or labels_dir
         else None,
         **seg,
@@ -502,6 +509,7 @@ def measure_volume(
         analyses,
         split_seeds,
         vol,
+        refine,
     )
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
@@ -593,6 +601,7 @@ def measure_image(
     count_objects=False,
     split_min_distance_um=0.0,
     split_seeds="distance",
+    refine=split_refine.Refine(),
     analyses=None,
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
@@ -615,7 +624,7 @@ def measure_image(
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
         window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    split = um_split_settings(split_min_distance_um, split_seeds)
+    split = um_split_settings(split_min_distance_um, split_seeds, refine)
     note_um_in_pixels(meta, {**seg, **(split if count_objects or labels_dir else {})})
     img, mask = segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
     valid = segment.finite_region(arr[ch])
@@ -630,6 +639,7 @@ def measure_image(
         analyses,
         split_seeds,
         img,
+        refine,
     )
     if labels_dir is not None:
         save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
@@ -711,6 +721,72 @@ def object_options(f):
     )(f)
 
 
+def refine_options(ndim: int):
+    """quant2d and quant3d's refinement of the split's objects (`split_refine.Refine`), each
+    off by default; --z-trim for z-stacks (``ndim`` 3) only."""
+
+    def apply(f):
+        if ndim == 3:
+            f = click.option(
+                "--z-trim",
+                type=click.FloatRange(min=0, max=1),
+                default=0.0,
+                show_default=True,
+                help="Remove each object's z-planes whose area is under this fraction of its "
+                "largest plane's (trims the axial blur above and below a nucleus); 0 = off; "
+                f"implies --count-objects {report.CHANGES_RESULTS}",
+            )(f)
+        f = click.option(
+            "--object-opening",
+            type=click.Choice(split_refine.OBJECT_OPENINGS),
+            default="none",
+            show_default=True,
+            help="plane: open each object with the one-pixel in-plane cross, removing "
+            "one-pixel spurs (never across z); none = off; implies --count-objects "
+            f"{report.CHANGES_RESULTS}",
+        )(f)
+        f = click.option(
+            "--split-core-fraction",
+            type=click.FloatRange(min=0, max=1),
+            default=split_refine.Refine().core_fraction,
+            show_default=True,
+            help="--split-flood intensity: each object's start is its core, the voxels at "
+            "least this fraction of its deepest distance from its own edge (0-1) "
+            f"{report.CHANGES_RESULTS}",
+        )(f)
+        f = click.option(
+            "--extent-local-otsu-um",
+            type=click.FloatRange(min=0),
+            default=0.0,
+            show_default=True,
+            help="--split-flood intensity: grow the mask, per object, by the voxels above "
+            "the Otsu threshold of its bounding box widened by this many µm on each axis "
+            f"(pixels on an uncalibrated image); 0 = off {report.CHANGES_RESULTS}",
+        )(f)
+        return click.option(
+            "--split-flood",
+            type=click.Choice(split_refine.FLOODS),
+            default="distance",
+            show_default=True,
+            help="How the split's objects are drawn: distance (as split) or intensity (a "
+            "watershed of the signal from each object's core, so cuts follow the dark gap "
+            f"between nuclei); intensity implies --count-objects {report.CHANGES_RESULTS}",
+        )(f)
+
+    return apply
+
+
+def refine_of(config: dict) -> split_refine.Refine:
+    """The `split_refine.Refine` of a command's parameters ``config``."""
+    return split_refine.Refine(
+        flood=config["split_flood"],
+        extent_um=config["extent_local_otsu_um"],
+        core_fraction=config["split_core_fraction"],
+        opening=config["object_opening"],
+        z_trim=config.get("z_trim", 0.0),
+    )
+
+
 # Where --save-labels writes each file's objects, under the output folder.
 
 
@@ -745,7 +821,7 @@ def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path
     tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
 
 
-def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image):
+def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image, refine):
     """`object_labels` of ``mask`` (cut from ``image``) with a run's options when
     ``wanted``, else None."""
     if not wanted:
@@ -753,7 +829,9 @@ def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds,
     exclude = analyses.get("exclude_border_objects", False)
     size_um = seg.get("min_size_um3", 0.0) or seg.get("min_size_um2", 0.0)
     size = min_size_voxels(seg["min_size"], size_um, meta["voxel_size_um"])
-    return object_labels(mask, meta, split_min_distance_um, size, exclude, seeds=seeds, image=image)
+    return object_labels(
+        mask, meta, split_min_distance_um, size, exclude, seeds=seeds, image=image, refine=refine
+    )
 
 
 def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
@@ -782,13 +860,15 @@ def object_labels(
     *,
     seeds="distance",
     image=None,
+    refine=split_refine.Refine(),
 ) -> tuple[np.ndarray, int]:
     """The quant commands' objects: the mask's connected components
     (`objects.label_3d`), touching ones split first by `objects.watershed_split` when
     ``split_min_distance_um`` > 0 or ``seeds`` (its spec, `seeds_spec`) seeds from the
     ``image`` the mask was cut from (in µm: the voxel size is its sampling; fragments
-    below ``min_size`` dropped), and with ``exclude_border`` those touching a border
-    left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
+    below ``min_size`` dropped), then refined as ``refine`` says (`split_refine.refine`:
+    nothing by default), and with ``exclude_border`` those touching a border left out
+    (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     if cli_objects.splits(split_min_distance_um, seeds):
         labels, n = objects.watershed_split(
@@ -801,6 +881,8 @@ def object_labels(
         )
     else:
         labels, n = objects.label_3d(mask)
+    if refine.active:
+        labels, n = split_refine.refine(labels, mask, image, vs[-mask.ndim :], refine, min_size)
     if exclude_border:
         labels, n = objects.clear_border_labels(labels)
     return labels, n
