@@ -43,6 +43,35 @@ function tileActions({ name, extra, usesExtras, openable, onOpen, onRename, onLe
   ];
 }
 
+interface KeyActions {
+  menu: () => void;
+  move: (key: string) => void;
+  rename: () => void;
+  leaveOut: () => void;
+  select: (mods: Modifiers) => void;
+}
+
+/** What a key does on a focused tile: the menu key opens its menu, Alt + an arrow moves the stack, F2 renames it, Delete (or
+    Backspace) leaves it out, Space and Enter select it. The plain arrows move among the tiles (`useRovingTiles`). */
+function pressOnTile(ev: KeyboardEvent<HTMLDivElement>, on: KeyActions) {
+  if (opensMenu(ev)) {
+    ev.preventDefault();
+    on.menu();
+  } else if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
+    ev.preventDefault();
+    on.move(ev.key);
+  } else if (ev.key === "F2") {
+    ev.preventDefault();
+    on.rename();
+  } else if ((ev.key === "Delete" || ev.key === "Backspace") && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+    ev.preventDefault();
+    on.leaveOut();
+  } else if (ev.key === " " || ev.key === "Enter") {
+    ev.preventDefault();
+    on.select(modifiers(ev));
+  }
+}
+
 interface StackTileProps {
   stack: DraftStack;
   /** Its caption while not edited: its name without its condition's ("(1)" under "Gel A day 1"), cut to stay
@@ -99,24 +128,6 @@ export function StackTile({ stack, fileName, shortName, selected, lifted, slotBe
   };
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
   const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${stack.label ? `${stack.label} (${file})` : file}. Double-click to open it in Explore, or Shift+F10 for its menu.`; // a label tells the folder apart (r31 real-data G-1)
-  const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
-    if (opensMenu(ev)) {
-      ev.preventDefault();
-      setMenu(true);
-    } else if (ev.altKey && MOVE_KEYS.includes(ev.key)) {
-      ev.preventDefault();
-      onMove(ev.key);
-    } else if (ev.key === "F2") {
-      ev.preventDefault();
-      rename();
-    } else if ((ev.key === "Delete" || ev.key === "Backspace") && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
-      ev.preventDefault();
-      onLeaveOut();
-    } else if (ev.key === " " || ev.key === "Enter") {
-      ev.preventDefault();
-      onSelect(modifiers(ev));
-    }
-  };
   const actions = tileActions({ name, extra, usesExtras, openable: !mark || mark === "unmeasurable", onOpen, onRename: rename, onLeaveOut, onExtra });
   return (
     <div ref={box} className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="" onContextMenu={(ev) => (ev.preventDefault(), setMenu(true))}>
@@ -134,7 +145,7 @@ export function StackTile({ stack, fileName, shortName, selected, lifted, slotBe
         onClick={(ev) => onSelect(modifiers(ev))}
         onDoubleClick={mark && mark !== "unmeasurable" ? undefined : onOpen}
         onFocus={onFocusPick}
-        onKeyDown={onKeyDown}
+        onKeyDown={(ev) => pressOnTile(ev, { menu: () => setMenu(true), move: onMove, rename, leaveOut: onLeaveOut, select: onSelect })}
         {...drag.tile(stack.id)}
       >
         <Thumb key={mark ?? ""} path={stack.path} size="tile" mark={mark} />
