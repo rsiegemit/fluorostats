@@ -139,3 +139,13 @@ describe("the Methods in parts", () => {
     expect(parts.some((t) => t.startsWith("Values are reported per"))).toBe(true);
   });
 });
+
+// review r2 N12: "Output folder: output" named a place by its last word
+describe("the Output folder in the Record", () => {
+  it("is shown as a path, not only its last folder's name", () => {
+    renderRecord(depth(() => "/data/exp/blank.tif"));
+    const fact = screen.getByText("Output folder").nextElementSibling as HTMLElement;
+    expect(fact.textContent).toContain("/run");
+    expect(fact.querySelector("[title='/run']")?.textContent).toMatch(/^\//);
+  });
+});

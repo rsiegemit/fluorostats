@@ -273,8 +273,9 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         )}
         {/* Where these results are: the record's own output_dir can name the folder the
             manifest asked for rather than the one the run was told to write into. */}
+        {/* the folder as a place ("/Users/…/output"), never its bare name: "output" alone says nowhere (review r2 N12) */}
         <Fact label="Output folder">
-          <PathValue path={run.path || record.outputDir || ""} />
+          <PathValue path={run.path || record.outputDir || ""} show="path" />
         </Fact>
       </dl>
       {recordFile && (
