@@ -33,8 +33,11 @@ export function UnitRow({ pair, px, um, values, onChange, onApply }: UnitRowProp
     setChosen(to);
     onApply(switchUnit(pair, to, values, { px, um }));
   };
+  // on files with no pixel size the µm setting reads in pixels (`shownUnits`): both are then pixels (a count, or an area at 1 µm
+  // per pixel), one thing to say, never a choice between "px" and "px²"
+  const pixelsOnly = units.px === units.um || units.um !== (um.unit ?? "");
   const menu =
-    units.px === units.um ? undefined : (
+    pixelsOnly ? undefined : (
       <UnitSelect aria-label={`${named.label} unit`} value={unit} onChange={(e) => choose(e.target.value as Unit)}>
         <option value="px">{units.px}</option>
         <option value="um">{units.um}</option>
