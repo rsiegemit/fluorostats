@@ -3,6 +3,7 @@
 
 import { cssVar } from "./color";
 import { downloadBlob } from "./download";
+import { chartNotImage } from "./hostCopy";
 import { buildPdf, parseColor, pdfBytes } from "./pdf";
 import { svgMarks } from "./pdfMarks";
 
@@ -196,7 +197,7 @@ export async function savePng(src: SVGSVGElement | ChartSource, title: string, s
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("this browser cannot draw the chart as an image");
+  if (!ctx) throw new Error(chartNotImage());
   ctx.scale(scale, scale);
   ctx.drawImage(image, 0, 0, width, height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));

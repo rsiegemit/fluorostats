@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -17,7 +18,8 @@ import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
 import { valueText } from "../board/words";
 import { fmtSig, sigFigureDecimals } from "@/lib/format";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, unsharedNotes, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, unsharedNotes, verdict, waitingFor, type Verdict } from "./sweepModel";
+import { ICON_SM } from "@/components/icon";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { orderedSeries } from "@/lib/series";
@@ -66,17 +68,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
     <div className={s.view}>
       <div className={s.lead}>
         <h2 className={s.leadTitle}>{sw.kind === "folder" ? `The same analysis on ${sw.runs.length} folders` : `${sw.runs.length} values of “${sw.label}”`}</h2>
-        <ul className={s.values} aria-label="The runs of this sweep">
-          {sw.runs.map((r) => {
-            const id = jobOf(r.path, r.job);
-            const text = runText(nameOf(sw, r.value), unit, r.parent);
-            return (
-              <li key={r.path}>
-                {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
-              </li>
-            );
-          })}
-        </ul>
+        <RunList sweep={sw} path={path} unit={unit} jobOf={jobOf} />
         {progress && <p className={s.note}>{progress}</p>}
         <RunMissing sweep={sw} parentJob={jobOf(sw.parent, null)} />
         <p className={s.note}>{SWEEP_CAVEAT}</p>
@@ -96,7 +88,30 @@ export function SweepView({ path, order, control, jobs }: Props) {
   );
 }
 
-/** The measures some values did not make, one plain sentence each (r41 NL-F). */
+/** The runs of the sweep, a row each on hairlines: the one on screen in bold, the others links, and the run repeated tagged "original". */
+function RunList({ sweep, path, unit, jobOf }: { sweep: Sweep; path: string; unit: string; jobOf: (path: string, id: string | null) => string | null }) {
+  return (
+    <ul className={s.values} aria-label="The runs of this sweep">
+      {sweep.runs.map((r) => {
+        const id = jobOf(r.path, r.job);
+        const text = `${nameOf(sweep, r.value)}${unit}`;
+        return (
+          <li key={r.path}>
+            {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
+            {r.parent && (
+              <>
+                {" "}
+                <span className={s.origin}>original</span>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The measures some values did not make, said once per set of values that lack them (r41 NL-F). */
 function UnsharedNotes({ sweep }: { sweep: Sweep & { unshared?: Record<string, number[]> } }) {
   const label = (m: string) => metricInfo(m, isAnalysisId(sweep.tool) ? sweep.tool : null).label;
   return unsharedNotes(sweep, label).map((text) => (
@@ -171,14 +186,35 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
       <h3 id={id} className={s.measureTitle}>
         {info.label}
       </h3>
-      {v && (
-        <p className={s.verdict} data-broken={v.broken}>
-          {v.sentence}
-        </p>
-      )}
+      {v && <VerdictBlock verdict={v} />}
       {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
       <SweepTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
     </section>
+  );
+}
+
+/** A measure's verdict in parts: its one line (a small warn mark before it where a finished value breaks the conclusion, never
+    the paragraph in the warn colour), the reason at each value it fails as a list, and what else there is to say, muted. */
+function VerdictBlock({ verdict: v }: { verdict: Verdict }) {
+  return (
+    <div className={s.verdict} data-broken={v.broken}>
+      <p className={s.verdictLine}>
+        {v.broken && <TriangleAlert {...ICON_SM} className={s.warnMark} aria-hidden="true" />}
+        {v.lead}
+      </p>
+      {v.because.length > 0 && (
+        <ul className={s.because} aria-label="Where it fails, and why">
+          {v.because.map((why) => (
+            <li key={why}>{why}</li>
+          ))}
+        </ul>
+      )}
+      {v.notes.map((note) => (
+        <p key={note} className={s.detail}>
+          {note}
+        </p>
+      ))}
+    </div>
   );
 }
 

@@ -43,15 +43,31 @@
   font-weight: var(--weight-strong);
 }
 
+/* the runs, one a row on hairlines: the value at the left, the original run's tag at the right */
 .values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  width: fit-content;
+  min-width: min(var(--menu-w), 100%);
+  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--ink-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+}
+
+.values li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--row-dense);
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.values li:first-child {
+  border-top: 0;
 }
 
 .values a {
@@ -59,19 +75,49 @@
   text-decoration-color: var(--accent-line);
 }
 
+.origin {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
 .measure {
   display: grid;
   gap: var(--space-2);
 }
 
+/* a measure's verdict: its line in the body ink, the reasons and the rest under it in the quiet ink, none wider than a reading line */
 .verdict {
-  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  max-width: var(--measure);
   font-size: var(--text-md);
 }
 
-/* orange only where a finished value breaks the conclusion; a neutral sentence keeps the body ink */
-.verdict[data-broken="true"] {
+.verdictLine {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* the one place the warn colour is used: a small mark where a finished value breaks the conclusion, never the words */
+.warnMark {
+  display: inline-block;
+  margin-right: var(--space-1);
+  vertical-align: text-bottom;
   color: var(--warn);
+}
+
+.because {
+  display: grid;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  color: var(--ink-2);
+}
+
+.detail {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 
 .again {
@@ -122,7 +168,7 @@
 /* the choices or folders to repeat a run at, ticked */
 .picks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--pick-col-min), 100%), 1fr));
   gap: var(--space-1) var(--space-4);
   max-height: calc(var(--space-6) * 6);
   margin: 0;
@@ -145,7 +191,17 @@
   gap: var(--space-2);
   min-width: 0;
   color: var(--ink);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.pick input {
+  flex: none;
+  align-self: center;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .pick span {

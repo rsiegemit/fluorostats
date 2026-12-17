@@ -148,14 +148,36 @@ describe("saving in the desktop app", () => {
   it("saves a served file from a link, and says when it could not", async () => {
     fake.saveUrl.mockResolvedValueOnce("/home/me/t.csv").mockRejectedValueOnce(new Error("disk full"));
     render(<SaveLink href="/api/raw?path=t" filename="t.csv">Save</SaveLink>);
-    const link = screen.getByText("Save");
-    expect(link.getAttribute("download")).toBe("t.csv");
+    // a button in the app, never an anchor its window could drag as a link (r1b L12); in a menu, a menu item
+    const link = screen.getByRole("button", { name: "Save" });
+    expect(link.tagName).toBe("BUTTON");
+    expect(link.getAttribute("download")).toBeNull();
+    expect(link.getAttribute("href")).toBeNull();
     fireEvent.click(link);
     await settle();
     expect(fake.saveUrl).toHaveBeenCalledWith("/api/raw?path=t", "t.csv");
     fireEvent.click(link);
     await settle();
     expect(fake.notify).toHaveBeenCalledWith("t.csv could not be saved: disk full", "error");
+  });
+
+  it("is a menu item when it sits in a menu, still a button", () => {
+    render(<SaveLink role="menuitem" href="/x" filename="x.csv">Per condition…</SaveLink>);
+    const item = screen.getByRole("menuitem", { name: "Per condition…" });
+    expect(item.tagName).toBe("BUTTON");
+  });
+
+  it("stays a download link in a browser tab", () => {
+    fake.desktop = false;
+    try {
+      render(<SaveLink href="/api/raw?path=t" filename="t.csv">Save</SaveLink>);
+      const link = screen.getByText("Save");
+      expect(link.tagName).toBe("A");
+      expect(link.getAttribute("download")).toBe("t.csv");
+      expect(link.getAttribute("href")).toBe("/api/raw?path=t");
+    } finally {
+      fake.desktop = true;
+    }
   });
 
   it("leaves a link alone when its own click handler handled it", () => {

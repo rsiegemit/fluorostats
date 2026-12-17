@@ -95,8 +95,8 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   };
   return (
     <>
-      <Button size={footer ? "md" : "sm"} variant={footer ? "quiet" : "secondary"} aria-label={footer ? SWEEP_TITLE : undefined} title={footer ? SWEEP_TITLE : undefined} onClick={() => setOpen(true)}>
-        {footer ? "Repeat…" : SWEEP_TITLE}
+      <Button size={footer ? "md" : "sm"} variant={footer ? "quiet" : "secondary"} onClick={() => setOpen(true)}>
+        {SWEEP_TITLE}
       </Button>
       {open && (
         <SweepDialog

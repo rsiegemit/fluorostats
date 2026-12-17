@@ -3,6 +3,7 @@
 
 import type { Pane } from "./layout";
 import { downloadBlob } from "@/lib/download";
+import { imageNotMade, pngNotEncoded } from "@/lib/hostCopy";
 import { niceScaleBar } from "./maths";
 import { cssVar } from "@/lib/color";
 
@@ -22,7 +23,7 @@ const BAR = {
 
 function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The browser could not encode the PNG."))), "image/png"),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(pngNotEncoded()))), "image/png"),
   );
 }
 
@@ -36,7 +37,7 @@ export async function savePanePng(root: HTMLElement, pane: Pane, filename: strin
   out.width = w;
   out.height = h;
   const ctx = out.getContext("2d");
-  if (!ctx) throw new Error("The browser could not create an image to save.");
+  if (!ctx) throw new Error(imageNotMade());
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(src, 0, 0, w, h);
 

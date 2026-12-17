@@ -2,6 +2,7 @@ import { Check, Copy } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button } from "@/components";
 import { useCopy } from "@/lib/useCopy";
+import { copyFailedInstead } from "@/lib/hostCopy";
 import s from "./AnalyzePanel.module.css";
 
 /** The methods paragraph for the current settings, with a copy button. */
@@ -18,7 +19,7 @@ export function MethodsNote({ text }: { text: string }) {
         >
           {label("Copy methods")}
         </Button>
-        {failed && <span className={s.copyFail}>The browser blocked copying. Select the text and copy it instead.</span>}
+        {failed && <span className={s.copyFail}>{copyFailedInstead()}</span>}
       </div>
     </div>
   );

@@ -96,7 +96,7 @@ const subtitleOf = (ex: Experiment) =>
 export function saveWhyNot(ex: Pick<Experiment, "counts" | "manifestKind" | "analysis">): string | null {
   if (!ex.counts.conditions) return "Add a condition first: there is nothing to save yet.";
   if (ex.manifestKind) return null;
-  return `${ex.analysis?.title ?? "This analysis"} is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….`;
+  return `${ex.analysis?.title ?? "This analysis"} is not saved as an experiment file. To run it again, open its run in Results and choose Repeat at other values….`;
 }
 
 interface SheetHeaderProps {

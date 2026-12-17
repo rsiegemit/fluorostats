@@ -9,6 +9,7 @@ import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";
 import { splitItems } from "./listItems";
+import { be } from "./methodsUntested";
 import { columnLabel } from "./columnLabel";
 import { chi2MinSize, exactMaxN, omnibusMinGroups } from "./omnibusMin";
 
@@ -121,7 +122,7 @@ export function refusedSentence(refused: readonly Refused[]): string {
     const [{ metric, reason }] = refused as [Refused];
     const said = name(metric);
     // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it (r13 corr L15)
-    return `${upperFirst(said)} was not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
+    return `${upperFirst(said)} ${be(said)} not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
   }
   return `Not tested: ${listed(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }
