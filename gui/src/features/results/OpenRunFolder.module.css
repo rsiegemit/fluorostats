@@ -27,7 +27,7 @@
 }
 .input:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-subtle);
+  box-shadow: 0 0 0 var(--ring-offset) var(--accent-subtle);
 }
 .invalid {
   border-color: var(--err);

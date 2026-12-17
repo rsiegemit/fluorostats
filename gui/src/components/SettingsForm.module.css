@@ -254,8 +254,8 @@
 }
 .swatchOn,
 .swatch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--stroke-w) solid var(--accent);
+  outline-offset: var(--space-half);
 }
 .optional {
   display: grid;

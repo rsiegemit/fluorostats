@@ -77,8 +77,8 @@
   display: flex;
   flex-direction: column;
   /* never wider than the window less its gutters: at 1280 and at 400 % zoom the status column stays in view */
-  width: min(384px, calc(100vw - 2 * var(--space-4)));
-  max-height: min(560px, calc(100vh - var(--topbar-h) - var(--space-6)));
+  width: min(var(--jobs-popover-w), calc(100vw - 2 * var(--space-4)));
+  max-height: min(var(--jobs-popover-h), calc(100vh - var(--topbar-h) - var(--space-6)));
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper);
@@ -92,7 +92,7 @@
 @keyframes pop {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.985);
+    transform: translateY(calc(-1 * var(--space-1))) scale(0.985);
   }
 }
 .head {
@@ -118,8 +118,8 @@
 }
 .dot {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: var(--dot-xs);
+  height: var(--dot-xs);
   border-radius: var(--radius-round);
   background: var(--ink-3);
 }
@@ -142,7 +142,7 @@
   content: "";
   display: inline-block;
   width: 1px;
-  height: 10px;
+  height: var(--dot-md);
   margin-right: var(--space-2);
   vertical-align: -1px;
   background: var(--line);
