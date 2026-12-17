@@ -191,7 +191,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
     case "validate": {
       const iou = asFinite(c.iou);
       return [
-        `The segmentation ${fileWord(c.pred)} was scored against the ground truth ${fileWord(c.truth)} with ${v}: the overlap of the foreground (Dice) and, with objects matched${iou !== null ? ` at an intersection over union of at least ${pyG(iou)}` : ""}, precision, recall and F1, and the mean average precision over intersection-over-union thresholds from 0.5 to 0.9.`,
+        `The segmentation ${fileWord(c.pred)} was scored against the ground truth ${fileWord(c.truth)} with ${v}: the overlap of the foreground (Dice) and, with objects matched${iou !== null ? ` at an intersection over union of at least ${pyG(iou)}` : ""}, precision, recall and F1, and the mean average precision over intersection-over-union thresholds from 0.5 to 0.9.${c.strict_f1 === true ? " The strict mean F1 is the F1 at each intersection-over-union threshold from 0.5 to 0.9 in steps of 0.05, averaged, with objects matched once at 0.5." : ""}`,
       ];
     }
     case "power": {

@@ -15,7 +15,7 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { defaultSizeLimit, runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, objectSentence, sizeLimitStep, topHat } from "./methodsObjects";
+import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, noiseGuardStep, objectSentence, sizeLimitStep, SPHEROID_WORDS, topHat } from "./methodsObjects";
 import { presetSentence } from "./methodsPreset";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -494,6 +494,7 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
     bg ? `${sigma ? "," : ""} ${bg}` : "",
     `${sigma || bg || corrected ? " and" : ""} segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null && scale !== 1 ? ` scaled by ${pyG(scale)}` : ""}`,
     localThresholdStep(m.local_block_um, is3d ? "voxel" : "pixel"),
+    noiseGuardStep(m),
     opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
     sizeLimitStep(m, is3d),
   ];
@@ -512,6 +513,7 @@ function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {
     m.point_pattern === true ? "point-pattern statistics of the object centres (whether they lie clustered, random or regular)" : "",
     m.object_homogeneity === true ? "how evenly the object centres spread over the field (Gini coefficient and coefficient of variation of their counts per tile)" : "",
     radial && radial !== "off" ? "the objects' positions around the centre of the field (towards the middle or the edge, and around it)" : "",
+    m.spheroid_geometry === true ? SPHEROID_WORDS : "",
     assoc !== null ? `the distance from each object to the signal in the ${channelPhrase(assoc, r.channelNames[assoc]).slice(2, -1)}` : "",
     m.texture === true ? "the signal's texture (its alignment in one direction and the typical gap between strands)" : "",
     m.intensity_morphometry === true ? "the spread of the signal without a threshold (how evenly it covers the field and how deep it reaches)" : "",

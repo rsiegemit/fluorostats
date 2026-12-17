@@ -147,6 +147,35 @@ test("0 reads Off where it switches a setting off, and a value typed over it is 
   expect(await violations(page)).toEqual([]);
 });
 
+test("the splitting group draws the objects by Shape or Signal, and only Signal has a core and a margin; the preset fills them", async ({ page }) => {
+  test.setTimeout(120_000);
+  const panel = await openDense(page);
+  await openSettingGroups(panel, "Splitting touching objects");
+  const draw = panel.getByRole("combobox", { name: "Draw objects by" });
+  const [core, margin] = [panel.getByLabel("Core size value"), panel.getByLabel("Local threshold margin value")];
+  // the way the objects are drawn, how they are smoothed and trimmed are always there; the core and the margin belong to Signal
+  await expect(draw).toHaveValue("distance");
+  await expect(panel.getByRole("combobox", { name: "Smooth object outlines" })).toHaveValue("none");
+  await expect(panel.getByLabel("Trim object tops and bottoms value")).toHaveValue("Off");
+  await expect(core).toHaveCount(0);
+  await expect(margin).toHaveCount(0);
+  await draw.selectOption("intensity");
+  await expect(core).toHaveValue("0.3");
+  await expect(margin).toHaveValue("Off");
+  await draw.selectOption("distance");
+  await expect(core).toHaveCount(0);
+  await expect(margin).toHaveCount(0);
+  // the Dense nuclei preset sets all five
+  await panel.getByRole("combobox", { name: "Preset" }).selectOption("dense_nuclei");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await openSettingGroups(panel, "Splitting touching objects");
+  await expect(draw).toHaveValue("intensity");
+  await expect(core).toHaveValue("0.3");
+  await expect(margin).toHaveValue("3");
+  await expect(panel.getByRole("combobox", { name: "Smooth object outlines" })).toHaveValue("plane");
+  await expect(panel.getByLabel("Trim object tops and bottoms value")).toHaveValue("0.2");
+});
+
 test("Experiment asks for the control condition where the sentence that asks for it is", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "dense"))}`);
   const ask = page.getByText(/No control condition\. Choose one under Control condition/);

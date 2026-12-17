@@ -59,6 +59,15 @@
   --found: #e048b8;
   --found-2: #b0f8b8;
   --found-area: rgb(224 72 184 / 0.22); /* depth-chart area, hovered structure */
+  /* The objects an analysis counted, one ink each, touching objects never in the same ink, each
+     outlined so colour is not the only cue: light enough for a dark image, every two ΔE ≥ 20 apart
+     as seen and under all three simulated deficiencies (styles/objects.test.ts); colors.py
+     OBJECT_COLORS draws the same. */
+  --object-1: #77aadd;
+  --object-2: #aaaa00;
+  --object-3: #ee8866;
+  --object-4: #ffaabb;
+  --object-5: #f0e442;
 
   /* Brand: the logo's own colours (logo.png at the repository root), for the FluoroStats mark
      only. Never a control, a state or a chart colour. */

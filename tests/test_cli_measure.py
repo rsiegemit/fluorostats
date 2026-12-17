@@ -41,7 +41,7 @@ def test_quant3d_densities_are_the_library_densities(tmp_path):
     assert list(df.columns) == [*base.columns[:-1], *added, "path"]  # appended last, `path` after
     pd.testing.assert_frame_equal(df[base.columns], base)
     arr, meta = iq_io.load_volume(tmp_path / "in" / "Glass" / "s0.tif")
-    metrics, _, mask, _ = cli_measure.measure_loaded_volume(
+    metrics, _, mask, _, _ = cli_measure.measure_loaded_volume(
         arr, meta, ch_override=None, no_skeleton=False, prune=False, min_branch_length=5.0, **SEG3D
     )
     ref = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, meta["voxel_size_um"])

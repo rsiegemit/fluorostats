@@ -53,6 +53,14 @@ describe("the found colours", () => {
     for (const [name, view] of Object.entries(VIEWS)) expect(deltaE(found[0]!, found[1]!, view), name).toBeGreaterThanOrEqual(50);
   });
 
+  it("leave the object inks five, every two 20 or more CIELAB ΔE apart as seen and under each deficiency, each light on a dark image", () => {
+    const inks = [1, 2, 3, 4, 5].map((k) => token(`--object-${k}`)!);
+    expect(inks.every(Boolean)).toBe(true);
+    for (const [name, view] of Object.entries(VIEWS))
+      for (const [i, a] of inks.entries()) for (const b of inks.slice(i + 1)) expect(deltaE(a, b, view), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(20);
+    for (const ink of inks) expect(lab(ink, VIEWS.seen!)[0]).toBeGreaterThanOrEqual(55);
+  });
+
   it("hold the found area to the found colour", () => {
     const [r, g, b] = hexToRgb(found[0]!).map((c) => Math.round(c * 255));
     expect(tokens).toContain(`--found-area: rgb(${r} ${g} ${b} / 0.22)`);

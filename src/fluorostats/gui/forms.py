@@ -193,6 +193,14 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         unit="µm",
         range=(0.0, 100.0, 1.0),
     ),
+    "noise_guard": Text(
+        "Guard against a threshold in the noise",
+        "In a mostly empty field the threshold can land in the background's noise and find "
+        "thousands of specks. When it lies that low, it is raised just far enough that the "
+        "pieces could all be objects of the size limit, and the run's notes say so. Changes "
+        "the results only then.",
+        True,
+    ),
     "channel_is_labels": Text(
         "The channel is a label image (each object numbered)",
         "For a segmenter's label image or a class image (0 is background, 1, 2 ... the "

@@ -71,11 +71,11 @@ const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!siz
 const inPixels = (size: SizeAnswer | undefined) => size === "pixels" || !!size?.pixels;
 
 /** The settings given in µm that files with no size measure in pixels (`cli_measure.UM_SETTINGS`); the blob size only
-    when blobs seed the split, the one setting that reads it. */
-const UM_SETTINGS = ["bg_radius_um", "local_block_um", "min_size_um3", "min_size_um2", "split_min_distance_um", "seed_sigma_um"];
+    when blobs seed the split, and the local threshold margin only when objects are drawn by signal: the settings that read them. */
+const UM_SETTINGS = ["bg_radius_um", "local_block_um", "min_size_um3", "min_size_um2", "split_min_distance_um", "seed_sigma_um", "extent_local_otsu_um"];
 /** Whether settings in µm are set: then a "measure in pixels" given while none was is asked again (r40). */
 const umSettingSet = (settings: Record<string, unknown> | undefined) =>
-  UM_SETTINGS.some((k) => Number(settings?.[k]) > 0 && (k !== "seed_sigma_um" || settings?.split_seeds === "log"));
+  UM_SETTINGS.some((k) => Number(settings?.[k]) > 0 && (k !== "seed_sigma_um" || settings?.split_seeds === "log") && (k !== "extent_local_otsu_um" || settings?.split_flood === "intensity"));
 
 /**
  * Whether Run asks about time-lapses and files without a pixel size, and the answers. Each is asked once per data

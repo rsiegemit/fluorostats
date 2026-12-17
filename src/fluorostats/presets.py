@@ -37,7 +37,7 @@ def section_area_um2(volume_um3: float) -> float:
     return round(math.pi / 4.0 * diameter**2, 1)
 
 
-# dense_nuclei's segmentation, the same in 3D and 2D but for the size limit and what 2D lacks.
+# dense_nuclei's segmentation, the same in 3D and 2D but for the size limit and the 3D-only steps.
 _DENSE = {
     "threshold": "consensus",
     "threshold_scale": 1.0,
@@ -50,25 +50,49 @@ _DENSE = {
     "local_block_um": 0.0,
 }
 _DENSE_MIN_UM3 = 50.0
+# Its refinement of the split's objects (`split_refine`), in 3D only: an intensity flood from
+# each object's core over the mask grown by a local Otsu threshold, an in-plane opening, a z-trim.
+_DENSE_REFINE = {
+    "split_flood": "intensity",
+    "split_core_fraction": 0.3,
+    "extent_local_otsu_um": 3.0,
+    "object_opening": "plane",
+    "z_trim": 0.2,
+}
 
 PRESETS: dict[str, Preset] = {
     "dense_nuclei": Preset(
         label="Dense nuclei (spheroids)",
         settings={
-            "quant3d": {**_DENSE, "min_size_um3": _DENSE_MIN_UM3, "attenuation_correction": "none"},
+            "quant3d": {
+                **_DENSE,
+                "min_size_um3": _DENSE_MIN_UM3,
+                "attenuation_correction": "none",
+                "noise_guard": True,
+                **_DENSE_REFINE,
+            },
             "quant2d": {**_DENSE, "min_size_um2": section_area_um2(_DENSE_MIN_UM3)},
         },
         # tuning tables, kept out of the evidence that Methods and --help print: b_spheroid_tuning(_features).csv in benchmarks/results
         evidence="chosen on the CellTouch MaCS training and validation volumes (Grexa et al., "
-        "Zenodo 24563346) as the setting with the highest mean 3D instance F1 at IoU 0.5; "
-        "its test volumes were not used to choose it",
+        "Zenodo 24563346): the threshold, background radius, split distance and size limit "
+        "as the setting with the highest mean 3D instance F1 at IoU 0.5, then the refinement "
+        "of the split's objects (an intensity flood from each object's core over a local-Otsu "
+        "extent, an in-plane opening and a z-trim) as the one with the highest mean F1 over "
+        "IoU 0.5-0.9 on tiles of the same volumes; the test volumes were not used to choose "
+        "either. Its noise guard was added after the preset found thousands of noise specks in "
+        "sparse embryo stacks (BlastoSPIM); its limits were checked on the training tiles and on "
+        "synthetic sparse and dense fields, and its second branch was set after a first rule "
+        "acted on a held-out HT-29 patch and with the BlastoSPIM stacks seen",
         summary="Tuned on CellTouch MaCS spheroids (training and validation volumes).",
         derived={
             "quant2d": f"the 2D size limit is the central cross-section of a sphere of the 3D "
             f"limit's volume ({_DENSE_MIN_UM3:g} µm³ gives {section_area_um2(_DENSE_MIN_UM3):g} "
             "µm²), and the other values are the 3D ones, applied to single planes; on 2D "
             "planes of the same training and validation volumes no 2D value was clearly better "
-            "(the best split distance, 0.5 µm, raised the mean F1 by 0.02 and won 14 of 24 planes)",
+            "(the best split distance, 0.5 µm, raised the mean F1 by 0.02 and won 14 of 24 planes); "
+            "the 3D preset's refinement of the split's objects and its noise guard were not tuned "
+            "in 2D and are left off",
         },
     ),
 }

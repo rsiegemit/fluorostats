@@ -47,6 +47,8 @@ def report_and_plot(rows, output_path, mode, metrics, no_plots, look) -> None:
 
     if any(report.OBJECT_DIAMETERS in r for r in rows):  # --count-objects
         report.write_objects_csv(rows, output_path / QUANT_OUTPUTS["objects"])
+    if any(report.SPHEROID_PROFILE in r for r in rows):  # --spheroid-geometry
+        report.write_spheroid_profile_csv(rows, output_path / QUANT_OUTPUTS["spheroid_profile"])
     click.echo(f"\nPer-file results: {output_path / QUANT_OUTPUTS['per_sample']}")
     click.echo(f"Per-condition summary: {output_path / QUANT_OUTPUTS['group_summary']}")
 

@@ -3,6 +3,7 @@ import type { StackMeta } from "@/api/types";
 import { useApp, type Cursor } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import s from "./Viewer.module.css";
+import { objectText, useObjectAt } from "./useObjectAt";
 
 const um = (v: number) => fmtNumber(v, v < 10 ? 2 : 1);
 
@@ -32,10 +33,13 @@ export function factsText(meta: StackMeta): string {
   return `${size}, ${pixel}${slices}`;
 }
 
-/** The one line under the image: what is under the pointer, else the stack's size and calibration. */
+/** The one line under the image: what is under the pointer (and the counted object there, when the outlines show
+    objects), else the stack's size and calibration. */
 export function PointerLine({ meta, withDepth, projection }: { meta: StackMeta; withDepth: boolean; projection: string | null }) {
   const cursor = useApp((st) => st.cursor);
-  const text = cursor ? pointerText(cursor, meta.voxel_size_um, withDepth, meta.voxel_size_source) : (projection ?? factsText(meta));
+  const object = useObjectAt();
+  const at = cursor ? pointerText(cursor, meta.voxel_size_um, withDepth, meta.voxel_size_source) : null;
+  const text = at ? (object ? `${at}. ${objectText(object, meta.voxel_size_um, meta.voxel_size_source)}` : at) : (projection ?? factsText(meta));
   return (
     <p className={s.pointer} aria-live="off">
       {text}

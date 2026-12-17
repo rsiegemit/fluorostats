@@ -64,6 +64,10 @@ describe("a sweep's values and settings", () => {
     const seeds = { ...sizes, params: ["split_min_distance_um", "seed_sigma_um", "seed_h"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
     expect(sweepable(seeds, { split_seeds: "distance", split_min_distance_um: 1 }).map((p) => p.name)).toEqual(["split_min_distance_um"]);
     expect(sweepable(seeds, { split_seeds: "log" }).map((p) => p.name)).toEqual(["seed_sigma_um"]);
+    // nor the core size and the margin of objects the run drew by shape
+    const flood = { ...sizes, params: ["split_core_fraction", "extent_local_otsu_um"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
+    expect(sweepable(flood, { split_flood: "distance" }).map((p) => p.name)).toEqual([]);
+    expect(sweepable(flood, { split_flood: "intensity" }).map((p) => p.name)).toEqual(["split_core_fraction", "extent_local_otsu_um"]);
   });
   it("finds a setting's value in the run's manifest, else its default", () => {
     const enrich = { name: "enrich", group: "params", default: 1.5 } as Param;
