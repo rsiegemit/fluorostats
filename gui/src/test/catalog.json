@@ -13,7 +13,8 @@
    "comparisons": "plots/pvalues.csv",
    "omnibus": "plots/omnibus.csv",
    "failures": "failures.csv",
-   "objects": "objects.csv"
+   "objects": "objects.csv",
+   "spheroid_profile": "spheroid_profile.csv"
   },
   "output_labels": {
    "per_sample": "Per stack",
@@ -21,7 +22,8 @@
    "comparisons": "Comparisons",
    "omnibus": "Across all conditions",
    "failures": "Stacks not measured",
-   "objects": "Per object"
+   "objects": "Per object",
+   "spheroid_profile": "Spheroid shells and depth"
   },
   "blank_is_dye": false,
   "several_blanks": false,
@@ -90,6 +92,10 @@
    "radial_fraction_shell_8",
    "angular_gini",
    "angular_resultant_length",
+   "spheroid_volume_um3",
+   "spheroid_eq_diameter_um",
+   "spheroid_core_density_per_mm3",
+   "spheroid_rim_density_per_mm3",
    "assoc_median_distance_um",
    "assoc_mean_distance_um",
    "assoc_fraction_within_voxel",
@@ -279,6 +285,11 @@
     "invert": false
    },
    {
+    "name": "spheroid_geometry",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "object_spacing",
     "group": null,
     "invert": false
@@ -369,7 +380,8 @@
    "comparisons": "plots/pvalues.csv",
    "omnibus": "plots/omnibus.csv",
    "failures": "failures.csv",
-   "objects": "objects.csv"
+   "objects": "objects.csv",
+   "spheroid_profile": "spheroid_profile.csv"
   },
   "output_labels": {
    "per_sample": "Per image",
@@ -377,7 +389,8 @@
    "comparisons": "Comparisons",
    "omnibus": "Across all conditions",
    "failures": "Images not measured",
-   "objects": "Per object"
+   "objects": "Per object",
+   "spheroid_profile": "Spheroid shells and depth"
   },
   "blank_is_dye": false,
   "several_blanks": false,
@@ -443,6 +456,10 @@
    "radial_fraction_shell_8",
    "angular_gini",
    "angular_resultant_length",
+   "spheroid_volume_um3",
+   "spheroid_eq_diameter_um",
+   "spheroid_core_density_per_mm3",
+   "spheroid_rim_density_per_mm3",
    "assoc_median_distance_um",
    "assoc_mean_distance_um",
    "assoc_fraction_within_voxel",

@@ -76,4 +76,8 @@ fluorostats validate ./run/ ./truth/ --batch --pair-by stem --output ./scores/
 
 `validation.csv` has, per image, the F1, precision and recall at IoU 0.5, the mean matched
 IoU and the mean average precision over IoU 0.5–0.9; `validation_summary.csv` their means
-with 95% bootstrap intervals.
+with 95% bootstrap intervals. Add `--strict-f1` for the strict mean F1, `f1_iou50_90`: the
+F1 at each IoU from 0.5 to 0.9 in steps of 0.05, averaged (objects matched once, at IoU
+0.5), which rewards outlines that fit the true nuclei closely. It is a column of
+`validation.csv` and, with `--batch`, a measure of `validation_summary.csv` (and of
+`validation_paired.csv` with `--against`); the other scores do not change.

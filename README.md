@@ -265,7 +265,10 @@ fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --ou
   images (by name or content) are truths, so TRUTH may be the data folder itself. `--against FOLDER` scores
   a second segmentation of the same images too (`validation_against.csv`) and writes
   `validation_paired.csv`: each score's paired mean difference (PRED minus FOLDER) with
-  its bootstrap interval and the Wilcoxon signed-rank p.
+  its bootstrap interval and the Wilcoxon signed-rank p. `--strict-f1` (opt-in, with or
+  without `--batch`) adds `f1_iou50_90`, the strict mean F1: the F1 at each IoU from 0.5 to
+  0.9 in steps of 0.05, averaged (objects matched once, at IoU 0.5), as a column of
+  `validation.csv` and a measure of the summary and paired tables; nothing else changes.
 
 Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
 options:
