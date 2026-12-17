@@ -69,3 +69,8 @@ export function objectSentence(m: Obj, is3d: boolean): string {
   const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
   return `Objects were counted as connected regions of the segmented signal${splitPhrase(m, split)}${edge} and reported as count, density per ${per}.`;
 }
+
+/** Live/Dead's size limit given in µm: a disk of that diameter at each stack's pixel size, or, when no stack has one, the
+    default pixels it was replaced by (`defaultPx`; r41 HV-C: "converted to pixels at each stack's pixel size" read oddly). */
+export const diameterStep = (diameter: number, defaultPx: number | null, noun: string) =>
+  defaultPx !== null ? `, removing objects below ${defaultPx} pixels (the default for ${noun}s with no pixel size)` : `, removing objects smaller than a disk ${diameter} µm across (converted to pixels at each ${noun}'s pixel size)`;

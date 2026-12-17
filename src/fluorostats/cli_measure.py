@@ -323,19 +323,22 @@ UM_SETTINGS = (
     "min_size_um2",
     "split_min_distance_um",
     "seed_sigma_um",
+    "min_diameter_um",  # Live/Dead's size limit, a disk's diameter
 )
 
 
 # The ones measured in-plane only (`preprocess.background_radii`); the rest along every axis.
-IN_PLANE_UM = frozenset({"bg_radius_um"})
+IN_PLANE_UM = frozenset({"bg_radius_um", "min_diameter_um"})
 
 
-def note_um_in_pixels(meta: dict, settings: dict, group: str = "") -> None:
+def note_um_in_pixels(meta: dict, settings: dict, group: str = "", default_px: int = 0) -> None:
     """Note (``um_in_pixels``) when settings given in µm (`UM_SETTINGS`, the ones set above 0)
     are measured along an axis the file does not calibrate, 1 µm per pixel (slice) assumed
     there: the settings (``settings``), those axes (``axes``) and, for a size limit, the
     µm³ (``size_um3``; µm², ``size_um2``) given and the voxels (pixels) it came to
     (``size_voxels``).
+    A Live/Dead size limit (``min_diameter_um``) is not measured so but replaced by the
+    pixels ``default_px``: recorded as ``diameter_um`` and ``size_px`` (r41 HV-C).
     The text names each by its option, or by its manifest key in ``group`` (seg.bg_radius_um)."""
     if not any((settings.get(k) or 0) > 0 for k in UM_SETTINGS):
         return
@@ -357,6 +360,12 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "") -> None:
         unit = "µm³" if key.endswith("3") else "µm²"
         said = f" (the {settings[key]:g} {unit} size limit came to {n} "
         said += f"{'voxels' if unit == 'µm³' else 'px'})"
+    elif "min_diameter_um" in used and default_px:
+        size = {"diameter_um": settings["min_diameter_um"], "size_px": default_px}
+        said = (
+            f" (the {settings['min_diameter_um']:g} µm size limit was replaced by the default "
+            f"of {default_px} px)"
+        )
     flags = ", ".join(f"{group}.{k}" if group else f"--{k.replace('_', '-')}" for k in used)
     notes.note(
         f"the file has no {lacks}, so {flags} {'was' if len(used) == 1 else 'were'} measured "

@@ -255,6 +255,32 @@ def test_a_local_block_in_um_on_an_uncalibrated_stack_is_noted_by_its_manifest_k
     assert "seg.local_block_um was measured with 1 µm per pixel and per slice" in str(said)
 
 
+def test_the_size_limit_in_um_on_an_uncalibrated_stack_is_noted_as_replaced(monkeypatch):
+    """r41 HV-C: the note named the radius and block but not the 6.8 µm limit, which an
+    uncalibrated stack replaces by the default pixels."""
+    from fluorostats import notes
+
+    meta = {
+        "voxel_size_um": (1.0, 1.0, 1.0),
+        "voxel_size_source": "z:default,y:default,x:default",
+        "channel_names": ["Ch1", "Ch2"],
+    }
+    monkeypatch.setattr(
+        viability_batch, "load_volume_or_image", lambda p: (_blob_stack(5, 5), meta)
+    )
+    with notes.collecting() as got:
+        viability_batch.analyse_stack(Path("x.npy"), _cfg(seg=viability_batch.DEFAULT_SEG))
+    (said,) = [w.message for w in got if getattr(w.message, "code", "") == "um_in_pixels"]
+    size = viability_batch.viab.AREA_MIN_SIZE
+    assert said.fields == {
+        "settings": ["min_diameter_um"],
+        "axes": ["y", "x"],
+        "diameter_um": viability_batch.viab.AREA_MIN_DIAMETER_UM,
+        "size_px": size,
+    }
+    assert f"6.8 µm size limit was replaced by the default of {size} px" in str(said)
+
+
 def test_a_local_block_in_um_becomes_voxels_of_the_stack_and_0_is_off():
     meta = {"voxel_size_um": (2.0, 0.5, 0.5), "voxel_size_source": ""}
     seg = {"method": "otsu", "local_block_um": 10.0}
