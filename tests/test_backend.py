@@ -315,3 +315,135 @@ def test_a_manifest_names_its_device(tmp_path, no_gpu, monkeypatch):
     path.write_text("{}")
     assert CliRunner().invoke(probe, [str(path)], env=env).exit_code == 0
     assert seen.pop() is False  # the environment when the manifest says nothing
+
+
+# --- the dense-nuclei steps run on the CPU, whatever device the run is on -------------
+
+
+class DeviceArray(np.ndarray):
+    """What the stand-in's GPU makes of an array: like a CuPy array, it is NumPy's only
+    once `get` has brought it back, so one handed to a CPU library has leaked."""
+
+    def get(self):
+        return self.view(np.ndarray)
+
+
+class _DeviceNumpy:
+    """NumPy as a stand-in's ``xp``, its ``asarray`` making `DeviceArray`s (counted)."""
+
+    made = 0
+
+    def __getattr__(self, name):
+        return getattr(np, name)
+
+    def asarray(self, a, dtype=None):
+        self.made += 1
+        return np.array(a, dtype=dtype).view(DeviceArray)
+
+
+@pytest.fixture
+def device_arrays(monkeypatch):
+    """The stand-in GPU with `DeviceArray`s, and the CPU calls of the dense-nuclei steps
+    (the local threshold, the LoG and h-maxima seedings, the watershed) refusing them."""
+    g = stand_in()
+    g.xp = _DeviceNumpy()
+    monkeypatch.setattr(backend, "gpu", lambda: g)
+
+    def refuse_device_arrays(module, name):
+        real = getattr(module, name)
+
+        def checked(*args, **kw):
+            assert not any(isinstance(a, DeviceArray) for a in (*args, *kw.values())), name
+            return real(*args, **kw)
+
+        monkeypatch.setattr(module, name, checked)
+
+    for module, name in [
+        (segment, "attenuation_correct"),
+        (segment, "threshold_local"),
+        (scipy.ndimage, "gaussian_laplace"),
+        (scipy.ndimage, "maximum_filter"),
+        (objects, "h_maxima"),
+        (objects, "watershed"),
+    ]:
+        refuse_device_arrays(module, name)
+    return g
+
+
+def _nuclei(shape=(8, 40, 64), seed=0):
+    """Two touching Gaussian nuclei, dimmer with depth, on a noisy floor (a uint16 stack)."""
+    z, y, x = np.indices(shape).astype(float)
+    nuclei = sum(
+        np.exp(-((z - shape[0] / 2) ** 2 + (y - 20) ** 2 + (x - cx) ** 2) / (2 * 3.5**2))
+        for cx in (26, 38)
+    )
+    fade = np.linspace(1.0, 0.4, shape[0])[:, None, None]
+    noise = np.random.default_rng(seed).normal(0, 2, shape)
+    return (500 + 3000 * nuclei * fade + noise).astype(np.uint16)
+
+
+def test_dense_nuclei_steps_agree_under_the_gpu_and_take_host_arrays(monkeypatch, device_arrays):
+    vol = _nuclei()
+    kw = dict(
+        method="otsu",
+        min_size=0,
+        sigma=1.0,
+        bg_radius=6,
+        opening="none",
+        attenuation_correction="max",
+        local_block_um=9.0,
+        voxel_size_um=(1.0, 1.0, 1.0),
+    )
+    (cpu_img, cpu_mask), (gpu_img, gpu_mask) = both(segment.segment_channel, monkeypatch, vol, **kw)
+    assert device_arrays.xp.made and cpu_mask.any()  # the GPU steps around them did run
+    for a in (gpu_img, gpu_mask):
+        assert type(a) is np.ndarray
+    same(cpu_img, gpu_img)
+    same(cpu_mask, gpu_mask)
+    for seeds in ("log:3", "hmax:0.1"):
+        cpu, gpu = both(
+            objects.watershed_split,
+            monkeypatch,
+            cpu_mask,
+            0,
+            5,
+            sampling=(1.0, 1.0, 1.0),
+            seeds=seeds,
+            image=cpu_img,
+        )
+        assert type(gpu[0]) is np.ndarray
+        same(cpu[0], gpu[0])
+        assert cpu[1] == gpu[1] == 2
+
+
+@pytest.mark.parametrize(
+    "command,extra",
+    [
+        (
+            "quant3d",
+            ["--attenuation-correction", "max", "--split-seeds", "log", "--seed-sigma-um", "3"],
+        ),
+        ("quant2d", ["--split-seeds", "hmax", "--seed-h", "0.1"]),
+    ],
+)
+def test_dense_nuclei_options_run_the_same_on_a_gpu(tmp_path, device_arrays, command, extra):
+    import tifffile
+
+    data = tmp_path / "data" / "a"
+    data.mkdir(parents=True)
+    vol = _nuclei()
+    tifffile.imwrite(data / "a.tif", vol if command == "quant3d" else vol[4])
+    base = [command, "--input", str(data.parent), "--no-plots", "--no-overlays", "--workers", "1"]
+    base += ["--threshold", "otsu", "--sigma", "1", "--count-objects", "--local-block-um", "9"]
+    base += [*extra]
+    if command == "quant2d":
+        base += ["--no-auto-crop"]
+    rows = {}
+    for device in ("cpu", "gpu"):
+        out = tmp_path / device
+        r = CliRunner().invoke(cli, [*base, "--output", str(out), "--device", device])
+        assert r.exit_code == 0, r.output
+        assert json.loads((out / "run_config.json").read_text())["device"] == device
+        rows[device] = (out / "per_file.csv").read_text()
+    assert rows["cpu"] == rows["gpu"]
+    assert device_arrays.xp.made

@@ -135,7 +135,9 @@ distance transform (distances only) and the domains analysis's binary morphology
 percentile filter. Counts, labels and masks are the CPU's exactly, and intensities agree
 to rounding (the Gaussian sums in another order); `benchmarks/results/b_gpu_agreement.csv`
 compares every table and label image of every analysis run both ways. These stay on the
-CPU: the threshold itself (its histogram), the watershed and peak finding (cuCIM has no
+CPU: the threshold itself (its histogram), the local threshold, the depth-attenuation
+correction and the Laplacian-of-Gaussian and h-maxima seeds of `--split-seeds` (all run
+the same on every device), the watershed and peak finding (cuCIM has no
 watershed; peaks follow the smoothed intensities to the last bit), the 3D skeleton (cuCIM
 has none), the nearest-object lookup of the distance transform (the GPU breaks ties between
 equally near voxels otherwise), the depth profiles (summed in a fixed order) and the
