@@ -173,9 +173,9 @@ export function useRunQuestions(ex: Experiment) {
     void ex.run(!ex.manifestKind && blanks && choice === "blanks" ? blanks.files : [], { ...imaging.remembered, ...set });
   };
   /** The next question after `from` (from the first when null), or the run when none is left. */
-  const next = (from: Step | null, set: SettingValues = {}) => {
+  const next = (from: Step | null, set: SettingValues = {}, choice: BlankAnswer | null = answered) => {
     const ahead = ORDER.slice(from ? ORDER.indexOf(from) + 1 : 0).find((s) => due[s]);
-    return ahead ? setStep(ahead) : go(answered, set);
+    return ahead ? setStep(ahead) : go(choice, set);
   };
   // Run pressed again while a question shows: past the extra fields it runs anyway; the others wait for their answer
   const press = () => {
@@ -189,8 +189,9 @@ export function useRunQuestions(ex: Experiment) {
     // asked before Run was pressed (the files are among the copies): the answer changes the experiment, and never runs
     const pressed = step === "blanks";
     setAnswer({ key: blanks.key, choice });
-    // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`) and runs
-    if (!ex.manifestKind) return pressed ? go(choice) : undefined;
+    // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`), then
+    // asks the questions after this one (the pixel size: r41 extrusion, "Question 1 of 2" ran at once), then runs
+    if (!ex.manifestKind) return pressed ? next("blanks", {}, choice) : undefined;
     if (choice === "samples") return pressed ? next("blanks") : undefined;
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files), why: reasons(ex.draft, blanks.files, BLANK_WHY) });
