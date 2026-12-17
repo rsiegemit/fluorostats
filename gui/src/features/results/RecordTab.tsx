@@ -17,6 +17,7 @@ import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { imagedAtPhrase, pixelSizePhrase } from "@/lib/methodsScales";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
+import { methodsParts, methodsText } from "@/lib/methodsParts";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
 import { planar, readRecord, withChosenChannels, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
@@ -174,7 +175,7 @@ export function RecordTab({ run }: { run: Run }) {
           ))}
         </section>
       )}
-      <MethodsSection methods={methods} imaging={!TABLE_TOOLS.has(run.tool ?? "")} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
+      <MethodsSection methods={methods} imaging={!TABLE_TOOLS.has(run.tool ?? "")} copied={copied} failed={failed} onCopy={() => void copy(methodsText(methods))} />
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
         <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
@@ -206,7 +207,11 @@ function MethodsSection({ methods, imaging, copied, failed, onCopy }: { methods:
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
-      <p className={s.paragraph}>{methods}</p>
+      {methodsParts(methods).map((part) => (
+        <p key={part} className={s.paragraph}>
+          {part}
+        </p>
+      ))}
       <p className={s.small}>
         {failed
           ? copyFailedByHand()
