@@ -200,14 +200,15 @@ def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
 
 
 @pytest.mark.parametrize(
-    ("params", "setting", "value"),
+    ("params", "setting", "value", "counted_by_parent"),
     [
-        ({"split_min_distance_um": 1.0}, "split_min_distance_um", 0),  # split 1 -> 0
-        ({"split_seeds": "log", "seed_sigma_um": 2.0}, "split_seeds", "distance"),  # Blobs -> Shape
+        ({"split_min_distance_um": 1.0}, "split_min_distance_um", 0, True),  # split 1 -> 0
+        ({"split_seeds": "log", "seed_sigma_um": 2.0}, "split_seeds", "distance", True),
+        ({}, "split_min_distance_um", 1.0, False),  # split 0 -> 1: the repeat counts, the run not
     ],
 )
 def test_a_sweep_whose_repeats_made_other_measures_compares_the_shared_ones(
-    env, params, setting, value
+    env, params, setting, value, counted_by_parent
 ):
     """r41 NL-F: a repeat that counted no objects (counting turned off beside a run that
     split) made the sweep unreadable ('n_objects'); its shared measures are compared, and
@@ -227,8 +228,12 @@ def test_a_sweep_whose_repeats_made_other_measures_compares_the_shared_ones(
     assert got.status_code == 200, got.text
     body = got.json()
     child = next(run["value"] for run in body["runs"] if not run["parent"])
-    assert body["unshared"]["n_objects"] == [child]
-    assert "n_objects" not in body["measures"] + body["separate"]
+    mine = next(run["value"] for run in body["runs"] if run["parent"])
+    counted, uncounted = (mine, child) if counted_by_parent else (child, mine)
+    assert body["unshared"]["n_objects"] == [uncounted]
+    # r42: compared among the values that made it, never dropped from every value
+    assert "n_objects" in body["measures"] + body["separate"]
+    assert {m["value"] for m in body["means"] if m["measure"] == "n_objects"} == {counted}
     assert "volume_fraction" in body["measures"]
     assert len({m["value"] for m in body["means"] if m["measure"] == "volume_fraction"}) == 2
 
