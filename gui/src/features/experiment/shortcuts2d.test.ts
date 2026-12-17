@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Imaging, Param } from "@/api/types";
-import { SHORTCUTS_2D, carriedShortcuts, samplesNoun, shortcutSettings, shortcutsUnavailable, withShortcuts, withoutFlatShortcuts } from "./shortcuts2d";
+import { SHORTCUTS_2D, carriedShortcuts, samplesNoun, shortcutSettings, shortcutsUnavailable, shortcutsWaiting, withShortcuts, withoutFlatShortcuts } from "./shortcuts2d";
 
 // Regression (r14 paper L4): Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
 describe("Explore's settings carried to Experiment", () => {
@@ -64,5 +64,16 @@ describe("what an experiment's samples are called (r15 Live/Dead R15-6)", () => 
     expect(samplesNoun({ planes: null }, ["/d/a.tif", "/d/c.tif"], new Map([...flat, ["/d/c.tif", of(5)]]))).toBe("stack");
     expect(samplesNoun({ planes: "2d" }, [], new Map())).toBe("image");
     expect(samplesNoun({ planes: "3d" }, [], new Map())).toBe("stack");
+  });
+});
+
+// review r1b L10: the empty Experiment showed the shortcuts off while Explore showed them on for its stack
+describe("the 2D shortcuts before the experiment has stacks", () => {
+  it("are said to be set from the stacks, unless chosen or carried on from Explore", () => {
+    expect(shortcutsWaiting([PARAM], [], {}, undefined)).toBe("Set from the stacks once they are added.");
+    expect(shortcutsWaiting([PARAM], ["/d/a.tif"], {}, undefined)).toBeNull();
+    expect(shortcutsWaiting([PARAM], [], { [SHORTCUTS_2D]: true }, undefined)).toBeNull();
+    expect(shortcutsWaiting([PARAM], [], {}, { [SHORTCUTS_2D]: false })).toBeNull();
+    expect(shortcutsWaiting([], [], {}, undefined)).toBeNull();
   });
 });
