@@ -120,12 +120,13 @@ def _hint_name_split(files: list[Path], condition_from: str) -> None:
             if sessions
             else f"All {len(files)} files are one condition, so none can be tested, but"
         )
-        # plate wells of several rows are grouped by their row letter, as the name rule groups any
-        # word before a number (r41 NL-E): said, so A1 and A2 pooled as A is no surprise
+        # plate wells are each a condition, never pooled by row: a layout of one condition per
+        # row or column is the user's to say (owner decision after r41 NL-E)
         wells = all(sample_names.is_well(cli_paths.sample_stem(f)) for f in files)
         rows = (
-            " (the plate wells grouped by their row letter)"
-            if wells and any(len(c) == 1 for c in counts)
+            " (each plate well a condition of its own; if a row or column of the plate is one "
+            "condition, name the conditions with --conditions)"
+            if wells
             else ""
         )
         click.echo(

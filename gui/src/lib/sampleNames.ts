@@ -164,7 +164,10 @@ function byWordPlace(samples: readonly string[], each = 2, strays = false): [str
  * read each with `each` 1 (`names_a_session`): a stack of each name in every folder is one condition across them.
  */
 export function splitByName(samples: string[], each = 2): [string, string[]][] | null {
-  const groups = sampleGroups(samples);
+  // plate wells (A1, B12) are each a condition of their own, never pooled by their row letter (`sample_names.split_by_name`)
+  const stems = samples.map((p) => fileStem(basename(p)));
+  const wells = stems.length > 0 && stems.every((s) => /^[A-P]\d{1,2}$/.test(s));
+  const groups = wells ? new Map(samples.map((p, i) => [p, stems[i]!])) : sampleGroups(samples);
   const group = (p: string) => groups.get(p)!;
   // a stray never makes a split that none of the names read as
   return [false, true].reduce<[string, string[]][] | null>((found, strays) => found ?? groupsBy(samples, (p) => wordBag(group(p)), group, each, strays) ?? byWordPlace(samples, each, strays), null);

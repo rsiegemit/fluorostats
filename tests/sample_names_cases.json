@@ -30,7 +30,9 @@
     {"each": 1, "files": ["sample1.tif", "sample2.tif", "sample3.tif"], "split": null},
     {"each": 1, "files": ["a1.tif", "a2.tif", "a3.tif"], "split": null},
     {"each": 1, "files": ["A1.tif", "A2.tif", "A3.tif"], "split": [["A1", ["A1.tif"]], ["A2", ["A2.tif"]], ["A3", ["A3.tif"]]]},
-    {"each": 1, "files": ["A1.tif", "B1.tif"], "split": [["A", ["A1.tif"]], ["B", ["B1.tif"]]]},
+    {"each": 1, "files": ["A1.tif", "B1.tif"], "split": [["A1", ["A1.tif"]], ["B1", ["B1.tif"]]]},
+    {"each": 1, "files": ["A1.tif", "A2.tif", "B1.tif"], "split": [["A1", ["A1.tif"]], ["A2", ["A2.tif"]], ["B1", ["B1.tif"]]]},
+    {"files": ["A1_1.tif", "A1_2.tif", "B1_1.tif", "B1_2.tif"], "split": [["A1", ["A1_1.tif", "A1_2.tif"]], ["B1", ["B1_1.tif", "B1_2.tif"]]]},
     {"files": ["Day1 a.tif", "Day1 b.tif", "Day3 a.tif", "Day3 b.tif"], "split": [["Day1", ["Day1 a.tif", "Day1 b.tif"]], ["Day3", ["Day3 a.tif", "Day3 b.tif"]]]}
   ]
 }

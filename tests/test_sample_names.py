@@ -203,16 +203,18 @@ def test_plate_wells_on_each_plate_are_offered_as_conditions(tmp_path):
     # r40 N-1: a capital row letter and column (A1, A2) is a well, the same treatment on every plate
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("Plate 1", "Plate 2"), ("A1", "A2", "A3")))
     assert res.exit_code == 0, res.output
-    assert "their names read as A1 (2 files), A2 (2 files), A3 (2 files)." in res.output
+    assert "their names read as A1 (2 files), A2 (2 files), A3 (2 files) (each plate" in res.output
 
 
-def test_plate_wells_of_several_rows_are_said_to_be_grouped_by_row(tmp_path):
-    # r41 NL-E: A1, A2 and B1 read as A and B, as in v0.10.2; the hint now says so
+def test_plate_wells_of_several_rows_are_each_a_condition(tmp_path):
+    # owner decision after r41 NL-E: A1, A2 and B1 were pooled by row (A, B), as in v0.10.2;
+    # each well is a condition of its own, and the hint says how to group a row or column
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("batch 1", "batch 2"), ("A1", "A2", "B1")))
     assert res.exit_code == 0, res.output
     assert (
-        "their names read as A (4 files), B (2 files) (the plate wells grouped by their row "
-        "letter)." in res.output
+        "their names read as A1 (2 files), A2 (2 files), B1 (2 files) (each plate well a condition "
+        "of its own; if a row or column of the plate is one condition, name the conditions with "
+        "--conditions)." in res.output
     )
 
 
