@@ -9,6 +9,7 @@ import { Select, Switch, TextInput } from "./Form";
 import { Slider } from "./Slider";
 import { Button } from "./Button";
 import { SettingFold } from "./SettingFold";
+import { useOpenGroups } from "./openGroups";
 import type { Calibration } from "@/lib/calibration";
 import { UnitRow } from "./UnitRow";
 import { bounds, limitsOf, openOf, placeholderOf, settingProblem, shownParams, switchOf, zeroLabelOf, type SettingValues } from "./settingsModel";
@@ -168,8 +169,8 @@ function MoreFold({ advanced, values, given, row }: { advanced: Param[]; values:
     folded away (in labelled groups, or under one "N more settings"); a setting that needs another's value shows only
     with it. One row type: a menu or a field sits under its label, a slider's value beside it, a switch beside its label. */
 export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {}, groups, calibration, onApply = (set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)) }: SettingsFormProps) {
-  // the groups open, by id: a closed group keeps its values, which the form holds
-  const [open, setOpen] = useState<readonly string[]>([]);
+  // the groups open, by id, kept beyond this form (`useOpenGroups`); a closed group keeps its values, which the form holds
+  const { open, toggle } = useOpenGroups();
   const shown = shownParams(params, values);
   // a setting that only means something beside a switch (`needs`) is drawn under it, never in the lists
   const hung = (p: Param) => switchOf(p, params) !== null;
@@ -203,7 +204,6 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     );
   };
   const layout = groups ? advancedLayout(params, present, groups) : null;
-  const toggle = (id: string) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
   return (
     <div className={s.form}>
       {basic.map(row)}
