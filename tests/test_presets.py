@@ -2,7 +2,6 @@
 wins, the run records it, and the µm options a preset uses equal their voxel equivalents."""
 
 import json
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -192,7 +191,7 @@ def test_settings_in_um_on_a_file_with_no_pixel_size_say_they_counted_pixels():
     assert note.fields == {
         "settings": ["bg_radius_um", "min_size_um2"],
         "axes": ["y", "x"],
-        "size_um": 16.4,
+        "size_um2": 16.4,
         "size_voxels": 17,
     }
     calibrated = {"voxel_size_um": (0.5, 0.5), "voxel_size_source": "y:file,x:file"}
