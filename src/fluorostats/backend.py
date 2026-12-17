@@ -38,8 +38,17 @@ DEVICES = (AUTO, CPU, GPU)
 DEVICE_ENV = "FLUOROSTATS_DEVICE"
 # What a machine without a usable GPU is told (the interface shows it too).
 NO_GPU = "no supported GPU found"
+# Where fluorostats is installed from: it is not on PyPI (README, Install).
+SOURCE = "git+https://github.com/rsiegemit/fluorostats.git"
+
+
+def install_extra(extra: str) -> str:
+    """The command that installs fluorostats with ``extra``, as the README installs it."""
+    return f'pip install "fluorostats[{extra}] @ {SOURCE}"'
+
+
 # What the GPU needs, as pip installs it.
-GPU_EXTRA = 'pip install "fluorostats[gpu]" (an NVIDIA GPU with CUDA 12)'
+GPU_EXTRA = f"{install_extra('gpu')} (an NVIDIA GPU with CUDA 12)"
 
 
 @functools.cache
@@ -188,7 +197,9 @@ __all__ = [
     "GPU",
     "GPU_EXTRA",
     "NO_GPU",
+    "SOURCE",
     "gpu",
+    "install_extra",
     "ndimage",
     "offload",
     "on_gpu",
