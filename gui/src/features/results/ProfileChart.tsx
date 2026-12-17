@@ -147,7 +147,7 @@ const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fm
  * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
  * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains, drops }: ProfileChartProps & { drops?: ReadonlyMap<string, string> }) {
+export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains, drops, spread = "SEM" }: ProfileChartProps & { drops?: ReadonlyMap<string, string>; spread?: "SEM" | "SD" }) {
   // a run of files with no pixel size: depth in px, as every unit of its view
   const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -174,7 +174,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   return (
     <div className={s.profile} data-chart="" data-multiple={multiple}>
       <div className={s.head}>
-        <ProfileLegend items={items} banded={banded} />
+        <ProfileLegend items={items} banded={banded} spread={spread} />
         {!domains && <ChartActions title={`${axis} against ${xAxis.noun}`} />}
       </div>
       <div ref={ref} className={s.plot}>
@@ -209,7 +209,7 @@ function LegendKey({ series, color: own, dash }: { series: number; color?: strin
   );
 }
 
-function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean }) {
+function ProfileLegend({ items, banded, spread }: { items: LegendItem[]; banded: boolean; spread: "SEM" | "SD" }) {
   return (
     <ul className={s.legend} aria-label="Legend">
       {items.map((it) => (
@@ -219,7 +219,8 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
           {it.n !== undefined && <span className={s.legendN}>{it.drop ? `${samplesText(it.n)} → ${it.drop}` : samplesText(it.n)}</span>}
         </li>
       ))}
-      {banded && <li className={s.legendNote}>Shaded: ± SEM</li>}
+      {/* the band each point's `sem` draws: its SEM, or its SD by the small-sample rule (a sweep: `sweepSpread`) */}
+      {banded && <li className={s.legendNote}>Shaded: ± {spread}</li>}
     </ul>
   );
 }
