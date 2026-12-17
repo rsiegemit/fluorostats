@@ -10,7 +10,7 @@ pytest.importorskip("fastapi")
 
 from fluorostats import dense_hint  # noqa: E402
 from gui_data import served  # noqa: E402
-from test_dense_hint import PX, nuclei, vessels  # noqa: E402
+from dense_data import PX, nuclei, vessels  # noqa: E402
 
 
 def _write(path, vol: np.ndarray, channels: int = 1) -> str:
