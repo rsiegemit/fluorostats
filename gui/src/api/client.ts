@@ -256,6 +256,8 @@ export const api = {
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
   preview: (id: AnalysisId, body: Record<string, unknown>) => previewPost<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  /** The preset the stack looks made for (`preset_hint`), or null; a stack that cannot be read is a refusal, thrown. */
+  presetHint: (body: Record<string, unknown>) => previewPost<{ preset: string | null; seconds: number }>("/preview/preset-hint", body),
   /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
   checkDepth: (body: Record<string, unknown>) => post<{ problem: string | null }>("/preview/depth/check", body),
   /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. A stack that cannot be
