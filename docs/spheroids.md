@@ -61,6 +61,11 @@ shell's count.
   so its distances in from the outline (the shells) are biased there. Image the whole
   spheroid where you can.
 - **One spheroid per stack.** The largest piece of foreground is the spheroid.
+- **The rim reads a little dense.** The outline is drawn round the nuclei themselves, so
+  the outermost shell ends at the outermost nuclei rather than past them. On a synthetic
+  sphere of 600 uniformly placed nuclei (598 found) shells 2 to 4 read within 8% of one
+  another, the core (6 nuclei) 20% lower and the rim about 30% higher. Compare rims between conditions, rather
+  than reading a rim higher than its own core as a biological gradient.
 - The closing radius (the larger of the median nucleus diameter and spacing), the equal-width shells and the five bins
   are a documented choice, not benchmarked.
 
