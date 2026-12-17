@@ -5,6 +5,7 @@ import { cssVar } from "@/lib/color";
 import { useApp } from "@/app/store";
 import { renderCamera } from "./geometry";
 import { VolumeRenderer, type Theme } from "./renderer";
+import { OBJECT_TOKENS } from "@/features/viewer/overlayDisplay";
 
 /** The tokens the renderer draws with: the box in the tertiary ink, its µm labels in the secondary. */
 export const THEME_TOKENS = { found: "--found", found2: "--found-2", line: "--ink-3", label: "--ink-2", font: "--font", ground: "--image-ground", size: "--text-xs", halo: "--image-halo", sky: "--light-sky", lightGround: "--light-ground", key: "--light-key" } as const;
@@ -22,6 +23,7 @@ const readTheme = (): Theme => ({
   sky: cssVar(THEME_TOKENS.sky),
   lightGround: cssVar(THEME_TOKENS.lightGround),
   key: cssVar(THEME_TOKENS.key),
+  objects: OBJECT_TOKENS.map((t) => cssVar(t)),
 });
 
 /** The renderer's lifetime: one per mount (and per restart after a lost graphics

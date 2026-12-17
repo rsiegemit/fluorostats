@@ -30,6 +30,7 @@ from .. import (
     preprocess,
     qc,
     segment,
+    report,
     surface,
     viability_batch,
 )
@@ -108,26 +109,33 @@ def _seeds(body: Quant3DIn | Quant2DIn) -> str:
 
 
 def _counted(
-    mask: np.ndarray, valid: np.ndarray | None, meta: dict, body: Quant3DIn, image: np.ndarray
-) -> dict[str, Any]:
-    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`) cut
-    from ``image``, as the run counts it (a split counts objects too); {} when it is not
-    asked for. The per-object list (objects.csv) is the run's alone."""
+    mask: np.ndarray,
+    valid: np.ndarray | None,
+    meta: dict,
+    body: Quant3DIn | Quant2DIn,
+    image: np.ndarray,
+    exclude_border: bool = False,
+) -> tuple[dict[str, Any], np.ndarray | None]:
+    """The object count of the previewed mask (`cli_measure.object_metrics`) cut from
+    ``image``, as the run counts it (a split counts objects too), and the objects
+    counted, which the viewer shows; ({}, None) when it is not asked for. The per-object
+    list (objects.csv) is the run's alone."""
     split = cli_objects.splits(body.split_min_distance_um, body.split_seeds)
-    if not (body.count_objects or split or body.exclude_border_objects):
-        return {}
+    if not (body.count_objects or split or exclude_border):
+        return {}, None
+    size_um = getattr(body, "min_size_um3", 0.0) or getattr(body, "min_size_um2", 0.0)
     found = cli_measure.object_labels(
         mask,
         meta,
         body.split_min_distance_um,
-        cli_measure.min_size_voxels(body.min_size, body.min_size_um3, meta["voxel_size_um"]),
-        body.exclude_border_objects,
+        cli_measure.min_size_voxels(body.min_size, size_um, meta["voxel_size_um"]),
+        exclude_border,
         seeds=_seeds(body),
         image=image,
     )
     counted = cli_measure.object_metrics(mask, meta, *found, valid)
     counted.pop(OBJECT_DIAMETERS)
-    return counted
+    return counted, found[0]
 
 
 def _region(data: np.ndarray, region: Region | None, factor: int):
@@ -185,10 +193,16 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         again=st,
         coded=coded,
     )
-    metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body, vol)}
+    counted, labels = run_analysis(
+        _counted, mask, valid, meta, body, vol, body.exclude_border_objects
+    )
+    metrics = {**metrics, **counted}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
-    result = Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid)
+    calibrated = not report.missing_axes(meta.get("voxel_size_source", ""))
+    result = Result(
+        mask, (vs[0], vs[1], vs[2]), f, origin, grid, objects=labels, calibrated=calibrated
+    )
     key = request.app.state.previews.put(result)
     return PreviewOut(
         id=key,
@@ -200,6 +214,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         size_limit=size_limit_of(coded),
         per_slice=found_per_slice(mask),
         region=region,
+        objects=None if labels is None else int(labels.max(initial=0)),
     )
 
 
@@ -229,9 +244,12 @@ class Quant2DIn(Reading):
     seed_h: float = bounded(_Q2["seed_h"], _Q2B["seed_h"])
 
 
-def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> np.ndarray:
+def _quant2d_mask(
+    data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict
+) -> tuple[np.ndarray, np.ndarray | None]:
     """The mask quant2d measures, on the full image (the cropped borders empty), for
-    the overlay: the same crop, channel rule and segmentation as `measure_image`."""
+    the overlay: the same crop, channel rule and segmentation as `measure_image`; and the
+    objects it counts there (`_counted`), None when it counts none."""
     arr = data[:, 0]
     y0, y1, x0, x1 = 0, arr.shape[1], 0, arr.shape[2]
     if body.auto_crop:
@@ -239,8 +257,14 @@ def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> n
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], body.channel)
     full = np.zeros(data.shape[1:], bool)
     vs = meta["voxel_size_um"]
-    full[0, y0:y1, x0:x1] = cli_measure.segment_with_options(arr[ch], voxel_size_um=vs, **seg)[1]
-    return full
+    img, mask = cli_measure.segment_with_options(arr[ch], voxel_size_um=vs, **seg)
+    full[0, y0:y1, x0:x1] = mask
+    labels = _counted(mask, None, meta, body, img)[1]
+    if labels is None:
+        return full, None
+    objects = np.zeros(full.shape, labels.dtype)
+    objects[0, y0:y1, x0:x1] = labels
+    return full, objects
 
 
 @router.post("/quant2d", response_model=PreviewOut)
@@ -271,9 +295,10 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         coded=coded,
         **seg,
     )
-    mask = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
+    mask, labels = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
-    result = Result(mask, (vs[0], vs[1], vs[2]), 1)
+    calibrated = not report.missing_axes(st.meta.get("voxel_size_source", ""))
+    result = Result(mask, (vs[0], vs[1], vs[2]), 1, objects=labels, calibrated=calibrated)
     key = request.app.state.previews.put(result)
     return PreviewOut(
         id=key,
@@ -283,6 +308,7 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         summary=clean(metrics),
         warnings=notes,
         size_limit=size_limit_of(coded),
+        objects=None if labels is None else int(labels.max(initial=0)),
     )
 
 
