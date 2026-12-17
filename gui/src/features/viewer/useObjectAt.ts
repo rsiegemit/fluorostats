@@ -9,6 +9,8 @@ import { showsObjects } from "./overlayDisplay";
 
 /** How long the pointer rests on a voxel before the object under it is asked for: a sweep across the image asks once. */
 const SETTLE_MS = 60;
+/** How long an object looked up stays cached once the pointer has left it. */
+const KEEP_MS = 30_000;
 
 const um = (v: number) => fmtNumber(v, v < 10 ? 2 : 1);
 
@@ -47,7 +49,7 @@ export function useObjectAt(): PreviewObject | null {
     queryFn: () => api.previewObject(id!, cursor!.z, cursor!.y, cursor!.x),
     enabled: !!id && !!cursor,
     staleTime: Infinity,
-    gcTime: 30_000,
+    gcTime: KEEP_MS,
   });
   return id && cursor ? (data ?? null) : null;
 }
