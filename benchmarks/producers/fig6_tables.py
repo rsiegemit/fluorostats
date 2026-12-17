@@ -117,7 +117,7 @@ def write_hydrogel_tables() -> None:
     """Add ``unit`` to the per-stack tables in results/ and write the per-hydrogel summaries."""
     for stem in PER_STACK:
         rec = json.loads(require(RESULTS / f"{stem}.run.json").read_text(encoding="utf-8"))
-        df = pd.read_csv(RESULTS / f"{stem}.csv", float_precision="round_trip")   # values unchanged
+        df = pd.read_csv(RESULTS / f"{stem}.csv")   # pandas 3 reads floats round-trip: values unchanged
         write_table(add_unit(df), stem, {**rec["params"], "unit": RULE})
     auc = pd.read_csv(RESULTS / "fig6_depth_auc_per_stack.csv")
     auc = per_hydrogel(auc[auc.role.fillna("primary") == "primary"]).assign(role="primary")
