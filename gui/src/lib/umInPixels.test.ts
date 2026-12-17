@@ -148,7 +148,15 @@ describe("Live/Dead's size limit in µm on stacks with no pixel size (r41 HV-C)"
   const run = (notes: object[]) => ({ tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_diameter_um: 6.8 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}, {}] }] }, files_read: { stacks: files.map((f) => `/d/${f}`) }, notes, _environment: env });
   it("is in the note, said as replaced by the default pixels, and Methods says the pixels applied", () => {
     const both = run(files.map(note));
-    expect(dataNoteWarnings(both).map((w) => w.summary)).toContain("2 files with no pixel size: “Min diameter” measured with 1 µm per pixel assumed (the 6.8 µm size limit was replaced by the default of 32 px)");
+    // replaced, never also "measured with 1 µm per pixel" (r42 HV-E)
+    expect(dataNoteWarnings(both).map((w) => w.summary)).toContain("2 files with no pixel size: the 6.8 µm size limit was replaced by the default of 32 px");
+    const block = run(files.map((f) => ({ ...note(f), settings: ["local_block_um", "min_diameter_um"] })));
+    expect(dataNoteWarnings(block).map((w) => w.summary)).toContain("2 files with no pixel size: “Local block” measured with 1 µm per pixel assumed; the 6.8 µm size limit was replaced by the default of 32 px");
+    expect(dataNoteSentences(block)).toContain("In two files with no pixel size, the settings given in µm (“Local block”) were applied with 1 µm per pixel assumed, not measured in the sample; the 6.8 µm size limit was replaced by the default of 32 px.");
+    // the Record's row says the pixels the run applied, never "6.8 px" (r42 HV-D)
+    setPixelUnits(true);
+    expect(readRecord(both)!.settings.find((s) => s.key === "seg.min_diameter_um")?.value).toBe("32 px (the default for stacks with no pixel size)");
+    expect(readRecord(run([note(files[0]!)]))!.settings.find((s) => s.key === "seg.min_diameter_um")?.value).not.toMatch(/default/);
     const text = methodsParagraph(both);
     expect(text).toContain("removing objects below 32 pixels (the default for stacks with no pixel size)");
     expect(text).not.toContain("converted to pixels at each");
