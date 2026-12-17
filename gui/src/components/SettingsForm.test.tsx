@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { Param } from "@/api/types";
 import labelled from "@/test/catalogLabels.json";
+import { setPixelUnits } from "@/lib/metrics";
 import { CHANNELS_READING, SettingsForm } from "./SettingsForm";
 
 const WINDOWS = { name: "auc_windows_um", label: "Depth ranges", help: "", kind: "windows", default: [[0, 100], "full"], advanced: false } as Param;
@@ -399,6 +400,21 @@ describe("a size set in two units", () => {
     fireEvent.change(box, { target: { value: "6" } });
     fireEvent.blur(box);
     expect(seen).toEqual([["bg_radius_um", 6]]);
+  });
+
+  it("has no choice between px and px² on images with no pixel size: the area reads in pixels too, so there is one thing to say", () => {
+    const SIZE2 = { ...SIZE, unit: "px" } as Param;
+    const AREA = { ...UM3, name: "min_size_um2", label: "Ignore specks smaller than (area)", unit: "µm²" } as Param;
+    setPixelUnits(true);
+    try {
+      render(<SettingsForm params={[SIZE2, AREA]} values={{ min_size: 64, min_size_um2: 0 }} onChange={() => {}} />);
+      expect(screen.queryByRole("combobox")).toBeNull();
+      const box = screen.getByLabelText("Ignore specks smaller than value");
+      expect(box).toHaveValue("64");
+      expect(box.parentElement).toHaveTextContent(/^px$/);
+    } finally {
+      setPixelUnits(false);
+    }
   });
 
   it("has no unit to choose where both read as pixels (files with no pixel size)", () => {
