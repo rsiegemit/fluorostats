@@ -1,0 +1,14 @@
+/* The help of the setting the keyboard is on: two lines' room that is always there, so it never pushes a row; a longer
+   sentence is cut with an ellipsis (the control reads all of it, and the pointer's tooltip shows all of it). */
+.line {
+  display: -webkit-box;
+  min-height: calc(2 * var(--leading-sm));
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
