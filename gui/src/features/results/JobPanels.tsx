@@ -14,6 +14,8 @@ import { readableLog } from "@/features/experiment/runProgress";
 import { runErrorWords } from "@/features/experiment/runErrors";
 import { isAnalysisId } from "@/lib/analyses";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { APP_NAME } from "@/lib/appName";
+import { RunAgain } from "./RunAgain";
 import s from "./JobPanels.module.css";
 
 /** A queued or running job: progress and its console output as it arrives. */
@@ -57,15 +59,16 @@ export function StoppedPanel({ job }: { job: Job }) {
   const noun = useJobNoun()(job);
   const navigate = useNavigate();
   const failed = job.status === "failed";
-  const stopped = job.status === "cancelled";
+  const closed = job.status === "interrupted"; // the app closed while it ran
+  const stopped = job.status === "cancelled" || closed;
   // a table or stack command's refusal names its settings by their labels, not their options
   const params = useCommandCatalog().data?.find((c) => c.id === job.kind)?.params ?? [];
   return (
     <div className={s.panel}>
       <div className={s.stopped}>
         <Notice
-          tone={failed ? "error" : job.status === "interrupted" ? "warn" : "info"}
-          title={failed ? "The run failed" : stopped ? "The run was stopped" : "The run was interrupted"}
+          tone={failed ? "error" : closed ? "warn" : "info"}
+          title={failed ? "The run failed" : closed ? `${APP_NAME} closed during the run` : "The run was stopped"}
         >
           {failed && job.error && <span className={s.error}>{isAnalysisId(job.kind) ? runErrorWords(job.error) : errorInWords(job.error, params)}</span>}
           {stopped && <span className={s.error}>{stoppedSummary(job, noun)}</span>}
@@ -78,6 +81,7 @@ export function StoppedPanel({ job }: { job: Job }) {
               Show the results it wrote
             </Button>
           )}
+          {closed && <RunAgain job={job} />}
           {isAnalysisId(job.kind) && (
             // only an analysis is set up in Experiment; a table or stack command is not
             <Button variant="secondary" size="sm" onClick={() => navigate("/experiment")}>
