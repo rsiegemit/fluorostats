@@ -47,7 +47,6 @@ JOINED_BLOBS = 3
 MIN_ROUND = 0.47
 MIN_REGION_BLOBS = 30.0
 
-_IN_PLANE = (1, 2)
 # 4-connected within a plane, never across planes
 _ALONE = np.array([[[0] * 3] * 3, [[0, 1, 0], [1, 1, 1], [0, 1, 0]], [[0] * 3] * 3])
 
@@ -71,12 +70,21 @@ def _planes(channel: np.ndarray, pixel_um: float) -> tuple[np.ndarray, float]:
     return np.nan_to_num(_pool(block, f)), pixel_um * f
 
 
+def _laplace_in_plane(image: np.ndarray, sigma_px: float) -> np.ndarray:
+    """The Laplacian of Gaussian of each plane of ``image`` (N, Y, X), never across planes
+    (sigma 0 along z skips that axis; written out, as older SciPy takes no ``axes``)."""
+    sigma = (0, sigma_px, sigma_px)
+    return ndi.gaussian_filter(image, sigma, order=(0, 2, 0)) + ndi.gaussian_filter(
+        image, sigma, order=(0, 0, 2)
+    )
+
+
 def _roundness(image: np.ndarray, sigma_px: float, points: tuple) -> np.ndarray:
     """At each of ``points``, the smaller over the larger |eigenvalue| of the in-plane Hessian
     of ``image`` smoothed by ``sigma_px``; 0 where either is not negative (no bright blob)."""
 
     def d(order: tuple[int, int]) -> np.ndarray:
-        return ndi.gaussian_filter(image, sigma_px, order=order, axes=_IN_PLANE)[points]
+        return ndi.gaussian_filter(image, (0, sigma_px, sigma_px), order=(0, *order))[points]
 
     yy, xx, xy = d((2, 0)), d((0, 2)), d((1, 1))
     half_trace, root = (yy + xx) / 2, np.sqrt(((yy - xx) / 2) ** 2 + xy**2)
@@ -92,13 +100,13 @@ def measure(channel: np.ndarray, pixel_um: float) -> dict[str, Any]:
     the blobs found, the share of them whose region holds `JOINED_BLOBS` or more, their median
     roundness, the median size of those regions in blob areas, and the blob scale."""
     image, px_um = _planes(np.asarray(channel), float(pixel_um))
-    smooth = ndi.gaussian_filter(image, 1.0, axes=_IN_PLANE)
+    smooth = ndi.gaussian_filter(image, (0, 1.0, 1.0))
     if float(smooth.max()) <= float(smooth.min()):
         return dict(NOTHING)
     fg = smooth > THRESHOLD_SCALE * threshold_otsu(smooth)
     best: tuple[float, float, np.ndarray] = (-math.inf, 0.0, smooth)
     for s in SIGMAS_UM:
-        r = -(s**2) * ndi.gaussian_laplace(image, s / px_um, axes=_IN_PLANE)
+        r = -(s**2) * _laplace_in_plane(image, s / px_um)
         inside = np.sort(r[fg])
         score = float(inside[-max(1, inside.size // 100) :].mean())
         if score > best[0]:
