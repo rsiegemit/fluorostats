@@ -1,0 +1,61 @@
+// The dense-nuclei options in Methods and the Record: each said when used, nothing when off.
+
+import { describe, expect, it } from "vitest";
+import { methodsParagraph } from "./analyses";
+import { settingValue } from "./record";
+
+const env = { python: "3.13.5", packages: { fluorostats: "0.11.0", numpy: "2.4.6" } };
+const quant3d = {
+  tool: "quant3d",
+  status: "complete",
+  input_dir: "/d/B",
+  output_dir: "/out",
+  condition_from: "parent",
+  threshold: "otsu",
+  threshold_scale: 0.9,
+  min_size: 64,
+  sigma: 1.0,
+  bg_radius: 0,
+  files_read: { files: ["/d/B/b1.tif", "/d/B/b2.tif"], output_dir: "/out" },
+  _environment: env,
+};
+
+describe("the dense-nuclei options in Methods", () => {
+  it("say nothing when off", () => {
+    const off = methodsParagraph({ ...quant3d, attenuation_correction: "none", local_block_um: 0, split_seeds: "distance", seed_sigma_um: 3, seed_h: 0.1 });
+    expect(off).not.toMatch(/depth|local mean|Laplacian|h-maxima|Objects were counted/);
+  });
+
+  it("describe the depth correction by its reference slice, before the smoothing", () => {
+    const depth = methodsParagraph({ ...quant3d, attenuation_correction: "max" });
+    expect(depth).toContain("Stacks were corrected for signal lost with depth (every z-slice scaled so that its mean intensity matched that of the brightest slice), smoothed");
+    expect(methodsParagraph({ ...quant3d, attenuation_correction: "mean" })).toContain("matched the mean over all slices");
+    expect(methodsParagraph({ ...quant3d, sigma: 0, attenuation_correction: "first" })).toContain("matched that of the first slice) and segmented");
+  });
+
+  it("describe the local threshold in µm, per voxel or pixel", () => {
+    expect(methodsParagraph({ ...quant3d, local_block_um: 15 })).toContain("a voxel counting as signal only if it was also above the local mean over a block about 15 µm across");
+    expect(methodsParagraph({ ...quant3d, tool: "quant2d", local_block_um: 15 })).toContain("a pixel counting as signal only if");
+    const seg = { method: "otsu", local_block_um: 20 };
+    const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };
+    expect(methodsParagraph(viability)).toContain("a pixel counting as signal only if it was also above the local mean over a block about 20 µm across");
+    const plain = { ...viability, resolved: { ...viability.resolved, seg: { ...seg, local_block_um: 0 } } };
+    expect(methodsParagraph(plain)).not.toContain("local mean");
+  });
+
+  it("describe intensity seeds, which count objects, in place of the distance split", () => {
+    const log = methodsParagraph({ ...quant3d, split_seeds: "log", seed_sigma_um: 3 });
+    expect(log).toContain("Objects were counted as connected regions of the segmented signal, touching objects first split by a watershed seeded at the peaks of the scale-normalised Laplacian of Gaussian of the signal (σ = 3 µm)");
+    const hmax = methodsParagraph({ ...quant3d, split_seeds: "hmax", seed_h: 0.05, split_min_distance_um: 4 });
+    expect(hmax).toContain("seeded at the h-maxima of the signal (h = 0.05 of its 1st–99th percentile range inside the mask)");
+    expect(hmax).not.toContain("distance-transform watershed");
+  });
+});
+
+describe("the dense-nuclei options in the Record", () => {
+  it("say a local threshold of 0 is off, and give the scales in µm", () => {
+    expect(settingValue("local_block_um", 0)).toBe("Off");
+    expect(settingValue("local_block_um", 15)).toBe("15 µm");
+    expect(settingValue("seed_sigma_um", 3)).toBe("3 µm");
+  });
+});

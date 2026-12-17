@@ -16,7 +16,7 @@ from pathlib import Path
 
 import click
 
-from . import backend, ground_truth, pubfig, report, segment, spatial, stats
+from . import backend, ground_truth, preprocess, pubfig, report, segment, spatial, stats
 from .items import split_items, split_pairs
 from .manifest import DEVICE_FIELD, reading_of_file
 
@@ -69,8 +69,21 @@ channel_is_labels_option = click.option(
     f"{report.CHANGES_RESULTS}",
 )
 
+# The local threshold (`segment.segment_channel`'s local_block_um) of quant2d and quant3d.
+local_block_option = click.option(
+    "--local-block-um",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Adaptive threshold for uneven signal (dense or deep tissue): a voxel is signal "
+    "only if it is also brighter than the weighted mean of a block about this many µm "
+    "across around it (pixels on an uncalibrated image); 0 = off "
+    f"{report.CHANGES_RESULTS}",
+)
+
 # quant3d's segmentation, in its option order: --channel, --threshold,
-# --threshold-scale, --min-size, --sigma, --bg-radius, --opening, --channel-is-labels.
+# --threshold-scale, --min-size, --sigma, --bg-radius, --opening,
+# --attenuation-correction, --local-block-um, --channel-is-labels.
 _SEGMENTATION = (
     click.option(
         "--channel",
@@ -125,6 +138,16 @@ _SEGMENTATION = (
         help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
         f"than 3 z-slices), disk (per z-slice), none {report.CHANGES_RESULTS}",
     ),
+    click.option(
+        "--attenuation-correction",
+        type=click.Choice(["none", *preprocess.ATTENUATION_REFERENCES]),
+        default="none",
+        show_default=True,
+        help="Correct the signal's fading with depth before thresholding: scale every "
+        "z-slice's mean to the brightest slice's (max), the first slice's (first) or the "
+        f"mean of all slices (mean); none = off {report.CHANGES_RESULTS}",
+    ),
+    local_block_option,
     channel_is_labels_option,
 )
 
@@ -136,6 +159,8 @@ SEGMENTATION_KEYWORDS = (
     "sigma",
     "bg_radius",
     "opening",
+    "attenuation_correction",
+    "local_block_um",
     "channel_is_labels",
 )
 

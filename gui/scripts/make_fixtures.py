@@ -102,6 +102,10 @@ and two imaging days, folders named by date, each holding the same file names::
 and a Live/Dead folder whose first stack by name was imaged with other dyes (an add-on)::
 
     addon/Day1/{a0 (DAPI, Alexa Fluor 647), a1, a2, a3}.tif
+
+and touching nuclei with no neck between them, for the dense-nuclei options::
+
+    dense/{Sparse,Packed}/{s,p}{1,2}.tif (z-stacks), dense2d/... (2D images)
 """
 
 from __future__ import annotations
@@ -346,6 +350,48 @@ def ellipses(seed: int, ratio: float, direction: float | None) -> np.ndarray:
         b = 3.5 + rng.uniform(0, 1.5)
         img[(u / (b * ratio)) ** 2 + (v / b) ** 2 <= 1] = ELLIPSE_VALUE
     return img.astype(np.float32)
+
+
+# Dense nuclei: pairs of touching Gaussian nuclei whose union has no neck, in calibrated
+# stacks (z, y, x µm) and 2D images, the same in every file of a condition but its seed.
+DENSE_UM = (2.0, 0.5, 0.5)
+DENSE_PAIRS = {"Sparse": 2, "Packed": 4}
+
+
+def dense_nuclei(pairs: int, seed: int, shape: tuple[int, ...]) -> np.ndarray:
+    """``pairs`` pairs of touching nuclei (σ 2.5 µm, 6 µm apart) fading with depth, on noise."""
+    rng = np.random.default_rng(seed)
+    step = np.array(DENSE_UM[-len(shape) :]).reshape(-1, *[1] * len(shape))
+    um = np.indices(shape).astype(float) * step
+    img = np.zeros(shape)
+    depth = [shape[0] * DENSE_UM[0] / 2] if len(shape) == 3 else []
+    for k in range(pairs):
+        y = (k + 0.5) * shape[-2] * DENSE_UM[-2] / pairs
+        for dx in (-3.0, 3.0):
+            c = [*depth, y, shape[-1] * DENSE_UM[-1] / 2 + dx]
+            img += np.exp(-sum((u - ci) ** 2 for u, ci in zip(um, c)) / (2 * 2.5**2))
+    if len(shape) == 3:
+        img *= np.linspace(1.0, 0.5, shape[0])[:, None, None]
+    return (1000 * img + rng.normal(30, 3, shape)).astype(np.float32)
+
+
+def make_dense(root: Path) -> dict[str, str]:
+    """dense/{Sparse,Packed}/{s,p}{1,2}.tif stacks and dense2d/ images of `dense_nuclei`."""
+    paths: dict[str, str] = {}
+    for kind, shape in (("dense", (12, 64, 48)), ("dense2d", (64, 48))):
+        for i, (condition, pairs) in enumerate(DENSE_PAIRS.items()):
+            folder = root / kind / condition
+            folder.mkdir(parents=True)
+            for j in (1, 2):
+                path = folder / f"{condition[0].lower()}{j}.tif"
+                meta = {"unit": "um"}
+                if len(shape) == 3:
+                    meta |= {"spacing": DENSE_UM[0], "axes": "ZYX"}
+                img = dense_nuclei(pairs, 100 * i + j, shape)
+                res = (1 / DENSE_UM[1], 1 / DENSE_UM[2])
+                tifffile.imwrite(path, img, imagej=True, resolution=res, metadata=meta)
+                paths[f"{kind}/{condition}/{path.stem}"] = str(path)
+    return paths
 
 
 def make_cells2d(root: Path) -> dict[str, str]:
@@ -655,7 +701,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many, make_no_z_step)
     parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes, make_session_folders)
-    parts += (make_addon,)
+    parts += (make_addon, make_dense)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 

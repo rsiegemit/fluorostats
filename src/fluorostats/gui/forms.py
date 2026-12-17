@@ -122,6 +122,12 @@ OPENING_LABELS = {
     "disk": "Per slice",
     "none": "Off",
 }
+ATTENUATION_LABELS = {
+    "none": "Off",
+    "max": "To the brightest slice",
+    "first": "To the first slice",
+    "mean": "To the average slice",
+}
 
 # The segmentation options quant3d, project and render share (`cli_options`).
 SEGMENTATION_TEXT: dict[str, Text] = {
@@ -152,6 +158,22 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         "Clean-up after thresholding: 3D removes structures thinner than 3 slices; per slice removes specks within each slice.",
         True,
         labels=OPENING_LABELS,
+    ),
+    "attenuation_correction": Text(
+        "Correct fading with depth",
+        "Deep slices of a thick sample come out dimmer. Brightens every slice to the same "
+        "average before thresholding, so deep cells are not lost. Changes the results.",
+        True,
+        labels=ATTENUATION_LABELS,
+    ),
+    "local_block_um": Text(
+        "Local threshold",
+        "For uneven signal, such as dense nuclei or a deep spheroid: a voxel counts as signal "
+        "only if it is also brighter than its surroundings, averaged over about this "
+        "distance. Without a calibration, in pixels. 0 turns it off. Changes the results.",
+        True,
+        unit="µm",
+        range=(0.0, 100.0, 1.0),
     ),
     "channel_is_labels": Text(
         "The channel is a label image (each object numbered)",

@@ -9,6 +9,7 @@ import numpy as np
 from skimage.filters import (
     threshold_isodata,
     threshold_li,
+    threshold_local,
     threshold_mean,
     threshold_otsu,
     threshold_triangle,
@@ -24,7 +25,7 @@ from skimage.morphology import (
 from skimage.morphology import opening as binary_opening
 
 from . import backend, notes
-from .preprocess import background_subtract, denoise
+from .preprocess import attenuation_correct, background_subtract, denoise
 
 # A size limit (``min_size``) that leaves less than this share of a channel's segmented
 # signal is noted (``size_limit``): at a low magnification a cell is fewer pixels than it.
@@ -62,6 +63,13 @@ OPENINGS: dict[str, Callable[[int], np.ndarray | None]] = {
 }
 
 
+def local_block(block_um: float, voxel_size_um: tuple[float, ...]) -> tuple[int, ...]:
+    """A `binarize` ``local_block`` of about ``block_um`` µm on each axis of
+    ``voxel_size_um``: per axis the odd voxel count ``2 round(block / size / 2) + 1``,
+    at least 3."""
+    return tuple(2 * max(1, round(block_um / float(s) / 2)) + 1 for s in voxel_size_um)
+
+
 def segment_channel(
     img: np.ndarray,
     *,
@@ -72,12 +80,29 @@ def segment_channel(
     bg_radius: int = 0,
     opening: str = "ball",
     valid: np.ndarray | None = None,
+    attenuation_correction: str | None = None,
+    local_block_um: float = 0.0,
+    voxel_size_um: tuple[float, ...] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The full single-channel segmentation the CLI runs: Gaussian denoise,
-    optional white-top-hat background subtraction (``bg_radius > 0``), then
-    `binarize` (``opening`` and ``valid`` as there: the default 3D opening erases
-    structures thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
+    """The full single-channel segmentation the CLI runs: optional depth-attenuation
+    correction of a (Z, Y, X) stack (``attenuation_correction``, a
+    `preprocess.ATTENUATION_REFERENCES` name: every z-slice scaled to that reference's
+    mean, `preprocess.attenuation_correct`), Gaussian denoise, optional white-top-hat
+    background subtraction (``bg_radius > 0``), then `binarize` (``opening`` and
+    ``valid`` as there: the default 3D opening erases structures thinner than 3
+    z-slices), with ``local_block_um > 0`` a local threshold over blocks of about that
+    many µm (`local_block` of ``voxel_size_um``, the image's per-axis voxel size, its
+    last ``img.ndim`` entries) as well. Returns ``(preprocessed_image, mask)``.
     """
+    if attenuation_correction is not None:
+        if img.ndim != 3:
+            raise ValueError("attenuation correction scales z-slices: it needs a (Z, Y, X) stack")
+        img = attenuation_correct(img, reference=attenuation_correction)
+    block = None
+    if local_block_um > 0:
+        if voxel_size_um is None:
+            raise ValueError("a local threshold in µm needs the image's voxel size")
+        block = local_block(local_block_um, tuple(voxel_size_um)[-img.ndim :])
     img = denoise(img, sigma=sigma, valid=valid)
     if bg_radius > 0:
         img = background_subtract(img, radius=bg_radius, valid=valid)
@@ -88,6 +113,7 @@ def segment_channel(
         threshold_scale=threshold_scale,
         opening=opening,
         valid=valid,
+        local_block=block,
     )
 
 
@@ -204,6 +230,7 @@ def binarize(
     threshold_scale: float = 1.0,
     opening: str = "ball",
     valid: np.ndarray | None = None,
+    local_block: tuple[int, ...] | None = None,
 ) -> np.ndarray:
     """Segment fluorescence signal into a binary mask.
 
@@ -233,6 +260,11 @@ def binarize(
         The measured region (`finite_region`): the threshold is found from its
         voxels alone, and the mask is False outside it. ``arr`` must still be finite
         everywhere (the caller fills what lies outside).
+    local_block : tuple of odd ints, optional
+        Adaptive thresholding for uneven signal (deep or dense tissue): a voxel is
+        foreground only if it is also above ``skimage.filters.threshold_local`` over a
+        block of these many voxels per axis (its last ``arr.ndim`` entries; `local_block`
+        makes one from µm), i.e. the global threshold AND the local one.
 
     Returns
     -------
@@ -272,6 +304,8 @@ def binarize(
             raise ValueError(f"Unknown threshold method: {method!r}")
         thresh = _scaled(_threshold(method, seen), threshold_scale)
         mask = arr_float > thresh
+    if local_block is not None:
+        mask &= arr_float > threshold_local(arr_float, block_size=local_block[-arr_float.ndim :])
     if valid is not None:
         mask &= valid
 

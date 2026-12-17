@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { Param } from "@/api/types";
+import labelled from "@/test/catalogLabels.json";
 import { CHANNELS_READING, SettingsForm } from "./SettingsForm";
 
 const WINDOWS = { name: "auc_windows_um", label: "Depth ranges", help: "", kind: "windows", default: [[0, 100], "full"], advanced: false } as Param;
@@ -279,5 +280,47 @@ describe("SettingsForm second factor", () => {
     rerender(<SettingsForm params={[GROUP, FACTOR]} values={{ group: "group" }} onChange={() => {}} context={{ table: { ...table, columns: ["group"], groupable: ["group"] } }} />);
     expect(screen.queryByLabelText("Second factor")).toBeNull();
     expect(screen.getByText("Nothing to choose from.")).toBeInTheDocument();
+  });
+});
+
+describe("SettingsForm dense-nuclei settings", () => {
+  // the server's quant3d settings by name (catalogLabels.json pins their labels to `gui.catalog`)
+  const byName = new Map(labelled.find((a) => a.id === "quant3d")!.params.map((p) => [p.name, p.label]));
+  const label = (name: string): string => byName.get(name)!;
+  const LABELS = Object.fromEntries(["split_seeds", "seed_sigma_um", "seed_h", "attenuation_correction", "local_block_um"].map((n) => [n, label(n)])) as Record<"split_seeds" | "seed_sigma_um" | "seed_h" | "attenuation_correction" | "local_block_um", string>;
+  // shown unfolded here (advanced: false); the catalog folds them under "More settings"
+  const SEEDS = { name: "split_seeds", label: LABELS.split_seeds, help: "", kind: "choice", default: "distance", choices: ["distance", "log", "hmax"], choice_labels: { distance: "Shape", log: "Blobs", hmax: "Bright peaks" }, advanced: false } as unknown as Param;
+  const SIGMA = { name: "seed_sigma_um", label: LABELS.seed_sigma_um, help: "", kind: "number", default: 3, min: 0.5, max: 20, step: 0.5, unit: "µm", needs: "split_seeds=log", advanced: false } as unknown as Param;
+  const H = { name: "seed_h", label: LABELS.seed_h, help: "", kind: "number", default: 0.1, min: 0.01, max: 0.5, step: 0.01, needs: "split_seeds=hmax", advanced: false } as unknown as Param;
+  const DEPTH = { name: "attenuation_correction", label: LABELS.attenuation_correction, help: "", kind: "choice", default: "none", choices: ["none", "max", "first", "mean"], choice_labels: { none: "Off", max: "To the brightest slice", first: "To the first slice", mean: "To the average slice" }, advanced: false } as unknown as Param;
+  const BLOCK = { name: "local_block_um", label: LABELS.local_block_um, help: "", kind: "number", default: 0, min: 0, max: 100, lowest: 0, highest: null, step: 1, unit: "µm", advanced: false } as unknown as Param;
+  const all = [DEPTH, BLOCK, SEEDS, SIGMA, H];
+  const values = { split_seeds: "distance", seed_sigma_um: 3, seed_h: 0.1, attenuation_correction: "none", local_block_um: 0 };
+
+  it("shows each seed's scale only with its seeding, and sends the choice made", () => {
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={all} values={values} onChange={(_, v) => seen.push(v)} />);
+    expect(screen.queryByLabelText(`${LABELS.seed_sigma_um} value`)).toBeNull();
+    expect(screen.queryByLabelText(`${LABELS.seed_h} value`)).toBeNull();
+    fireEvent.change(screen.getByLabelText(LABELS.split_seeds), { target: { value: "log" } });
+    expect(seen).toEqual(["log"]);
+    rerender(<SettingsForm params={all} values={{ ...values, split_seeds: "log" }} onChange={() => {}} />);
+    expect(screen.getByLabelText(`${LABELS.seed_sigma_um} value`)).toBeInTheDocument();
+    expect(screen.queryByLabelText(`${LABELS.seed_h} value`)).toBeNull();
+    rerender(<SettingsForm params={all} values={{ ...values, split_seeds: "hmax" }} onChange={() => {}} />);
+    expect(screen.getByLabelText(`${LABELS.seed_h} value`)).toBeInTheDocument();
+    expect(screen.queryByLabelText(`${LABELS.seed_sigma_um} value`)).toBeNull();
+  });
+
+  it("offers the depth correction in words and takes a typed local block in µm", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[DEPTH, BLOCK]} values={values} onChange={(n, v) => seen.push([n, v])} />);
+    const options = Array.from(screen.getByLabelText(LABELS.attenuation_correction).querySelectorAll("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Off", "To the brightest slice", "To the first slice", "To the average slice"]);
+    fireEvent.change(screen.getByLabelText(LABELS.attenuation_correction), { target: { value: "max" } });
+    const box = screen.getByLabelText(`${LABELS.local_block_um} value`);
+    fireEvent.change(box, { target: { value: "15" } });
+    fireEvent.blur(box);
+    expect(seen).toEqual([["attenuation_correction", "max"], ["local_block_um", 15]]);
   });
 });

@@ -235,6 +235,23 @@ def test_a_pixel_min_size_still_counts_pixels_and_an_uncalibrated_stack_keeps_th
     }
 
 
+def test_a_local_block_in_um_becomes_voxels_of_the_stack_and_0_is_off():
+    meta = {"voxel_size_um": (2.0, 0.5, 0.5), "voxel_size_source": ""}
+    seg = {"method": "otsu", "local_block_um": 10.0}
+    assert viability_batch.resolved_seg(seg, meta) == {"method": "otsu", "local_block": (5, 21, 21)}
+    assert viability_batch.resolved_seg({**seg, "local_block_um": 0}, meta) == {"method": "otsu"}
+
+
+def test_a_local_threshold_changes_the_live_dead_readouts(tmp_path):
+    plain = viability_batch.run(_one_stack_manifest(tmp_path))
+    plain_row = pd.read_csv(plain / "viability_per_stack.csv").iloc[0]
+    local = _one_stack_manifest(
+        tmp_path, seg={"local_block_um": 3.0}, output_dir=str(tmp_path / "l")
+    )
+    row = pd.read_csv(viability_batch.run(local) / "viability_per_stack.csv").iloc[0]
+    assert row["live_cov_frac"] < plain_row["live_cov_frac"]
+
+
 def test_manifest_refuses_a_size_in_both_pixels_and_um(tmp_path):
     seg = {"min_size": 5, "min_diameter_um": 4.0}
     with pytest.raises(ValueError, match="seg.min_size or seg.min_diameter_um, not both"):
@@ -307,6 +324,7 @@ def test_every_stack_of_a_group_aux_leaves_the_group_out(tmp_path):
         ({"min_size": -1}, "seg.min_size must be a non-negative integer"),
         ({"min_size": 2.5}, "seg.min_size must be a non-negative integer"),
         ({"threshold_scale": 0}, "seg.threshold_scale must be a positive number"),
+        ({"local_block_um": -1}, "seg.local_block_um must be a non-negative number"),
         ({"sigma": 1.0}, "seg: unknown field 'sigma'"),
         ("otsu", "seg must be an object"),
     ],
