@@ -52,8 +52,8 @@ const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "cho
 /** The settings a run can be repeated at other values of: its number settings, its choices (the threshold method) and the
     switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
     analysis's, whose settings are its command's options). Not one the run's settings (`settings`) replaced by another,
-    which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41), a seed option the
-    run's Split from did not read (r42: Blob size with Shape). */
+    which a repeat at other values would not change: the voxel limit beside a limit in µm³, a seed option the
+    run's Split from did not read (Blob size with Shape). */
 export const sweepable = (analysis: Analysis | undefined, settings?: unknown): Param[] =>
   (analysis?.params ?? [])
     .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
@@ -230,7 +230,7 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
 /** The measures some values did not make (`Sweep.unshared`), said once per set of values that lack them, naming the
     measures in one list: "Not measured at None, so left out of the comparison: objects counted, objects per mm³."; with
     two or more other values the measure is still compared among those, which the sentence says instead; with one other
-    value, only that one made them, so there is nothing to compare; none when every run made every measure (r41 NL-F, r42, r43 SW-1). */
+    value, only that one made them, so there is nothing to compare; none when every run made every measure. */
 export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
   const lacking = new Map<string, { values: number[]; measures: string[] }>();
   for (const [measure, values] of Object.entries(sw.unshared ?? {})) {
@@ -346,7 +346,7 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
   const top = conditionText(base.highest!);
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
   const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r, word)));
-  // one value read because the others did not measure it, not because they are still running (r43 SW-1)
+  // one value read because the others did not measure it, not because they are still running
   if (rs.length === 1) return waiting.length ? `The ${word} mean is ${top} at the one value finished so far.` : `The ${word} mean is ${top} at ${rs[0]!.name}, the only value that measured it.`;
   if (!other.length) return `The ${word} mean stays ${top} at ${finishedText(rs.length, waiting)}.`;
   return `The ${word} mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;

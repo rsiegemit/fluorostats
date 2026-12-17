@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { host } from "./host";
 import { cannotDecode, chartNotImage, copyFailedByHand, copyFailedInstead, imageNotMade, noWebGL, pngNotEncoded } from "./hostCopy";
 
-// r43 r1b L11: the desktop app's window is not a browser, and never says it is
+// the desktop app's window is not a browser, and never says it is
 const every = () => [noWebGL().title, noWebGL().body, copyFailedByHand(), copyFailedInstead(), pngNotEncoded(), imageNotMade(), chartNotImage(), cannotDecode()];
 
 describe("where a message says the page runs", () => {

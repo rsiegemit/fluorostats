@@ -111,7 +111,7 @@ function RunList({ sweep, path, unit, jobOf }: { sweep: Sweep; path: string; uni
   );
 }
 
-/** The measures some values did not make, said once per set of values that lack them (r41 NL-F). */
+/** The measures some values did not make, said once per set of values that lack them. */
 function UnsharedNotes({ sweep }: { sweep: Sweep & { unshared?: Record<string, number[]> } }) {
   const label = (m: string) => metricInfo(m, isAnalysisId(sweep.tool) ? sweep.tool : null).label;
   return unsharedNotes(sweep, label).map((text) => (
@@ -163,7 +163,7 @@ interface MeasureProps {
   order: string[];
 }
 
-/** Why a measure has no chart: a second value still running, or none other that measured it (r43 SW-1). */
+/** Why a measure has no chart: a second value still running, or none other that measured it. */
 const chartWaitText = (rs: readonly { name: string }[], waiting: readonly string[]) =>
   waiting.length || !rs.length ? "The chart appears once a second value has finished." : `No chart: only ${rs[0]!.name} measured it.`;
 
@@ -262,7 +262,7 @@ function categoryRows(sweep: Sweep, measure: string, values: readonly number[], 
       const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
       if (!mn || mn.mean === null) return [];
       const sem = spreadOf(mn, kind);
-      // its SEM (or SD) at the mean's decimals, without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
+      // its SEM (or SD) at the mean's decimals, without a share's unit, as the Means band writes them
       const k = info.format === "percent" ? 100 : 1;
       const spread = sem === null ? "" : ` ± ${fmtSig(sem * k, sigFigureDecimals(mn.mean * k))}`;
       return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${valueText(mn.mean, info)}${spread} (n = ${mn.n})` }];
