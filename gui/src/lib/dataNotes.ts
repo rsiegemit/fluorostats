@@ -6,7 +6,7 @@
 import { listed, upperFirst, countWord, numberWord, count, sig3 } from "./format";
 import { inInterfaceWords, settingLabelOf } from "./flagWords";
 import type { PixelUnits } from "./metrics";
-import { isObj } from "./record";
+import { isObj } from "./jsonValues";
 import { pyG } from "./windows";
 
 /** A note: its kind, its text and the numbers the text states, as fields (`notes.DataNote.fields`). */
@@ -218,8 +218,23 @@ const labelSwitches = (notes: readonly DataNote[]) =>
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-/** The settings in µm the `um_in_pixels` notes name (their `settings`), once each, by their labels in quotes. */
-const umSettings = (notes: readonly DataNote[]) => listed([...new Set(notes.flatMap((n) => strings(n.settings)))].map((k) => `“${settingLabelOf(k)}”`));
+/** Whether a note's Live/Dead size limit was replaced by the default pixels (`diameter_um`, `size_px`), not measured. */
+const replacedLimit = (n: DataNote) => typeof n.diameter_um === "number" && typeof n.size_px === "number";
+
+/** The settings in µm the `um_in_pixels` notes name (their `settings`) as measured at 1 µm per pixel, once each, by their
+    labels in quotes: a size limit replaced by the default pixels is said apart, never as measured (r42 HV-E). */
+const umSettings = (notes: readonly DataNote[]) =>
+  listed([...new Set(notes.flatMap((n) => strings(n.settings).filter((k) => !(k === "min_diameter_um" && replacedLimit(n)))))].map((k) => `“${settingLabelOf(k)}”`));
+
+/** A run's `um_in_pixels` notes in clauses: the settings measured at 1 µm per pixel (`measured`, from their labels and the
+    axes assumed) and, apart, a size limit the default pixels replaced; "" for none. */
+function umClauses(notes: readonly DataNote[], measured: (labels: string, per: string, size: string) => string): string[] {
+  const { per } = umAssumed(notes);
+  const size = umSizeLimit(notes);
+  const replaced = notes.some(replacedLimit);
+  const labels = umSettings(notes);
+  return [labels ? measured(labels, per, replaced ? "" : size) : "", replaced ? size : ""].filter(Boolean);
+}
 
 /** What the files of `um_in_pixels` notes lack and what was assumed instead, from the axes the notes name (`axes`). */
 function umAssumed(notes: readonly DataNote[]): { lacks: string; per: string } {
@@ -294,9 +309,8 @@ const SUMMARY: Record<string, Words> = {
   series_as_samples: (n) => `${files(n, "multi-image")} measured image by image, each image a sample`,
   size_limit: (n, _texts, _blanks, notes) => `${files(n)} where the size limit (${sizeLimitInSample(notes) || "in pixels"}) dropped most of the signal`,
   um_in_pixels: (n, _texts, blanks, notes) => {
-    const { lacks, per } = umAssumed(notes);
-    const size = umSizeLimit(notes);
-    return `${filesAndBlanks(n, blanks)} with no ${lacks}: ${umSettings(notes)} measured with 1 µm per ${per} assumed${size ? ` (${size})` : ""}`;
+    const said = umClauses(notes, (labels, per, size) => `${labels} measured with 1 µm per ${per} assumed${size ? ` (${size})` : ""}`);
+    return `${filesAndBlanks(n, blanks)} with no ${umAssumed(notes).lacks}: ${said.join("; ")}`;
   },
   saturated: (n) => `${files(n)} with saturated pixels`,
   nan: (n) => `${files(n)} with voxels that are not a number`,
@@ -370,9 +384,8 @@ const SENTENCE: Record<string, Words> = {
     return `In ${count(n, "file", undefined, true)}, the minimum object size (counted in pixels, not micrometres) removed most of the segmented signal; at a low magnification a whole cell can be fewer pixels than the limit.`;
   },
   um_in_pixels: (n, _texts, _blanks, notes) => {
-    const { lacks, per } = umAssumed(notes);
-    const size = umSizeLimit(notes);
-    return `In ${count(n, "file", undefined, true)} with no ${lacks}, the settings given in µm (${umSettings(notes)}) were applied with 1 µm per ${per} assumed, not measured in the sample${size ? `; ${size}` : ""}.`;
+    const said = umClauses(notes, (labels, per, size) => `the settings given in µm (${labels}) were applied with 1 µm per ${per} assumed, not measured in the sample${size ? `; ${size}` : ""}`);
+    return `In ${count(n, "file", undefined, true)} with no ${umAssumed(notes).lacks}, ${said.join("; ")}.`;
   },
   saturated: (n) => `${Files(n)} had saturated pixels (at the largest value of the data type), so the brightest intensities are clipped.`,
   nan: (n) => `${Files(n)} held voxels that are not a number (masked, or outside a registered field); they were left out of intensity profiles and counted as background where the signal was segmented.`,

@@ -360,16 +360,27 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "", default_px: i
         unit = "µm³" if key.endswith("3") else "µm²"
         said = f" (the {settings[key]:g} {unit} size limit came to {n} "
         said += f"{'voxels' if unit == 'µm³' else 'px'})"
-    elif "min_diameter_um" in used and default_px:
-        size = {"diameter_um": settings["min_diameter_um"], "size_px": default_px}
-        said = (
-            f" (the {settings['min_diameter_um']:g} µm size limit was replaced by the default "
-            f"of {default_px} px)"
+
+    def named(k: str) -> str:
+        return f"{group}.{k}" if group else f"--{k.replace('_', '-')}"
+
+    # a replaced size limit is said apart: it was not measured at 1 µm per pixel (r42 HV-E)
+    replaced = "min_diameter_um" in used and default_px > 0
+    measured = [k for k in used if not (replaced and k == "min_diameter_um")]
+    clauses = []
+    if measured:
+        clauses.append(
+            f"{', '.join(map(named, measured))} {'was' if len(measured) == 1 else 'were'} "
+            f"measured with 1 µm per {per} assumed, not in the sample{said}"
         )
-    flags = ", ".join(f"{group}.{k}" if group else f"--{k.replace('_', '-')}" for k in used)
+    if replaced:
+        size = {"diameter_um": settings["min_diameter_um"], "size_px": default_px}
+        clauses.append(
+            f"the {settings['min_diameter_um']:g} µm size limit ({named('min_diameter_um')}) "
+            f"was replaced by the default of {default_px} px"
+        )
     notes.note(
-        f"the file has no {lacks}, so {flags} {'was' if len(used) == 1 else 'were'} measured "
-        f"with 1 µm per {per} assumed, not in the sample{said}; give the "
+        f"the file has no {lacks}, so {', and '.join(clauses)}; give the "
         f"{lacks.replace(' or ', ' and ')} to measure {'it' if len(used) == 1 else 'them'} "
         "in the sample.",
         "um_in_pixels",
