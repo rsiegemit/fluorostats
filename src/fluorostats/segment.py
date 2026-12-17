@@ -164,7 +164,7 @@ def pixel_noise(img: np.ndarray, valid: np.ndarray | None = None) -> tuple[float
     step = np.diff(np.asarray(img, dtype=np.float64), axis=-1).ravel()
     step = step[:: max(1, step.size // NOISE_SAMPLE)].astype(np.float64)
     mad = float(np.median(np.abs(step - np.median(step))))
-    return float(np.median(seen)), 1.4826 * mad / np.sqrt(2.0)
+    return float(np.median(seen)), 1.4826 * mad / float(np.sqrt(2.0))
 
 
 def pieces_per_room(mask: np.ndarray, min_size: int) -> float:
@@ -175,7 +175,7 @@ def pieces_per_room(mask: np.ndarray, min_size: int) -> float:
 
 def noise_guarded(
     img: np.ndarray, mask: np.ndarray, min_size: int, valid: np.ndarray | None = None
-) -> tuple[np.ndarray, dict | None]:
+) -> tuple[np.ndarray, dict[str, float] | None]:
     """``(mask, None)``, or, when ``mask``'s threshold (its dimmest voxel of ``img``) lies in
     the noise (see `NOISE_DETECT_SIGMA`), ``mask`` above the lowest floor of the median plus
     ``k`` noise sigmas at which `pieces_per_room` is at most 1, and what was found."""
@@ -196,7 +196,7 @@ def noise_guarded(
             break
         k += NOISE_STEP_SIGMA
     found = {"threshold": threshold, "median": median, "noise_sigma": sigma, "pieces": pieces}
-    return guarded, {**found, "floor_sigmas": k, "floor": median + k * sigma}
+    return guarded, {**found, "floor_sigmas": k, "floor": float(median + k * sigma)}
 
 
 def finite_region(channel: np.ndarray) -> np.ndarray | None:
