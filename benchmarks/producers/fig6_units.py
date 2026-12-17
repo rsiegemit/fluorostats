@@ -6,12 +6,13 @@ second region of a hydrogel already imaged:
 - dextran 72 h: ``72h #2`` and ``72h #3`` (files ``72 h (2)`` and ``72 h (3)``, acquired
   as ``1_1`` and ``1_2``; 105 and 100 sections) are two regions of one hydrogel;
 - dextran 4 h ``4h #7`` and Live/Dead day 1 ``Day1 #7`` are each a second region of a
-  hydrogel the acquisition record does not name, so they have no unit and are set
-  aside in the per-hydrogel analysis;
+  hydrogel the acquisition record does not name, so their unit is ``4h-H?`` and
+  ``Day1-H?`` and they are set aside in the per-hydrogel analysis;
 - every other stack is one hydrogel.
 
 ``unit`` names a hydrogel after the stack of its first region (``72h #2`` and
-``72h #3`` are both ``72h H2``); a hydrogel's value is the mean over its regions.
+``72h #3`` are both ``72h-H2``), as the ``unit`` column of the data deposit's stack
+listing does; a hydrogel's value is the mean over its regions.
 """
 
 from __future__ import annotations
@@ -26,11 +27,16 @@ RULE = (
 )
 
 
-def unit(stack: str) -> str | None:
-    """The hydrogel id of ``stack`` (``"<group> #<k>"``), or None for an unassigned second region."""
-    if stack in SECOND_REGION_UNNAMED:
-        return None
-    return SAME_HYDROGEL.get(stack, stack).replace("#", "H")
+def unit(stack: str) -> str:
+    """The hydrogel id of ``stack`` (``"<group> #<k>"``): ``<group>-H<k>``, or ``<group>-H?``
+    for a second region of an unnamed hydrogel."""
+    group, k = SAME_HYDROGEL.get(stack, stack).split(" #")
+    return f"{group}-H{'?' if stack in SECOND_REGION_UNNAMED else k}"
+
+
+def assigned(units: pd.Series) -> pd.Series:
+    """Whether each unit names a hydrogel (not ``-H?``)."""
+    return ~units.str.endswith("?")
 
 
 def add_unit(df: pd.DataFrame) -> pd.DataFrame:
@@ -42,8 +48,9 @@ def add_unit(df: pd.DataFrame) -> pd.DataFrame:
 
 def per_hydrogel(df: pd.DataFrame, by: tuple[str, ...] = ()) -> pd.DataFrame:
     """One row per hydrogel (and per ``by`` value): the mean of each numeric column over
-    its regions, with ``n_regions``; stacks without a unit are left out."""
-    d = add_unit(df).dropna(subset=["unit"])
+    its regions, with ``n_regions``; unassigned second regions are left out."""
+    d = add_unit(df)
+    d = d[assigned(d["unit"])]
     keys = ["group", "unit", *by]
     num = [c for c in d.select_dtypes("number").columns if c not in keys]
     g = d.groupby(keys, sort=False)
