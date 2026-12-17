@@ -28,6 +28,11 @@ export function localThresholdStep(blockUm: unknown, element: "voxel" | "pixel")
   return block > 0 ? `, a ${element} counting as signal only if it was also above the local mean over a block about ${pyG(block)} µm across (scikit-image threshold_local)` : "";
 }
 
+/** The noise guard a run had on (--noise-guard), or "": what it checks; a file it acted on says so in its own note. */
+export function noiseGuardStep(m: Obj): string {
+  return m.noise_guard === true ? ", guarded against a threshold in the noise (one within half a pixel-noise level of the median that cut the field into more pieces than objects of the size limit could fill, or within one level into more than twice as many, was raised in half noise levels until they could all be objects)" : "";
+}
+
 /** A white top-hat of `um` µm (--bg-radius-um, a Live/Dead run's `seg.bg_radius_um`), in words. */
 export const topHat = (um: number) => `white top-hat, radius ${pyG(um)} µm in-plane`;
 
@@ -61,16 +66,33 @@ function splitPhrase(m: Obj, split: number): string {
   return split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
 }
 
+/** How the objects were then redrawn (--split-flood intensity, --object-opening plane, --z-trim), each step said only when on, or "".
+    The core size and the margin are read only by the flood, so they are said only with it. */
+function refinePhrase(m: Obj, is3d: boolean, split: boolean): string {
+  const element = is3d ? "voxels" : "pixels";
+  const extent = asFinite(m.extent_local_otsu_um) ?? 0;
+  const grown = extent > 0 ? `, over the mask grown, for each object, by the ${element} above the Otsu threshold of its bounding box widened by ${pyG(extent)} µm` : "";
+  const flood = str(m.split_flood) === "intensity" ? `${split ? ", then" : ","} each redrawn by a watershed of the negative of the signal from its core (its ${element} at least ${pyG(asFinite(m.split_core_fraction) ?? 0)} of its greatest depth from its edge)${grown}` : "";
+  const trim = asFinite(m.z_trim) ?? 0;
+  // said of each object, in the order they ran, and without an "and" of their own: the sentence's "and reported as count" has the objects for its subject
+  const steps = [str(m.object_opening) === "plane" ? "opened in-plane with a 4-neighbour cross" : "", trim > 0 ? `cleared of its z-slices of area under ${pyG(trim)} of its largest slice's` : ""].filter(Boolean);
+  return `${flood}${steps.length ? `, each ${steps.join(", then ")}` : ""}`;
+}
+
 /** The object count of a folder run (Count objects, or a measure that counts them; a split implies it), or "". */
 export function objectSentence(m: Obj, is3d: boolean): string {
   if (!countsObjects(m)) return "";
   const split = asFinite(m.split_min_distance_um) ?? 0;
+  const first = splitPhrase(m, split);
   const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
   const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
-  return `Objects were counted as connected regions of the segmented signal${splitPhrase(m, split)}${edge} and reported as count, density per ${per}.`;
+  return `Objects were counted as connected regions of the segmented signal${first}${refinePhrase(m, is3d, first !== "")}${edge} and reported as count, density per ${per}.`;
 }
 
 /** Live/Dead's size limit given in µm: a disk of that diameter at each stack's pixel size, or, when no stack has one, the
     default pixels it was replaced by (`defaultPx`; r41 HV-C: "converted to pixels at each stack's pixel size" read oddly). */
 export const diameterStep = (diameter: number, defaultPx: number | null, noun: string) =>
   defaultPx !== null ? `, removing objects below ${defaultPx} pixels (the default for ${noun}s with no pixel size)` : `, removing objects smaller than a disk ${diameter} µm across (converted to pixels at each ${noun}'s pixel size)`;
+/** --spheroid-geometry in Methods' words: the outline, the shells and bands, and what a density is (`spheroid.py`). */
+export const SPHEROID_WORDS =
+  "the spheroid's outline (the segmented signal closed by a ball whose radius was the larger of the objects' median diameter and their median nearest-neighbour spacing, its holes filled, the largest piece kept), its volume and equivalent diameter, and the object density (objects whose centre lay within, per volume) in five shells of equal width in distance from the outline, scaled to the spheroid's deepest point (core to rim), and in five bands of equal depth below its top surface (a documented choice, not benchmarked)";

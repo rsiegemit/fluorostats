@@ -149,6 +149,15 @@ const askGet = async <T,>(path: string, params: Record<string, string | number>)
 const listing = async (path: string): Promise<Listing> => answered<Listing>(await fetch(`/api/files?${q({ path })}`, { credentials: "same-origin", headers: { [REFUSAL_HEADER]: "1" } }));
 
 /** URL of an API image (plane, projection, overlay) for an <img> or texture. */
+/** One counted object of a preview, under the pointer (`preview_objects.py` ObjectOut): µm on the stack, 1 µm per pixel on an uncalibrated axis. */
+export interface PreviewObject {
+  id: number;
+  volume_um3: number | null; // a stack's object
+  area_um2: number | null; // a 2D image's
+  eq_diameter_um: number;
+  centroid_um: [number, number, number]; // z, y, x
+}
+
 const imageUrl = (path: string, params: Record<string, string | number | boolean | undefined | null>) =>
   `/api${path}?${q(params)}`;
 
@@ -265,15 +274,23 @@ export const api = {
   previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
     previewPost<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
-  /** The surface of what a preview found, or of one class of it (`label`: 1 live, 2 dead). */
-  async mesh(id: string, maxVertices = 400_000, label: number | null = null): Promise<Mesh> {
-    const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices, ...(label !== null && { label }) })}`, { credentials: "same-origin" });
+  /** The objects a preview counted on one plane, each in its ink. */
+  objectsOverlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/objects-overlay`, { axis, index }),
+  /** The counted object at a stack voxel, or null where there is none. */
+  previewObject: (id: string, z: number, y: number, x: number) => get<PreviewObject | null>(`/preview/${id}/object`, { z, y, x }),
+  /** The counted objects as a label image (TIFF), as a run's `--save-labels` writes it. */
+  labelsTifUrl: (id: string) => `/api/preview/${id}/labels.tif`,
+  /** The surface of what a preview found, of one class of it (`label`: 1 live, 2 dead), or of the objects it counted, each vertex with its object's ink. */
+  async mesh(id: string, maxVertices = 400_000, label: number | null = null, objects = false): Promise<Mesh> {
+    const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices, ...(label !== null && { label }), ...(objects && { objects }) })}`, { credentials: "same-origin" });
     if (!res.ok) return fail(res);
     const buf = await res.arrayBuffer();
     const [nv, nf] = new Uint32Array(buf, 0, 2) as unknown as [number, number];
+    const faces = 8 + nv * 12;
     return {
       positions: new Float32Array(buf, 8, nv * 3),
-      indices: new Uint32Array(buf, 8 + nv * 12, nf * 3),
+      indices: new Uint32Array(buf, faces, nf * 3),
+      ...(objects && { inks: new Uint8Array(buf, faces + nf * 12, nv) }),
     };
   },
 

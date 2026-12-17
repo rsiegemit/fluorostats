@@ -34,17 +34,23 @@ const COUNTING: readonly (readonly [string, (m: Obj) => boolean])[] = [
   ["exclude_border_objects", (m) => m.exclude_border_objects === true],
   ["radial_centre", (m) => (str(m.radial_centre) ?? "off") !== "off"],
   ["associate_channel", (m) => m.associate_channel != null],
+  ["spheroid_geometry", (m) => m.spheroid_geometry === true],
 ];
 
 /** The setting that counted the objects with Count objects off, by key: the split before the measures that count them (intensity seeds
-    when it split by them, else its distance, which seeds ignore: the Record lists only the one read); null when none did. */
+    when it split by them, else its distance, which seeds ignore: the Record lists only the one read), then a refinement of the split's
+    objects (drawn by signal, opened in-plane, trimmed in z); null when none did. */
 export function countedBy(m: Obj): string | null {
   if ((str(m.split_seeds) ?? "distance") !== "distance") return "split_seeds";
   if ((asFinite(m.split_min_distance_um) ?? 0) > 0) return "split_min_distance_um";
+  if (str(m.split_flood) === "intensity") return "split_flood";
+  if ((str(m.object_opening) ?? "none") !== "none") return "object_opening";
+  if ((asFinite(m.z_trim) ?? 0) > 0) return "z_trim";
   return COUNTING.find(([, counts]) => counts(m))?.[0] ?? null;
 }
 
-/** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds) or a measure that counts them is. */
+/** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds), a refinement of its objects
+    or a measure that counts them is. */
 export const countsObjects = (m: Obj): boolean => m.count_objects === true || countedBy(m) !== null;
 
 /** What Count objects reads when it is off but another setting counted the objects: "On (turned on by Split from)", by that setting's row label. */
@@ -53,13 +59,21 @@ export function countedWords(m: Obj, rows: readonly { key: string; label: string
   return `On (turned on by ${rows.find((r) => r.key === by)?.label ?? settingLabelOf(by)})`;
 }
 
-/** The `split_seeds` each splitting option is read under: the split distance by Shape, the blob size by Blobs, the peak height by Bright peaks. */
-const SEEDS_READING: Record<string, string> = { split_min_distance_um: "distance", seed_sigma_um: "log", seed_h: "hmax" };
+/** The setting and value each splitting option is read under: the split distance by seeds from Shape, the blob size by Blobs, the
+    peak height by Bright peaks; the core size and the local threshold margin by objects drawn by Signal. */
+const READ_UNDER: Record<string, readonly [string, string]> = {
+  split_min_distance_um: ["split_seeds", "distance"],
+  seed_sigma_um: ["split_seeds", "log"],
+  seed_h: ["split_seeds", "hmax"],
+  split_core_fraction: ["split_flood", "intensity"],
+  extent_local_otsu_um: ["split_flood", "intensity"],
+};
 
-/** A splitting option the run's seeds did not read: never shown as though it set the split. A record from before seeds split by distance. */
+/** A splitting option that the run's seeds, or its way of drawing objects, did not read: never shown as though it set the split.
+    A record from before these settings split by distance and drew objects by shape (both "distance"). */
 export function unreadSeed(source: Obj, key: string): boolean {
-  const reader = SEEDS_READING[key.split(".").pop()!];
-  return reader !== undefined && (str(source.split_seeds) ?? "distance") !== reader;
+  const reading = READ_UNDER[key.split(".").pop()!];
+  return reading !== undefined && (str(source[reading[0]]) ?? "distance") !== reading[1];
 }
 
 /** The other unit of a size, when this one is not the one that applied, so a size is one row, as the form shows it: the size limit

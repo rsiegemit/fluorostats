@@ -108,6 +108,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -209,11 +217,61 @@
     "needs": "split_seeds=hmax"
    },
    {
+    "name": "split_flood",
+    "label": "Draw objects by",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-flood",
+    "advanced": true
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "label": "Local threshold margin",
+    "kind": "number",
+    "invert": false,
+    "flag": "--extent-local-otsu-um",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "split_core_fraction",
+    "label": "Core size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--split-core-fraction",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "object_opening",
+    "label": "Smooth object outlines",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--object-opening",
+    "advanced": true
+   },
+   {
+    "name": "z_trim",
+    "label": "Trim object tops and bottoms",
+    "kind": "number",
+    "invert": false,
+    "flag": "--z-trim",
+    "advanced": true
+   },
+   {
     "name": "save_labels",
     "label": "Save the objects as label images",
     "kind": "boolean",
     "invert": false,
     "flag": "--save-labels",
+    "advanced": true
+   },
+   {
+    "name": "spheroid_geometry",
+    "label": "Spheroid shells and depth",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--spheroid-geometry",
     "advanced": true
    },
    {
@@ -439,6 +497,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -512,6 +578,40 @@
     "flag": "--seed-h",
     "advanced": true,
     "needs": "split_seeds=hmax"
+   },
+   {
+    "name": "split_flood",
+    "label": "Draw objects by",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-flood",
+    "advanced": true
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "label": "Local threshold margin",
+    "kind": "number",
+    "invert": false,
+    "flag": "--extent-local-otsu-um",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "split_core_fraction",
+    "label": "Core size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--split-core-fraction",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "object_opening",
+    "label": "Smooth object outlines",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--object-opening",
+    "advanced": true
    },
    {
     "name": "save_labels",
@@ -1557,6 +1657,14 @@
     "flag": "--pair-by",
     "advanced": false,
     "needs": "batch=true"
+   },
+   {
+    "name": "strict_f1",
+    "label": "Add the strict mean F1",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--strict-f1",
+    "advanced": false
    }
   ]
  },
@@ -1667,6 +1775,15 @@
     "kind": "number",
     "invert": false,
     "flag": "--local-block-um",
+    "advanced": true,
+    "needs": "overlay=true"
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
     "advanced": true,
     "needs": "overlay=true"
    },
@@ -1835,6 +1952,14 @@
     "kind": "number",
     "invert": false,
     "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
     "advanced": true
    },
    {

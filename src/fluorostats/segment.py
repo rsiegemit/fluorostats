@@ -132,6 +132,73 @@ def segment_channel(
     )
 
 
+# The noise guard (`noise_guarded`). The pixel noise is estimated from neighbouring pixels'
+# differences, which cancel smooth signal: sigma = 1.4826 x the median absolute deviation of
+# the in-plane differences / sqrt(2). A threshold lies in the noise when it is under the median
+# plus NOISE_CLOSE_SIGMA noise sigmas and the mask is in more pieces than objects of the size
+# limit could fill the field with (`pieces_per_room` > NOISE_PIECES_CLOSE), or under the median
+# plus NOISE_DETECT_SIGMA sigmas with more than NOISE_PIECES times that. It is then raised, in
+# steps of NOISE_STEP_SIGMA from the median plus NOISE_DETECT_SIGMA, to the first at which the
+# pieces could all be objects (at most NOISE_MAX_SIGMA). On the development data (MaCS train/val
+# tiles, synthetic sparse and dense fields) thresholds that held sat 2.47 noise sigmas up or more
+# with at most 0.47 pieces per room, thresholds in the noise of sparse fields within 0.17 sigmas
+# with 1.6 or more. A first rule (one sigma, one room) also acted on a held-out HT-29 patch
+# (0.95 sigmas, 1.4 rooms) and on sparse BlastoSPIM stacks the preset failed on (0.3-0.95
+# sigmas, 7.6 rooms or more); the second branch's limits were set after seeing both.
+NOISE_DETECT_SIGMA = 1.0
+NOISE_CLOSE_SIGMA = 0.5
+NOISE_PIECES = 2.0
+NOISE_PIECES_CLOSE = 1.0
+NOISE_STEP_SIGMA = 0.5
+NOISE_MAX_SIGMA = 10.0
+# The median and the noise are taken over every n-th voxel, so that at most this many are read.
+NOISE_SAMPLE = 4_000_000
+
+
+def pixel_noise(img: np.ndarray, valid: np.ndarray | None = None) -> tuple[float, float]:
+    """``(median, sigma)``: the median of the measured voxels of ``img`` and the pixel noise's
+    standard deviation, from the differences between neighbours along the last axis (each over
+    every n-th value, at most `NOISE_SAMPLE`)."""
+    seen = (img if valid is None else img[valid]).ravel()
+    seen = seen[:: max(1, seen.size // NOISE_SAMPLE)].astype(np.float64)
+    step = np.diff(np.asarray(img, dtype=np.float64), axis=-1).ravel()
+    step = step[:: max(1, step.size // NOISE_SAMPLE)].astype(np.float64)
+    mad = float(np.median(np.abs(step - np.median(step))))
+    return float(np.median(seen)), 1.4826 * mad / float(np.sqrt(2.0))
+
+
+def pieces_per_room(mask: np.ndarray, min_size: int) -> float:
+    """The connected pieces of ``mask`` (face-connected, as `objects.label_3d`) over the most
+    objects of ``min_size`` voxels its field could hold: above 1, they cannot all be objects."""
+    return float(ndi.label(mask)[1]) * min_size / mask.size
+
+
+def noise_guarded(
+    img: np.ndarray, mask: np.ndarray, min_size: int, valid: np.ndarray | None = None
+) -> tuple[np.ndarray, dict[str, float] | None]:
+    """``(mask, None)``, or, when ``mask``'s threshold (its dimmest voxel of ``img``) lies in
+    the noise (see `NOISE_DETECT_SIGMA`), ``mask`` above the lowest floor of the median plus
+    ``k`` noise sigmas at which `pieces_per_room` is at most 1, and what was found."""
+    if min_size <= 0 or not mask.any():
+        return mask, None
+    median, sigma = pixel_noise(img, valid)
+    threshold = float(img[mask].min())
+    if sigma <= 0 or threshold >= median + NOISE_DETECT_SIGMA * sigma:
+        return mask, None
+    close = threshold < median + NOISE_CLOSE_SIGMA * sigma
+    pieces = pieces_per_room(mask, min_size)
+    if pieces <= (NOISE_PIECES_CLOSE if close else NOISE_PIECES):
+        return mask, None
+    k = NOISE_DETECT_SIGMA
+    while True:
+        guarded = mask & (img > median + k * sigma)
+        if k >= NOISE_MAX_SIGMA or pieces_per_room(guarded, min_size) <= 1:
+            break
+        k += NOISE_STEP_SIGMA
+    found = {"threshold": threshold, "median": median, "noise_sigma": sigma, "pieces": pieces}
+    return guarded, {**found, "floor_sigmas": k, "floor": float(median + k * sigma)}
+
+
 def finite_region(channel: np.ndarray) -> np.ndarray | None:
     """The voxels of ``channel`` that hold a number, as a boolean array of its shape, or
     None when every one does (an integer channel always): a field masked with NaN

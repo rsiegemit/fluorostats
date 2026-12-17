@@ -21,6 +21,15 @@ describe("the groups of advanced settings", () => {
     const known = new Set(analyses.flatMap((a) => a.params.map((p) => p.name)));
     expect(SETTING_GROUPS.flatMap((g) => g.names).filter((n) => !known.has(n))).toEqual([]);
   });
+  it("hold how the split's objects are redrawn with the split, after its seeds, in the order the steps run", () => {
+    const splitting = SETTING_GROUPS.find((g) => g.id === "splitting")!.names;
+    expect(splitting.slice(splitting.indexOf("seed_h") + 1)).toEqual(["split_flood", "split_core_fraction", "extent_local_otsu_um", "object_opening", "z_trim"]);
+    // the quant3d form folds them under the split, in that order, and the 2D one without the z-trim it lacks
+    const advanced = (id: string) => (labelsJson as Entry[]).find((e) => e.id === id)!.params.filter((p) => p.advanced);
+    const fold = (id: string) => groupedSettings(advanced(id)).find((f) => f.id === "splitting")!.params.map((p) => p.name);
+    expect(fold("quant3d").slice(-5)).toEqual(["split_flood", "split_core_fraction", "extent_local_otsu_um", "object_opening", "z_trim"]);
+    expect(fold("quant2d")).not.toContain("z_trim");
+  });
   it("have each size set in two units, which one row shows, in one group", () => {
     for (const pair of UNIT_PAIRS) {
       const group = (n: string) => SETTING_GROUPS.find((g) => g.names.includes(n))?.id;

@@ -155,6 +155,7 @@ OUTPUT_LABELS = {
     "omnibus": "Across all conditions",
     "failures": "Stacks not measured",
     "objects": "Per object",
+    "spheroid_profile": "Spheroid shells and depth",
     "per_object": "Per structure",
     "partition": "Depth profile",
     "stack_profiles": "Depth profile per stack",

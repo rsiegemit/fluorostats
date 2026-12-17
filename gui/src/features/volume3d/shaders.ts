@@ -112,12 +112,19 @@ export const outlineVertex = /* glsl */ `
 #include <clipping_planes_pars_vertex>
 out vec3 vNormal;
 out vec3 vView;
+out vec3 vInk;
 void main() {
   #include <begin_vertex>
   #include <project_vertex>
   #include <clipping_planes_vertex>
   vNormal = normalize(normalMatrix * normal);
   vView = normalize(-mvPosition.xyz);
+  // counted objects: each vertex's own ink (linear RGB); else none, and the one ink is drawn
+  #ifdef USE_COLOR
+  vInk = color;
+  #else
+  vInk = vec3(-1.0);
+  #endif
 }
 `;
 
@@ -125,6 +132,7 @@ export const outlineFragment = /* glsl */ `
 #include <clipping_planes_pars_fragment>
 in vec3 vNormal;
 in vec3 vView;
+in vec3 vInk;
 out vec4 outColor;
 uniform vec3 uColor;
 uniform float uOpacity;
@@ -132,6 +140,8 @@ void main() {
   #include <clipping_planes_fragment>
   float facing = abs(dot(normalize(vNormal), normalize(vView)));
   float rim = pow(1.0 - facing, 2.2);
-  outColor = vec4(uColor, clamp(rim * 1.25 + 0.04, 0.0, 1.0) * uOpacity);
+  // a vertex ink arrives linear and is drawn as its hex, as uColor is (the outline skips colour conversion)
+  vec3 ink = vInk.x < 0.0 ? uColor : mix(vInk * 12.92, 1.055 * pow(vInk, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, vInk));
+  outColor = vec4(ink, clamp(rim * 1.25 + 0.04, 0.0, 1.0) * uOpacity);
 }
 `;
