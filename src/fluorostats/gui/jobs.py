@@ -493,9 +493,12 @@ _GROUP: dict[str, Any] = (
 
 
 def _terminate(proc: subprocess.Popen, sig: int = signal.SIGTERM) -> None:
-    """Stop a job's whole process group (the CLI and anything it started)."""
+    """Stop a job's whole process group (the CLI and anything it started), never once
+    the job has been reaped: its pid, and so its group id, may then be another process's."""
     if os.name == "nt":  # pragma: no cover — Windows only
         proc.terminate()  # TerminateProcess: already forceful
+        return
+    if proc.returncode is not None:  # reaped (until then the pid stays the job's)
         return
     try:
         os.killpg(proc.pid, sig)
