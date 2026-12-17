@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use fluorostats, please cite it using the metadata below."
 type: software
 title: "fluorostats: deterministic, CPU-only quantification of fluorescence microscopy"
-version: 0.10.1
+version: 0.10.2
 date-released: "2026-12-16"
 license: MIT
 repository-code: "https://github.com/rsiegemit/fluorostats"
