@@ -82,6 +82,8 @@ class Quant3DIn(Reading):
         "attenuation_correction"
     ]
     local_block_um: float = bounded(_Q3["local_block_um"], _Q3B["local_block_um"])
+    bg_radius_um: float = bounded(_Q3["bg_radius_um"], _Q3B["bg_radius_um"])
+    min_size_um3: float = bounded(_Q3["min_size_um3"], _Q3B["min_size_um3"])
     channel_is_labels: bool = _Q3["channel_is_labels"]
     measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
     prune: bool = _Q3["prune"]
@@ -117,7 +119,7 @@ def _counted(
         mask,
         meta,
         body.split_min_distance_um,
-        body.min_size,
+        cli_measure.min_size_voxels(body.min_size, body.min_size_um3, meta["voxel_size_um"]),
         body.exclude_border_objects,
         seeds=_seeds(body),
         image=image,
@@ -173,6 +175,8 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         opening=body.opening,
         attenuation_correction=body.attenuation_correction,
         local_block_um=body.local_block_um,
+        bg_radius_um=body.bg_radius_um,
+        min_size_um3=body.min_size_um3,
         channel_is_labels=body.channel_is_labels,
         notes=notes,
         again=st,
@@ -206,6 +210,9 @@ class Quant2DIn(Reading):
     sigma: float = bounded(_Q2["sigma"], _Q2B["sigma"])
     bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
     local_block_um: float = bounded(_Q2["local_block_um"], _Q2B["local_block_um"])
+    bg_radius_um: float = bounded(_Q2["bg_radius_um"], _Q2B["bg_radius_um"])
+    min_size_um2: float = bounded(_Q2["min_size_um2"], _Q2B["min_size_um2"])
+    opening: Literal["disk", "none"] = _Q2["opening"]
     channel_is_labels: bool = _Q2["channel_is_labels"]
     auto_crop: bool = _Q2["auto_crop"]
     count_objects: bool = _Q2["count_objects"]
@@ -239,7 +246,7 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         raise HTTPException(422, f"{st.path.name} has {n} slices; 2D coverage measures 2D images")
     t0 = time.perf_counter()
     notes = list(st.warnings)
-    seg = body.model_dump(include=set(cli_options.SEGMENTATION_KEYWORDS))
+    seg = body.model_dump(include={*cli_options.SEGMENTATION_KEYWORDS, "min_size_um2"})
     metrics = run_on_file(
         request,
         st,
@@ -522,6 +529,7 @@ class ViabilityIn(Reading):
     )
     opening: str = _BIN["opening"].default
     local_block_um: float = bounded(0.0, _VIAB_BOUNDS["local_block_um"])
+    bg_radius_um: float = bounded(0.0, _VIAB_BOUNDS["bg_radius_um"])
     live_is_labels: bool = False
     dead_is_labels: bool = False
     attenuation_correction: str | None = None
@@ -608,6 +616,7 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
             "threshold_scale",
             "opening",
             "local_block_um",
+            "bg_radius_um",
             *viab.LABEL_SWITCHES.values(),
         }
     )

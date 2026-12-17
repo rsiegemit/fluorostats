@@ -18,8 +18,10 @@ depth-aware way:
 Segmentation is delegated to :mod:`fluorostats.segment`; pass already-segmented
 boolean masks, or raw channels plus a ``threshold``/``method`` to segment here. The
 segmentation keywords are ``method``, ``min_size``, ``threshold_scale``,
-``local_block`` and ``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening erases cells
-thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
+``local_block`` and ``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening
+erases cells thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer), and
+``bg_radius``, a white top-hat of that ``(ry, rx)`` pixel radius first
+(`preprocess.background_subtract`).
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ import numpy as np
 
 from . import notes, qc
 from .objects import count_local_maxima, label_3d, relative_sampling, watershed_split
-from .preprocess import ATTENUATION_REFERENCES, attenuation_correct
+from .preprocess import ATTENUATION_REFERENCES, attenuation_correct, background_subtract
 from .segment import binarize, label_sizes
 from .viability_channels import (
     DEAD_DYES,
@@ -81,6 +83,7 @@ def _mask(
     label_switch: str = qc.LABEL_SWITCH,
     channel_name: str | None = None,
     local_block: tuple[int, ...] | None = None,
+    bg_radius: tuple[int, int] | None = None,
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
@@ -91,6 +94,8 @@ def _mask(
     )
     if given is not None:  # already a segmentation: as given
         return given
+    if bg_radius is not None:
+        channel = background_subtract(np.asarray(channel, dtype=np.float64), radius=bg_radius)
     return binarize(
         channel,
         method=method,

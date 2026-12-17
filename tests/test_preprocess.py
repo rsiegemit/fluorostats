@@ -384,3 +384,20 @@ def test_a_signal_taken_by_position_passes_over_nuclear_stains_and_light():
     # three unnamed stains and DAPI where the position would fall: the first stain, said
     with pytest.warns(RuntimeWarning, match=r"measured channel 1 \(Ch1\), taken by position"):
         assert preprocess.green_channel_index(["Ch1", "DAPI", "Ch3"], 3) == 0
+
+
+def test_background_radii_are_the_um_radius_in_pixels_of_each_axis():
+    assert preprocess.background_radii(8.0, (3.7, 0.5, 0.5)) == (16, 16)
+    assert preprocess.background_radii(8.0, (1.0, 2.0)) == (8, 4)  # y 1 µm, x 2 µm
+    assert preprocess.background_radii(0.1, (1.0, 1.0)) == (1, 1)  # never below one pixel
+
+
+def test_background_subtract_takes_an_ellipse_for_pixels_that_are_not_square():
+    from skimage.morphology import ellipse, white_tophat
+
+    img = np.random.default_rng(3).random((40, 50))
+    np.testing.assert_array_equal(
+        preprocess.background_subtract(img, radius=(3, 3)), preprocess.background_subtract(img, 3)
+    )
+    out = preprocess.background_subtract(img, radius=(2, 5))
+    np.testing.assert_array_equal(out, white_tophat(img, footprint=ellipse(5, 2)))

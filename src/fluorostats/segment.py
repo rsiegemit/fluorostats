@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any
 
@@ -25,7 +26,7 @@ from skimage.morphology import (
 from skimage.morphology import opening as binary_opening
 
 from . import backend, notes
-from .preprocess import attenuation_correct, background_subtract, denoise
+from .preprocess import attenuation_correct, background_radii, background_subtract, denoise
 
 # A size limit (``min_size``) that leaves less than this share of a channel's segmented
 # signal is noted (``size_limit``): at a low magnification a cell is fewer pixels than it.
@@ -63,6 +64,12 @@ OPENINGS: dict[str, Callable[[int], np.ndarray | None]] = {
 }
 
 
+def size_in_voxels(size_um: float, voxel_size_um: tuple[float, ...]) -> int:
+    """A size limit of ``size_um`` µm³ (µm² for a 2D ``voxel_size_um`` of two entries) as
+    the voxels (pixels) it covers, rounded up: objects that small or larger are kept."""
+    return max(1, math.ceil(size_um / float(np.prod(voxel_size_um))))
+
+
 def local_block(block_um: float, voxel_size_um: tuple[float, ...]) -> tuple[int, ...]:
     """A `binarize` ``local_block`` of about ``block_um`` µm on each axis of
     ``voxel_size_um``: per axis the odd voxel count ``2 round(block / size / 2) + 1``,
@@ -83,6 +90,7 @@ def segment_channel(
     attenuation_correction: str | None = None,
     local_block_um: float = 0.0,
     voxel_size_um: tuple[float, ...] | None = None,
+    bg_radius_um: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """The full single-channel segmentation the CLI runs: optional depth-attenuation
     correction of a (Z, Y, X) stack (``attenuation_correction``, a
@@ -92,20 +100,27 @@ def segment_channel(
     ``valid`` as there: the default 3D opening erases structures thinner than 3
     z-slices), with ``local_block_um > 0`` a local threshold over blocks of about that
     many µm (`local_block` of ``voxel_size_um``, the image's per-axis voxel size, its
-    last ``img.ndim`` entries) as well. Returns ``(preprocessed_image, mask)``.
+    last ``img.ndim`` entries) as well. The background radius is ``bg_radius`` pixels, or
+    with ``bg_radius_um > 0`` about that many µm on y and x (`preprocess.background_radii`
+    of ``voxel_size_um``); not both. Returns ``(preprocessed_image, mask)``.
     """
     if attenuation_correction is not None:
         if img.ndim != 3:
             raise ValueError("attenuation correction scales z-slices: it needs a (Z, Y, X) stack")
         img = attenuation_correct(img, reference=attenuation_correction)
+    if bg_radius_um > 0 and bg_radius > 0:
+        raise ValueError("give the background radius in pixels or in µm, not both")
     block = None
-    if local_block_um > 0:
+    radius: int | tuple[int, int] = bg_radius
+    if local_block_um > 0 or bg_radius_um > 0:
         if voxel_size_um is None:
-            raise ValueError("a local threshold in µm needs the image's voxel size")
-        block = local_block(local_block_um, tuple(voxel_size_um)[-img.ndim :])
+            raise ValueError("a local threshold or background radius in µm needs the voxel size")
+        vs = tuple(voxel_size_um)
+        block = local_block(local_block_um, vs[-img.ndim :]) if local_block_um > 0 else None
+        radius = background_radii(bg_radius_um, vs) if bg_radius_um > 0 else bg_radius
     img = denoise(img, sigma=sigma, valid=valid)
-    if bg_radius > 0:
-        img = background_subtract(img, radius=bg_radius, valid=valid)
+    if radius:
+        img = background_subtract(img, radius=radius, valid=valid)
     return img, binarize(
         img,
         method=method,

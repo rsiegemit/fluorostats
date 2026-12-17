@@ -57,7 +57,7 @@ _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 
 SEG_FIELDS = (
     "method", "min_size", "min_diameter_um", "threshold_scale", "opening", "local_block_um",
-    *viab.LABEL_SWITCHES.values(),
+    "bg_radius_um", *viab.LABEL_SWITCHES.values(),
 )  # fmt: skip
 
 
@@ -69,6 +69,7 @@ BOUNDS = {
     "min_diameter_um": NON_NEGATIVE,
     "threshold_scale": POSITIVE,
     "local_block_um": NON_NEGATIVE,
+    "bg_radius_um": NON_NEGATIVE,
 }
 
 
@@ -153,9 +154,9 @@ def _check_seg(seg) -> list[str]:
     d = seg.get("min_diameter_um", 0)
     if not BOUNDS["min_diameter_um"].accepts(d):
         problems.append(f"seg.min_diameter_um must be a non-negative number, got {d!r}")
-    b = seg.get("local_block_um", 0)
-    if not BOUNDS["local_block_um"].accepts(b):
-        problems.append(f"seg.local_block_um must be a non-negative number, got {b!r}")
+    for key in ("local_block_um", "bg_radius_um"):
+        if not BOUNDS[key].accepts(b := seg.get(key, 0)):
+            problems.append(f"seg.{key} must be a non-negative number, got {b!r}")
     if "min_size" in seg and "min_diameter_um" in seg:
         problems.append("give seg.min_size or seg.min_diameter_um, not both")
     if seg.get("opening", "ball") not in segment.OPENINGS:

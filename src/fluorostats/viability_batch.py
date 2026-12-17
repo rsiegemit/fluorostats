@@ -50,6 +50,8 @@ Manifest schema (all fields except groups/stacks optional)::
                                   # "Segmentation"), local_block_um (µm, 0 = off: a
                                   # local threshold too, `segment.binarize`'s
                                   # local_block at the stack's voxel size),
+                                  # bg_radius_um (µm, 0 = off: a white top-hat of
+                                  # about that radius before thresholding),
                                   # live_is_labels and dead_is_labels
                                   # (true: that channel is a label or class image, every
                                   # value above 0 is a cell and each id is one cell
@@ -175,7 +177,7 @@ from .colors import manifest_colors
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
 from . import notes, parallel, report
 from . import viability as viab
-from . import segment
+from . import preprocess, segment
 from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
@@ -374,17 +376,22 @@ def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: flo
 
 def resolved_seg(seg: dict, meta: dict) -> dict:
     """``seg`` with ``local_block_um`` turned into `segment.binarize`'s ``local_block``
-    (voxels per (z, y, x) axis at the stack's voxel size, `segment.local_block`; dropped
-    at 0) and ``min_diameter_um`` into ``min_size``: the pixels of a disk of
+    (voxels per (z, y, x) axis at the stack's voxel size, `segment.local_block`),
+    ``bg_radius_um`` into `viability`'s ``bg_radius`` (pixels on y and x,
+    `preprocess.background_radii`; both dropped at 0) and ``min_diameter_um`` into
+    ``min_size``: the pixels of a disk of
     that diameter at the stack's y/x pixel size (``meta``), so a cell is kept or dropped
     by its size in the sample whatever the magnification. An uncalibrated stack takes
     `viability.AREA_MIN_SIZE` pixels; a ``seg`` without ``min_diameter_um`` is returned as is."""
-    if "local_block_um" in seg:
-        block_um = seg["local_block_um"]
-        seg = {k: v for k, v in seg.items() if k != "local_block_um"}
-        if block_um > 0:
-            vs = tuple(float(v) for v in meta["voxel_size_um"])
-            seg = {**seg, "local_block": segment.local_block(block_um, vs)}
+    for key, resolve, name in (
+        ("local_block_um", segment.local_block, "local_block"),
+        ("bg_radius_um", preprocess.background_radii, "bg_radius"),
+    ):
+        if key in seg:
+            size = seg[key]
+            seg = {k: v for k, v in seg.items() if k != key}
+            vs = tuple(float(v) for v in meta["voxel_size_um"]) if size > 0 else ()
+            seg = {**seg, name: resolve(size, vs)} if size > 0 else seg
     if "min_diameter_um" not in seg:
         return seg
     rest = {k: v for k, v in seg.items() if k != "min_diameter_um"}
