@@ -118,7 +118,7 @@ describe("AnalyzePanel", () => {
     expect(api.preview.mock.calls.at(-1)![1]).toMatchObject({ params: { enrich: 1.6 } });
     expect(useApp.getState().overlay?.label).toBe("Bright regions (1.6×)");
     // and says, in one sentence, what the change did
-    expect(screen.getByText("With enrich at 1.6 instead of 1.3, 5 more structures found.")).toBeInTheDocument();
+    expect(screen.getByText("With enrich at 1.6 instead of 1.3, structures found rose by 5.")).toBeInTheDocument();
   });
 
   it("hands the counts of each slice to the depth column beside the image", async () => {
