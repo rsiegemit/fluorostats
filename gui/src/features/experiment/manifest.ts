@@ -33,7 +33,9 @@ export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly 
   const gone = new Set(leaveOut);
   const shared = sharedStems(draft);
   const groups = draft.conditions.flatMap((c) => {
-    const kept = c.stacks.filter((st) => !gone.has(st.path));
+    // in the command line's order (`cli_paths.find_files`, sorted paths), so each stack's replicate number is the one a run
+    // of the folder gives it, "x (2).oib" before "x.oib" (r41 app-real L3)
+    const kept = c.stacks.filter((st) => !gone.has(st.path)).sort((a, b) => pathOrder(a.path, b.path));
     const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, ...timePointOf(st) }));
     if (!samples.length) return [];
     const extras = kept.filter((st) => st.role === ROLE.aux).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, role: ROLE.aux, ...timePointOf(st) }));
@@ -41,6 +43,13 @@ export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly 
   });
   const color = groupColors(draft, groups.map((g) => g.c), colors, ramp);
   return groups.map(({ c, samples, extras }) => ({ name: c.name.trim(), color: color(c), ...(colorChosen(draft, c) && { color_chosen: true }), ...(c.id === draft.control ? { control: true } : {}), ...(draft.namedBy ? { named_by: draft.namedBy } : {}), stacks: [...samples, ...extras] }));
+}
+
+/** Two paths in Python's `sorted` order of paths: folder by folder, each name by its characters' code points. */
+export function pathOrder(a: string, b: string): number {
+  const [pa, pb] = [a.split(/[\\/]/), b.split(/[\\/]/)];
+  for (let i = 0; i < Math.min(pa.length, pb.length); i += 1) if (pa[i] !== pb[i]) return pa[i]! < pb[i]! ? -1 : 1;
+  return pa.length - pb.length;
 }
 
 /**

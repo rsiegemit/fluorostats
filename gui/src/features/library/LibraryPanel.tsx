@@ -121,7 +121,8 @@ function LibraryCrumbs({ crumbs, here = false, onGo }: { crumbs: LibraryFolder["
               …
             </button>
           ) : here && i === items.length - 1 ? (
-            <span className={s.here} aria-current="location">
+            // its whole name on hover, as the other crumbs have, when the panel cuts it (r41 app-real L2)
+            <span className={s.here} aria-current="location" title={c.name}>
               {c.name}
             </span>
           ) : (
