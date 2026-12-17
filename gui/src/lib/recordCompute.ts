@@ -2,6 +2,7 @@
 // seeds used, and whether it counted objects (kept apart from record.ts, which holds the Record's rules for every analysis).
 
 import { asFinite } from "./format";
+import { settingLabelOf } from "./flagWords";
 import { str, type Obj } from "./jsonValues";
 
 /** The devices a run may compute on (`backend.DEVICES`), by the names Settings gives them. */
@@ -24,14 +25,32 @@ export function deviceWords(config: Obj): string {
   return `${DEVICE_WORDS[device] ?? device}${gpu ? ` (${gpu})` : ""}`;
 }
 
-/** The measures that count objects although Count objects is off (each says "Counts objects" in its help; `cli_objects.counts_objects`). */
-const COUNTING = (m: Obj) =>
-  m.object_shape === true || m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || m.exclude_border_objects === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null;
+/** The measures that count objects although Count objects is off (each says "Counts objects" in its help; `cli_objects.counts_objects`), by setting. */
+const COUNTING: readonly (readonly [string, (m: Obj) => boolean])[] = [
+  ["object_shape", (m) => m.object_shape === true],
+  ["object_spacing", (m) => m.object_spacing === true],
+  ["point_pattern", (m) => m.point_pattern === true],
+  ["object_homogeneity", (m) => m.object_homogeneity === true],
+  ["exclude_border_objects", (m) => m.exclude_border_objects === true],
+  ["radial_centre", (m) => (str(m.radial_centre) ?? "off") !== "off"],
+  ["associate_channel", (m) => m.associate_channel != null],
+];
+
+/** The setting that counted the objects with Count objects off, by key: the split before the measures that count them (intensity seeds
+    when it split by them, else its distance, which seeds ignore: the Record lists only the one read); null when none did. */
+export function countedBy(m: Obj): string | null {
+  if ((str(m.split_seeds) ?? "distance") !== "distance") return "split_seeds";
+  if ((asFinite(m.split_min_distance_um) ?? 0) > 0) return "split_min_distance_um";
+  return COUNTING.find(([, counts]) => counts(m))?.[0] ?? null;
+}
 
 /** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds) or a measure that counts them is. */
-export function countsObjects(m: Obj): boolean {
-  const seeded = (str(m.split_seeds) ?? "distance") !== "distance";
-  return m.count_objects === true || (asFinite(m.split_min_distance_um) ?? 0) > 0 || seeded || COUNTING(m);
+export const countsObjects = (m: Obj): boolean => m.count_objects === true || countedBy(m) !== null;
+
+/** What Count objects reads when it is off but another setting counted the objects: "On (turned on by Split from)", by that setting's row label. */
+export function countedWords(m: Obj, rows: readonly { key: string; label: string }[]): string {
+  const by = countedBy(m) ?? "";
+  return `On (turned on by ${rows.find((r) => r.key === by)?.label ?? settingLabelOf(by)})`;
 }
 
 /** The `split_seeds` each splitting option is read under: the split distance by Shape, the blob size by Blobs, the peak height by Bright peaks. */
