@@ -292,3 +292,50 @@ def test_binarize_scale_one_on_negative_data_does_not_warn():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert binarize(a, opening="none", min_size=0).sum() == 25
+
+
+def test_local_block_is_odd_voxels_of_about_the_block_per_axis():
+    assert segment.local_block(15.0, (3.7, 0.5, 0.5)) == (5, 31, 31)
+    assert segment.local_block(1.0, (2.0, 1.0)) == (3, 3)  # never below 3
+
+
+def _bright_shelf_with_nuclei() -> np.ndarray:
+    """A bright flat shelf over half the field (haze) and small nuclei on both halves."""
+    img = np.zeros((64, 64))
+    img[:, 32:] = 50.0
+    for y in (12, 32, 52):
+        for x in (12, 48):
+            img[y - 3 : y + 4, x - 3 : x + 4] += 100.0
+    return img
+
+
+def test_a_local_threshold_drops_a_flat_shelf_the_global_one_keeps():
+    img = _bright_shelf_with_nuclei()
+    plain = binarize(img, method="li", min_size=0, opening="none")
+    local = binarize(img, method="li", min_size=0, opening="none", local_block=(1, 15, 15))
+    assert plain[30, 40]  # the shelf between nuclei counts as signal globally
+    assert not local[30, 40] and local[12, 48] and local[12, 12]  # locally only the nuclei
+    assert not (local & ~plain).any()  # local AND global: never more than global
+
+
+def test_segment_channel_takes_the_local_block_in_um():
+    img = _bright_shelf_with_nuclei()
+    kw = dict(method="li", min_size=0, sigma=0.0, opening="none")
+    by_um = segment.segment_channel(img, local_block_um=7.0, voxel_size_um=(1, 0.5, 0.5), **kw)
+    direct = binarize(img, method="li", min_size=0, opening="none", local_block=(15, 15))
+    np.testing.assert_array_equal(by_um[1], direct)
+    with pytest.raises(ValueError, match="voxel size"):
+        segment.segment_channel(img, local_block_um=7.0, **kw)
+
+
+def test_attenuation_correction_before_thresholding_recovers_dim_deep_slices():
+    vol = np.full((6, 32, 32), 5.0)
+    vol[:, 8:24, 8:24] = 100.0
+    vol *= np.linspace(1.0, 0.2, 6)[:, None, None]  # signal fades with depth
+    kw = dict(method="otsu", min_size=0, sigma=0.0, opening="none")
+    plain = segment.segment_channel(vol, **kw)[1]
+    corrected = segment.segment_channel(vol, attenuation_correction="max", **kw)[1]
+    assert not plain[-1].any()  # the deepest slice falls below the global threshold
+    assert (corrected.sum(axis=(1, 2)) == 16 * 16).all()  # every slice the same square
+    with pytest.raises(ValueError, match="Z, Y, X"):
+        segment.segment_channel(vol[0], attenuation_correction="max", **kw)
