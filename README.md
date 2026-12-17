@@ -432,6 +432,15 @@ group's `color`. Every analysis previews live on the open stack (2D coverage on 
 image). A folder run that skipped files ends as failed but keeps what it measured: its
 "Show the results it wrote" button opens them.
 
+The 3D and 2D analyses can suggest the "Dense nuclei (spheroids)" preset. When the open
+stack looks like many round nuclei packed so close that the default settings join them
+into a few large objects, a line under the Preset menu says "Looks like dense nuclei. Try
+the Dense nuclei (spheroids) preset." with Apply and Dismiss. Apply chooses the preset
+exactly as the menu does; Dismiss hides the suggestion for that folder. Experiment shows
+the same line for the folder's first stack. The preset is never applied by itself: the
+defaults, and runs that do not choose the preset, are unchanged. The check, its rule and
+what it was tested on are in [docs/preset-suggestion.md](docs/preset-suggestion.md).
+
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
 results match the CLI exactly and every run writes the same `run_config.json`.
