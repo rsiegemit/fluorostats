@@ -74,6 +74,8 @@ _NEUTRAL_DEFAULTS = {
     "threshold_scale": "1.0: the threshold unscaled (quant2d)",
     "auto_crop": "crops only constant padding, and says so (preprocess.auto_crop)",
     "iou": "0.5, the usual IoU match (validate)",
+    "attenuation_correction": "none: no depth correction",
+    "split_seeds": "distance: the split of earlier releases",
 }
 
 
