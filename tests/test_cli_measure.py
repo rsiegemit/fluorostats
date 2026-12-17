@@ -288,7 +288,7 @@ def test_a_pixel_size_limit_that_removes_most_of_the_signal_is_noted():
             _spots(4), **{**seg, "min_size_um2": 40.0, "voxel_size_um": (1.0, 1.0)}
         )
     (in_um,) = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
-    assert in_um.fields == {"min_size_px": 40, "size_um2": 40.0}
+    assert in_um.fields == {"min_size_px": 40, "removed": 1.0, "size_um2": 40.0}
     assert "objects under 40 px (40 µm²) were dropped" in str(in_um)
     assert "counts pixels" not in str(in_um) and "--min-size-um2" in str(in_um)
     for img, size in ((_spots(4), 0), (_spots(10), 64)):  # nothing removed, or little
