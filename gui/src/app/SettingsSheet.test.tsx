@@ -75,7 +75,7 @@ describe("the settings sheet's device", () => {
     const hint = screen.getByText(/^No supported GPU found, so Automatic uses the CPU/);
     expect(select).toHaveAccessibleDescription(hint.textContent!);
     // what a GPU needs is the engine's wording, never the page's
-    expect(hint).toHaveTextContent(`To use one: ${INSTALL}.`);
+    expect(hint).toHaveTextContent(`To use one, install it in the Python that runs FluoroStats, then restart FluoroStats: ${INSTALL}.`);
   });
 
   it("shows the group at once, with the choice disabled, while the engine looks for a GPU", async () => {

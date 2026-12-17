@@ -8,9 +8,13 @@ import { Field, useFieldDescription } from "./Field";
 import { Select, Switch, TextInput } from "./Form";
 import { Slider } from "./Slider";
 import { Button } from "./Button";
-import { limitsOf, openOf, settingProblem, shownParams, type SettingValues } from "./settingsModel";
+import { SettingFold } from "./SettingFold";
+import { UnitRow } from "./UnitRow";
+import { bounds, limitsOf, openOf, placeholderOf, settingProblem, shownParams, zeroLabelOf, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 import { shownUnits } from "@/lib/metrics";
+import { groupedSettings, type SettingGroup } from "@/lib/settingGroups";
+import { pairOf } from "@/lib/unitPairs";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
 function WindowsText({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
@@ -98,11 +102,20 @@ export function defaultValues(params: Param[]): SettingValues {
   return Object.fromEntries(params.map((p) => [p.name, p.default]));
 }
 
-// Slider bounds when the catalog gives only a lower bound (e.g. "≥ 0").
-function bounds(p: Param, value: number): [number, number] {
-  const lo = p.min ?? 0;
-  const hi = p.max ?? Math.max(lo + 1, (typeof p.default === "number" ? p.default : value) * 4, value * 1.5, 1);
-  return [lo, hi];
+/** What a fold's header says of the settings under it, as `moreText` says of all of them: "2 changed, 1 set from Explore"; nothing
+    while they are all as they began. A size in two units (`UnitRow`) is one setting. */
+export function foldNote(fold: readonly Param[], values: SettingValues, given?: GivenValues): string {
+  const names = new Set(fold.map((p) => p.name));
+  const rows = fold.flatMap((p) => {
+    const pair = pairOf(p.name, names);
+    return !pair ? [[p]] : p.name === pair.px ? [fold.filter((q) => q.name === pair.px || q.name === pair.um)] : [];
+  });
+  const changed = rows.filter((row) => row.some((q) => isChanged(q, values, given)));
+  const from = rows.filter((row) => !changed.includes(row)).flatMap((row) => {
+    const set = row.find((q) => isGiven(q, values, given));
+    return set ? [givenFrom(set, given!)] : [];
+  });
+  return [...(changed.length ? [`${changed.length} changed`] : []), ...[...new Set(from)].map((f) => `${from.filter((x) => x === f).length} set from ${f}`)].join(", ");
 }
 
 interface SettingsFormProps {
@@ -119,45 +132,61 @@ interface SettingsFormProps {
   given?: GivenValues;
   /** Switches that cannot apply to the data at hand, by name, and why: shown off and disabled, the reason beside. */
   unavailable?: Readonly<Record<string, string>>;
+  /** The advanced settings in labelled groups that open and close, in this order (`SETTING_GROUPS`); without it they sit
+      together under one "N more settings". */
+  groups?: readonly SettingGroup[];
+  /** Several settings at once (a size's unit changed); one by one through `onChange` when not given. */
+  onApply?: (set: SettingValues) => void;
 }
 
-/** Why a setting does not apply because another replaced it, or undefined: a size limit in µm³ (µm²) replaces the one
-    in voxels (pixels), which then stays shown but disabled, never looking live (r40 L-a). */
-function replacedBy(name: string, values: Readonly<Record<string, unknown>>): string | undefined {
-  if (name !== "min_size") return undefined;
-  const um = Number(values.min_size_um3) > 0 ? "µm³" : Number(values.min_size_um2) > 0 ? "µm²" : null;
-  return um ? `Not used: the size limit in ${um} replaces it.` : undefined;
-}
-
-/** A settings form generated from an analysis's or command's catalog entry: common
-    settings first, advanced ones folded under "More settings"; a setting that needs
-    another's value shows only with it. */
-export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {} }: SettingsFormProps) {
+/** A settings form generated from an analysis's or command's catalog entry: common settings first, the advanced ones
+    folded away (in labelled groups, or under one "N more settings"); a setting that needs another's value shows only
+    with it. One row type: a menu or a field sits under its label, a slider's value beside it, a switch beside its label. */
+export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {}, groups, onApply = (set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)) }: SettingsFormProps) {
   const [more, setMore] = useState(false);
+  // the groups open, by id: a closed group keeps its values, which the form holds
+  const [open, setOpen] = useState<readonly string[]>([]);
   const shown = shownParams(params, values);
   const basic = shown.filter((p) => !p.advanced);
   const advanced = shown.filter((p) => p.advanced);
-  // one layout for every menu of the form: each under its label when any one's label and longest choice overflow a
-  // row, never some beside and some under theirs (r13 aes N16)
-  const stacked = shown.some((p) => p.kind === "choice" && !choiceFits(p, values[p.name]));
-  const row = (p: Param) =>
+  const present = new Set(shown.map((p) => p.name));
+  const one = (p: Param) =>
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} stacked={stacked} off={unavailable[p.name] ?? replacedBy(p.name, values)} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} off={unavailable[p.name]} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
+  // a size set in pixels or in µm is one row, at the place of its pixel setting
+  const row = (p: Param) => {
+    const pair = pairOf(p.name, present);
+    if (!pair) return one(p);
+    const [px, um] = [params.find((q) => q.name === pair.px)!, params.find((q) => q.name === pair.um)!];
+    return p.name === pair.px ? (
+      <div key={`${pair.px}+${pair.um}`} className={s.stack}>
+        <UnitRow pair={pair} px={px} um={um} values={values} onChange={onChange} onApply={onApply} />
+      </div>
+    ) : null;
+  };
+  const folds = groups ? groupedSettings(advanced, groups) : [];
+  const toggle = (id: string) => setOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
   return (
     <div className={s.form}>
       {basic.map(row)}
-      {advanced.length > 0 && (
-        <>
-          <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
-            <span>{more ? "Fewer settings" : moreText(advanced, values, given)}</span>
-            <ChevronRight {...ICON} className={more ? s.moreOpen : undefined} aria-hidden="true" />
-          </button>
-          {more && advanced.map(row)}
-        </>
-      )}
+      {groups
+        ? folds.map((f) => (
+            <SettingFold key={f.id} label={f.label} note={foldNote(f.params, values, given)} open={open.includes(f.id)} onToggle={() => toggle(f.id)}>
+              {f.params.map(row)}
+            </SettingFold>
+          ))
+        : advanced.length > 0 && (
+            <>
+              <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
+                <span>{more ? "Fewer settings" : moreText(advanced, values, given)}</span>
+                <ChevronRight {...ICON} className={more ? s.moreOpen : undefined} aria-hidden="true" />
+              </button>
+              {more && advanced.map(row)}
+            </>
+          )}
       {onReset && params.some((p) => isChanged(p, values, given)) && (
         <button type="button" className={s.more} onClick={onReset}>
           <RotateCcw {...ICON} aria-hidden="true" />
@@ -168,24 +197,11 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
   );
 }
 
-/** One of the choices, or none when the setting has no default. */
-/** Characters a label and its choice share one inspector row with (its width at body size, less the chevron): a longer
-    pair puts the choice under its label, whole, rather than cutting it ("Folder the file is in", "All methods, with…"). */
-const ROW_CHARS = 32;
-
-/** Whether a menu's label and its longest choice share one row (`ROW_CHARS`): by its longest choice, not the one
-    chosen, so the row keeps its layout as the choice changes, never jumping a line. */
-function choiceFits(p: Param, value: unknown): boolean {
-  const said = (c: string) => p.choice_labels?.[c] ?? (c || (p.choice_labels?.[""] ?? "None"));
-  const longest = Math.max(said(String(value ?? "")).length, ...(p.choices ?? []).map((c) => said(c).length), p.default === null ? said("").length : 0);
-  return p.label.length + longest <= ROW_CHARS;
-}
-
-function ChoiceRow({ param: p, value, onChange, note, stacked }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string; stacked: boolean }) {
+function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string }) {
   const id = `setting-${p.name}`;
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={!stacked}>
-      <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={false}>
+      <Select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
           <option key={c} value={c}>
@@ -203,13 +219,13 @@ export const CHANNELS_READING = "Reading the channel names…";
 /** The stack's channels by name; a value they do not hold (a channel carried from another
     stack, or one named) is listed as itself, so the form never shows another channel than the one sent. While the names are
     read (`channels` null), the channel chosen reads so, never a stand-in "Channel 1" (r14 walk-1 N-4). */
-function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; stacked: boolean }) {
+function ChannelRow({ param: p, value, onChange, channels, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string }) {
   const id = `setting-${p.name}`;
   const current = value === null || value === undefined || value === "" ? "" : String(value);
   if (channels === null)
     return (
-      <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={!stacked}>
-        <Select quiet id={id} value={current} disabled onChange={() => undefined}>
+      <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={false}>
+        <Select id={id} value={current} disabled onChange={() => undefined}>
           <option value={current}>{CHANNELS_READING}</option>
         </Select>
       </Field>
@@ -219,9 +235,8 @@ function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { pa
   // a carried channel number takes its place among the others; a name comes last
   const options = !extra ? listed : typeof value === "number" ? [...listed, extra].sort((a, b) => Number(a.value) - Number(b.value)) : [...listed, extra];
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={!stacked}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={false}>
       <Select
-        quiet
         id={id}
         value={current}
         onChange={(e) => {
@@ -240,13 +255,17 @@ function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { pa
   );
 }
 
-function SettingRow({ param: p, value, onChange, channels, note, standard, stacked = false, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; standard?: unknown; stacked?: boolean; off?: string }) {
+/** One setting as its kind draws it, in the row of its kind: a switch is one line, beside its label; a slider, a menu and a
+    field have their label over them, 4 px from it and padded alike above and below, so the label belongs to what is under it. */
+function SettingRow({ param: p, value, onChange, channels, note, standard, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; standard?: unknown; off?: string }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
     const [lo, hi] = bounds(p, v);
     return (
-      <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit ? shownUnits(p.unit) : p.unit} integer={p.kind === "integer"} off={off} />
+      <div className={s.stack}>
+        <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit ? shownUnits(p.unit) : p.unit} integer={p.kind === "integer"} off={off} zeroLabel={zeroLabelOf(p)} />
+      </div>
     );
   }
   if (p.kind === "boolean") {
@@ -256,15 +275,16 @@ function SettingRow({ param: p, value, onChange, channels, note, standard, stack
       </Field>
     );
   }
-  if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} note={note} stacked={stacked} />;
-  if (p.kind === "channel") return <ChannelRow param={p} value={value} onChange={onChange} channels={channels} note={note} stacked={stacked} />;
+  if (p.kind === "choice") return <div className={s.stack}><ChoiceRow param={p} value={value} onChange={onChange} note={note} /></div>;
+  if (p.kind === "channel") return <div className={s.stack}><ChannelRow param={p} value={value} onChange={onChange} channels={channels} note={note} /></div>;
   const problem = settingProblem(p, value);
+  const hint = placeholderOf(p);
   return (
-    <div>
+    <div className={s.stack}>
       {/* windows lie along z: in pixels (slices) on a stack that records no z-step, as the run measures them (r14 ood L4) */}
-      <Field label={p.label} help={p.kind === "windows" ? shownUnits(p.help) : p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
+      <Field label={p.label} help={p.kind === "windows" ? shownUnits(p.help) : p.help} inline={false} htmlFor={id} note={note}>
         {/* one click back only to windows fitted to the stacks; the catalog's own may lie past a shallow stack */}
-        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
+        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} placeholder={hint && shownUnits(hint)} aria-invalid={!!problem} />}
       </Field>
       {problem && (
         <p className={s.problem} role="alert">

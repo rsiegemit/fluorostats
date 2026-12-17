@@ -1,8 +1,27 @@
 /* The notebook: the analysis's name, what it found, what the last change did, then its settings. */
 .panel {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: 100%;
+  min-height: 0;
+}
+/* The notebook scrolls above its foot, never under it: a control cut by the foot's edge would be a target part covered by the
+   button (WCAG 2.5.8), whichever row the font put there. At 300 % and 400 % zoom the workspace scrolls as one column instead. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* Firefox makes a scrolling region a tab stop of its own: its ring is drawn inside its edge, as the inspector's was */
+.scroll:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+@media (max-width: 480px) {
+  .scroll {
+    overflow: visible;
+  }
 }
 .pad {
   padding: var(--space-4);

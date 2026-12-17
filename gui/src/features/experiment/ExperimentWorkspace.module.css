@@ -144,6 +144,12 @@
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line-soft);
 }
+/* "Control condition" over the conditions, one row on a hairline, beside the note that asks for one */
+.controlRow {
+  display: flex;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
 .choiceRow {
   display: flex;
   flex-wrap: wrap;

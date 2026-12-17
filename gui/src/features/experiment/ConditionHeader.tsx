@@ -69,7 +69,8 @@ export function ConditionHeader(p: HeaderProps) {
         <input
           className={clsx(s.name, !c.name.trim() && s.invalid)}
           value={editing ? c.name : p.shownName}
-          title={p.shownName === c.name ? undefined : c.name}
+          // the whole name, where it is cut (by `shownName`, or by the box's own ellipsis)
+          title={c.name.trim() ? c.name : undefined}
           onFocus={() => setEditing(true)}
           onBlur={() => setEditing(false)}
           placeholder="Name this condition"

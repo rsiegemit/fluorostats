@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page, Request } from "@playwright/test";
-import { apiClient, dataRoot, expect, login, openStack, resultPanel, resultTab, runJob, test } from "./fixtures";
+import { apiClient, dataRoot, expect, login, openSettingGroups, openStack, resultPanel, resultTab, runJob, test } from "./fixtures";
 import { E2E_BASE } from "./env";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -28,7 +28,7 @@ test("Explore previews each dense-nuclei setting of a z-stack live", async ({ pa
   const panel = inspector(page);
   await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await panel.getByRole("button", { name: /more settings?,/ }).click();
+  await openSettingGroups(panel);
 
   // intensity seeds split the nuclei whose union has no neck, and count them
   const blobs = previewWith(page, "quant3d", { split_seeds: "log" });
@@ -63,7 +63,7 @@ test("2D coverage previews the local threshold and the seeds of a 2D image", asy
   const panel = inspector(page);
   await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant2d");
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await panel.getByRole("button", { name: /more settings?,/ }).click();
+  await openSettingGroups(panel);
   // a 2D image has no depth to correct along
   await expect(panel.getByRole("combobox", { name: "Correct for dimming with depth" })).toHaveCount(0);
   const blobs = previewWith(page, "quant2d", { split_seeds: "log" });
@@ -121,9 +121,8 @@ test("the Experiment's settings offer the dense-nuclei options for 3D, 2D and Li
     await expect(heading, analysis).toBeVisible();
     // asked again if a click lands while the settings are still settling
     await expect(async () => {
-      const more = page.getByRole("button", { name: /more settings/ });
-      if (await more.count()) await more.click();
-      await expect(page.getByRole("button", { name: "Fewer settings" })).toBeVisible({ timeout: 2000 });
+      await openSettingGroups(page);
+      await expect(page.getByRole("button", { name: /^Image preparation/ })).toHaveAttribute("aria-expanded", "true", { timeout: 2000 });
     }).toPass();
     for (const label of labels) await expect(page.getByLabel(label, { exact: true }).first(), `${analysis}: ${label}`).toBeVisible();
   }

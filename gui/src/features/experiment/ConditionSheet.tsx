@@ -8,6 +8,7 @@ import { listed } from "@/lib/format";
 import { differentSamples, eachSampleACondition, noteHolds, noteIn, splitByFileName, withoutBlankOffer } from "./fill";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
+import { ControlRow } from "./ControlRow";
 import type { AnalysisId } from "@/api/types";
 import { usesExtras } from "./manifest";
 import { useSelection } from "./selection";
@@ -52,7 +53,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 
   return (
     <>
-      <SheetNotices ex={ex} noBlank={noBlank} />
+      <SheetHead ex={ex} noBlank={noBlank} />
       <div className={s.rows}>
         {draft.conditions.map((c, i) => (
           <ConditionRow
@@ -87,6 +88,17 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
       </p>
       {selection.ids.length > 0 && <BulkBar draft={draft} ids={selection.ids} usesExtras={extras} dispatch={dispatch} onClear={clear} onLeaveOut={leaveOut} />}
       {selection.ids.length === 0 && out.undo && <UndoBar text={out.undo} onUndo={out.restore} onDismiss={out.dismiss} />}
+    </>
+  );
+}
+
+/** Over the conditions: what the fill left to say, and under it which condition is the control (the notes ask for one). */
+function SheetHead({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
+  return (
+    <>
+      <SheetNotices ex={ex} noBlank={noBlank} />
+      {/* one condition is read against nothing: no control to choose */}
+      {ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
     </>
   );
 }

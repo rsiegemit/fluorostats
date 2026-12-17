@@ -197,6 +197,13 @@
   white-space: nowrap;
 }
 
+/* the stage kept above the settings at 150-200 % zoom of a short window: no caption line under the image */
+@media (max-width: 999px) and (min-width: 481px) and (max-height: 899px) {
+  .pointer {
+    display: none;
+  }
+}
+
 /* A stack that could not be opened: its two ways on, side by side. */
 .errorActions {
   display: flex;

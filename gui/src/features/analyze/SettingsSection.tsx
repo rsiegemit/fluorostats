@@ -1,6 +1,7 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
 import { Notice, PRESET, PresetPicker, Section, SettingsForm, withoutPreset, type GivenValues, type SettingValues } from "@/components";
 import { listed } from "@/lib/format";
+import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { previewTakes } from "@/lib/settingsRequest";
 import { BlankPicker } from "./BlankPicker";
 import { PresetHint } from "./PresetHint";
@@ -44,7 +45,7 @@ export function SettingsSection({ analysis, values, onChange, onApply, stackPath
       <PresetPicker analysis={analysis} values={values} onApply={apply} />
       <PresetHint analysis={analysis} values={values} stackPath={stackPath} onApply={apply} />
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} group={blankGroup} averaged={blankAveraged} />}
-      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
+      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} groups={SETTING_GROUPS} onApply={apply} />
       <RunOnlyNote analysis={analysis} values={values} own={given?.values} />
     </Section>
   );

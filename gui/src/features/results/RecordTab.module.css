@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
-  max-width: 1120px;
+  max-width: var(--record-max-w);
   padding: var(--space-4);
 }
 .h2 {
@@ -36,7 +36,7 @@
 }
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--record-col-min), 100%), 1fr));
   gap: var(--space-8);
   align-items: start;
 }
@@ -51,7 +51,7 @@
 }
 .fact {
   display: grid;
-  grid-template-columns: minmax(min(140px, 40%), 40%) minmax(0, 1fr);
+  grid-template-columns: minmax(min(var(--fact-key-min), 40%), 40%) minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line-soft);
@@ -76,7 +76,7 @@
   align-items: center;
   justify-self: start;
   gap: var(--space-2);
-  height: 30px;
+  height: var(--control);
   padding: 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -153,7 +153,7 @@
 }
 .env {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--record-env-min), 100%), 1fr));
   gap: var(--space-1) var(--space-6);
   margin: 0;
 }

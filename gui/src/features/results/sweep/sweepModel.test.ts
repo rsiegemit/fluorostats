@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, spreadOf, sweepSpread, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, spreadOf, sweepSpread, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -99,7 +99,11 @@ describe("whether a conclusion holds across the sweep", () => {
     const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.7, 0.01] });
     const v = verdict(readings(s, "volume_fraction"), 1.5, true);
     const claim = "High 1.5% highest; trend along the conditions' order ρ > 0";
-    expect(v).toEqual({ claim, holds: true, broken: false, sentence: `The conclusion (${claim}) holds at all 3 values (1.3, 1.5 and 2). ${TREND_NOTE}` });
+    expect(v).toMatchObject({ claim, holds: true, broken: false, sentence: `The conclusion (${claim}) holds at all 3 values (1.3, 1.5 and 2). ${TREND_NOTE}` });
+    // the verdict once in a short line, the rest apart from it (r1b M6)
+    expect(v.lead).toBe(`The conclusion (${claim}) holds at all 3 values (1.3, 1.5 and 2).`);
+    expect(v.because).toEqual([]);
+    expect(v.notes).toEqual([TREND_NOTE]);
     // conditions that are not a series claim no trend
     expect(verdict(readings(s, "volume_fraction"), 1.5, false).claim).toBe("High 1.5% highest");
   });
@@ -131,7 +135,7 @@ describe("whether a conclusion holds across the sweep", () => {
     const kw = { ...crashed, omnibus: [1.3, 1.5].map((value) => ({ value, measure: "volume_fraction", h: 9, p: 0.01, q: 0.01 })) };
     const v = verdict(readings(kw, "volume_fraction"), 1.5, true);
     expect(v.sentence).not.toMatch(/do not differ|not clear/);
-    expect(v).toEqual({
+    expect(v).toMatchObject({
       claim: "the conditions differ overall",
       holds: false,
       broken: false,
@@ -152,17 +156,19 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(broken, "volume_fraction"), 1.5, true).sentence).toBe(
       "The conclusion (the conditions differ overall) holds at 1.5 but not at 1.3: the conditions do not differ clearly overall at 1.3 (Kruskal–Wallis q = 0.4). Not tested at 2: the run at 2 did not finish.",
     );
+    // said in parts: the verdict line, the reason each value fails, what else
+    const parts = verdict(readings(broken, "volume_fraction"), 1.5, true);
+    expect(parts.lead).toBe("The conclusion (the conditions differ overall) holds at 1.5 but not at 1.3.");
+    expect(parts.because).toEqual(["the conditions do not differ clearly overall at 1.3 (Kruskal–Wallis q = 0.4)"]);
+    expect(parts.notes).toEqual(["Not tested at 2: the run at 2 did not finish."]);
   });
   it("says higher, not highest, of two conditions, and how many values have finished", () => {
     const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
     expect(verdict(readings(s, "volume_fraction"), 1.5, false, { conditions: 2 }).claim).toBe("High 1.5% higher");
     expect(finishedText(2, ["3"])).toBe("the 2 values finished so far");
     expect(finishedText(3, [])).toBe("all 3 values");
-    // Regression (supp 7): two values are "both", and a named value never takes a second pair of parentheses
+    // Regression (supp 7): two values are "both"
     expect(finishedText(2, [])).toBe("both values");
-    expect(runText("Otsu (most images)", "", true)).toBe("Otsu (most images), the original run");
-    expect(runText("1.5", " ×", true)).toBe("1.5 × (the original run)");
-    expect(runText("2", "", false)).toBe("2");
   });
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });
@@ -198,7 +204,7 @@ describe("whether a conclusion holds across the sweep", () => {
     const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 5, 3] };
     const flat: Record<number, [number, number]> = { 1.3: [0.3, 0.2], 1.5: [0.3, 0.2], 2: [0.3, 0.2] };
     const unclear = sweep(means, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
-    expect(verdict(readings(unclear, "volume_fraction"), 1.5, true)).toEqual({
+    expect(verdict(readings(unclear, "volume_fraction"), 1.5, true)).toMatchObject({
       claim: null,
       holds: false,
       broken: false,
@@ -223,7 +229,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(s, "volume_fraction"), 0.7, false).sentence).toBe(
       "The conclusion (High 1.5% highest) holds at 0.5 and 0.7 but not at 0.95: which condition is highest is not known at 0.95 (2 values lie beyond the depths sampled).",
     );
-    expect(verdict(readings(s, "volume_fraction"), 0.95, false)).toEqual({
+    expect(verdict(readings(s, "volume_fraction"), 0.95, false)).toMatchObject({
       claim: null,
       holds: false,
       broken: false,
@@ -246,7 +252,7 @@ describe("whether a conclusion holds across the sweep", () => {
     const running = sweep(means, rho, ["running", "succeeded", "queued"]);
     const own = { ...running, means: running.means.filter((m) => m.value === 1.5) };
     expect(waitingFor(own)).toEqual(["1.3", "2"]);
-    expect(verdict(readings(own, "volume_fraction"), 1.5, false, { waiting: waitingFor(own) })).toEqual({
+    expect(verdict(readings(own, "volume_fraction"), 1.5, false, { waiting: waitingFor(own) })).toMatchObject({
       claim: "High 1.5% highest",
       holds: false,
       broken: false,
@@ -267,7 +273,7 @@ describe("whether a conclusion holds across the sweep", () => {
     const s = { ...sweep(means, { 1.3: [0.8, 0.001], 1.5: [0.8, 0.001] }), untested: "its time points were counted as samples", files: { Gel: 2, "Low 0.5%": 2, "Mid 1%": 1, "High 1.5%": 3 } };
     const why = untestedText(s);
     expect(why).toBe("No test is possible: its time points were counted as samples (2, 2, 1 and 3 files).");
-    expect(verdict(readings(s, "volume_fraction"), 1.5, true, { untested: why })).toEqual({ claim: null, holds: false, broken: false, sentence: why });
+    expect(verdict(readings(s, "volume_fraction"), 1.5, true, { untested: why })).toMatchObject({ claim: null, holds: false, broken: false, sentence: why });
     expect(untestedText({ ...s, files: {} })).toBe("No test is possible: its time points were counted as samples.");
     expect(untestedText({ ...s, untested: null })).toBeNull();
   });
@@ -401,7 +407,7 @@ describe("measures some values did not make", () => {
   const runs = (values: number[]) => values.map((value) => ({ value, path: `/r/${value}`, status: "succeeded" })) as Sweep["runs"];
   it("are said plainly, by the values that lack them", () => {
     const sw = { names: ["Dense nuclei (spheroids)", "None", "Other"], runs: runs([0, 1, 2]), unshared: { n_objects: [1] } };
-    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None; it is compared among the other values."]);
+    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Not measured at None, so compared among the other values only: number of objects."]);
     expect(unsharedNotes({ names: [], runs: [] }, () => "")).toEqual([]);
   });
   // r43 SW-1: of two values, one made the measure: nothing to compare, and nothing still to wait for
@@ -410,12 +416,31 @@ describe("measures some values did not make", () => {
     expect(unsharedNotes(sw, () => "Objects counted")).toEqual(["Objects counted was measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
     // split touching objects 1 → 0: the value 0 counts none
     const split = { names: [], runs: runs([0, 1]), unshared: { n_objects: [0], median_eq_diameter_um: [0], density_per_mm3: [0] } };
-    expect(unsharedNotes(split, (m) => m)).toEqual(["n_objects", "median_eq_diameter_um", "density_per_mm3"].map((m) => `${m} was measured only at 1, so there is nothing to compare.`));
+    expect(unsharedNotes(split, (m) => m)).toEqual(["N_objects, median_eq_diameter_um and density_per_mm3 were measured only at 1, so there is nothing to compare."]);
     const one = [{ value: 0, name: "Dense nuclei (spheroids)", highest: "Dense", q: null, rho: null, p: null, trendQ: null, overallQ: null, unknown: null, censored: 0, missing: [], failed: false }];
     const done = verdict(one, 0, false, { waiting: [], conditions: 2 }).sentence;
     expect(done).toContain("The higher mean is Dense at Dense nuclei (spheroids), the only value that measured it.");
     expect(done).not.toContain("finished so far");
     expect(verdict(one, 0, false, { waiting: ["None"], conditions: 2 }).sentence).toContain("at the one value finished so far");
+  });
+  it("are one sentence for all the measures the same values lack, a list not a line each", () => {
+    const label = (m: string) => ({ n_objects: "Objects counted", diameter: "Typical object diameter", density: "Objects per mm³" })[m]!;
+    const lacking = { n_objects: [1], diameter: [1], density: [1] };
+    const three = { names: ["Dense nuclei (spheroids)", "None", "Other"], runs: runs([0, 1, 2]), unshared: lacking };
+    expect(unsharedNotes(three, label)).toEqual(["Not measured at None, so compared among the other values only: objects counted, typical object diameter and objects per mm³."]);
+    const two = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: lacking };
+    expect(unsharedNotes(two, label)).toEqual(["Objects counted, typical object diameter and objects per mm³ were measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
+  });
+  it("say a measure no value made is left out of the comparison, and one sentence per set of lacking values", () => {
+    const sw = { names: ["Otsu", "Li", "None"], runs: runs([0, 1, 2]), unshared: { n_objects: [2], diameter: [1, 2], gone: [0, 1, 2] } };
+    expect(unsharedNotes(sw, (m) => ({ n_objects: "Objects counted", diameter: "Typical object diameter", gone: "Junctions" })[m]!)).toEqual([
+      "Not measured at None, so compared among the other values only: objects counted.",
+      "Typical object diameter was measured only at Otsu, so there is nothing to compare.",
+      "Not measured at Otsu, Li and None, so left out of the comparison: junctions.",
+    ]);
+  });
+  it("count the values of a number sweep from its runs", () => {
+    expect(unsharedNotes({ names: [], runs: runs([1, 2, 3]), unshared: { m: [3] } }, () => "Measure")).toEqual(["Not measured at 3, so compared among the other values only: measure."]);
   });
   it("leave no conclusion to test when the run itself did not make the measure", () => {
     const v = verdict([], 0, false, { unmeasured: true });

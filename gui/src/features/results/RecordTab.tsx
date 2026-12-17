@@ -26,6 +26,7 @@ import { filesPerCondition } from "./board/findings";
 import { countsTimePoints } from "./board/useBoard";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
+import { copyFailedByHand } from "@/lib/hostCopy";
 import { exportName, useRunSaveName } from "./runSaveName";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
@@ -208,7 +209,7 @@ function MethodsSection({ methods, imaging, copied, failed, onCopy }: { methods:
       <p className={s.paragraph}>{methods}</p>
       <p className={s.small}>
         {failed
-          ? "Copying was blocked by the browser: select the paragraph and copy it by hand."
+          ? copyFailedByHand()
           : `Written only from this run's record. Read it through${imaging ? ", and add your imaging details (microscope, objective, dyes)" : ""} before using it.`}
       </p>
     </section>
