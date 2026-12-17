@@ -11,12 +11,13 @@ import { num, str } from "./tableCells";
 import { signed } from "./estimates";
 
 /** The scores of validation.csv, each a share from 0 to 1, in reading order, named as the tables name them. */
-export const SCORES: { column: string; label: string }[] = ["dice", "f1", "precision", "recall", "mean_iou", "mAP"].map((column) => ({ column, label: columnLabel(column, null) }));
+export const SCORES: { column: string; label: string }[] = ["dice", "f1", "precision", "recall", "mean_iou", "mAP", "f1_iou50_90"].map((column) => ({ column, label: columnLabel(column, null) }));
 
 export function scoreRows(t: Table): DotRow[] {
   const r = t.rows[0];
   if (!r) return [];
-  return SCORES.map((s) => {
+  // the strict mean F1 only when the run was asked for it (--strict-f1): never "not measured" on a run that did not
+  return SCORES.filter((s) => s.column !== "f1_iou50_90" || t.columns.includes(s.column)).map((s) => {
     const value = num(t, r, s.column);
     return { key: s.column, label: s.label, value, note: value === null ? "not measured" : signed(value) };
   });

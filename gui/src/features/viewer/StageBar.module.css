@@ -154,3 +154,20 @@
     flex-wrap: wrap;
   }
 }
+/* the objects' key beside "Outlines show": their inks, and how many the preview counted */
+.objectsKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+.inks {
+  display: inline-flex;
+}
+.ink {
+  width: var(--space-1);
+  height: var(--space-3);
+}

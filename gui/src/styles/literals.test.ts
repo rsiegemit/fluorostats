@@ -225,6 +225,7 @@ const ID_VIEWS = [
   "features/results/ViabilitySections.tsx",
   "features/results/SummaryTab.tsx",
   "features/results/ProfileChart.tsx",
+  "features/results/spheroidModel.ts",
 ];
 
 describe("layout numbers in code are named (r15 hardcoded G10)", () => {

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Run } from "@/api/types";
-import { ScoreRun, truthStart } from "./ScoreRun";
+import { ScoreRun, splitsObjects, truthStart } from "./ScoreRun";
 
 const { api, jobs } = vi.hoisted(() => ({
   api: { rerunJob: vi.fn() },
@@ -29,12 +29,12 @@ function Where() {
   return <p data-testid="where">{useLocation().search}</p>;
 }
 
-const at = (tool: string, url: string) =>
+const at = (tool: string, url: string, config: Record<string, unknown> = {}) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path="/results" element={<ScoreRun run={{ tool, config: {} } as unknown as Run} path="/runs/a" />} />
+          <Route path="/results" element={<ScoreRun run={{ tool, config } as unknown as Run} path="/runs/a" />} />
           <Route path="/experiment" element={<Where />} />
         </Routes>
       </MemoryRouter>
@@ -89,5 +89,19 @@ describe("Score against ground truth on a run", () => {
   it("offers no rerun for a folder this app did not run", () => {
     at("quant2d", "/results?score=1");
     expect(screen.queryByRole("button", { name: "Run again, saving the objects" })).toBeNull();
+  });
+
+  it("offers scoring on a run that split touching objects (a dense-nuclei run), though it saved no label images", async () => {
+    at("quant3d", "/results", { split_seeds: "log", split_min_distance_um: 0 });
+    expect(screen.getByText(/Score how well this run split its objects/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Score against ground truth…" }));
+    expect(screen.getByText("This run did not save its objects.")).toBeInTheDocument();
+  });
+
+  it("knows a split from its distance or its seeds", () => {
+    expect(splitsObjects({ split_min_distance_um: 2 })).toBe(true);
+    expect(splitsObjects({ split_seeds: "hmax" })).toBe(true);
+    expect(splitsObjects({ split_seeds: "distance", split_min_distance_um: 0 })).toBe(false);
+    expect(splitsObjects({})).toBe(false);
   });
 });

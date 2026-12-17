@@ -34,6 +34,19 @@ export interface Theme {
   sky: string;
   lightGround: string;
   key: string;
+  /** The counted objects' inks (--object-1 …), in the order a surface's vertex inks number them from 1. */
+  objects: string[];
+}
+
+/** Each vertex's colour (linear RGB, as three.js lights it) from its object's ink, 1 to the number of `inks`. */
+export function vertexColours(vertexInks: Uint8Array, inks: readonly string[]): Float32Array {
+  const rgb = inks.map((hex) => new THREE.Color(hex));
+  const out = new Float32Array(vertexInks.length * 3);
+  vertexInks.forEach((k, i) => {
+    const c = rgb[k - 1] ?? rgb[0]!;
+    out.set([c.r, c.g, c.b], i * 3);
+  });
+  return out;
 }
 
 interface ChannelLook {
@@ -241,8 +254,11 @@ export class VolumeRenderer {
       }
       geom.setIndex(new THREE.BufferAttribute(idx, 1));
       geom.computeVertexNormals();
+      // a surface of counted objects: each vertex in its object's ink
+      const perVertex = !!data.inks;
+      if (data.inks) geom.setAttribute("color", new THREE.BufferAttribute(vertexColours(data.inks, this.theme.objects), 3));
       const ink = inks[i] ?? this.theme.found;
-      const part = { mesh: new THREE.Mesh(geom), solid: solidMaterial(ink, this.clipPlanes), outline: outlineMaterial(ink, this.clipPlanes) };
+      const part = { mesh: new THREE.Mesh(geom), solid: solidMaterial(ink, this.clipPlanes, perVertex), outline: outlineMaterial(ink, this.clipPlanes, perVertex) };
       part.mesh.renderOrder = 1;
       this.group.add(part.mesh);
       this.meshes.push(part);

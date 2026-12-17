@@ -46,10 +46,13 @@ export function volumeMaterial(dummy: THREE.Data3DTexture) {
   });
 }
 
-/** The lit surface material for found structures, cut by the depth range's clip planes. */
-export function solidMaterial(foundHex: string, clippingPlanes: THREE.Plane[]) {
+/** The lit surface material for found structures, cut by the depth range's clip planes; `perVertex`: in each vertex's
+    own colour (counted objects) rather than the one ink. */
+export function solidMaterial(foundHex: string, clippingPlanes: THREE.Plane[], perVertex = false) {
   return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(foundHex),
+    // under vertex colours the base is white, so each vertex shows its own ink
+    color: perVertex ? new THREE.Color(1, 1, 1) : new THREE.Color(foundHex),
+    vertexColors: perVertex,
     roughness: 0.42,
     metalness: 0,
     clearcoat: 0.6,
@@ -58,13 +61,15 @@ export function solidMaterial(foundHex: string, clippingPlanes: THREE.Plane[]) {
   });
 }
 
-/** The glowing-outline material for found structures, cut by the depth range's clip planes. */
-export function outlineMaterial(foundHex: string, clippingPlanes: THREE.Plane[]) {
+/** The glowing-outline material for found structures, cut by the depth range's clip planes; `perVertex`: in each
+    vertex's own colour (counted objects). */
+export function outlineMaterial(foundHex: string, clippingPlanes: THREE.Plane[], perVertex = false) {
   const found = new THREE.Color(foundHex);
   const outline = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: outlineVertex,
     fragmentShader: outlineFragment,
+    vertexColors: perVertex,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,

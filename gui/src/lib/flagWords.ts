@@ -22,6 +22,7 @@ const WHERE: Record<string, string> = {
   "--split-min-distance-um": "the split distance",
   "--seed-sigma-um": "the blob size",
   "--channel-is-labels": "the switch “The channel is a label image”",
+  "--spheroid-geometry": "Spheroid shells and depth",
 };
 
 // Each setting's label by its bare name ("bg_radius_um" → "Background correction radius"), as the first analysis that has it labels it.

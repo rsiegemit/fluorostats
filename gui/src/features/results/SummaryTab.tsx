@@ -11,6 +11,7 @@ import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
 import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
+import { SpheroidSection } from "./SpheroidSection";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { MoreViews, type MoreView } from "./MoreViews";
 import { fileNamed, type Contrast, type MetricSpec, type StripGroup } from "./summaryModel";
@@ -174,6 +175,7 @@ function moreViews(board: Board): MoreView[] {
     { key: "depth", label: "By depth", node: <ViabilityDepthSection run={run} spec={spec} order={order} control={control} /> },
     { key: "objects", label: "Objects", node: <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "rings", label: "Rings", node: <RingsSection table={table} spec={spec} order={order} control={control} /> },
+    { key: "spheroid", label: "Spheroid", node: <SpheroidSection run={run} perFile={table} order={order} control={control} /> },
     {
       key: "pairs",
       label: "Two measures",

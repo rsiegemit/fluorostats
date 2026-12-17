@@ -93,3 +93,6 @@ export function objectSentence(m: Obj, is3d: boolean): string {
     default pixels it was replaced by (`defaultPx`; r41 HV-C: "converted to pixels at each stack's pixel size" read oddly). */
 export const diameterStep = (diameter: number, defaultPx: number | null, noun: string) =>
   defaultPx !== null ? `, removing objects below ${defaultPx} pixels (the default for ${noun}s with no pixel size)` : `, removing objects smaller than a disk ${diameter} µm across (converted to pixels at each ${noun}'s pixel size)`;
+/** --spheroid-geometry in Methods' words: the outline, the shells and bands, and what a density is (`spheroid.py`). */
+export const SPHEROID_WORDS =
+  "the spheroid's outline (the segmented signal closed by a ball whose radius was the larger of the objects' median diameter and their median nearest-neighbour spacing, its holes filled, the largest piece kept), its volume and equivalent diameter, and the object density (objects whose centre lay within, per volume) in five shells of equal width in distance from the outline, scaled to the spheroid's deepest point (core to rim), and in five bands of equal depth below its top surface (a documented choice, not benchmarked)";
