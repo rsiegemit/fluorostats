@@ -3,7 +3,12 @@
 First 100 BBBC039 images (sorted): seven global thresholds + connected
 components, fluorostats raw Otsu+CC (``common.raw_otsu_cc``) and distance-transform
 watershed (``objects.watershed_split``), each scored by ``validate.instance_f1``
-at IoU 0.5 against the reconstructed instance GT. A threshold that fails on an
+at IoU 0.5 against the reconstructed instance GT. Each threshold row is
+``common.threshold_cc``: the threshold function on the raw image, objects smaller than
+``min_size`` removed, connected components; no denoising and no opening. Six of the
+thresholds are the library's registry (``segment.THRESHOLD_METHODS``); Minimum is
+``skimage.filters.threshold_minimum``, which the library does not offer, so its column is
+labelled "Minimum (scikit-image)". A threshold that fails on an
 image (Minimum finds no two histogram peaks) scores NaN there, and run.json counts
 the failures per method. Figure 2 plots the derived table ``b2_nuclei_ci.csv``.
 Data: ``$FLUOROSTATS_DATA/BBBC039``.
@@ -26,7 +31,7 @@ MIN_SIZE = 20
 THRESHOLDS = thresholds(
     ["otsu", "li", "isodata", "triangle", "yen", "mean", "minimum"],
     {"otsu": "Otsu (1979)", "li": "Li (1993)", "isodata": "Isodata (1978)", "triangle": "Triangle (1977)",
-     "yen": "Yen (1995)", "mean": "Mean", "minimum": "Minimum"})
+     "yen": "Yen (1995)", "mean": "Mean", "minimum": "Minimum (scikit-image)"})
 
 
 def threshold_f1(im, fn, gt):
