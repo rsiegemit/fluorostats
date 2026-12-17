@@ -30,6 +30,7 @@ import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
+import { PresetHint } from "@/features/analyze/PresetHint";
 import { PlanesSaid } from "./ImagingQuestions";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { DUPLICATE_WHY } from "./useStackChecks";
@@ -56,6 +57,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
+            {ex.analysis && <PresetHint analysis={ex.analysis} values={ex.settings} stackPath={ex.draft.conditions[0]?.stacks[0]?.path} folder={dataFolder(ex.draft)} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
             <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
             <PlanesSaid ex={ex} />
             {/* one condition is read against nothing: no control to choose */}
