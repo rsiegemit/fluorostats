@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -49,9 +49,9 @@ export function ExperimentWorkspace() {
   return (
     <div className={clsx(s.workspace, libraryOpen && s.withLibrary)}>
       {libraryOpen && (
-        <aside ref={libraryFocus.dock} className={s.library} aria-label="Library">
+        <aside ref={libraryFocus.dock} className={s.library} aria-label="Library" onKeyDown={(e) => hidesLibrary(e) && setLibraryOpen(false)}>
           <LibraryPanel
-            headAction={<IconButton size="sm" label="Hide the library" icon={<PanelLeftClose {...ICON} />} onClick={() => setLibraryOpen(false)} />}
+            headAction={<IconButton size="sm" label="Hide the library (Esc)" icon={<PanelLeftClose {...ICON} />} onClick={() => setLibraryOpen(false)} />}
             startFolder={ex.effectiveInput}
           />
         </aside>
@@ -75,6 +75,11 @@ export function ExperimentWorkspace() {
     </div>
   );
 }
+
+/** Whether this key, pressed inside the Library dock, puts it away, as it does the sheet Explore slides in: Escape, unless a
+    filter is being cleared by it or a menu or dialog drawn from the dock takes it. */
+const hidesLibrary = (e: KeyboardEvent<HTMLElement>) =>
+  e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof HTMLInputElement && e.target.value) && !(e.target instanceof Element && e.target.closest("[role='menu'], [role='dialog'], dialog"));
 
 /** Focus follows the Library dock: opened, into its filter; closed, back to the button that opens it. */
 function useLibraryFocus(open: boolean) {
