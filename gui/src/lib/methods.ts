@@ -186,8 +186,11 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
     ("(Clark–Evans R)"), so they follow a comma, never inside the sentence's parenthesis (r14 walk-4). */
 const corrections = (tested: Tested, fix: string, on: string) => (tested.families.filter((f) => f.n > 1).length > 1 ? `${on}, with ${fix}` : aside(on, fix));
 
-export const versionPhrase = (r: RecordView) =>
-  `fluorostats${r.version ? ` ${r.version}` : ""}${r.python ? ` (Python ${r.python})` : ""}`;
+/** The software the run used: its version, Python, and the GPU when it computed on one (`RecordView.gpu`; a CPU run says nothing of its device). */
+export const versionPhrase = (r: RecordView) => {
+  const setup = [r.python ? `Python ${r.python}` : "", r.gpu ? `computed on a GPU: ${r.gpu}` : ""].filter(Boolean).join("; ");
+  return `fluorostats${r.version ? ` ${r.version}` : ""}${setup ? ` (${setup})` : ""}`;
+};
 
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 
