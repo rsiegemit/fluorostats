@@ -478,6 +478,13 @@ test.describe("a finished domains run", () => {
     const [pane, print] = [(await view.boundingBox())!, (await img.boundingBox())!];
     expect(print.x + print.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
     expect(print.y + print.height).toBeLessThanOrEqual(pane.y + pane.height + 0.5);
+    // each row's print is the figure shrunk by the server (design r1b L4), loaded, never a whole file drawn at 32 px
+    const prints = rows.locator("img");
+    await expect(prints).toHaveCount(8);
+    await expect
+      .poll(() => prints.evaluateAll((els) => els.every((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0 && Math.max((el as HTMLImageElement).naturalWidth, (el as HTMLImageElement).naturalHeight) <= 64)))
+      .toBe(true);
+    await expect(rows.first().locator("[data-loaded]")).toHaveCount(1);
     // ↓ steps to the next figure in the list
     await rows.first().focus();
     await page.keyboard.press("ArrowDown");
