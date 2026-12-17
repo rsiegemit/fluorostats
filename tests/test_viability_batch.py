@@ -207,6 +207,8 @@ def test_live_dead_coverage_keeps_cells_at_low_magnification(monkeypatch):
     said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
     assert row["min_size_px"] == 32 and row["live_cov_frac"] == 0
     assert said and "removed most of the live and dead signal" in str(said[0])
+    # r40 HV-B: its size in the sample, for the run's words, on a calibrated stack
+    assert said[0].fields["across_um"] == pytest.approx(16.6, abs=0.1)
 
 
 def test_the_um_default_is_the_old_pixel_default_at_the_pixel_size_it_was_set_on(monkeypatch):
@@ -233,6 +235,24 @@ def test_a_pixel_min_size_still_counts_pixels_and_an_uncalibrated_stack_keeps_th
     assert viability_batch.resolved_seg(seg, meta) == {
         "min_size": viability_batch.viab.AREA_MIN_SIZE
     }
+
+
+def test_a_local_block_in_um_on_an_uncalibrated_stack_is_noted_by_its_manifest_key(monkeypatch):
+    """r40 HV case 2: Live/Dead's settings in µm on a stack with no calibration are noted."""
+    from fluorostats import notes
+
+    vol = _blob_stack(5, 5)
+    meta = {
+        "voxel_size_um": (1.0, 1.0, 1.0),
+        "voxel_size_source": "z:default,y:default,x:default",
+        "channel_names": ["Ch1", "Ch2"],
+    }
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
+    with notes.collecting() as got:
+        viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"local_block_um": 10.0}))
+    (said,) = [w.message for w in got if getattr(w.message, "code", "") == "um_in_pixels"]
+    assert said.fields == {"settings": ["local_block_um"], "axes": ["z", "y", "x"]}
+    assert "seg.local_block_um was measured with 1 µm per pixel and per slice" in str(said)
 
 
 def test_a_local_block_in_um_becomes_voxels_of_the_stack_and_0_is_off():

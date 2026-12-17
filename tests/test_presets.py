@@ -173,21 +173,90 @@ def test_a_preset_runs_on_a_chosen_device_with_the_same_results(tmp_path):
         assert row[column] == on_cpu[column]
 
 
+def _um_notes(meta, settings, group=""):
+    from fluorostats import cli_measure, notes
+
+    with notes.collecting() as got:
+        cli_measure.note_um_in_pixels(meta, settings, group)
+    return [w.message for w in got if getattr(w.message, "code", "") == "um_in_pixels"]
+
+
 def test_settings_in_um_on_a_file_with_no_pixel_size_say_they_counted_pixels():
-    from fluorostats import cli_measure
-    from fluorostats.notes import DataNote
+    plain = {"voxel_size_um": (1.0, 1.0), "voxel_size_source": "y:default,x:default"}
+    (note,) = _um_notes(plain, {"bg_radius_um": 8.0, "min_size_um2": 16.4, "sigma": 1})
+    assert str(note) == (
+        "the file has no pixel size, so --bg-radius-um, --min-size-um2 were measured with "
+        "1 µm per pixel assumed, not in the sample (the 16.4 µm² size limit came to 17 px); "
+        "give the pixel size to measure them in the sample."
+    )  # an image has no slices to name (r40 NL-B)
+    assert note.fields == {
+        "settings": ["bg_radius_um", "min_size_um2"],
+        "axes": ["y", "x"],
+        "size_um": 16.4,
+        "size_voxels": 17,
+    }
+    calibrated = {"voxel_size_um": (0.5, 0.5), "voxel_size_source": "y:file,x:file"}
+    assert not _um_notes(calibrated, {"bg_radius_um": 8.0})
+    assert not _um_notes(plain, {"bg_radius_um": 0.0, "sigma": 2})
+
+
+def test_a_stack_with_only_z_calibrated_says_the_size_limit_it_applied():
+    """r40 NL-A: z 2 µm, no pixel size: 50 µm³ is 25 voxels, and the note says so."""
+    z_only = {"voxel_size_um": (2.0, 1.0, 1.0), "voxel_size_source": "z:file,y:default,x:default"}
+    (note,) = _um_notes(z_only, {"min_size_um3": 50.0, "bg_radius_um": 8.0})
+    assert note.fields["axes"] == ["y", "x"] and note.fields["size_voxels"] == 25
+    assert "no pixel size" in str(note) and "per pixel assumed" in str(note)
+    assert "(the 50 µm³ size limit came to 25 voxels)" in str(note) and "slice" not in str(note)
+
+
+def test_a_stack_with_only_xy_calibrated_notes_the_z_its_um_settings_assumed():
+    """r40 NL-A: 0.4 µm in-plane, no z-step: the size limit and split read z at 1 µm per
+    slice (313 voxels), so they are noted; the background radius is in-plane only."""
+    xy_only = {"voxel_size_um": (1.0, 0.4, 0.4), "voxel_size_source": "z:default,y:file,x:file"}
+    (note,) = _um_notes(
+        xy_only, {"min_size_um3": 50.0, "bg_radius_um": 8.0, "split_min_distance_um": 1.0}
+    )
+    assert note.fields["settings"] == ["min_size_um3", "split_min_distance_um"]
+    assert note.fields["axes"] == ["z"] and note.fields["size_voxels"] == 313
+    assert str(note).startswith("the file has no z-step, so --min-size-um3, ")
+    assert "1 µm per slice assumed" in str(note) and "give the z-step" in str(note)
+    assert not _um_notes(xy_only, {"bg_radius_um": 8.0})
+    bare = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:default,y:default,x:default"}
+    (both,) = _um_notes(bare, {"local_block_um": 10.0}, "seg")
+    assert "no pixel size or z-step, so seg.local_block_um was measured with 1 µm per pixel " in (
+        str(both)
+    )
+    assert "and per slice assumed" in str(both) and "pixel size and z-step to measure it" in (
+        str(both)
+    )
+
+
+def test_one_note_per_file_names_the_split_with_the_segmentation(tmp_path):
+    """r40 NL-B: the segmentation's and the split's settings in µm are one note per file."""
+    from fluorostats import cli_measure, notes
 
     plain = {"voxel_size_um": (1.0, 1.0), "voxel_size_source": "y:default,x:default"}
-    with pytest.warns(DataNote, match="bg_radius_um, min_size_um2 were counted in pixels"):
-        cli_measure.note_um_in_pixels(
-            plain, {"bg_radius_um": 8.0, "min_size_um2": 16.4, "sigma": 1}
-        )
+    assert cli_measure.um_split_settings(0.0, "distance") == {}
+    assert cli_measure.um_split_settings(1.0, "hmax:0.1") == {
+        "split_min_distance_um": 1.0,
+        "seed_sigma_um": 0,
+    }
     mask = np.zeros((20, 20), bool)
     mask[5:15, 3:17] = True
-    with pytest.warns(DataNote, match="split_min_distance_um, seed_sigma_um were counted"):
+    with notes.collecting() as got:
         cli_measure.object_labels(mask, plain, 1.0, 1, seeds="log:2.0", image=mask * 1.0)
-    calibrated = {"voxel_size_um": (0.5, 0.5), "voxel_size_source": "y:file,x:file"}
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        cli_measure.note_um_in_pixels(calibrated, {"bg_radius_um": 8.0})
-        cli_measure.note_um_in_pixels(plain, {"bg_radius_um": 0.0, "sigma": 2})
+    assert not got  # the measuring function says it, with the segmentation's
+    folder = tmp_path / "in" / "A"
+    folder.mkdir(parents=True)
+    tifffile.imwrite(folder / "p.tif", (np.indices((40, 40)).sum(0) % 7 * 100).astype(np.uint16))
+    out = tmp_path / "out"
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--no-plots"]
+    res = CliRunner().invoke(cli, [*args, "--no-overlays", "--preset", "dense_nuclei"])
+    assert res.exit_code == 0, res.output
+    config = json.loads((out / "run_config.json").read_text())
+    said = [n for n in config["notes"] if n["code"] == "um_in_pixels"]
+    assert len(said) == 1 and said[0]["settings"] == [
+        "bg_radius_um",
+        "min_size_um2",
+        "split_min_distance_um",
+    ]
