@@ -15,7 +15,7 @@ import matplotlib
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
-from . import notes, parallel, report, segment, skeleton, stats
+from . import backend, notes, parallel, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
@@ -214,7 +214,7 @@ def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
     except ImportError as e:
         raise click.ClickException(
             f"the interface needs the gui extra ({e.name} is missing): "
-            'pip install "fluorostats[gui]"'
+            f"{backend.install_extra('gui')}"
         ) from e
     settings = GuiSettings.create(
         list(roots) or None, workdir, max_jobs=max_jobs, previews=previews

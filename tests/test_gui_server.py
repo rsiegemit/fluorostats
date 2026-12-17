@@ -692,7 +692,9 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     assert r.exit_code == 2
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
     r = CliRunner().invoke(cli, ["gui", "--no-browser"])
-    assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
+    from fluorostats.backend import install_extra
+
+    assert r.exit_code == 1 and install_extra("gui") in r.output
 
 
 def test_gui_help_names_the_default_workdir_the_interface_uses():

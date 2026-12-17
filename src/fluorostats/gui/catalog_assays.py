@@ -518,6 +518,14 @@ def _cell_finding_params() -> list[Param]:
     ]
 
 
+# Live/Dead has no pixel radius above it for the quant help's "above" and "not both" to name.
+_VIABILITY_HELP = {
+    "bg_radius_um": "Removes the haze around each cell, slice by slice, before thresholding; "
+    "set it above the radius of the largest cell. Without a calibration, in pixels. 0 turns it "
+    "off. Changes the results.",
+}
+
+
 def _um_param(name: str, top: float) -> Param:
     """A ``seg`` length in µm the quant commands also take (`SEGMENTATION_TEXT`), off at 0, its
     slider stopping at ``top``."""
@@ -525,7 +533,7 @@ def _um_param(name: str, top: float) -> Param:
     return Param(
         name=name,
         label=text.label,
-        help=text.help,
+        help=_VIABILITY_HELP.get(name, text.help),
         kind="number",
         default=0.0,
         **viability_batch.BOUNDS[name].param(),

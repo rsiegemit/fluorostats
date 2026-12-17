@@ -142,7 +142,8 @@ watershed; peaks follow the smoothed intensities to the last bit), the 3D skelet
 has none), the nearest-object lookup of the distance transform (the GPU breaks ties between
 equally near voxels otherwise), the depth profiles (summed in a fixed order) and the
 statistics. A stack the GPU has no memory for is computed on the CPU, with a warning.
-Several stacks at once (`--workers`) share the one GPU.
+Several stacks at once (`--workers`) share the one GPU. A run's Record in the interface says where it
+computed, and for a GPU run the Record and Methods name the GPU and its CuPy and cuCIM versions.
 
 `desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
 extra, at the versions the desktop app ships, which the test suite runs on before each
@@ -273,7 +274,7 @@ options:
 |---|---|
 | `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto` |
 | `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
-| `--device auto\|cpu\|gpu` | Where the heavy image steps run ([GPU acceleration](#gpu-acceleration)). Default `auto`: an NVIDIA GPU when one is set up, else the CPU; `gpu` is refused without one. Unset, a manifest's `device` field (or the `FLUOROSTATS_DEVICE` environment variable) chooses. The device used, and on the GPU its name and the CuPy and cuCIM versions, are recorded in `run_config.json` |
+| `--device auto\|cpu\|gpu` | Where the heavy image steps run ([GPU acceleration](#gpu-acceleration)). Default `auto`: an NVIDIA GPU when one is set up, else the CPU; `gpu` is refused without one. Unset, a manifest's `device` field chooses, else the `FLUOROSTATS_DEVICE` environment variable (which the interface's Settings › Computing sets for its runs), else `auto`. The device used, and on the GPU its name and the CuPy and cuCIM versions, are recorded in `run_config.json` |
 
 ### Review Results
 
@@ -347,7 +348,10 @@ folder analysis runs on an experiment's conditions.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name
-matched a dye, or when extra axes (time points, scenes) are dropped.
+matched a dye, or when extra axes (time points, scenes) are dropped. Settings given in µm
+(`--bg-radius-um`, `--min-size-um3` and the others) on a file with no pixel size or z-step
+are measured with 1 µm per pixel or slice assumed, and a `um_in_pixels` note names them and
+the axes ([docs/SEGMENTATION.md](docs/SEGMENTATION.md#settings-in-µm-on-files-without-a-calibration)).
 
 ## Graphical interface
 
@@ -386,12 +390,18 @@ Your browser opens on the interface. In it you can:
   run ("Score against ground truth…", also in ⌘K), optionally paired against another
   segmentation: `fluorostats validate --batch` (truths named apart from their images,
   `image-labels_7` for `image-final_7`, pair with "Pair each image with its truth")
-- repeat a finished depth, Live/Dead or domains run at other values of one number setting
-  (Record, "Repeat at other values…"): one run per value with the same conditions and
-  stacks, each the same command with that setting changed; the run's Sweep tab charts each
-  main measure's mean per condition against the setting, lists the numbers, and says
-  whether the conclusion (the highest condition, and the trend along an ordered series)
-  holds at every value
+- repeat a finished run of conditions (3D, 2D, depth, Live/Dead or domains) at other values
+  of one setting: a number, a choice such as the threshold method, or the preset (Record,
+  "Repeat at other values…"): one run per value with the same conditions and stacks, each
+  the same command with that setting changed (a repeat at another preset, or at None, sets
+  what that preset fills, as the preset menu does); the run's Sweep tab charts each main
+  measure's mean per condition against the setting, lists the numbers, and says whether
+  the conclusion (the highest condition, and the trend along an ordered series) holds at
+  every value. A measure that some values did not make (a repeat at None counts no
+  objects) is compared among the values that made it, and the tab says which did not; one
+  that only one value made is shown with "nothing to compare" and no chart. The means are
+  drawn ± SD when every one has fewer than 10 samples, else ± SEM, as the run's figures
+  draw them, and the legend says which
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
@@ -429,8 +439,15 @@ positions round a centre are drawn as one chart of the share of objects per ring
 role is primary"). In depth and domains runs each
 condition can be given a colour from the colour-blind-safe series, written as the
 group's `color`. Every analysis previews live on the open stack (2D coverage on a 2D
-image). A folder run that skipped files ends as failed but keeps what it measured: its
+image); when the size limit removed most of what the threshold found, the 3D and 2D
+previews say so beside their numbers, by the same rule as the run's `size_limit` note.
+Settings in µm are shown in px (µm² as px², µm³ as voxels) in Explore and Experiment when no
+stack has a pixel size and none is given, as the run will apply them. A folder run that skipped files ends as failed but keeps what it measured: its
 "Show the results it wrote" button opens them.
+
+"Stop the run" stops the run's own processes, the command and the workers it started, also
+in the middle of a stack's background subtraction, and never signals another program's; a long stack's progress lines
+(`background removed from k of n planes`) show in the running view.
 
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
@@ -521,6 +538,31 @@ fluorostats quant3d --input ./data/ --output ./results/ --threshold-scale 0.8
 ```
 
 A recommended workflow: run with defaults, review the overlays, then adjust if needed.
+
+### Dense nuclei / spheroids
+
+Nuclei packed in a spheroid or organoid touch, fade with depth and sit on uneven
+background, so the defaults tend to merge or lose them. The `dense_nuclei` preset fills settings chosen
+for them (consensus threshold, no smoothing, an 8 µm background radius, no opening, a
+50 µm³ size limit and a 1 µm split); any option given as well wins:
+
+```bash
+fluorostats quant3d --input ./spheroids/ --output ./results/ --preset dense_nuclei --save-labels
+# nuclei that still merge: seed the split from the signal (Blobs), about a nucleus radius / 1.7 in µm
+fluorostats quant3d --input ./spheroids/ --output ./results_log/ --preset dense_nuclei \
+  --split-seeds log --seed-sigma-um 3
+# deep stacks that dim: correct the fading with depth, or add a local threshold
+fluorostats quant3d --input ./spheroids/ --output ./results_deep/ --preset dense_nuclei \
+  --attenuation-correction max --local-block-um 30
+```
+
+In the app, choose "Dense nuclei (spheroids)" in Preset, the first setting under the
+analysis in Explore or Experiment; it fills the form and every setting stays editable
+("Split from", "Correct for dimming with depth", "Local threshold" are among them). Check
+the overlays, and with annotations score the saved labels with `fluorostats validate
+--batch`. The files need a pixel size and z-step: on a file without one, the preset's µm
+values count pixels, and the run's notes say so. How the values were chosen, the 2D
+preset, the options and when not to use it: [docs/SEGMENTATION.md](docs/SEGMENTATION.md).
 
 A default that `--help` (or the app's help) marks "(default: a documented choice, not
 benchmarked)" was set by hand, not chosen by a benchmark table or a citation: if your
@@ -691,7 +733,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns.
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. The `seg` block also takes `bg_radius_um` (a background radius in µm) and `local_block_um` (a local threshold), as `quant3d`'s `--bg-radius-um` and `--local-block-um` ([docs/SEGMENTATION.md](docs/SEGMENTATION.md)); both are off at 0. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns.
 
 ### Per-object measurements
 
@@ -787,7 +829,7 @@ labels, n = watershed_split(mask, min_distance=5)   # separate touching nuclei/c
 labels, n = clear_border_labels(labels)             # drop partial edge objects for unbiased counts
 ```
 
-Connected-component labeling merges touching objects; `watershed_split` seeds a distance-transform watershed to separate them (the training-free fix for crowded fields), and `clear_border_labels` removes edge objects that would bias counts. For anisotropic voxels pass `sampling=(dz, dy, dx)`; `min_distance` is then in the same physical units.
+Connected-component labeling merges touching objects; `watershed_split` seeds a distance-transform watershed to separate them (the training-free fix for crowded fields), and `clear_border_labels` removes edge objects that would bias counts. For anisotropic voxels pass `sampling=(dz, dy, dx)`; `min_distance` is then in the same physical units. Dense nuclei whose joint outline has no neck need seeds from the intensity instead: `watershed_split(mask, seeds="log:3", image=intensity, sampling=...)` (Laplacian-of-Gaussian blobs at σ = 3 in the units of `sampling`) or `seeds="hmax:0.1"` (h-maxima of the intensity, h a fraction of its 1–99th percentile range inside the mask).
 
 ### Annular morphometry & network organisation
 
