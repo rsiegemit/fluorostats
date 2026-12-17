@@ -153,7 +153,7 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
   const info = metricInfo(measure, isAnalysisId(sweep.tool) ? sweep.tool : null);
   const rs = readings(sweep, measure);
   const values = rs.map((r) => r.value);
-  const v = parentValue === null ? null : verdict(rs, parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length });
+  const v = parentValue === null ? null : verdict(rs, parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length, unmeasured: (sweep as Sweep & { unshared?: Record<string, number[]> }).unshared?.[measure]?.includes(parentValue) });
   const id = `sweep-${measure}`;
   // a measure the setting cannot change: said in one line, never a chart of flat lines and a table of the same rows
   if (unchangedBySetting(sweep, measure))

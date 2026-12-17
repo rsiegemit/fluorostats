@@ -395,11 +395,17 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
   });
 });
 
-// r41 NL-F: a repeat that counted no objects made the sweep unreadable; the measures it lacks are said, not compared
+// r41 NL-F: a repeat that counted no objects made the sweep unreadable; r42: the measure is compared among the values that
+// made it, and the ones that did not are said
 describe("measures some values did not make", () => {
   it("are said plainly, by the values that lack them", () => {
     const sw = { names: ["Dense nuclei (spheroids)", "None"], unshared: { n_objects: [1] } };
-    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None, so it is left out of this sweep's comparisons."]);
+    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None; it is compared among the other values."]);
     expect(unsharedNotes({ names: [] }, () => "")).toEqual([]);
+  });
+  it("leave no conclusion to test when the run itself did not make the measure", () => {
+    const v = verdict([], 0, false, { unmeasured: true });
+    expect(v.claim).toBeNull();
+    expect(v.sentence).toBe("This run did not measure it at its own value, so there is no conclusion to test; the other values are shown.");
   });
 });
