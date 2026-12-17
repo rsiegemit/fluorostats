@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import clsx from "clsx";
 import { create } from "zustand";
 import { land } from "@/lib/focusRescue";
 import s from "./SkipLink.module.css";
@@ -39,7 +40,7 @@ export function SkipLink() {
   const skip = useSkip((st) => st.skip);
   return (
     <a
-      className={s.skip}
+      className={clsx("visually-hidden", s.skip)}
       href="#main"
       onClick={(e) => {
         e.preventDefault();

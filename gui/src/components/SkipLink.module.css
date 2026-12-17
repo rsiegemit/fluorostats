@@ -1,26 +1,25 @@
-/* The first Tab stop of every page: off the top edge until it has focus, then a small floating plate (floating things take the menu shadow) */
-.skip {
+/* The first Tab stop of every page: out of sight (the global .visually-hidden) until the keyboard is on it, then a small
+   floating plate at the window's top left (floating things take the menu shadow) */
+.skip:focus-visible {
   position: fixed;
   top: var(--space-2);
   left: var(--space-3);
   z-index: var(--z-popover);
   display: inline-flex;
   align-items: center;
+  width: auto;
   height: var(--control);
   padding: 0 var(--space-3);
+  overflow: visible;
   border-radius: var(--radius-sm);
   background: var(--raise);
-  box-shadow: var(--e2);
-  color: var(--ink);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  transform: translateY(calc(-100% - var(--space-4)));
-}
-.skip:focus-visible {
   box-shadow:
     var(--focus-ring),
     var(--e2);
+  clip: auto;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
   outline: var(--focus-outline);
-  transform: none;
+  text-decoration: none;
 }
