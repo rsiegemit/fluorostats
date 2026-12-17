@@ -76,6 +76,9 @@ _NEUTRAL_DEFAULTS = {
     "iou": "0.5, the usual IoU match (validate)",
     "attenuation_correction": "none: no depth correction",
     "split_seeds": "distance: the split of earlier releases",
+    "split_flood": "distance: the split's objects as split, as in earlier releases",
+    "split_core_fraction": "0.3, chosen for dense_nuclei (presets); read only by the intensity flood",
+    "object_opening": "none: the objects as split, as in earlier releases",
     "preset": "none: no preset, every setting its own default",
 }
 

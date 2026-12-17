@@ -92,6 +92,8 @@ def test_local_otsu_extent_adds_the_dim_edge_in_the_grown_box():
     assert local_otsu_extent(mask, img, lab, 0.0, ISO) is mask
     flat = local_otsu_extent(mask, np.ones_like(img), lab, 2.0, ISO)
     assert (flat == mask).all()
+    gap = local_otsu_extent(mask, img, lab * 2, 2.0, ISO)  # label 1 absent: no box for it
+    assert (gap == grown).all()
 
 
 def test_the_intensity_flood_cuts_at_the_dark_gap_and_keeps_unseeded_parts():
