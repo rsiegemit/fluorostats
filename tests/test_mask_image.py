@@ -546,6 +546,9 @@ def test_a_right_channel_question_names_the_channel_it_is_about():
     named, unnamed = (str(w.message) for w in caught)
     assert named.endswith("is the dead channel the right one?")
     assert unnamed.endswith("is this the right channel?")
+    # and from its start (r40 synthetic L-1: both channels' lines opened "this channel was read ...")
+    assert named.startswith("the dead channel was read as a label image")
+    assert unnamed.startswith("this channel was read as a label image")
     sparse = np.random.default_rng(5).poisson(0.9, (64, 64)).astype(np.uint16)
     with pytest.warns(DataNote, match="numbered objects.*: is the live channel the right one\\?"):
         qc.read_as_mask(sparse, channel_is_labels=True, which="live")
