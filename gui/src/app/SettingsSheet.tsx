@@ -9,6 +9,7 @@ import { host } from "@/lib/host";
 import { Button, Dialog, PathValue, Select, Switch, useOneSheet } from "@/components";
 import { checkForUpdates } from "./UpdateSheet";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
+import { useCopy } from "@/lib/useCopy";
 import { useModKey } from "@/lib/useModKey";
 import s from "./SettingsSheet.module.css";
 import { RUNS_FOLDER, SINGLE_KEYS } from "@/lib/copy";
@@ -81,8 +82,30 @@ function deviceHint(device: Device | undefined, failed: boolean): string {
   if (!device) return "Looking for a GPU…";
   if (device.gpu) return `GPU: ${device.gpu}. Automatic uses it; counts and masks are the same on either, measurements agree to rounding.`;
   if (host.desktop) return "The desktop app computes on the CPU, so Automatic uses it and GPU cannot be chosen.";
-  // the engine's own install line, said as the library says one (`readerHint`): plain words, then the line
-  return `No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen. To use one, install it in the Python that runs ${APP_NAME}, then restart ${APP_NAME}: ${device.install}.`;
+  return "No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen.";
+}
+
+/** The engine's install line for a GPU (`backend.GPU_EXTRA`: the command, then what the GPU needs in brackets), kept out of
+    the hint's sentence: what it needs in words, and the command to copy, never to read as prose. */
+function GpuHow({ install }: { install: string }) {
+  const { copy, label } = useCopy();
+  const [, command = install, needs] = /^(.*?)(?:\s*\((.*)\))?$/.exec(install) ?? [];
+  return (
+    <details className={s.how}>
+      <summary className={s.howHead}>How to use a GPU</summary>
+      <p className={s.hint}>
+        Install it in the Python that runs {APP_NAME}, then restart {APP_NAME}.{needs ? ` It needs ${needs}.` : ""}
+      </p>
+      <div className={s.command}>
+        <span className={s.commandText} data-selectable="">
+          {command}
+        </span>
+        <Button size="sm" variant="quiet" aria-label={`${label("Copy command")}: install for a GPU`} onClick={() => void copy(command)}>
+          {label("Copy command")}
+        </Button>
+      </div>
+    </details>
+  );
 }
 
 /** Where analyses compute: Automatic (the GPU when there is one), the CPU, or the GPU; and the GPU this computer has. */
@@ -116,6 +139,7 @@ function ComputeGroup() {
         }
         hint={deviceHint(device, isError)}
       />
+      {device && !device.gpu && !host.desktop && <GpuHow install={device.install} />}
     </Group>
   );
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { singleKeysOn } from "@/lib/shortcuts";
 import { useMenuFlag, useMenuState } from "@/lib/host/menuState";
 import { middlePath } from "@/lib/format";
@@ -74,8 +74,31 @@ describe("the settings sheet's device", () => {
     expect(screen.getByRole("option", { name: "GPU (not available)" })).toBeDisabled();
     const hint = screen.getByText(/^No supported GPU found, so Automatic uses the CPU/);
     expect(select).toHaveAccessibleDescription(hint.textContent!);
-    // what a GPU needs is the engine's wording, never the page's
-    expect(hint).toHaveTextContent(`To use one, install it in the Python that runs FluoroStats, then restart FluoroStats: ${INSTALL}.`);
+    // the sentence says what happens; how to get a GPU is behind its own line, never prose in the hint (design r2 N4)
+    expect(hint).toHaveTextContent(/^No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen\.$/);
+    expect(hint).not.toHaveTextContent(INSTALL);
+  });
+
+  it("keeps the engine's install line behind 'How to use a GPU', as a command to copy and what it needs in words", async () => {
+    const copyText = vi.spyOn(host, "copyText").mockResolvedValue(undefined);
+    api.device.mockResolvedValue({ choice: "auto", gpu: null, message: "no supported GPU found", install: `pip install "fluorostats[gpu] @ source" (an NVIDIA GPU with CUDA 12)` });
+    wrap();
+    act(() => openSettings());
+    await screen.findByRole("combobox", { name: "Run analyses on" });
+    const how = screen.getByText("How to use a GPU").closest("details")!;
+    expect(how).not.toHaveAttribute("open");
+    expect(how).toHaveTextContent("Install it in the Python that runs FluoroStats, then restart FluoroStats. It needs an NVIDIA GPU with CUDA 12.");
+    expect(within(how).getByText('pip install "fluorostats[gpu] @ source"')).toBeInTheDocument();
+    fireEvent.click(within(how).getByRole("button", { name: "Copy command: install for a GPU" }));
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith('pip install "fluorostats[gpu] @ source"'));
+  });
+
+  it("offers no install line where a GPU is found", async () => {
+    api.device.mockResolvedValue({ choice: "auto", gpu: "NVIDIA H100", message: "NVIDIA H100", install: INSTALL });
+    wrap();
+    act(() => openSettings());
+    await screen.findByRole("combobox", { name: "Run analyses on" });
+    expect(screen.queryByText("How to use a GPU")).toBeNull();
   });
 
   it("shows the group at once, with the choice disabled, while the engine looks for a GPU", async () => {
