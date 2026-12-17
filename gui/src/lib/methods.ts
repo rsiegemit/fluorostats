@@ -12,10 +12,10 @@ import { conditionName, inProse, metricInfo } from "./metrics";
 import { byFileName, describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
 import { conditionsSentence, withTimePoints } from "./methodsConditions";
-import { runUnits } from "./dataNotes";
+import { defaultSizeLimit, runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { backgroundPhrase, depthCorrectionStep, localThresholdStep, objectSentence, sizeLimitStep, topHat } from "./methodsObjects";
+import { backgroundPhrase, depthCorrectionStep, diameterStep, localThresholdStep, objectSentence, sizeLimitStep, topHat } from "./methodsObjects";
 import { presetSentence } from "./methodsPreset";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -445,7 +445,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
           (asFinite(seg.bg_radius_um) ?? 0) > 0 ? `, after background subtraction (${topHat(asFinite(seg.bg_radius_um) ?? 0)})` : "",
           opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
           minSize !== null ? `, removing objects below ${minSize} pixels` : "",
-          minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
+          minDiameter !== null ? diameterStep(minDiameter, defaultSizeLimit(m), noun) : "",
         ].join("");
   const asLabels = "a label image (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening";
   const segmented =

@@ -38,6 +38,7 @@ import { offeredSettings } from "./offeredSettings";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
 import { dataFolder, shownConditionNames } from "./naming";
+import { rememberedZSteps } from "./imagingMemory";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
@@ -73,8 +74,10 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
 function useDepthInSlices(ex: Experiment) {
   const meta = ex.meta?.data;
   const given = ex.settings ?? {};
-  // a size given for the run stands for the axes the files lack: `pixel_size_um` for y and x, `z_step_um` for z
-  const lacking = meta ? new Set([...missingAxesOf(meta)].filter((a) => !(a === "z" ? given.z_step_um : given.pixel_size_um))) : null;
+  // a size given for the run stands for the axes the files lack: `pixel_size_um` for y and x, `z_step_um` for z, and so
+  // does the z-step answered for the file before, which the run takes again (r41: "slices" over windows in µm)
+  const zStep = given.z_step_um || (meta && rememberedZSteps().get(meta.path));
+  const lacking = meta ? new Set([...missingAxesOf(meta)].filter((a) => !(a === "z" ? zStep : given.pixel_size_um))) : null;
   usePixelUnits(!!ex.analysis?.fits_windows && lacking ? depthUnitsOf(lacking) : false);
 }
 
