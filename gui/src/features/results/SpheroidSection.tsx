@@ -4,7 +4,7 @@ import { Skeleton } from "@/components";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { ProfileChart, type XAxis } from "./ProfileChart";
 import { PROFILES, profileBins, SPHEROID_PROFILE, spheroidSeries, type SpheroidProfile } from "./spheroidModel";
-import { fileNamed } from "./summaryModel";
+import { fileNamed, type ProfileSeries } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 
@@ -20,9 +20,16 @@ function anyUncalibrated(perFile: Table): boolean {
   return si >= 0 && perFile.rows.some((r) => uncalibratedAxes(String(r[si] ?? "")).size > 0);
 }
 
+/** Densities are charted in thousands: a mm³ holds hundreds of thousands of nuclei, too wide a number for the axis. */
+const PER_THOUSAND = 1000;
+const inThousands = (s: ProfileSeries): ProfileSeries => ({
+  ...s,
+  points: s.points.map((p) => ({ ...p, mean: p.mean / PER_THOUSAND, sem: p.sem === null ? null : p.sem / PER_THOUSAND })),
+});
+
 /** One profile's chart, or nothing when no condition has a value in it. */
 function SpheroidChart({ table, profile, order, control, axis }: { table: Table; profile: SpheroidProfile; order: string[]; control: string | null; axis: string }) {
-  const series = spheroidSeries(table, profile, order, control);
+  const series = spheroidSeries(table, profile, order, control).map(inThousands);
   if (!series.some((sr) => sr.points.length > 0)) return null;
   return (
     <div className={s.chartCard}>
@@ -41,14 +48,14 @@ export function SpheroidSection({ run, perFile, order, control }: { run: Run; pe
   const table = useTable(file?.path ?? null);
   if (!file) return null;
   const pixels = anyUncalibrated(perFile);
-  const axis = pixels ? "Nuclei per 10⁹ voxels" : "Nuclei per mm³";
+  const axis = pixels ? "Nuclei per million voxels" : "Thousand nuclei per mm³";
   return (
     <section className={s.section} aria-labelledby="spheroid-title">
       <h2 id="spheroid-title" className={s.h2}>
         Nuclei from core to rim
       </h2>
       <p className={s.lede}>
-        Each spheroid&apos;s outline is drawn round its foreground, closing gaps about one nucleus across. Shells are equal steps of the distance in
+        Each spheroid&apos;s outline is drawn round its foreground, closing the gaps between neighbouring nuclei. Shells are equal steps of the distance in
         from that outline, scaled to the spheroid&apos;s own depth; bands are equal steps below its top surface. A density is the nuclei whose centre
         lies in a shell or band, divided by its volume. Lines: each condition&apos;s mean; shaded: ± one standard error over its files.
       </p>
