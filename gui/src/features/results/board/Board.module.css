@@ -140,6 +140,14 @@
   line-clamp: 2;
   text-wrap: pretty; /* never one word alone on its second line (r13 aes X12) */
 }
+/* A panel's statistics lines, kept at its foot: panels of one row stretch to one height, so the foot of each ends on one line
+   however many lines the chart above it took (design r1b L5). */
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+}
 /* A tool's caption under its chart: a sentence that must be read whole, so it wraps. */
 .caption.whole {
   display: block;

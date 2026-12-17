@@ -12,11 +12,10 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
-import { countedBy, countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
+import { countedWords, countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { defaultSizeLimit } from "./dataNotes";
 import { isBlankName } from "./names";
 import { ZERO_IS_OFF } from "./offAtZero";
-import { settingLabelOf } from "./flagWords";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
 const MISSED_KEYS = ["failures", "skipped"] as const;
@@ -501,12 +500,6 @@ const ACROSS_SLICES = new Set(["opening", "shortcuts_2d"]);
 /** A label in a run of single planes, whose files are images, never stacks: "Stacks at once" → "Images at once". */
 /** Whether every file of a run was a single plane (`n_slices`, recorded by a run that reads stacks): its files are images. */
 export const planar = (config: Record<string, unknown>) => pairOf(config.n_slices, "min", "max")?.max === 1;
-/** What Count objects reads when it is off but another setting counted the objects: "On (turned on by Split from)", by that setting's row label. */
-const countedWords = (config: Obj, rows: readonly { key: string; label: string }[]): string => {
-  const by = countedBy(config) ?? "";
-  return `On (turned on by ${rows.find((r) => r.key === by)?.label ?? settingLabelOf(by)})`;
-};
-
 const asImages = (label: string) => label.replace(/\bStack/g, "Image").replace(/\bstack/g, "image");
 
 /** A recorded key that is a fact of the run, not a setting, in words: the figures it saved (a list beside its "Save figures"

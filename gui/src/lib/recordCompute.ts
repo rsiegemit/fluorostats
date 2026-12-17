@@ -2,6 +2,7 @@
 // seeds used, and whether it counted objects (kept apart from record.ts, which holds the Record's rules for every analysis).
 
 import { asFinite } from "./format";
+import { settingLabelOf } from "./flagWords";
 import { str, type Obj } from "./jsonValues";
 
 /** The devices a run may compute on (`backend.DEVICES`), by the names Settings gives them. */
@@ -45,6 +46,12 @@ export function countedBy(m: Obj): string | null {
 
 /** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds) or a measure that counts them is. */
 export const countsObjects = (m: Obj): boolean => m.count_objects === true || countedBy(m) !== null;
+
+/** What Count objects reads when it is off but another setting counted the objects: "On (turned on by Split from)", by that setting's row label. */
+export function countedWords(m: Obj, rows: readonly { key: string; label: string }[]): string {
+  const by = countedBy(m) ?? "";
+  return `On (turned on by ${rows.find((r) => r.key === by)?.label ?? settingLabelOf(by)})`;
+}
 
 /** The `split_seeds` each splitting option is read under: the split distance by Shape, the blob size by Blobs, the peak height by Bright peaks. */
 const SEEDS_READING: Record<string, string> = { split_min_distance_um: "distance", seed_sigma_um: "log", seed_h: "hmax" };
