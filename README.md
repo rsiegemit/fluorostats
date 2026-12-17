@@ -398,7 +398,10 @@ Your browser opens on the interface. In it you can:
   measure's mean per condition against the setting, lists the numbers, and says whether
   the conclusion (the highest condition, and the trend along an ordered series) holds at
   every value. A measure that some values did not make (a repeat at None counts no
-  objects) is compared among the values that made it, and the tab says which did not
+  objects) is compared among the values that made it, and the tab says which did not; one
+  that only one value made is shown with "nothing to compare" and no chart. The means are
+  drawn ± SD when every one has fewer than 10 samples, else ± SEM, as the run's figures
+  draw them, and the legend says which
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
@@ -436,7 +439,10 @@ positions round a centre are drawn as one chart of the share of objects per ring
 role is primary"). In depth and domains runs each
 condition can be given a colour from the colour-blind-safe series, written as the
 group's `color`. Every analysis previews live on the open stack (2D coverage on a 2D
-image). A folder run that skipped files ends as failed but keeps what it measured: its
+image); when the size limit removed most of what the threshold found, the 3D and 2D
+previews say so beside their numbers, by the same rule as the run's `size_limit` note.
+Settings in µm are shown in px (µm² as px², µm³ as voxels) in Explore and Experiment when no
+stack has a pixel size and none is given, as the run will apply them. A folder run that skipped files ends as failed but keeps what it measured: its
 "Show the results it wrote" button opens them.
 
 "Stop the run" stops the run's own processes, the command and the workers it started, also
