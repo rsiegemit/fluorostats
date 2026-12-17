@@ -286,16 +286,19 @@ class JobManager:
             data = fh.read()
         return data.decode("utf-8", errors="replace"), offset + len(data)
 
-    def cancel(self, job_id: str) -> Job | None:
+    def cancel(self, job_id: str, closing: bool = False) -> Job | None:
+        """Stop job ``job_id``: ``cancelled`` when the user stops it, ``interrupted`` when the
+        app is ``closing`` (the run says so after a restart, never "you stopped it")."""
+        status: Status = "interrupted" if closing else "cancelled"
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None or job.status in FINAL:
                 return job
             proc = self._procs.get(job_id)
             if proc is None:  # still queued
-                self._save(job.model_copy(update={"status": "cancelled", "finished": time.time()}))
+                self._save(job.model_copy(update={"status": status, "finished": time.time()}))
             else:  # it keeps its slot until the process has exited (`_finish`)
-                self._save(job.model_copy(update={"status": "cancelled"}))
+                self._save(job.model_copy(update={"status": status}))
                 _terminate(proc)
                 timer = threading.Timer(KILL_AFTER, _kill, args=(proc,))
                 timer.daemon = True
@@ -435,7 +438,7 @@ class JobManager:
             status: Status = (
                 "succeeded"
                 if code == 0
-                else ("cancelled" if job.status == "cancelled" else "failed")
+                else (job.status if job.status in ("cancelled", "interrupted") else "failed")
             )
             error = None if status != "failed" else (error or f"exited with status {code}")
             out = Path(job.output_dir)
