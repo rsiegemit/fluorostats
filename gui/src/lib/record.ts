@@ -263,9 +263,9 @@ const SWITCH_PHRASES: Record<string, [string, string]> = {
   parametric: ["Also run", "Not run"],
 };
 
-/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices", r35 real-data D1).
+/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices").
     A volume limit too: the voxels it came to on files with no size are its `um_in_pixels` note's, at the z-step a stack
-    recorded (50 µm³ came to 25 voxels at 2 µm per slice), never "50 voxels" (r40 NL-A). */
+    recorded (50 µm³ came to 25 voxels at 2 µm per slice), never "50 voxels". */
 const GIVEN_SIZES = new Set(["pixel_size_um", "z_step_um", "min_size_um3"]);
 const unitShown = (leaf: string, unit: string, asGiven = false) => (asGiven || GIVEN_SIZES.has(leaf) ? unit : shownUnits(unit));
 

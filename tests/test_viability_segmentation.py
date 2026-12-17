@@ -13,7 +13,7 @@ from viability_data import blob_stack, one_stack_manifest, stack_cfg
 
 @pytest.mark.parametrize("suffix", [".png", ".bmp"])
 def test_a_picture_is_a_single_plane_live_dead_image(tmp_path, suffix):
-    """r15-4: a PNG, JPEG or BMP failed with the reader's "Unsupported volume format"; it
+    """A PNG, JPEG or BMP failed with the reader's "Unsupported volume format"; it
     is one plane, its red, green and blue channels named by their colour."""
     import imageio.v3 as iio
 
@@ -63,7 +63,7 @@ def _cells_at(px_um, monkeypatch, cell_um=10.0, size=128):
 
 
 def test_live_dead_coverage_keeps_cells_at_low_magnification(monkeypatch):
-    """gen-engine M5: at 4x (2.6 µm/px) a 10 µm cell is ~12 px, under the old 32 px default,
+    """At 4x (2.6 µm/px) a 10 µm cell is ~12 px, under the old 32 px default,
     so every cell left the area masks and nothing said why. The default is now a size in
     µm, converted per stack and recorded; a size in pixels that drops the cells is said."""
     from fluorostats import notes
@@ -80,7 +80,7 @@ def test_live_dead_coverage_keeps_cells_at_low_magnification(monkeypatch):
     said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
     assert row["min_size_px"] == 32 and row["live_cov_frac"] == 0
     assert said and "removed most of the live and dead signal" in str(said[0])
-    # r40 HV-B: its size in the sample, for the run's words, on a calibrated stack
+    # its size in the sample, for the run's words, on a calibrated stack
     assert said[0].fields["across_um"] == pytest.approx(16.6, abs=0.1)
 
 
@@ -111,7 +111,7 @@ def test_a_pixel_min_size_still_counts_pixels_and_an_uncalibrated_stack_keeps_th
 
 
 def test_a_local_block_in_um_on_an_uncalibrated_stack_is_noted_by_its_manifest_key(monkeypatch):
-    """r40 HV case 2: Live/Dead's settings in µm on a stack with no calibration are noted."""
+    """Live/Dead's settings in µm on a stack with no calibration are noted."""
     from fluorostats import notes
 
     vol = blob_stack(5, 5)
@@ -129,7 +129,7 @@ def test_a_local_block_in_um_on_an_uncalibrated_stack_is_noted_by_its_manifest_k
 
 
 def test_the_size_limit_in_um_on_an_uncalibrated_stack_is_noted_as_replaced(monkeypatch):
-    """r41 HV-C: the note named the radius and block but not the 6.8 µm limit, which an
+    """The note named the radius and block but not the 6.8 µm limit, which an
     uncalibrated stack replaces by the default pixels."""
     from fluorostats import notes
 
@@ -153,7 +153,7 @@ def test_the_size_limit_in_um_on_an_uncalibrated_stack_is_noted_as_replaced(monk
         f"no pixel size, so the 6.8 µm size limit (seg.min_diameter_um) was replaced by the "
         f"default of {size} px; give the pixel size to measure it in the sample."
     )
-    # r42 HV-E: beside a setting measured at 1 µm per pixel, the replaced limit is said apart
+    # beside a setting measured at 1 µm per pixel, the replaced limit is said apart
     with notes.collecting() as got:
         viability_batch.analyse_stack(
             Path("x.npy"), stack_cfg(seg={**viability_batch.DEFAULT_SEG, "local_block_um": 10.0})

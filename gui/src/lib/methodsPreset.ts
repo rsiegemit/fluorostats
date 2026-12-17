@@ -8,7 +8,7 @@ import { str, type Json, type Obj } from "./jsonValues";
 import { describeSetting } from "./record";
 
 /** "Settings were the Dense nuclei (spheroids) preset (…), chosen on …", or "". In µm as the preset gives and derives its
-    values, whatever the run measured in: what a run of uncalibrated files applied is its `um_in_pixels` note's (r40 NL-C). */
+    values, whatever the run measured in: what a run of uncalibrated files applied is its `um_in_pixels` note's. */
 export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
   const name = str(m.preset);
   if (!name || name === NO_PRESET) return "";
@@ -16,14 +16,14 @@ export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
   if (!preset) return `Settings were those of the ${name} preset.`;
   const params = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
   const words = (key: string, v: unknown) => {
-    // splitting by shape is the distance-transform watershed Methods describes: "split from Shape" says nothing more (r40 L-c)
+    // splitting by shape is the distance-transform watershed Methods describes: "split from Shape" says nothing more
     if (key === "split_seeds" && v === "distance") return "";
     const shown = describeSetting(key, v as Json, params, [], true);
     return shown.value === "Off" ? "" : `${shown.label.toLowerCase()} ${shown.value}`;
   };
   // the steps it switches off say nothing, as Methods says nothing of a step that is off
   const set = Object.entries(preset.settings).map(([key, v]) => words(key, v)).filter(Boolean);
-  // "changed split touching objects to 2 µm", "… to off" (r40 L3)
+  // "changed split touching objects to 2 µm", "… to off"
   const changed = Object.entries(preset.settings)
     .filter(([key, v]) => key in m && JSON.stringify(m[key]) !== JSON.stringify(v))
     .map(([key]) => {

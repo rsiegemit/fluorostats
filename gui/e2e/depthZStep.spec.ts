@@ -1,5 +1,5 @@
 // A depth experiment of a stack that records no z-step: the z-step Run asks for is the one its depth windows are fitted
-// at, never 1 µm per slice (r40 F2b: 0–5 µm offered on a stack 2.5 µm per slice).
+// at, never 1 µm per slice (0–5 µm offered on a stack 2.5 µm per slice).
 
 import path from "node:path";
 import { dataRoot, expect, login, test } from "./fixtures";
@@ -27,7 +27,7 @@ test("the depth windows follow the z-step given at Run's question", async ({ pag
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 
   // the folder opened again in a new session, its settings gone: the z-step answered is remembered for its files, so the
-  // ranges' help says µm, as their values are (r41)
+  // ranges' help says µm, as their values are
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) if (key !== "fluorostats.imagingAnswers") localStorage.removeItem(key);
     sessionStorage.clear();

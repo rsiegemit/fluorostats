@@ -193,21 +193,21 @@ def test_session_folders_hint_at_the_split_the_file_names_make(tmp_path, folders
     ],
 )
 def test_no_hint_when_the_names_only_say_which_sample_each_is(tmp_path, names):
-    # r39 app-real N2, r40 N-1: s1, s2, s3 (sample1, a1 ...) in each batch folder were offered as three conditions
+    # s1, s2, s3 (sample1, a1 ...) in each batch folder were offered as three conditions
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("Session 1", "Session 2"), names))
     assert res.exit_code == 0, res.output
     assert "their names read as" not in res.output
 
 
 def test_plate_wells_on_each_plate_are_offered_as_conditions(tmp_path):
-    # r40 N-1: a capital row letter and column (A1, A2) is a well, the same treatment on every plate
+    # a capital row letter and column (A1, A2) is a well, the same treatment on every plate
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("Plate 1", "Plate 2"), ("A1", "A2", "A3")))
     assert res.exit_code == 0, res.output
     assert "their names read as A1 (2 files), A2 (2 files), A3 (2 files) (each plate" in res.output
 
 
 def test_plate_wells_of_several_rows_are_each_a_condition(tmp_path):
-    # owner decision after r41 NL-E: A1, A2 and B1 were pooled by row (A, B), as in v0.10.2;
+    # owner's decision: A1, A2 and B1 were pooled by row (A, B), as in v0.10.2;
     # each well is a condition of its own, and the hint says how to group a row or column
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("batch 1", "batch 2"), ("A1", "A2", "B1")))
     assert res.exit_code == 0, res.output

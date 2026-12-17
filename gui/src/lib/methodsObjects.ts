@@ -48,7 +48,7 @@ export function backgroundPhrase(m: Obj): string {
 
 /** The size limit a run applied: --min-size-um3 (µm³) or --min-size-um2 (µm²) when set, else --min-size in voxels (pixels); "" when unrecorded.
     A limit in µm that every file applied along an axis with no size is said in the voxels it came to (`appliedSizeLimit`): never
-    as µm³, nor as voxels of its µm³ value, which a stack with only its z-step known did not apply (r40 NL-A). */
+    as µm³, nor as voxels of its µm³ value, which a stack with only its z-step known did not apply. */
 export function sizeLimitStep(m: Obj, is3d: boolean): string {
   const applied = appliedSizeLimit(m);
   if (applied) return `; objects smaller than ${applied} were removed`;
@@ -92,7 +92,7 @@ export function objectSentence(m: Obj, is3d: boolean): string {
 }
 
 /** Live/Dead's size limit given in µm: a disk of that diameter at each stack's pixel size, or, when no stack has one, the
-    default pixels it was replaced by (`defaultPx`; r41 HV-C: "converted to pixels at each stack's pixel size" read oddly). */
+    default pixels it was replaced by (`defaultPx`; "converted to pixels at each stack's pixel size" read oddly). */
 export const diameterStep = (diameter: number, defaultPx: number | null, noun: string) =>
   defaultPx !== null ? `, removing objects below ${defaultPx} pixels (the default for ${noun}s with no pixel size)` : `, removing objects smaller than a disk ${diameter} µm across (converted to pixels at each ${noun}'s pixel size)`;
 /** --spheroid-geometry in Methods' words: the outline, the shells and bands, and what a density is (`spheroid.py`). */

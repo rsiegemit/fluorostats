@@ -49,11 +49,11 @@ describe("a sweep's values and settings", () => {
     expect(names).not.toContain("workers");
     expect(sweepable({ ...domains, input: "folder", params: [{ name: "threshold_scale", kind: "number" } as Param] }).map((p) => p.name)).toEqual(["threshold_scale"]);
     expect(sweepable(undefined)).toEqual([]);
-    // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing (r41)
+    // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing
     const sizes = { ...domains, input: "folder", params: [{ name: "min_size", kind: "integer" } as Param, { name: "min_size_um3", kind: "number" } as Param] } as Analysis;
     expect(sweepable(sizes, { min_size: 64, min_size_um3: 50 }).map((p) => p.name)).toEqual(["min_size_um3"]);
     expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
-    // seed options the run's Split from did not read are not offered: Blob size and Peak height with Shape (r42)
+    // seed options the run's Split from did not read are not offered: Blob size and Peak height with Shape
     const seeds = { ...sizes, params: ["split_min_distance_um", "seed_sigma_um", "seed_h"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
     expect(sweepable(seeds, { split_seeds: "distance", split_min_distance_um: 1 }).map((p) => p.name)).toEqual(["split_min_distance_um"]);
     expect(sweepable(seeds, { split_seeds: "log" }).map((p) => p.name)).toEqual(["seed_sigma_um"]);
@@ -405,7 +405,7 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
   });
 });
 
-// r41 NL-F: a repeat that counted no objects made the sweep unreadable; r42: the measure is compared among the values that
+// a repeat that counted no objects made the sweep unreadable; the measure is compared among the values that
 // made it, and the ones that did not are said
 describe("measures some values did not make", () => {
   const runs = (values: number[]) => values.map((value) => ({ value, path: `/r/${value}`, status: "succeeded" })) as Sweep["runs"];
@@ -414,7 +414,7 @@ describe("measures some values did not make", () => {
     expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Not measured at None, so compared among the other values only: number of objects."]);
     expect(unsharedNotes({ names: [], runs: [] }, () => "")).toEqual([]);
   });
-  // r43 SW-1: of two values, one made the measure: nothing to compare, and nothing still to wait for
+  // of two values, one made the measure: nothing to compare, and nothing still to wait for
   it("say a measure only one value made is measured there alone, never waiting for a second value", () => {
     const sw = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: { n_objects: [1] } };
     expect(unsharedNotes(sw, () => "Objects counted")).toEqual(["Objects counted was measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
