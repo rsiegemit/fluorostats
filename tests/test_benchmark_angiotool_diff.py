@@ -39,3 +39,14 @@ def test_the_interval_is_the_same_on_every_run_and_in_any_row_order():
     first = producer.paired_error_difference(frame)
     assert producer.paired_error_difference(frame) == first
     assert producer.paired_error_difference(frame.iloc[::-1]) == first
+
+
+def test_the_committed_table_is_the_producers_output_on_the_committed_per_image_table():
+    results = Path(__file__).parents[1] / "benchmarks" / "results"
+    per_image = pd.read_csv(results / "b4_reaver_ranking_perimage.csv")
+    committed = pd.read_csv(results / "b4_reaver_angiotool_diff.csv").iloc[0]
+    expected = producer.paired_error_difference(per_image)
+    assert committed.comparison == expected["comparison"]
+    assert committed.n_images == expected["n_images"] == 36
+    for column in ("MAE_fluorostats", "MAE_AngioTool", "mean_diff", "CI_low", "CI_high"):
+        assert committed[column] == pytest.approx(expected[column], rel=1e-9)
