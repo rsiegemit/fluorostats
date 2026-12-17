@@ -1,4 +1,4 @@
-// Settings given in µm on files with no size along an axis they read (r40 newlab NL-A to NL-D, walk-huvec HV-B): the
+// Settings given in µm on files with no size along an axis they read (r40 NL-A to NL-D, HV-B): the
 // size limit said as applied, one note per run in the form's words, the preset's provenance kept in µm.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

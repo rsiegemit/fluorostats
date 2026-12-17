@@ -193,7 +193,7 @@ def test_session_folders_hint_at_the_split_the_file_names_make(tmp_path, folders
     ],
 )
 def test_no_hint_when_the_names_only_say_which_sample_each_is(tmp_path, names):
-    # r39 app-real N2, r40 dextran N-1: s1, s2, s3 (sample1, a1 ...) in each batch folder were offered as three conditions
+    # r39 app-real N2, r40 N-1: s1, s2, s3 (sample1, a1 ...) in each batch folder were offered as three conditions
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("Session 1", "Session 2"), names))
     assert res.exit_code == 0, res.output
     assert "their names read as" not in res.output

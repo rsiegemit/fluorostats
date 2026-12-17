@@ -136,7 +136,7 @@ export const isNotCondition = (word: string) => notCondition().test(word);
  */
 /** Whether `words` are one word, each with a number of its own ("sample1", "sample2"; "a1", "a2"): samples numbered under
     one name, not conditions; a number two names share ("Day1 a", "Day1 b") may be a condition's. The package's
-    `sample_names._numbered` (r40 dextran N-1). */
+    `sample_names._numbered` (r40 N-1). */
 function numbered(words: readonly string[]): boolean {
   const found = words.map((w) => /^(\p{L}+)(\d+)$/u.exec(w));
   const unique = new Set(words.map((w) => w.toLowerCase())).size === words.length;

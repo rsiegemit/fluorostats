@@ -163,7 +163,7 @@ _WORD_NUMBER = re.compile(r"^([^\W\d_]+)(\d+)$")
 
 def _numbered(words: Sequence[str]) -> bool:
     """Whether ``words`` are one word, each with a number of its own ("sample1", "sample2";
-    "a1", "a2"): samples numbered under one name, not conditions (r40 dextran N-1). A number
+    "a1", "a2"): samples numbered under one name, not conditions (r40 N-1). A number
     two names share ("Day1 a", "Day1 b") may be a condition's."""
     found = [_WORD_NUMBER.match(w) for w in words]
     unique = len({w.lower() for w in words}) == len(words)
