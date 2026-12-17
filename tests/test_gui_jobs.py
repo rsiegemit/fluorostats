@@ -419,7 +419,9 @@ def test_a_figure_is_listed_by_a_small_print_of_it(env):
     # a table has no picture; a size outside 8..1024 is refused
     assert c.get("/api/raw", params={"path": f"{run}/table.csv", "max_dim": 64}).status_code == 204
     assert c.get("/api/raw", params={"path": f"{run}/wide.png", "max_dim": 4}).status_code == 422
-    assert c.get("/api/raw", params={"path": f"{run}/nowhere.png", "max_dim": 64}).status_code == 404
+    assert (
+        c.get("/api/raw", params={"path": f"{run}/nowhere.png", "max_dim": 64}).status_code == 404
+    )
 
 
 def test_a_run_downloads_whole_as_one_zip(env):
