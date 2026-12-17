@@ -334,7 +334,8 @@ def read_as_mask(
                 f"its values do not look like numbered objects (whole numbers, about one region to each): {ask}"
             )
         notes.note(
-            "this channel was read as a label image, as asked (each object numbered): "
+            f"{f'the {which}' if which else 'this'} channel was read as a label image, as asked "
+            "(each object numbered): "
             + "; ".join(clauses)
             + ("" if clauses[-1].endswith("?") else "."),
             "read_as_mask",
