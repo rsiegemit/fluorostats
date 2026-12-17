@@ -71,6 +71,7 @@ def test_a_threshold_within_one_noise_level_needs_twice_the_pieces():
     1.5 times the pieces that objects of the size limit could hold, raised at 3 times."""
     img = np.random.default_rng(1).normal(0, 1, (16, 64, 64))
     mask = img > 0.7
+
     def per_room(m, rooms):  # the size limit at which m's pieces fill the field ``rooms`` times
         return max(1, round(rooms * m.size / ndi.label(m)[1]))
 

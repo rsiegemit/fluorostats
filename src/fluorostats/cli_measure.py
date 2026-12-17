@@ -855,7 +855,9 @@ def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path
     tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
 
 
-def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image, refine, whole):
+def _objects_if(
+    wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image, refine, whole
+):
     """`object_labels` of ``mask`` (cut from ``image``, the threshold's mask ``whole``) with a
     run's options when ``wanted``, else None."""
     if not wanted:
