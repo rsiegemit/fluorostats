@@ -27,7 +27,7 @@ test("the depth windows follow the z-step given at Run's question", async ({ pag
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 
   // the folder opened again in a new session, its settings gone: the z-step answered is remembered for its files, so the
-  // ranges' help says µm, as their values are (r41 TC-2)
+  // ranges' help says µm, as their values are (r41)
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) if (key !== "fluorostats.imagingAnswers") localStorage.removeItem(key);
     sessionStorage.clear();

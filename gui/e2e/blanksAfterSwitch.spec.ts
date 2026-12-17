@@ -1,5 +1,5 @@
 // A folder filled for an analysis that takes no blank, then the analysis changed to one that does after leaving
-// Experiment: its blanks are taken as a fresh fill takes them, never left out without a question (r41 TC-1).
+// Experiment: its blanks are taken as a fresh fill takes them, never left out without a question (r41).
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
