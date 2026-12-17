@@ -410,9 +410,9 @@ Your browser opens on the interface. In it you can:
 The settings are the command-line options and manifest fields, with the same defaults,
 with two exceptions: a Live/Dead run draws its figures (below), and a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
 full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
-runs also take the counting method and, under "More settings", the threshold
-sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (the
-Results then chart live, dead and viability against depth) and `attenuation_correction`.
+runs also take the counting method and, in the groups of advanced settings, the threshold
+sensitivity and speck removal of the manifest's `seg` block (Threshold), `depth_profile` (the
+Results then chart live, dead and viability against depth) and `attenuation_correction` (Depth).
 A Live/Dead run from the app draws its figures (`figures`, which the manifest leaves off),
 and "Compare 2D shortcuts with 3D" (`shortcuts_2d`) adds the middle- and brightest-slice
 readouts to the Results' "2D shortcuts against 3D" chart.

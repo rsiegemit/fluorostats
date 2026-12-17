@@ -94,7 +94,7 @@ const lacksOnlyZ = (notes: readonly DataNote[]) => notes.length > 0 && notes.eve
 
 /** What files with no pixel size are measured in, said here for Run's question, the summary and the record alike: a file
     that lacks the z-step too has its depths and volumes in slices (`z`: some file lacks it, by the notes' `axes`). */
-export const noPixelSize = (z: boolean) => ({ lacks: z ? "pixel size or z-step" : "pixel size", measures: z ? "lengths, depths, areas, volumes and densities" : "lengths, areas and densities", unit: z ? "pixels and slices" : "pixels", per: z ? "pixel and per slice" : "pixel" });
+export const noPixelSize = (z: boolean) => ({ lacks: z ? "pixel size or z-step" : "pixel size", measures: z ? "lengths, depths, areas, volumes and densities" : "lengths, areas and densities", unit: z ? "pixels and slices" : "pixels" });
 const lacksZ = (notes: readonly DataNote[]) => notes.some((n) => axesOf(n).includes("z"));
 
 /** "the in-plane size, 0.124 µm, was read": the sizes (y, x) the files gave, each once; "was given" for the size the user
@@ -361,10 +361,10 @@ const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(
 
 const SENTENCE: Record<string, Words> = {
   uncalibrated: (n, _texts, blanks, notes) => {
-    if (lacksOnlyZ(notes)) return `${FilesAndBlanks(n, blanks)} recorded no z-step (${inPlaneOf(notes)}); ${n === 1 ? "its" : "their"} depths, volumes and lengths along z are in slices (1 µm per slice was assumed), not micrometres, and lengths and areas in the image plane are in µm.`;
+    if (lacksOnlyZ(notes)) return `${FilesAndBlanks(n, blanks)} recorded no z-step (${inPlaneOf(notes)}); ${n === 1 ? "its" : "their"} depths, volumes and lengths along z are in slices, not micrometres, and lengths and areas in the image plane are in µm.`;
     const said = noPixelSize(lacksZ(notes));
     // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
-    return `${FilesAndBlanks(n, blanks)} recorded no ${said.lacks}; ${n === 1 ? "its" : "their"} ${said.measures} are in ${said.unit} (1 µm per ${said.per} was assumed), not micrometres.`;
+    return `${FilesAndBlanks(n, blanks)} recorded no ${said.lacks}; ${n === 1 ? "its" : "their"} ${said.measures} are in ${said.unit}, not micrometres.`;
   },
   pixel_size_given: (n, _, __, notes) => {
     const what = givenWhat(notes);

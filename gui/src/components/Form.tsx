@@ -38,6 +38,11 @@ export function Select({ className, children, quiet, onChange, ...rest }: Select
   );
 }
 
+/** A quiet menu for the unit beside a value ("µm ▾"), in the value's own type: a slider's value and its unit read as one. */
+export function UnitSelect(props: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <Select quiet className={s.unitMenu} {...props} />;
+}
+
 interface SwitchProps {
   checked: boolean;
   onChange: (v: boolean) => void;

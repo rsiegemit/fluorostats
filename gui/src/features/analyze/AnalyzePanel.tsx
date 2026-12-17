@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
@@ -191,6 +191,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
 
   return (
     <div className={s.panel}>
+      {/* tabIndex -1: not a tab stop of its own in Firefox; its controls are (a11y A12) */}
+      <div className={s.scroll} tabIndex={-1}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} picture={meta.data?.picture} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
@@ -201,11 +203,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         <RegionNote budget={budget} analysis={analysis} />
       </div>
       <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} onApply={(set) => setValues(id, { ...values, ...set })} stackPath={stackPath} blank={blank} blankGroup={group} blankAveraged={averaged} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
-      {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
-      <div className={s.gutter}>
-        {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
-        {analysis.surface_check && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
-      </div>
+      <Gutter note={windowsNote} hint={analysis.surface_check ? <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} /> : null} />
       {!ownBlank && <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />}
       {/* a paragraph of methods for numbers that are not there would describe nothing */}
       {!error && !ownBlank && (
@@ -213,7 +211,18 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
           <MethodsNote text={methods} />
         </Section>
       )}
+      </div>
       <Foot kind={id} analysis={analysis} estimate={budget.estimate} planes={meta.data?.shape[1] ?? null} onRun={runOnExperiment} />
+    </div>
+  );
+}
+
+/** Notes on the settings, in the inspector's gutter, aligned with its other text. */
+function Gutter({ note, hint }: { note: string; hint: ReactNode }) {
+  return (
+    <div className={s.gutter}>
+      {note && <p className={s.comparing}>{note}</p>}
+      {hint}
     </div>
   );
 }

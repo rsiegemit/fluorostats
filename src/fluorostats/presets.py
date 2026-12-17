@@ -58,6 +58,7 @@ PRESETS: dict[str, Preset] = {
             "quant3d": {**_DENSE, "min_size_um3": _DENSE_MIN_UM3, "attenuation_correction": "none"},
             "quant2d": {**_DENSE, "min_size_um2": section_area_um2(_DENSE_MIN_UM3)},
         },
+        # tuning tables, kept out of the evidence that Methods and --help print: b_spheroid_tuning(_features).csv in benchmarks/results
         evidence="chosen on the CellTouch MaCS training and validation volumes (Grexa et al., "
         "Zenodo 24563346) as the setting with the highest mean 3D instance F1 at IoU 0.5; "
         "its test volumes were not used to choose it",

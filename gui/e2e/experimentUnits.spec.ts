@@ -9,10 +9,10 @@ test("an area size limit on images with no pixel size reads px² in Experiment, 
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
   const side = page.getByRole("complementary", { name: "Analysis and run" });
-  const more = side.getByRole("button", { name: /more settings?,/i });
-  if (await more.count()) await more.first().click();
-  const box = side.getByLabel("Ignore specks smaller than (area) value", { exact: true });
+  // one row for the size limit in pixels or in µm²: on images with no pixel size both are pixels, so no unit to choose
+  const box = side.getByLabel("Ignore specks smaller than value", { exact: true });
   await expect(box).toBeVisible({ timeout: 30_000 });
-  await expect(box.locator("xpath=..")).toContainText("px²", { timeout: 30_000 });
-  await expect(box.locator("xpath=..")).not.toContainText("µm²");
+  await expect(box.locator("xpath=..")).toContainText("px", { timeout: 30_000 });
+  await expect(box.locator("xpath=..")).not.toContainText("µm");
+  await expect(side.getByRole("combobox", { name: "Ignore specks smaller than unit" })).toHaveCount(0);
 });

@@ -222,7 +222,26 @@
   --slide-in: 40px; /* how far a sheet travels as it slides in */
   --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
   --narrow-stage-min: 280px; /* the least height the stage keeps when the docks stack under it */
+  --narrow-stage-peek: 168px; /* the least height the stage keeps at 150-200 % zoom, above the settings that scroll under it */
   --phone-stage-min: 440px; /* the same at 300 % and 400 % zoom, where the stage's tools wrap over the image */
+  --measure: 75ch; /* the longest line of a paragraph of reading text (a verdict, a note under a chart) */
+  --pair-select-max: 24ch; /* a condition menu inside a sentence ("Compare [A] with [B]") at its widest: a longer name is cut with an ellipsis, whole on hover */
+  --name-col-min: 200px; /* Experiment's condition rows: the name column at its narrowest, when the tiles need the room, */
+  --name-col-max: 288px; /* and at its widest, when the window has it (a longer name is cut with an ellipsis, whole in its title) */
+  --dot-sm: 8px; /* a condition's colour dot beside its name in a list of pairs */
+  --dot-md: 10px; /* the same dot on an Experiment condition's header */
+  --dot-lg: 16px; /* a colour in a condition's colour menu */
+  --badge: 18px; /* the round tick on a selected tile */
+  --mark-w: 3px; /* the bar that marks where a dragged tile would land */
+  --fact-key-min: 140px; /* a Record fact's name column at its narrowest */
+  --record-max-w: 1120px; /* the Record tab's page at its widest */
+  --record-col-min: 360px; /* the narrowest a column of the Record tab gets before the two stack */
+  --record-env-min: 200px; /* the narrowest an environment entry in the Record tab gets */
+  --board-wait-min-h: 330px; /* a board panel still waiting for its numbers: tall enough that the panels below do not jump */
+  --samples-max-h: 240px; /* a panel's list of samples before it scrolls */
+  --pick-col-min: 220px; /* the narrowest a ticked choice in the Repeat dialog gets */
+  --run-menu-min: 220px; /* the narrowest the Results footer's menu gets */
+  --index-fold-w: 48px; /* the Results index folded to its button: the button's column */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
        1440px  wide: Home's folders go to three columns

@@ -20,10 +20,13 @@
   min-height: 0;
   background: var(--sunk);
 }
+/* its notebook scrolls above its foot (AnalyzePanel's `.scroll`), so nothing is ever under the foot's button */
 .inspector {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-  /* the Run footer is sticky: a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
+  overflow: hidden;
+  /* the Run footer is sticky where the workspace scrolls as one column (300 % zoom): a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
   scroll-padding-bottom: var(--sticky-foot-h);
   background: var(--paper);
   border-left: 1px solid var(--line-soft);
@@ -50,6 +53,19 @@
     overflow: visible;
     border-left: 0;
     border-top: 1px solid var(--line-soft);
+  }
+}
+
+/* 150 % to 200 % zoom (a 1280 px window at 150 % is 853 px wide, at 200 % 640): the stage stays above the settings, at the
+   top of the window, and the settings scroll in the room under it, so the image being tuned against is never scrolled away.
+   Below that (300 % and up) there is no room for both, and the column scrolls as one. */
+@media (max-width: 999px) and (min-width: 481px) {
+  .workspace {
+    grid-template-rows: minmax(var(--narrow-stage-peek), 50%) minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .inspector {
+    overflow: hidden;
   }
 }
 

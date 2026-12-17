@@ -2,6 +2,7 @@
 wins, the run records it, and the µm options a preset uses equal their voxel equivalents."""
 
 import json
+import re
 
 import numpy as np
 import pandas as pd
@@ -49,6 +50,14 @@ def test_every_preset_names_options_its_commands_take():
             assert set(settings) <= options, (name, command)
         assert set(preset.derived) <= set(preset.settings)
         assert preset.evidence and preset.summary and preset.label
+
+
+def test_no_preset_text_names_a_file_of_the_repository():
+    """A preset's evidence and derivation reach a manuscript's Methods and ``--help``: they cite
+    the data and the paper, never a path in this repository (or on anyone's computer)."""
+    for preset in presets.PRESETS.values():
+        for text in (preset.evidence, preset.summary, *preset.derived.values()):
+            assert not re.search(r"\.csv\b|\.json\b|benchmarks/|/Users/|/home/", text), text
 
 
 def test_the_dense_nuclei_preset_fills_the_settings_and_is_recorded(tmp_path):

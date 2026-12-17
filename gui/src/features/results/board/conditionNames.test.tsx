@@ -201,9 +201,14 @@ describe("Compare, opened on a card", () => {
     const row = within(others).getAllByRole("button")[0]!;
     expect(row.getAttribute("aria-label")).toMatch(/^Compare (Mixed|Stiff) gel 14D stain middle with (Soft|Mixed) gel 14D stain middle: /);
     expect(row.getAttribute("title")).toContain("_stain_14D › ");
-    // a condition is whole where it is chosen
+    // each dot sits with its own name (one box that does not break between them), the "and" between the two boxes
+    const names = row.querySelectorAll("[class*='pairName']:not([class*='pairNames'])");
+    expect(names).toHaveLength(2);
+    for (const name of names) expect(name.querySelector("[class*='dot']")).not.toBeNull();
+    // a condition is whole where it is chosen, and a long one cut in its menu is whole in its title
     const [picker] = screen.getAllByRole("combobox");
     expect(picker).toHaveValue(STIFF);
+    expect(picker).toHaveAttribute("title", STIFF);
     expect(within(picker!).getByRole("option", { name: SOFT })).toBeInTheDocument();
     expect(drawn.at(-1)).toEqual(groups.map((g) => g.name));
   });

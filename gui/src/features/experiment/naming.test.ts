@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "./model";
-import { commonFolder, dataFolder, defaultSavePath, inCondition, folderSafe, isoDate, outputFolderName, runFolderName, shortSuffix, shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
+import { commonFolder, dataFolder, defaultSavePath, HEADER_NAME_CHARS, inCondition, folderSafe, isoDate, outputFolderName, runFolderName, shortSuffix, shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
 
 const day = new Date(2026, 11, 8, 9, 5);
 
@@ -84,6 +84,19 @@ describe("shownConditionNames", () => {
     // the nested folder every condition shares goes first; a plain shared word ("Day") stays
     expect(shownConditionNames(["_immuno_14D › Glass 1D", "_immuno_14D › Hollow 1D"])).toEqual(["Glass 1D", "Hollow 1D"]);
     expect(shownConditionNames(["Day 1", "Day 5"])).toEqual(["Day 1", "Day 5"]);
+  });
+
+  // r43 r1b M5: "Behandlung mit…" and "Tratamiento β…" were cut at 16 characters with room beside them for more
+  it("keeps a name of up to the header's length whole there, and cuts it at the menu's shorter length", () => {
+    const names = ["Behandlung mit Wirkstoff A", "Tratamiento β con factor"];
+    expect(names.every((n) => n.length <= HEADER_NAME_CHARS)).toBe(true);
+    expect(shownConditionNames(names, HEADER_NAME_CHARS)).toEqual(names);
+    for (const name of shownConditionNames(names)) expect(name.length).toBeLessThanOrEqual(16);
+    // longer than the header holds: cut, still apart
+    const start = "Behandlung mit dem Wirkstoff in hoher Konzentration";
+    const cut = shownConditionNames([`${start} 1`, `${start} 2`], HEADER_NAME_CHARS);
+    expect(new Set(cut).size).toBe(2);
+    for (const name of cut) expect(name.length).toBeLessThanOrEqual(HEADER_NAME_CHARS);
   });
 
   it("drops the leading words every caption shares, never leaving one empty", () => {

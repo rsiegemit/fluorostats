@@ -3,6 +3,8 @@
 
 import type { Param } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
+import { OFF, ZERO_IS_OFF } from "@/lib/offAtZero";
+import { withoutReplaced } from "@/lib/unitPairs";
 import { omnibusMinGroups } from "@/lib/omnibusMin";
 import { trendMinGroups } from "@/lib/trendMin";
 
@@ -31,6 +33,16 @@ export const limitsOf = (p: Pick<Param, "min" | "max" | "lowest" | "highest">): 
 /** Whether a number setting must stay strictly above its lowest / below its highest value. */
 export const openOf = (p: Pick<Param, "lowest_open" | "highest_open">): [boolean, boolean] => [Boolean(p.lowest_open), Boolean(p.highest_open)];
 
+/** A slider's range when the catalog gives only a lower bound (e.g. "≥ 0"): up to four times the default, or half as much again as the value held. */
+export function bounds(p: Pick<Param, "min" | "max" | "default">, value: number): [number, number] {
+  const lo = p.min ?? 0;
+  const hi = p.max ?? Math.max(lo + 1, (typeof p.default === "number" ? p.default : value) * 4, value * 1.5, 1);
+  return [lo, hi];
+}
+
+/** What a setting's 0 is said as where 0 turns it off ("Off"), else undefined. */
+export const zeroLabelOf = (p: Pick<Param, "name">): string | undefined => (ZERO_IS_OFF.has(p.name) ? OFF : undefined);
+
 /** The settings a form shows for these values. */
 export const shownParams = (params: readonly Param[], values: SettingValues): Param[] => params.filter((p) => needsMet(p, values));
 
@@ -38,22 +50,27 @@ const unset = (v: unknown) => v === null || v === undefined || v === "" || (Arra
 
 /** The values to send: those of the settings shown that are set (unset ones are left to the command's defaults). */
 export function valuesToSend(params: readonly Param[], values: SettingValues): SettingValues {
-  return Object.fromEntries(shownParams(params, values).flatMap((p) => (unset(values[p.name]) ? [] : [[p.name, values[p.name]]])));
+  const sent = withoutReplaced(values);
+  return Object.fromEntries(shownParams(params, values).flatMap((p) => (unset(sent[p.name]) ? [] : [[p.name, sent[p.name]]])));
 }
 
 const wholeAtLeastOne = (t: string) => /^\d+$/.test(t) && Number(t) >= 1;
 
 /** The free-text settings the command checks itself (`--tile-grid`), each
     with its rule as the command states it and the sentence a refusal shows. */
-const TEXT_RULES: Record<string, { ok: (t: string) => boolean; fix: string }> = {
+const TEXT_RULES: Record<string, { ok: (t: string) => boolean; fix: string; /** What the empty field shows: the form of an answer. */ placeholder: string }> = {
   tile_grid: {
     ok: (t) => {
       const parts = t.split(",").map((x) => x.trim());
       return parts.length === 2 && parts.every(wholeAtLeastOne);
     },
     fix: "type rows,columns as two whole numbers of 1 or more, e.g. 5,5.",
+    placeholder: "rows,columns",
   },
 };
+
+/** What an empty text setting shows: the form its rule asks for, else its unit ("µm"), else nothing. */
+export const placeholderOf = (p: Pick<Param, "name" | "unit">): string | undefined => TEXT_RULES[p.name]?.placeholder ?? p.unit ?? undefined;
 
 /** Why the command would refuse a typed setting, or null (an empty one is left to its default). */
 export function settingProblem(p: Param, value: unknown): string | null {
