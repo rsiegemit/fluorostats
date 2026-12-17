@@ -36,8 +36,7 @@ test("Explore shows each counted object in its own colour, the one under the poi
   await expect(overlay(page)).toHaveAttribute("src", /\/overlay\?/);
   await expect(page.getByText(/^\d+ objects?$/)).toHaveCount(0);
   await show.getByRole("radio", { name: "Objects" }).click();
-  // target-size: a settings-form row's, owned by the form's own layout work, not this view
-  expect(await violations(page, ["target-size"])).toEqual([]);
+  expect(await violations(page)).toEqual([]);
 
   // the objects as a label image, named after the stack
   await page.getByRole("button", { name: "More view actions" }).click();

@@ -160,6 +160,7 @@ QUANT_TEXT: dict[str, Text] = {
         "density in shells from the core to the rim and in bands down from the top, and "
         "lists every nucleus's size, position and depth. Needs a pixel size and z-step for "
         "µm. Counts objects.",
+        True,
     ),
     "texture": Text(
         "Measure network texture",
