@@ -15,6 +15,7 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
+import { depthCorrectionStep, localThresholdStep, objectSentence } from "./methodsObjects";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
@@ -436,6 +437,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const thresholding = [
           method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
           scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
+          localThresholdStep(seg.local_block_um, "pixel"),
           opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
           minSize !== null ? `, removing objects below ${minSize} pixels` : "",
           minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
@@ -480,11 +482,14 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   const opening = str(m.opening);
   const minSize = asFinite(m.min_size);
   const pool = asFinite(m.downsample_xy);
+  const corrected = depthCorrectionStep(m);
   const steps = [
+    corrected ? `${corrected}${sigma || bg ? "," : ""}` : "",
     // σ 0 is no smoothing: never "smoothed (Gaussian σ = 0 px)"
     sigma ? ` smoothed (Gaussian σ = ${pyG(sigma)} px${is3d ? " in-plane" : ""})` : "",
     bg ? `${sigma ? "," : ""} background-subtracted (rolling radius ${bg} px)` : "",
-    `${sigma || bg ? " and" : ""} segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null && scale !== 1 ? ` scaled by ${pyG(scale)}` : ""}`,
+    `${sigma || bg || corrected ? " and" : ""} segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null && scale !== 1 ? ` scaled by ${pyG(scale)}` : ""}`,
+    localThresholdStep(m.local_block_um, is3d ? "voxel" : "pixel"),
     opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
     minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : "",
   ];
@@ -492,20 +497,6 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   // the user said the channel is a label image: every value above 0 is signal, nothing is thresholded (`qc.read_as_mask`)
   if (m.channel_is_labels === true) return `${pooled}The measured channel of each ${is3d ? "stack" : "image"} was a label image (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening.`;
   return `${pooled}${is3d ? "Stacks" : "Images"} were${steps.join("")}.`;
-}
-
-/** The measures that count objects although Count objects is off (each says "Counts objects" in its help). */
-const COUNTING = (m: Obj) =>
-  m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null;
-
-/** The object count of a folder run (Count objects, or a measure that counts them; a split distance implies it), or "". */
-function objectSentence(m: Obj, is3d: boolean): string {
-  const split = asFinite(m.split_min_distance_um) ?? 0;
-  if (m.count_objects !== true && split <= 0 && !COUNTING(m)) return "";
-  const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
-  const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
-  const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
-  return `Objects were counted as connected regions of the segmented signal${how}${edge} and reported as count, density per ${per}.`;
 }
 
 /** The optional measures a folder run switched on, in one sentence, or "". */
