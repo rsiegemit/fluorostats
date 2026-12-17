@@ -128,6 +128,8 @@
    "sigma",
    "bg_radius",
    "opening",
+   "attenuation_correction",
+   "local_block_um",
    "channel_is_labels",
    "measure_skeleton",
    "prune",
@@ -135,6 +137,9 @@
    "downsample_xy",
    "count_objects",
    "split_min_distance_um",
+   "split_seeds",
+   "seed_sigma_um",
+   "seed_h",
    "exclude_border_objects",
    "tile_grid",
    "tile_reducer",
@@ -182,6 +187,16 @@
     "invert": false
    },
    {
+    "name": "attenuation_correction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "group": null,
     "invert": false
@@ -223,6 +238,21 @@
    },
    {
     "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_seeds",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_sigma_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_h",
     "group": null,
     "invert": false
    },
@@ -433,10 +463,14 @@
    "min_size",
    "sigma",
    "bg_radius",
+   "local_block_um",
    "channel_is_labels",
    "auto_crop",
    "count_objects",
-   "split_min_distance_um"
+   "split_min_distance_um",
+   "split_seeds",
+   "seed_sigma_um",
+   "seed_h"
   ],
   "params": [
    {
@@ -475,6 +509,11 @@
     "invert": false
    },
    {
+    "name": "local_block_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "group": null,
     "invert": false
@@ -501,6 +540,21 @@
    },
    {
     "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_seeds",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_sigma_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_h",
     "group": null,
     "invert": false
    },
@@ -673,6 +727,7 @@
    "min_diameter_um",
    "threshold_scale",
    "opening",
+   "local_block_um",
    "live_is_labels",
    "dead_is_labels",
    "attenuation_correction"
@@ -705,6 +760,11 @@
    },
    {
     "name": "threshold_scale",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
     "group": "seg",
     "invert": false
    },

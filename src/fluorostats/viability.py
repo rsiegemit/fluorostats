@@ -17,8 +17,8 @@ depth-aware way:
 
 Segmentation is delegated to :mod:`fluorostats.segment`; pass already-segmented
 boolean masks, or raw channels plus a ``threshold``/``method`` to segment here. The
-segmentation keywords are ``method``, ``min_size``, ``threshold_scale`` and
-``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening erases cells
+segmentation keywords are ``method``, ``min_size``, ``threshold_scale``,
+``local_block`` and ``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening erases cells
 thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
 """
 
@@ -80,6 +80,7 @@ def _mask(
     channel_is_labels: bool = False,
     label_switch: str = qc.LABEL_SWITCH,
     channel_name: str | None = None,
+    local_block: tuple[int, ...] | None = None,
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
@@ -91,7 +92,12 @@ def _mask(
     if given is not None:  # already a segmentation: as given
         return given
     return binarize(
-        channel, method=method, threshold_scale=threshold_scale, min_size=min_size, opening=opening
+        channel,
+        method=method,
+        threshold_scale=threshold_scale,
+        min_size=min_size,
+        opening=opening,
+        local_block=local_block,
     )
 
 

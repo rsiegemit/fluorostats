@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from .. import (
     cli_measure,
+    cli_objects,
     cli_options,
     depth_batch,
     domains_batch,
@@ -77,6 +78,10 @@ class Quant3DIn(Reading):
     sigma: float = bounded(_Q3["sigma"], _Q3B["sigma"])
     bg_radius: int = bounded(_Q3["bg_radius"], _Q3B["bg_radius"])
     opening: str = _Q3["opening"]
+    attenuation_correction: Literal["none", *preprocess.ATTENUATION_REFERENCES] = _Q3[  # type: ignore[valid-type]
+        "attenuation_correction"
+    ]
+    local_block_um: float = bounded(_Q3["local_block_um"], _Q3B["local_block_um"])
     channel_is_labels: bool = _Q3["channel_is_labels"]
     measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
     prune: bool = _Q3["prune"]
@@ -85,22 +90,37 @@ class Quant3DIn(Reading):
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
     count_objects: bool = _Q3["count_objects"]
     split_min_distance_um: float = Field(_Q3["split_min_distance_um"], ge=0)
+    split_seeds: Literal[*cli_measure.SPLIT_SEEDS] = _Q3["split_seeds"]  # type: ignore[valid-type]
+    seed_sigma_um: float = bounded(_Q3["seed_sigma_um"], _Q3B["seed_sigma_um"])
+    seed_h: float = bounded(_Q3["seed_h"], _Q3B["seed_h"])
     exclude_border_objects: bool = _Q3["exclude_border_objects"]
     tile_grid: str = _Q3["tile_grid"]
     tile_reducer: Literal["mean", "median"] = _Q3["tile_reducer"]
     densities: bool = _Q3["densities"]
 
 
+def _seeds(body: Quant3DIn | Quant2DIn) -> str:
+    """The run's `objects.watershed_split` seeds for the preview's settings."""
+    return cli_measure.seeds_spec(body.split_seeds, body.seed_sigma_um, body.seed_h)
+
+
 def _counted(
-    mask: np.ndarray, valid: np.ndarray | None, meta: dict, body: Quant3DIn
+    mask: np.ndarray, valid: np.ndarray | None, meta: dict, body: Quant3DIn, image: np.ndarray
 ) -> dict[str, Any]:
-    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`), as
-    the run counts it (a split distance counts objects too); {} when it is not asked for.
-    The per-object list (objects.csv) is the run's alone."""
-    if not (body.count_objects or body.split_min_distance_um > 0 or body.exclude_border_objects):
+    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`) cut
+    from ``image``, as the run counts it (a split counts objects too); {} when it is not
+    asked for. The per-object list (objects.csv) is the run's alone."""
+    split = cli_objects.splits(body.split_min_distance_um, body.split_seeds)
+    if not (body.count_objects or split or body.exclude_border_objects):
         return {}
     found = cli_measure.object_labels(
-        mask, meta, body.split_min_distance_um, body.min_size, body.exclude_border_objects
+        mask,
+        meta,
+        body.split_min_distance_um,
+        body.min_size,
+        body.exclude_border_objects,
+        seeds=_seeds(body),
+        image=image,
     )
     counted = cli_measure.object_metrics(mask, meta, *found, valid)
     counted.pop(OBJECT_DIAMETERS)
@@ -134,7 +154,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     f = body.downsample_xy
     data, region, origin = _region(st.data, body.region, f)
     data, meta = cli_measure.pooled_volume(data, st.meta, f)
-    metrics, _vol, mask, valid = run_analysis(
+    metrics, vol, mask, valid = run_analysis(
         cli_measure.measure_loaded_volume,
         data,
         meta,
@@ -151,11 +171,13 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         threshold_scale=body.threshold_scale,
         min_size=body.min_size,
         opening=body.opening,
+        attenuation_correction=body.attenuation_correction,
+        local_block_um=body.local_block_um,
         channel_is_labels=body.channel_is_labels,
         notes=notes,
         again=st,
     )
-    metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body)}
+    metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body, vol)}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
     result = Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid)
@@ -183,12 +205,16 @@ class Quant2DIn(Reading):
     min_size: int = bounded(_Q2["min_size"], _Q2B["min_size"])
     sigma: float = bounded(_Q2["sigma"], _Q2B["sigma"])
     bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
+    local_block_um: float = bounded(_Q2["local_block_um"], _Q2B["local_block_um"])
     channel_is_labels: bool = _Q2["channel_is_labels"]
     auto_crop: bool = _Q2["auto_crop"]
     count_objects: bool = _Q2["count_objects"]
     split_min_distance_um: float = bounded(
         _Q2["split_min_distance_um"], _Q2B["split_min_distance_um"]
     )
+    split_seeds: Literal[*cli_measure.SPLIT_SEEDS] = _Q2["split_seeds"]  # type: ignore[valid-type]
+    seed_sigma_um: float = bounded(_Q2["seed_sigma_um"], _Q2B["seed_sigma_um"])
+    seed_h: float = bounded(_Q2["seed_h"], _Q2B["seed_h"])
 
 
 def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> np.ndarray:
@@ -200,7 +226,8 @@ def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> n
         arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], body.channel)
     full = np.zeros(data.shape[1:], bool)
-    full[0, y0:y1, x0:x1] = cli_measure.segment_with_options(arr[ch], **seg)[1]
+    vs = meta["voxel_size_um"]
+    full[0, y0:y1, x0:x1] = cli_measure.segment_with_options(arr[ch], voxel_size_um=vs, **seg)[1]
     return full
 
 
@@ -222,9 +249,11 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         auto_crop=body.auto_crop,
         overlay_dir=None,
         input_root=None,
-        # as `cli.quant2d`: a split distance counts objects
-        count_objects=body.count_objects or body.split_min_distance_um > 0,
+        # as `cli.quant2d`: a split counts objects
+        count_objects=body.count_objects
+        or cli_objects.splits(body.split_min_distance_um, body.split_seeds),
         split_min_distance_um=body.split_min_distance_um,
+        split_seeds=_seeds(body),
         notes=notes,
         **seg,
     )
@@ -492,6 +521,7 @@ class ViabilityIn(Reading):
         _BIN["threshold_scale"].default, _VIAB_BOUNDS["threshold_scale"]
     )
     opening: str = _BIN["opening"].default
+    local_block_um: float = bounded(0.0, _VIAB_BOUNDS["local_block_um"])
     live_is_labels: bool = False
     dead_is_labels: bool = False
     attenuation_correction: str | None = None
@@ -577,6 +607,7 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
             "min_diameter_um",
             "threshold_scale",
             "opening",
+            "local_block_um",
             *viab.LABEL_SWITCHES.values(),
         }
     )

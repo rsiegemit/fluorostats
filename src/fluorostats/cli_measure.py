@@ -262,10 +262,15 @@ def segment_with_options(
     min_size,
     opening="ball",
     channel_is_labels=False,
+    attenuation_correction="none",
+    local_block_um=0.0,
+    voxel_size_um=None,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
-    disk(1) for every choice but "none"). A channel with one value everywhere is
+    disk(1) for every choice but "none"; nor --attenuation-correction, for z-stacks
+    only). ``voxel_size_um`` is the image's, which turns --local-block-um into voxels
+    (an uncalibrated image's default of 1 µm: pixels). A channel with one value everywhere is
     refused (nothing to segment). Voxels that are not a number (a masked, stitched or
     registered field) are left out: the threshold is found from the others, they are
     never foreground, and the run's notes say so (the fractions that count only the
@@ -305,6 +310,9 @@ def segment_with_options(
         bg_radius=bg_radius,
         opening=opening,
         valid=valid,
+        attenuation_correction=None if attenuation_correction == "none" else attenuation_correction,
+        local_block_um=local_block_um,
+        voxel_size_um=voxel_size_um,
     )
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim)
@@ -337,6 +345,7 @@ def measure_volume(
     input_root,
     count_objects=False,
     split_min_distance_um=0.0,
+    split_seeds="distance",
     analyses=None,
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
@@ -370,7 +379,14 @@ def measure_volume(
     if overlay_dir is not None:
         qc.overlay_3d(vol, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
     found = _objects_if(
-        count_objects or labels_dir, mask, meta, split_min_distance_um, seg, analyses
+        count_objects or labels_dir,
+        mask,
+        meta,
+        split_min_distance_um,
+        seg,
+        analyses,
+        split_seeds,
+        vol,
     )
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
@@ -422,7 +438,7 @@ def measure_loaded_volume(
         )
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    vol, mask = segment_with_options(arr[ch], **seg)
+    vol, mask = segment_with_options(arr[ch], voxel_size_um=voxel_size, **seg)
     valid = segment.finite_region(arr[ch])
 
     # --no-skeleton: same keys as skeleton_metrics() so the CSV keeps its shape, but
@@ -457,6 +473,7 @@ def measure_image(
     input_root,
     count_objects=False,
     split_min_distance_um=0.0,
+    split_seeds="distance",
     analyses=None,
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
@@ -479,12 +496,19 @@ def measure_image(
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
         window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    img, mask = segment_with_options(arr[ch], **seg)
+    img, mask = segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
     valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
         qc.overlay_2d(img, mask, cli_paths.overlay_path(fpath, input_root, overlay_dir))
     found = _objects_if(
-        count_objects or labels_dir, mask, meta, split_min_distance_um, seg, analyses
+        count_objects or labels_dir,
+        mask,
+        meta,
+        split_min_distance_um,
+        seg,
+        analyses,
+        split_seeds,
+        img,
     )
     if labels_dir is not None:
         save_labels(found[0], full_shape, window, labels_path(fpath, input_root, labels_dir))
@@ -502,8 +526,52 @@ def measure_image(
     }
 
 
+# --split-seeds's choices (`objects.SEEDINGS`), and the defaults of --seed-sigma-um and
+# --seed-h: mid-range of the candidates the spheroid tuning screens (log 2-4 µm, hmax
+# 0.05-0.15), not chosen by it; the dense_nuclei preset carries the tuned values.
+SPLIT_SEEDS = tuple(objects.SEEDINGS)
+SEED_SIGMA_UM = 3.0
+SEED_H = 0.1
+
+
+def seeds_spec(split_seeds: str, seed_sigma_um: float, seed_h: float) -> str:
+    """The `objects.watershed_split` ``seeds`` of --split-seeds and its scale option:
+    ``"distance"``, ``"log:<seed_sigma_um>"`` or ``"hmax:<seed_h>"``."""
+    value = {"distance": None, "log": seed_sigma_um, "hmax": seed_h}[split_seeds]
+    return split_seeds if value is None else f"{split_seeds}:{value!r}"
+
+
 def object_options(f):
-    """quant2d and quant3d's --count-objects and --split-min-distance-um."""
+    """quant2d and quant3d's --count-objects, --split-min-distance-um and the split's seeds
+    (applied last option first, so they list in reading order)."""
+    f = click.option(
+        "--seed-h",
+        type=click.FloatRange(min=0, min_open=True),
+        default=SEED_H,
+        show_default=True,
+        help="--split-seeds hmax: how far a peak must rise above its saddle to seed an "
+        "object, as a fraction of the 1-99th percentile signal range inside the mask "
+        f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
+    )(f)
+    f = click.option(
+        "--seed-sigma-um",
+        type=click.FloatRange(min=0, min_open=True),
+        default=SEED_SIGMA_UM,
+        show_default=True,
+        help="--split-seeds log: the blob scale, about a nucleus radius / 1.7 in 3D, in µm "
+        f"(pixels on an uncalibrated image) {report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
+    )(f)
+    f = click.option(
+        "--split-seeds",
+        type=click.Choice(SPLIT_SEEDS),
+        default="distance",
+        show_default=True,
+        help="Where the split of touching objects starts each object: distance (the "
+        "distance-transform peaks --split-min-distance-um sets), log (one blob per "
+        "nucleus, from the intensity's Laplacian of Gaussian at --seed-sigma-um) or hmax "
+        "(bright peaks rising --seed-h above their surroundings); log and hmax split dense "
+        f"nuclei whose outline has no neck, and imply --count-objects {report.CHANGES_RESULTS}",
+    )(f)
     f = click.option(
         "--split-min-distance-um",
         type=click.FloatRange(min=0),
@@ -556,12 +624,15 @@ def save_labels(labels: np.ndarray, shape, window: tuple[slice, ...], path: Path
     tifffile.imwrite(path, full, photometric="minisblack", metadata={"axes": axes})
 
 
-def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses):
-    """`object_labels` of ``mask`` with a run's options when ``wanted``, else None."""
+def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds, image):
+    """`object_labels` of ``mask`` (cut from ``image``) with a run's options when
+    ``wanted``, else None."""
     if not wanted:
         return None
     exclude = analyses.get("exclude_border_objects", False)
-    return object_labels(mask, meta, split_min_distance_um, seg["min_size"], exclude)
+    return object_labels(
+        mask, meta, split_min_distance_um, seg["min_size"], exclude, seeds=seeds, image=image
+    )
 
 
 def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
@@ -574,7 +645,7 @@ def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
     assoc = analyses.get("associate_channel")
     if assoc is not None:
         c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)
-        assoc = segment_with_options(arr[c], **seg)[1]
+        assoc = segment_with_options(arr[c], voxel_size_um=meta["voxel_size_um"], **seg)[1]
     return {
         **object_metrics(mask, meta, labels, n, valid),
         **cli_objects.object_analyses(labels, meta, assoc, analyses, valid),
@@ -582,17 +653,30 @@ def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
 
 
 def object_labels(
-    mask, meta, split_min_distance_um, min_size, exclude_border=False
+    mask,
+    meta,
+    split_min_distance_um,
+    min_size,
+    exclude_border=False,
+    *,
+    seeds="distance",
+    image=None,
 ) -> tuple[np.ndarray, int]:
     """The quant commands' objects: the mask's connected components
     (`objects.label_3d`), touching ones split first by `objects.watershed_split` when
-    ``split_min_distance_um`` > 0 (in µm: the voxel size is its sampling; fragments
+    ``split_min_distance_um`` > 0 or ``seeds`` (its spec, `seeds_spec`) seeds from the
+    ``image`` the mask was cut from (in µm: the voxel size is its sampling; fragments
     below ``min_size`` dropped), and with ``exclude_border`` those touching a border
     left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
-    if split_min_distance_um > 0:
+    if cli_objects.splits(split_min_distance_um, seeds):
         labels, n = objects.watershed_split(
-            mask, min_size=min_size, min_distance=split_min_distance_um, sampling=vs
+            mask,
+            min_size=min_size,
+            min_distance=split_min_distance_um,
+            sampling=vs,
+            seeds=seeds,
+            image=image,
         )
     else:
         labels, n = objects.label_3d(mask)

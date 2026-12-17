@@ -74,6 +74,32 @@ QUANT_TEXT: dict[str, Text] = {
         unit="µm",
         range=(0.0, 30.0, 0.5),
     ),
+    "split_seeds": Text(
+        "Split from",
+        "Where each object starts when touching objects are split. Shape uses the narrow "
+        "necks between objects (the split distance above). Blobs and Bright peaks use the "
+        "signal itself and split dense nuclei whose outline has no neck. Changes the counts, "
+        "and counts objects.",
+        True,
+        labels={"distance": "Shape", "log": "Blobs", "hmax": "Bright peaks"},
+    ),
+    "seed_sigma_um": Text(
+        "Blob size",
+        "About a nucleus radius divided by 1.7. Without a calibration, in pixels. Changes "
+        "the counts.",
+        True,
+        unit="µm",
+        needs="split_seeds=log",
+        range=(0.5, 20.0, 0.5),
+    ),
+    "seed_h": Text(
+        "Peak height",
+        "How far a bright peak must rise above its surroundings to start an object, as a "
+        "share of the signal's range. Higher splits less. Changes the counts.",
+        True,
+        needs="split_seeds=hmax",
+        range=(0.01, 0.5, 0.01),
+    ),
     "save_labels": Text(
         "Save the objects as label images",
         "Writes each stack's objects as a label image, to score them against a ground "
