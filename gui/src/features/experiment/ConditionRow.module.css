@@ -11,10 +11,10 @@
 
 /* Where a condition dragged by its grip would land */
 .dropBefore {
-  box-shadow: inset 0 2px 0 var(--accent);
+  box-shadow: inset 0 var(--stroke-w) 0 var(--accent);
 }
 .dropAfter {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 calc(-1 * var(--stroke-w)) 0 var(--accent);
 }
 .row[data-moving] {
   opacity: 0.5;
@@ -89,8 +89,8 @@
 }
 .dotButton:focus-visible,
 .swatchOn {
-  outline: 2px solid var(--focus);
-  outline-offset: calc((var(--dot-size) - var(--hit-min)) / 2 + 2px);
+  outline: var(--stroke-w) solid var(--focus);
+  outline-offset: calc((var(--dot-size) - var(--hit-min)) / 2 + var(--stroke-w));
 }
 .colors {
   position: absolute;
@@ -200,8 +200,8 @@
   box-shadow: var(--focus-ring);
 }
 .selected {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: var(--stroke-w) solid var(--accent);
+  outline-offset: var(--ring-offset);
 }
 .lifted {
   opacity: 0.45;

@@ -46,8 +46,8 @@
   white-space: nowrap;
 }
 .mark {
-  width: 7px;
-  height: 7px;
+  width: var(--state-dot);
+  height: var(--state-dot);
   border-radius: var(--radius-round);
   flex: none;
 }
@@ -74,7 +74,7 @@
 .tag {
   display: inline-flex;
   align-items: center;
-  height: 20px;
+  height: var(--chip-h);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -101,7 +101,7 @@ button.tag {
 /* A problem in place: a mark, then a sentence in body colour */
 .notice {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
   column-gap: var(--space-2);
   align-items: start;
   color: var(--ink-2);
@@ -113,8 +113,8 @@ button.tag {
   color: var(--warn);
 }
 .dotMark {
-  width: 7px;
-  height: 7px;
+  width: var(--state-dot);
+  height: var(--state-dot);
   margin: var(--space-2) 0 0 var(--space-1);
   border-radius: var(--radius-round);
 }
