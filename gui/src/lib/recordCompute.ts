@@ -26,7 +26,7 @@ export function deviceWords(config: Obj): string {
 
 /** The measures that count objects although Count objects is off (each says "Counts objects" in its help; `cli_objects.counts_objects`). */
 const COUNTING = (m: Obj) =>
-  m.object_shape === true || m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || m.exclude_border_objects === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null;
+  m.object_shape === true || m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || m.exclude_border_objects === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null || m.spheroid_geometry === true;
 
 /** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds) or a measure that counts them is. */
 export function countsObjects(m: Obj): boolean {

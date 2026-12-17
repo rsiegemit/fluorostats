@@ -503,6 +503,10 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   return `${pooled}${is3d ? "Stacks" : "Images"} were${steps.join("")}.`;
 }
 
+/** --spheroid-geometry in Methods' words: the outline, the shells and bands, and what a density is (`spheroid.py`). */
+const SPHEROID_WORDS =
+  "the spheroid's outline (the segmented signal closed over gaps about one median object diameter across, its holes filled, the largest piece kept), its volume and equivalent diameter, and the object density (objects whose centre lay within, per volume) in five shells of equal width in distance from the outline, scaled to the spheroid's deepest point (core to rim), and in five bands of equal depth below its top surface (a documented choice, not benchmarked)";
+
 /** The optional measures a folder run switched on, in one sentence, or "". */
 function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {
   const assoc = asFinite(m.associate_channel);
@@ -512,6 +516,7 @@ function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {
     m.point_pattern === true ? "point-pattern statistics of the object centres (whether they lie clustered, random or regular)" : "",
     m.object_homogeneity === true ? "how evenly the object centres spread over the field (Gini coefficient and coefficient of variation of their counts per tile)" : "",
     radial && radial !== "off" ? "the objects' positions around the centre of the field (towards the middle or the edge, and around it)" : "",
+    m.spheroid_geometry === true ? SPHEROID_WORDS : "",
     assoc !== null ? `the distance from each object to the signal in the ${channelPhrase(assoc, r.channelNames[assoc]).slice(2, -1)}` : "",
     m.texture === true ? "the signal's texture (its alignment in one direction and the typical gap between strands)" : "",
     m.intensity_morphometry === true ? "the spread of the signal without a threshold (how evenly it covers the field and how deep it reaches)" : "",

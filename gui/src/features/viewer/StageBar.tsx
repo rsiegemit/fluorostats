@@ -119,11 +119,13 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
 
 /** "Save object labels…": the objects the preview counted as a label image (TIFF, with the stack's voxel size), as a run's
     "Save the objects as label images" writes them; listed once a preview has run, off while it counted none. */
-function labelsItem(meta: StackMeta, previewId: string | null, objects: number): ActionItem {
+function labelsItem(meta: StackMeta, previewId: string | null, objects: number, partial = false): ActionItem {
   const save = () =>
     downloadUrl(api.labelsTifUrl(previewId!), `${fileStem(meta.name)}_labels.tif`).catch((err: unknown) =>
       void host.notify(`The object labels could not be saved: ${err instanceof Error ? err.message : String(err)}`, "error"),
     );
+  // a preview of a central region holds only its part of the stack: never saved as though it were the whole
+  if (partial) return { key: "labels", label: "Save object labels: preview the whole stack first", disabled: true, onSelect: () => undefined };
   return { key: "labels", label: "Save object labels…", disabled: !previewId || objects === 0, onSelect: () => void save() };
 }
 
@@ -229,7 +231,7 @@ export function StageBar(p: StageBarProps) {
         )}
         <DisplayButton meta={p.meta} />
         <FitButton disabled={p.mode === "3d"} onClick={p.onFit} />
-        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare, overlay?.objects !== undefined ? labelsItem(p.meta, overlay.previewId, overlay.objects) : null)} />
+        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare, overlay?.objects !== undefined ? labelsItem(p.meta, overlay.previewId, overlay.objects, overlay.partial) : null)} />
       </div>
     </div>
   );
