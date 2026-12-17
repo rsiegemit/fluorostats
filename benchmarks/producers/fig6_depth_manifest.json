@@ -1,0 +1,183 @@
+{
+  "title": "FITC-dextran 2000 kDa penetration time-course in GelMA (4/12/24/72 h)",
+  "channel": 0,
+  "reducer": "mean",
+  "n_surface": 3,
+  "auc_windows_um": [
+    [
+      0,
+      100
+    ],
+    [
+      0,
+      200
+    ],
+    [
+      0,
+      384
+    ],
+    "full"
+  ],
+  "signal_label": "Signal",
+  "fit_offset": false,
+  "fit_r2_threshold": 0.85,
+  "parametric": false,
+  "groups": [
+    {
+      "name": "4h",
+      "background": [
+        "GelMA  no fluoro (1).oib",
+        "GelMA  no fluoro (2).oib",
+        "GelMA  no fluoro (3).oib",
+        "GelMA  no fluoro (4).oib",
+        "GelMA  no fluoro (5).oib",
+        "GelMA  no fluoro (6).oib"
+      ],
+      "stacks": [
+        {
+          "label": "4h #1",
+          "path": "4h_1.oib"
+        },
+        {
+          "label": "4h #2",
+          "path": "4h_2.oib"
+        },
+        {
+          "label": "4h #3",
+          "path": "4h_3.oib"
+        },
+        {
+          "label": "4h #4",
+          "path": "4h_4.oib"
+        },
+        {
+          "label": "4h #5",
+          "path": "4h_5.oib"
+        },
+        {
+          "label": "4h #6",
+          "path": "4h_6.oib"
+        },
+        {
+          "label": "4h #7",
+          "path": "4h_7.oib"
+        }
+      ]
+    },
+    {
+      "name": "12h",
+      "background": [
+        "GelMA  no fluoro (1).oib",
+        "GelMA  no fluoro (2).oib",
+        "GelMA  no fluoro (3).oib",
+        "GelMA  no fluoro (4).oib",
+        "GelMA  no fluoro (5).oib",
+        "GelMA  no fluoro (6).oib"
+      ],
+      "stacks": [
+        {
+          "label": "12h #1",
+          "path": "12 h (1).oib"
+        },
+        {
+          "label": "12h #2",
+          "path": "12 h (2).oib"
+        },
+        {
+          "label": "12h #3",
+          "path": "12 h (3).oib"
+        },
+        {
+          "label": "12h #4",
+          "path": "12 h (4).oib"
+        },
+        {
+          "label": "12h #5",
+          "path": "12 h (5).oib"
+        },
+        {
+          "label": "12h #6",
+          "path": "12 h (6).oib"
+        }
+      ]
+    },
+    {
+      "name": "24h",
+      "background": [
+        "GelMA  no fluoro (1).oib",
+        "GelMA  no fluoro (2).oib",
+        "GelMA  no fluoro (3).oib",
+        "GelMA  no fluoro (4).oib",
+        "GelMA  no fluoro (5).oib",
+        "GelMA  no fluoro (6).oib"
+      ],
+      "stacks": [
+        {
+          "label": "24h #1",
+          "path": "24 h (1).oib"
+        },
+        {
+          "label": "24h #2",
+          "path": "24 h (2).oib"
+        },
+        {
+          "label": "24h #3",
+          "path": "24 h (3).oib"
+        },
+        {
+          "label": "24h #4",
+          "path": "24 h (4).oib"
+        },
+        {
+          "label": "24h #5",
+          "path": "24 h (5).oib"
+        },
+        {
+          "label": "24h #6",
+          "path": "24 h (6).oib"
+        }
+      ]
+    },
+    {
+      "name": "72h",
+      "background": [
+        "GelMA  no fluoro (1).oib",
+        "GelMA  no fluoro (2).oib",
+        "GelMA  no fluoro (3).oib",
+        "GelMA  no fluoro (4).oib",
+        "GelMA  no fluoro (5).oib",
+        "GelMA  no fluoro (6).oib"
+      ],
+      "stacks": [
+        {
+          "label": "72h #1",
+          "path": "72 h (1).oib"
+        },
+        {
+          "label": "72h #2",
+          "path": "72 h (2).oib"
+        },
+        {
+          "label": "72h #3",
+          "path": "72 h (3).oib"
+        },
+        {
+          "label": "72h #4",
+          "path": "72 h (4).oib"
+        },
+        {
+          "label": "72h #5",
+          "path": "72 h (5).oib"
+        },
+        {
+          "label": "72h #6",
+          "path": "72 h (6).oib"
+        },
+        {
+          "label": "72h #7",
+          "path": "72 h (7).oib"
+        }
+      ]
+    }
+  ]
+}

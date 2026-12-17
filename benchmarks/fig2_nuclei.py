@@ -32,6 +32,7 @@ def run_params(stem):
 
 
 PERIMAGE = run_params("b2_nuclei_methods_perimage")   # BBBC039 min_size, IoU threshold
+MINIMUM = "Minimum (scikit-image)"   # its method in b2_nuclei_ci.csv: skimage.filters.threshold_minimum
 CLUSTER = run_params("b_clustering_curve")            # BBBC024 min_size, volumes per level
 N_BOOT = run_params("b2_nuclei_ci")["n_boot"]
 IOU = PERIMAGE["iou_threshold"]
@@ -58,10 +59,13 @@ gs = gridspec.GridSpec(4, 6, figure=fig, height_ratios=[1.72, 0.66, 0.92, 1.02],
                        hspace=0.532, wspace=0.62)
 
 # (a) the fluorostats "unification" panel. Otsu / Li / Isodata / Triangle / Yen /
-# Mean / Minimum / watershed are NOT rival tools: they are fluorostats threshold
+# Mean / watershed are NOT rival tools: they are fluorostats threshold
 # CONFIGURATIONS. So the panel shows ONE designated default (fluorostats Otsu+CC,
 # solid blue, the headline row) dominant; the other thresholds
 # as the SAME blue at reduced opacity (the "tuning envelope", a range-of-a-knob);
+# Minimum is scikit-image's threshold_minimum, which the library does not offer: it runs
+# through the same harness (size filter, connected components) but is drawn in grey,
+# since it is not a fluorostats configuration;
 # and the three trained DL tools (StarDist orange, Cellpose vermillion, Omnipose
 # purple) as the genuine external comparison, plotted at their first-100 values.
 # Dot + 95% bootstrap CI (F.lollipop-style) instead of bars: the top pack all hugs
@@ -69,7 +73,7 @@ gs = gridspec.GridSpec(4, 6, figure=fig, height_ratios=[1.72, 0.66, 0.92, 1.02],
 axa = fig.add_subplot(gs[0, :])
 BLUE = OKABE["blue"]
 # family: (display label, method in b2_nuclei_ci.csv, kind) — kind in
-# {"default","envelope","dl"}. Provenance kept in the label.
+# {"default","envelope","other","dl"}. Provenance kept in the label.
 fam = [
     ("fluorostats (raw Otsu+CC)", F.RAW_OTSU_CC,      "default"),
     ("fluorostats · Li (1993)",       "Li (1993)",        "envelope"),
@@ -78,7 +82,7 @@ fam = [
     ("fluorostats · Otsu (1979)",     "Otsu (1979)",      "envelope"),
     ("fluorostats · Mean",            "Mean",             "envelope"),
     ("fluorostats · Triangle (1977)", "Triangle (1977)",  "envelope"),
-    ("fluorostats · Minimum",         "Minimum",          "envelope"),
+    ("scikit-image · Minimum",        MINIMUM,            "other"),
     ("fluorostats · Yen (1995)",      "Yen (1995)",       "envelope"),
     ("StarDist (trained DL)", "StarDist", "dl"),
     ("Cellpose (trained DL)", "Cellpose", "dl"),
@@ -90,6 +94,8 @@ for lab, key, kind in fam:
     mean, lo, hi = ci_of("first100", key)
     if kind == "dl":
         c = DLCOL[lab.split()[0]]
+    elif kind == "other":
+        c = GREY
     else:
         c = BLUE
     rows.append(dict(lab=lab, mean=mean, lo=lo, hi=hi, kind=kind, c=c))
@@ -98,7 +104,7 @@ lo_x = 0.20                                        # zoom floor just below the l
 hi_x = 1.06                                         # headroom for value labels
 for row, d in enumerate(rows):
     default = d["kind"] == "default"
-    env = d["kind"] == "envelope"
+    env = d["kind"] in ("envelope", "other")
     a = 1.0 if default else (0.42 if env else 1.0)   # envelope translucent
     ms = 7 if default else 5.2
     # stem
@@ -118,7 +124,7 @@ for row, d in enumerate(rows):
     axa.annotate(f"{d['mean']:.3f}", (d["hi"], row), xytext=(9, 0),
                  textcoords="offset points", va="center", ha="left",
                  fontsize=5.0, color="#333", alpha=a)
-labcols = [BLUE if r["kind"] != "dl" else r["c"] for r in rows]
+labcols = [BLUE if r["kind"] in ("default", "envelope") else r["c"] for r in rows]
 axa.set_yticks(range(len(rows)))
 axa.set_yticklabels([r["lab"] for r in rows], fontsize=5.0)
 for tick, lc, r in zip(axa.get_yticklabels(), labcols, rows):
@@ -284,11 +290,12 @@ panel(axf, "f", "$\\Delta$F1 to deep learning")
 sd_m, cp_m, om_m = (ci_of("first100", k)[0] for k in ("StarDist", "Cellpose", "Omnipose"))
 def_m = ci_of("first100", F.RAW_OTSU_CC)[0]
 ENV = ("Li (1993)", "Isodata (1978)", "Watershed (1991)", "Otsu (1979)", "Mean",
-       "Triangle (1977)", "Minimum", "Yen (1995)")
+       "Triangle (1977)", "Yen (1995)")
 _env = [ci_of("first100", c)[0] for c in ENV]
 env_lo, env_hi = min(_env), max(_env)
+min_m = ci_of("first100", MINIMUM)[0]
 # rows scored on fewer images than the default (a threshold that failed on some images)
-short_n = [f"{c} n={int(nci.loc[('first100', c), 'n_images'])}" for c in ENV
+short_n = [f"{c} n={int(nci.loc[('first100', c), 'n_images'])}" for c in (*ENV, MINIMUM)
            if nci.loc[("first100", c), "n_images"] < N_A]
 short_txt = f" ({'; '.join(short_n)}: images where the threshold failed are not scored)" if short_n else ""
 
@@ -324,11 +331,14 @@ classical = cc.drop(index=list(FS_LINES))
 classical = classical[classical[LEVELS].sum(axis=1) > 0]   # the rows panel (d) draws
 cap = ("Figure 2 | Nucleus segmentation against deep learning, from separated to crowded nuclei. "
  f"(a) Instance F1 (IoU {IOU}) on BBBC039 (n={N_A} images), dots with 95% bootstrap CIs "
- f"({N_BOOT:,} resamples of per-image scores){short_txt}. The eight classical thresholds (Otsu, Li, "
- "Isodata, Triangle, Yen, Mean, Minimum, watershed) are fluorostats CONFIGURATIONS, not "
+ f"({N_BOOT:,} resamples of per-image scores){short_txt}. The seven classical settings (Otsu, Li, "
+ "Isodata, Triangle, Yen, Mean, watershed) are fluorostats CONFIGURATIONS, not "
  f"rival tools: fluorostats raw Otsu+CC (the default without its denoising pre-filter; solid blue, F1 {def_m:.3f}) "
- "is the headline; the remaining thresholds (open blue circles) trace the tuning envelope "
- f"({env_lo:.2f}-{env_hi:.2f}, i.e. the range of one knob). The genuine external comparison is trained deep "
+ "is the headline; the remaining settings (open blue circles) trace the tuning envelope "
+ f"({env_lo:.2f}-{env_hi:.2f}, i.e. the range of one knob). Minimum (open grey circle, F1 {min_m:.3f}) is "
+ "scikit-image's threshold_minimum, which fluorostats does not offer, run through the same small-object filter "
+ f"(objects under {PERIMAGE['min_size']} px removed) and connected-component labelling as the thresholds above, "
+ "without denoising. The genuine external comparison is trained deep "
  f"learning on the same {N_A} images (StarDist {sd_m:.3f} orange, Cellpose {cp_m:.3f} vermillion, Omnipose {om_m:.3f} "
  f"purple). (b) Bootstrap-CI forest on all n={N_B} images for the default with its denoising pre-filter "
  f"(denoised Otsu+CC; {ci.loc[FS, 'mean_F1']:.3f} [{ci.loc[FS, 'CI_low']:.3f}, {ci.loc[FS, 'CI_high']:.3f}]) versus StarDist, "
