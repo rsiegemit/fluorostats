@@ -572,3 +572,76 @@ def test_watershed_split_hides_numpy_shape_deprecation_from_reconstruction(monke
         got, n = objects.watershed_split(_touching_discs())
     assert n == n_want
     np.testing.assert_array_equal(got, want)
+
+
+def _two_nuclei(shape=(48, 64), sep=12.0, sigma=4.0):
+    """Two touching Gaussian nuclei and their union cut low, so the union has no neck."""
+    idx = np.indices(shape).astype(float)
+    centre = [s / 2 for s in shape]
+    image = np.zeros(shape)
+    for dx in (-sep / 2, sep / 2):
+        c = [*centre[:-1], centre[-1] + dx]
+        image += np.exp(-sum((i - ci) ** 2 for i, ci in zip(idx, c)) / (2 * sigma**2))
+    return image, image > 0.05
+
+
+@pytest.mark.parametrize(
+    "spec,parsed",
+    [("distance", ("distance", None)), ("log:2", ("log", 2.0)), ("hmax:0.05", ("hmax", 0.05))],
+)
+def test_parse_seeds_reads_each_form(spec, parsed):
+    assert objects.parse_seeds(spec) == parsed
+
+
+@pytest.mark.parametrize(
+    "spec", ["distance:1", "log", "log:0", "log:x", "hmax:-1", "log:inf", "peaks"]
+)
+def test_parse_seeds_refuses_other_forms(spec):
+    with pytest.raises(ValueError, match="seeds must be"):
+        objects.parse_seeds(spec)
+
+
+def test_intensity_seeds_need_the_image_of_the_mask():
+    image, mask = _two_nuclei()
+    with pytest.raises(ValueError, match="need the image"):
+        objects.watershed_split(mask, seeds="log:4")
+    with pytest.raises(ValueError, match="need the image"):
+        objects.watershed_split(mask, seeds="hmax:0.1", image=image[:, :-1])
+
+
+@pytest.mark.parametrize("seeds", ["log:4", "hmax:0.05"])
+def test_intensity_seeds_split_nuclei_whose_union_has_no_neck(seeds):
+    image, mask = _two_nuclei()
+    assert label_3d(mask)[1] == 1
+    assert objects.watershed_split(mask, min_distance=8)[1] == 1  # no neck: distance keeps one
+    labels, n = objects.watershed_split(mask, seeds=seeds, image=image)
+    assert n == 2
+    assert labels[24, 26] != labels[24, 38]  # each nucleus its own label
+
+
+def test_log_seeds_scale_with_the_sampling_on_an_anisotropic_stack():
+    """sigma is in µm: at a 4 µm z-step, 4 µm is one slice, so two nuclei 12 µm apart in z
+    stay two; read as voxels it would blur them into one."""
+    idx = np.indices((33, 32, 32)).astype(float)
+    image = sum(
+        np.exp(-((idx[0] - z) ** 2 + (idx[1] - 16) ** 2 + (idx[2] - 16) ** 2) / 32)
+        for z in (10, 22)
+    )
+    coarse = image[::4]  # sampled every 4 µm in z
+    mask = coarse > 0.05
+    split = objects.watershed_split(mask, seeds="log:4", image=coarse, sampling=(4.0, 1.0, 1.0))
+    assert label_3d(mask)[1] == 1 and split[1] == 2
+    assert objects.watershed_split(mask, seeds="log:4", image=coarse)[1] == 1
+
+
+def test_hmax_seeds_of_a_flat_mask_keep_each_component_one_object():
+    mask = np.zeros((20, 40), bool)
+    mask[5:15, 2:12] = mask[5:15, 20:30] = True
+    labels, n = objects.watershed_split(mask, seeds="hmax:0.1", image=mask * 7.0)
+    assert n == 2 and set(np.unique(labels)) == {0, 1, 2}
+
+
+def test_distance_seeds_ignore_a_given_image():
+    image, mask = _two_nuclei()
+    plain = objects.watershed_split(mask, min_distance=3)
+    np.testing.assert_array_equal(plain[0], objects.watershed_split(mask, 3, image=image)[0])
