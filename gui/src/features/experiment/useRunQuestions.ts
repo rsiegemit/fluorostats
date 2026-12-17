@@ -190,7 +190,7 @@ export function useRunQuestions(ex: Experiment) {
     const pressed = step === "blanks";
     setAnswer({ key: blanks.key, choice });
     // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`), then
-    // asks the questions after this one (the pixel size: r41 extrusion, "Question 1 of 2" ran at once), then runs
+    // asks the questions after this one (the pixel size: r41, "Question 1 of 2" ran at once), then runs
     if (!ex.manifestKind) return pressed ? next("blanks", {}, choice) : undefined;
     if (choice === "samples") return pressed ? next("blanks") : undefined;
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left

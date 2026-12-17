@@ -51,7 +51,7 @@ const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "cho
 /** The settings a run can be repeated at other values of: its number settings, its choices (the threshold method) and the
     switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
     analysis's, whose settings are its command's options). Not one the run's settings (`settings`) replaced by another,
-    which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41 extrusion). */
+    which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41). */
 export const sweepable = (analysis: Analysis | undefined, settings?: unknown): Param[] =>
   (analysis?.params ?? [])
     .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
