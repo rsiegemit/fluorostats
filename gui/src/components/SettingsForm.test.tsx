@@ -331,10 +331,11 @@ describe("a size limit another replaces", () => {
   const UM3 = { name: "min_size_um3", label: "Ignore specks smaller than (volume)", help: "", kind: "number", default: 0, min: 0, max: 500, unit: "µm³", advanced: false } as unknown as Param;
   it("is shown disabled, saying why, while the µm³ limit is set, and live without it", () => {
     const { rerender } = render(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 50 }} onChange={() => {}} />);
-    const track = screen.getByRole("slider", { name: "Ignore specks smaller than" });
-    expect(track).toBeDisabled();
-    expect(screen.getByLabelText("Ignore specks smaller than value")).toBeDisabled();
-    expect(track).toHaveAccessibleDescription("Not used: the size limit in µm³ replaces it.");
+    // its reason in the track's place, the value box disabled and described by it
+    expect(screen.queryByRole("slider", { name: "Ignore specks smaller than" })).toBeNull();
+    const box = screen.getByLabelText("Ignore specks smaller than value");
+    expect(box).toBeDisabled();
+    expect(box).toHaveAccessibleDescription("Not used: the size limit in µm³ replaces it.");
     rerender(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 0 }} onChange={() => {}} />);
     expect(screen.getByRole("slider", { name: "Ignore specks smaller than" })).toBeEnabled();
     expect(screen.queryByText(/replaces it/)).toBeNull();
