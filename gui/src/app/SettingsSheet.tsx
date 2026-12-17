@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useRoots } from "@/api/hooks";
-import type { DeviceChoice } from "@/api/client";
+import type { Device, DeviceChoice } from "@/api/client";
 import { host } from "@/lib/host";
 import { Button, Dialog, PathValue, Select, Switch, useOneSheet } from "@/components";
 import { checkForUpdates } from "./UpdateSheet";
@@ -19,14 +19,18 @@ export const openSettings = () => useSettingsSheet.setState({ open: true });
 
 /** One setting on a grouped list, as macOS Settings lays it out: its name at the left, its control at the right, a line of help under both. */
 /** `top`: its label on its first line, beside a control of several lines (a list of folders: r13 aes X17). */
-function Row({ label, control, hint, id, top = false }: { label: ReactNode; control: ReactNode; hint?: ReactNode; id?: string; top?: boolean }) {
+function Row({ label, control, hint, id, hintId, top = false }: { label: ReactNode; control: ReactNode; hint?: ReactNode; id?: string; hintId?: string; top?: boolean }) {
   return (
     <div className={clsx(s.row, top && s.top)}>
       <span className={s.label} id={id}>
         {label}
       </span>
       <span className={s.control}>{control}</span>
-      {hint && <p className={s.hint}>{hint}</p>}
+      {hint && (
+        <p className={s.hint} id={hintId}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -70,11 +74,20 @@ const DEVICES: { value: DeviceChoice; label: string }[] = [
   { value: "gpu", label: "GPU" },
 ];
 
+/** What the hint under the device says: while it is asked, when it fails, and what Automatic does with or without a GPU. */
+function deviceHint(device: Device | undefined, failed: boolean): string {
+  if (failed) return "The engine did not say which GPU this computer has.";
+  if (!device) return "Looking for a GPU…";
+  if (device.gpu) return `GPU: ${device.gpu}. Automatic uses it; counts and masks are the same on either, measurements agree to rounding.`;
+  if (host.desktop) return "The desktop app computes on the CPU, so Automatic uses it and GPU cannot be chosen.";
+  return `No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen. A GPU needs an NVIDIA card with CUDA 12 and pip install “fluorostats[gpu]”.`;
+}
+
 /** Where analyses compute: Automatic (the GPU when there is one), the CPU, or the GPU; and the GPU this computer has. */
 function ComputeGroup() {
   const queries = useQueryClient();
-  const device = useQuery({ queryKey: ["device"], queryFn: api.device }).data;
-  if (!device) return null;
+  const hintId = useId();
+  const { data: device, isError } = useQuery({ queryKey: ["device"], queryFn: api.device });
   // a refused choice (the GPU gone since) shows the engine's choice again
   const choose = (choice: DeviceChoice) =>
     void api.setDevice(choice).then(
@@ -85,20 +98,21 @@ function ComputeGroup() {
     <Group title="Computing">
       <Row
         label="Run analyses on"
+        hintId={hintId}
         control={
-          <Select quiet aria-label="Run analyses on" value={device.choice} onChange={(e) => choose(e.target.value as DeviceChoice)}>
-            {DEVICES.map((d) => (
-              <option key={d.value} value={d.value} disabled={d.value === "gpu" && !device.gpu}>
-                {d.label}
-              </option>
-            ))}
+          <Select quiet aria-label="Run analyses on" aria-describedby={hintId} disabled={!device} value={device?.choice ?? ""} onChange={(e) => choose(e.target.value as DeviceChoice)}>
+            {!device && <option value="">…</option>}
+            {DEVICES.map((d) => {
+              const absent = d.value === "gpu" && !!device && !device.gpu;
+              return (
+                <option key={d.value} value={d.value} disabled={absent}>
+                  {absent ? `${d.label} (not available)` : d.label}
+                </option>
+              );
+            })}
           </Select>
         }
-        hint={
-          device.gpu
-            ? `GPU: ${device.gpu}. Automatic uses it; counts and masks are the same on either, measurements agree to rounding.`
-            : "No supported GPU found: analyses run on the CPU. A GPU needs an NVIDIA card and the Python package with its gpu extra; the desktop app always computes on the CPU."
-        }
+        hint={deviceHint(device, isError)}
       />
     </Group>
   );

@@ -69,8 +69,26 @@ describe("the settings sheet's device", () => {
     act(() => openSettings());
     const select = await screen.findByRole("combobox", { name: "Run analyses on" });
     expect(select).toHaveValue("auto");
-    expect(screen.getByRole("option", { name: "GPU" })).toBeDisabled();
-    expect(screen.getByText(/^No supported GPU found: analyses run on the CPU/)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "GPU (not available)" })).toBeDisabled();
+    const hint = screen.getByText(/^No supported GPU found, so Automatic uses the CPU/);
+    expect(select).toHaveAccessibleDescription(hint.textContent!);
+  });
+
+  it("shows the group at once, with the choice disabled, while the engine looks for a GPU", async () => {
+    api.device.mockReturnValue(new Promise(() => undefined));
+    wrap();
+    act(() => openSettings());
+    expect(screen.getByRole("region", { name: "Computing" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Run analyses on" })).toBeDisabled();
+    expect(screen.getByText("Looking for a GPU…")).toBeInTheDocument();
+  });
+
+  it("says so when the engine does not answer", async () => {
+    api.device.mockRejectedValue(new Error("down"));
+    wrap();
+    act(() => openSettings());
+    expect(await screen.findByText("The engine did not say which GPU this computer has.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Run analyses on" })).toBeDisabled();
   });
 
   it("names the GPU and keeps the choice made", async () => {
