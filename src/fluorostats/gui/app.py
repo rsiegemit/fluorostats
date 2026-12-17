@@ -25,6 +25,7 @@ from . import (
     prefs,
     preset_hint,
     preview,
+    preview_objects,
     preview_store,
     repeats,
     results,
@@ -65,7 +66,8 @@ DESKTOP_CSP = "; ".join(
 
 # the modules whose routes make the API, each with its own router
 API_MODULES = (
-    files, datasets, duplicates, stacks, stack_headers, preview, preview_store, preset_hint, prefs, routes, manifests, results,
+    files, datasets, duplicates, stacks, stack_headers, preview, preview_store, preview_objects, preset_hint, prefs,
+    routes, manifests, results,
     sweep_start, sweeps, repeats, omnibus, pooled, device,
 )  # fmt: skip
 

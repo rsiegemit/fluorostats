@@ -48,6 +48,11 @@ export function truthStart(read: string | null, roots: readonly string[]): strin
   return roots.some((r) => within(up, r)) ? up : read;
 }
 
+/** Whether a run split touching objects (a split distance, or seeds from the signal: `cli_objects.splits`), as a
+    dense-nuclei segmentation does: the runs whose objects a user with annotations most wants scored. */
+export const splitsObjects = (config: Record<string, unknown>): boolean =>
+  (typeof config.split_min_distance_um === "number" && config.split_min_distance_um > 0) || (typeof config.split_seeds === "string" && config.split_seeds !== "distance");
+
 /** Run the job again as it was set up, saving its objects as label images, and show it running. */
 function useRunSaving(jobId: string | null) {
   const navigate = useNavigate();
@@ -128,13 +133,14 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const close = () => setOpen(false);
   if (!scorable) return <NotScorable onClose={close} />;
   const saved = run.config?.save_labels === true;
+  const split = splitsObjects(run.config ?? {});
   // the chooser opens beside the data folder the run read (`truthStart`)
   const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
   return (
     <>
-      {saved && (
+      {(saved || split) && (
         <p className={s.scoreBar}>
-          This run saved its objects as label images.
+          {saved ? "This run saved its objects as label images." : "Have true label images of these stacks? Score how well this run split its objects."}
           <Button size="sm" onClick={() => setOpen(true)}>
             {TITLE}
           </Button>

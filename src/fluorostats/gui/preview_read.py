@@ -136,6 +136,8 @@ class PreviewOut(BaseModel):
     per_slice: list[int] = []  # `found_per_slice` of a 3D preview, top slice first
     # the central region previewed (y0, y1, x0, x1, stack pixels); None: the whole stack
     region: Region | None = None
+    # the objects counted, which the viewer can show one by one; None: it counted none
+    objects: int | None = None
 
 
 def bounded(default: Any, bound: Bound) -> Any:
