@@ -51,7 +51,13 @@ test("stacks of one name from different date folders are labelled apart by their
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "sessions"))}`);
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
-  const checked = page.waitForResponse((r) => r.url().includes("/api/manifests/validate") && r.request().method() === "POST");
+  // the check of the split manifest; a slow machine can still be checking the one named by date
+  const checked = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/manifests/validate") &&
+      r.request().method() === "POST" &&
+      (r.request().postDataJSON()?.manifest?.groups ?? []).some((g: { name: string }) => g.name === "Ctrl"),
+  );
   await page.getByRole("button", { name: "Split by file name" }).click();
   const asked = (await checked).request().postDataJSON().manifest.groups as { name: string; stacks: { label: string; path: string }[] }[];
   await expect(page.getByText(/Two samples are labelled/)).toHaveCount(0);
