@@ -15,7 +15,7 @@ import { columnLabel } from "./columnLabel";
 import { countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { defaultSizeLimit } from "./dataNotes";
 import { isBlankName } from "./names";
-import { ZERO_IS_OFF } from "./offAtZero";
+import { OFF, ZERO_IS_OFF } from "./offAtZero";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
 const MISSED_KEYS = ["failures", "skipped"] as const;
@@ -277,7 +277,7 @@ export function settingValue(key: string, v: Json, asGiven = false): string {
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
   const withUnit = (s: string) => (unit ? `${s} ${unitShown(leaf, unit, asGiven)}` : s);
   if (v === null) return NONE_WHEN_EMPTY.has(leaf) ? "None" : "Automatic";
-  if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
+  if (v === 0 && ZERO_IS_OFF.has(leaf)) return OFF;
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];
     return phrase ? phrase[v ? 0 : 1] : v ? "On" : "Off";
@@ -327,7 +327,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
   // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
   else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
-  else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
+  else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = OFF;
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${unitShown(leaf, param.unit, asGiven)}`;
   else value = settingValue(key, v, asGiven);
   return { key, label: param.label, value };
