@@ -100,7 +100,7 @@ test("a run with every dense-nuclei option is the command line's, and its Record
   for (const unread of ["Peak height", "Split touching objects"]) await expect(panel.getByText(unread, { exact: true })).toHaveCount(0);
   await expect(panel.getByText(/Computed on\s*CPU/)).toBeVisible();
   // the seeds counted the objects with Count objects off, as Methods says
-  await expect(panel.getByText(/Count objects \(for example nuclei\)\s*On \(counted by another setting\)/)).toBeVisible();
+  await expect(panel.getByText(/Count objects \(for example nuclei\)\s*On \(turned on by Split from\)/)).toBeVisible();
   await expect(panel.getByText(/above the local mean over a block about 10 µm across/)).toBeVisible();
   await expect(panel.getByText(/seeded at the peaks of the scale-normalised Laplacian of Gaussian of the signal \(σ = 2\.5 µm\)/)).toBeVisible();
 });

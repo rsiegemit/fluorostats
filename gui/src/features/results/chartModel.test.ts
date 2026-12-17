@@ -1,6 +1,6 @@
 import type { Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
-import { circularBins, extent, groupSummaries, meanNote, paddedDomain, scatterGroups, smallSampleSpread } from "./chartModel";
+import { circularBins, extent, groupSummaries, meanNote, paddedDomain, scatterGroups, smallSampleSpread, withinShare } from "./chartModel";
 
 describe("a condition mean's note", () => {
   it("says the spread when there is one, and never \"± —\" when there is not", () => {
@@ -93,6 +93,13 @@ describe("scatter", () => {
     expect(paddedDomain([-5, 5])[0]).toBeLessThan(-5);
     expect(paddedDomain([])).toEqual([0, 1]);
     expect(paddedDomain([15.4])[0]).toBe(0); // one value: from 0 (r15 quant walk S12)
+  });
+
+  it("holds a share's axis to 0–100 % when every value is a share, and leaves any other mix alone", () => {
+    expect(withinShare(paddedDomain([0.9, 1]), [0.9, 1])[1]).toBe(1);
+    expect(withinShare([-0.05, 1.1], [0, 0.5])).toEqual([0, 1]);
+    expect(withinShare([-0.2, 0.4], [-0.1, 0.3])).toEqual([-0.2, 0.4]);
+    expect(withinShare([0, 1.2], [0.5, 1.1])).toEqual([0, 1.2]);
   });
 });
 

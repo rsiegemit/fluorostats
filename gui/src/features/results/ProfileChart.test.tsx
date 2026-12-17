@@ -33,4 +33,11 @@ describe("a share's band (r10 injection N7)", () => {
     expect(profileDomains(share, "percent").y[0]).toBe(0);
     expect(profileDomains(share).y[0]).toBeCloseTo(-0.03);
   });
+  // design r1 L5: a share's axis read to 110 beside a value of 100 %
+  it("never reaches above 100 %, though a plain measure's does", () => {
+    const share = [{ name: "A", series: 0, n: 3, points: [{ depth: 0, mean: 1, sem: 0.02 }, { depth: 1, mean: 0.9, sem: 0.05 }] }];
+    expect(profileDomains(share, "percent").y[1]).toBe(1);
+    expect(profileDomains(share).y[1]).toBeGreaterThan(1);
+    expect(profileDomains([{ ...share[0]!, points: [{ depth: 0, mean: 0.4, sem: 0.02 }] }], "percent").y[1]).toBeLessThanOrEqual(1);
+  });
 });

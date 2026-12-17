@@ -107,6 +107,12 @@ export function paddedDomain(values: readonly number[]): [number, number] {
   return [d[0]!, d[1]!];
 }
 
+/** `domain` held to a share's own range, 0 to 1 (100 %), when every one of `values` lies in it: a share's axis never reads past
+    100 % (design r1 L5: "110"), and a mix with other values (a difference of shares, negative) is left as it is. */
+export function withinShare(domain: [number, number], values: readonly number[]): [number, number] {
+  return values.every((v) => v >= 0 && v <= 1) ? [Math.max(0, domain[0]), Math.min(1, domain[1])] : domain;
+}
+
 // --- condition summaries ---------------------------------------------------------------
 
 export type Spread = "SD" | "SEM";
