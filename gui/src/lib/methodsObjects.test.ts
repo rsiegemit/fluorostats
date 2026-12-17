@@ -60,11 +60,11 @@ describe("the dense-nuclei options in Methods", () => {
   });
 
   it("describe the local threshold in µm, per voxel or pixel", () => {
-    expect(methodsParagraph({ ...quant3d, local_block_um: 15 })).toContain("a voxel counting as signal only if it was also above the local mean over a block about 15 µm across");
+    expect(methodsParagraph({ ...quant3d, local_block_um: 15 })).toContain("a voxel counting as signal only if it was also above the Gaussian-weighted local mean over a block about 15 µm across");
     expect(methodsParagraph({ ...quant3d, tool: "quant2d", local_block_um: 15 })).toContain("a pixel counting as signal only if");
     const seg = { method: "otsu", local_block_um: 20 };
     const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };
-    expect(methodsParagraph(viability)).toContain("a pixel counting as signal only if it was also above the local mean over a block about 20 µm across");
+    expect(methodsParagraph(viability)).toContain("a pixel counting as signal only if it was also above the Gaussian-weighted local mean over a block about 20 µm across");
     const plain = { ...viability, resolved: { ...viability.resolved, seg: { ...seg, local_block_um: 0 } } };
     expect(methodsParagraph(plain)).not.toContain("local mean");
   });
@@ -81,15 +81,15 @@ describe("the dense-nuclei options in Methods", () => {
 describe("the background radius, size limit and preset in Methods", () => {
   it("say a background radius and size limit in µm when given in µm, and the pixel ones otherwise", () => {
     const um = methodsParagraph({ ...quant3d, sigma: 0, bg_radius_um: 8, min_size_um3: 50 });
-    expect(um).toContain("Stacks were background-subtracted (white top-hat, radius 8 µm in-plane) and segmented");
+    expect(um).toContain("Stacks were background-corrected (white top-hat, radius 8 µm in-plane) and segmented");
     expect(um).toContain("objects smaller than 50 µm³ were removed");
     expect(um).not.toContain("64 voxels");
     const px = methodsParagraph({ ...quant3d, bg_radius: 12 });
-    expect(px).toContain("background-subtracted (rolling radius 12 px)");
+    expect(px).toContain("background-corrected (white top-hat, disk radius 12 px)");
     expect(px).toContain("objects smaller than 64 voxels were removed");
     const seg = { method: "otsu", bg_radius_um: 6 };
     const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };
-    expect(methodsParagraph(viability)).toContain("after background subtraction (white top-hat, radius 6 µm in-plane)");
+    expect(methodsParagraph(viability)).toContain("after background correction (white top-hat, radius 6 µm in-plane)");
   });
 
   const preset = { label: "Dense nuclei (spheroids)", settings: { threshold: "consensus", bg_radius_um: 8 }, evidence: "chosen on the CellTouch MaCS training and validation volumes", summary: "" };
@@ -138,7 +138,7 @@ describe("the 2D preset in Methods", () => {
     expect(settingValue("min_size_um2", 16.4)).toBe("16.4 µm²");
   });
 
-  // design review r2 N9a: the menu's "(volume)" and "(area)" belong to the Record's table, not to a sentence of the paper
+  // the menu's "(volume)" and "(area)" belong to the Record's table, not to a sentence of the paper
   it("never prints the menu's qualifier of the size limit", () => {
     const preset = { label: "Dense nuclei (spheroids)", settings: { min_size_um3: 50 }, evidence: "chosen on volumes", summary: "" };
     const params = [{ name: "min_size_um3", label: "Ignore specks smaller than (volume)", kind: "number", unit: "µm³" }];
@@ -219,7 +219,7 @@ describe("Count objects in the Record agrees with Methods", () => {
     }
   });
 
-  // design r1 L3: the reason names the setting that did it, as the Record words that setting, not "another setting"
+  // the reason names the setting that did it, as the Record words that setting, not "another setting"
   it("names the setting that counted them, a split before a measure", () => {
     const by = (config: Record<string, unknown>) => (counted(config) as string).replace(/^On \(turned on by (.+)\)$/, "$1");
     const label = (key: string) => record({ [key]: key === "split_seeds" ? "log" : key === "radial_centre" ? "image" : key === "split_min_distance_um" ? 4 : true }).settings.find((s) => s.key === key)!.label;

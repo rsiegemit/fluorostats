@@ -4,7 +4,7 @@ import { exampleValues } from "./sweepModel";
 const NUMBER = { kind: "number", min: 0, max: 100, step: 1, default: 0 } as const;
 const COUNT = { ...NUMBER, kind: "integer" } as const;
 
-// review r44 RP-1: Repeat suggested "e.g. 0, 0, 0" for a setting held at 0
+// Repeat suggested "e.g. 0, 0, 0" for a setting held at 0
 describe("the values Repeat suggests for a setting", () => {
   it("are about 0.8, 1 and 1.3 times the value the run used", () => {
     expect(exampleValues(1.5, NUMBER)).toEqual([1.2, 1.5, 1.95]);

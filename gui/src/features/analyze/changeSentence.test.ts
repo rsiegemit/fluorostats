@@ -97,7 +97,7 @@ describe("settingText and changedSettings", () => {
   });
 });
 
-// design review r2 N1: "After changing 7 settings, volume fraction fell from 70.9 % to 60.7 % and 3 more separate pieces, and added 3 results."
+// "After changing 7 settings, volume fraction fell from 70.9 % to 60.7 % and 3 more separate pieces, and added 3 results."
 describe("changeSentence grammar", () => {
   const row = (key: string, label: string, value: string, unit?: string) => ({ key, label, value, ...(unit ? { unit } : {}) });
   type R = ReturnType<typeof row>;

@@ -30,7 +30,7 @@
   padding: var(--space-3);
   border-top: 1px solid var(--line-soft);
 }
-/* the footer's buttons a step tighter than elsewhere, so both fit the index's width (r12 aes N19) */
+/* the footer's buttons a step tighter than elsewhere, so both fit the index's width */
 .indexFoot button {
   padding-inline: var(--space-2);
 }

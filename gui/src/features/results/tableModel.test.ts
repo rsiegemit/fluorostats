@@ -134,7 +134,7 @@ describe("a correction and its family in a word, whole on hover (r13 aes A7)", (
   });
 });
 
-// review r2 N11: the Comparisons table repeated each family's correction down 13 rows, in a column cut at the pane's edge
+// the Comparisons table repeated each family's correction down 13 rows, in a column cut at the pane's edge
 describe("a correction each family has once", () => {
   const BH7 = "Benjamini–Hochberg across 7 measures";
   const BH2 = "Benjamini–Hochberg across 2 measures";

@@ -53,9 +53,9 @@ const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "cho
 /** The settings a run can be repeated at other values of: its number settings, its choices (the threshold method) and the
     switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
     analysis's, whose settings are its command's options). Not one the run's settings (`settings`) replaced by another,
-    which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41), a seed option the
-    run's Split from did not read (r42: Blob size with Shape). A size in two units (the radius, the size limit) is one entry,
-    in the unit the run used, as the form's row is (r44 HLP-1). */
+    which a repeat at other values would not change: the voxel limit beside a limit in µm³, a seed option the
+    run's Split from did not read (Blob size with Shape). A size in two units (the radius, the size limit) is one entry,
+    in the unit the run used, as the form's row is. */
 export const sweepable = (analysis: Analysis | undefined, settings?: unknown): Param[] =>
   (analysis?.params ?? [])
     .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
@@ -102,7 +102,7 @@ export const valueText = (v: number) => String(Number(v.toPrecision(VALUE_DIGITS
 
 /** Values to suggest for a setting the run held at `current`: about 0.8, 1 and 1.3 times it (a count: half, the same and twice, so
     three whole numbers differ); when it is 0 or unknown, a quarter, half and three quarters of the setting's range, rounded to its
-    step, never 0 itself (an example of "0, 0, 0" says nothing: r44 RP-1). */
+    step, never 0 itself (an example of "0, 0, 0" says nothing). */
 export function exampleValues(current: number | null, param?: Pick<Param, "kind" | "min" | "max" | "step" | "default">): number[] {
   const whole = param?.kind === "integer";
   if (current !== null && current > 0) {
@@ -260,7 +260,7 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
 /** The measures some values did not make (`Sweep.unshared`), said once per set of values that lack them, naming the
     measures in one list: "Not measured at None, so left out of the comparison: objects counted, objects per mm³."; with
     two or more other values the measure is still compared among those, which the sentence says instead; with one other
-    value, only that one made them, so there is nothing to compare; none when every run made every measure (r41 NL-F, r42, r43 SW-1). */
+    value, only that one made them, so there is nothing to compare; none when every run made every measure. */
 export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
   const lacking = new Map<string, { values: number[]; measures: string[] }>();
   for (const [measure, values] of Object.entries(sw.unshared ?? {})) {
@@ -276,7 +276,7 @@ export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: R
 }
 
 /** How a measure's means are drawn: ± SD when every mean with a sample has fewer than `sdBelowN` of them, else ± SEM: the
-    rule of the board's charts and the run's own figures (`stats.spread_is_sd`; review r1b M4: the sweep drew ± SEM at n = 3). */
+    rule of the board's charts and the run's own figures (`stats.spread_is_sd`; the sweep drew ± SEM at n = 3). */
 export function sweepSpread(sweep: Pick<Sweep, "means">, measure: string): "SD" | "SEM" {
   const n = sweep.means.filter((m) => m.measure === measure && m.mean !== null && m.n > 0).map((m) => m.n);
   return n.length > 0 && n.every((k) => k < sdBelowN()) ? "SD" : "SEM";
@@ -376,7 +376,7 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
   const top = conditionText(base.highest!);
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
   const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r, word)));
-  // one value read because the others did not measure it, not because they are still running (r43 SW-1)
+  // one value read because the others did not measure it, not because they are still running
   if (rs.length === 1) return waiting.length ? `The ${word} mean is ${top} at the one value finished so far.` : `The ${word} mean is ${top} at ${rs[0]!.name}, the only value that measured it.`;
   if (!other.length) return `The ${word} mean stays ${top} at ${finishedText(rs.length, waiting)}.`;
   return `The ${word} mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;
@@ -431,7 +431,7 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   const tested = rs.filter((r) => !untested.includes(r));
   const notTested = notTestedText(untested);
   if (tested.length < 2) {
-    // "yet" only while a value is still running; a finished sweep gives its reason, or none (never "no other value finished": r44 E43-1)
+    // "yet" only while a value is still running; a finished sweep gives its reason, or none (never "no other value finished")
     const why = [waiting.length ? `waiting for ${listNames(waiting)}` : "", untested.map(untestedWhy).join("; ")].filter(Boolean).join("; ");
     return verdictOf(claim, false, false, `The conclusion (${claim}) is not ${waiting.length ? "yet " : ""}tested at another value${why ? `: ${why}` : ""}.`, [], [note]);
   }
@@ -448,7 +448,7 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
 }
 
 /** What every one of `verdicts` says, when two or more of them say the same words: said once above the measures, never once
-    per measure (review r2 N8). Null for fewer than two, for a measure with none, or when any differs. */
+    per measure. Null for fewer than two, for a measure with none, or when any differs. */
 export function commonVerdict(verdicts: readonly (Verdict | null)[]): Verdict | null {
   const [first, ...rest] = verdicts;
   return first && rest.length > 0 && rest.every((v) => v?.sentence === first.sentence && v.broken === first.broken) ? first : null;

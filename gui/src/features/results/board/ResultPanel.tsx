@@ -239,7 +239,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
       {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
       {/* a measure the run refused with a reason of its own says it, though no sample has a value to draw (r38 synthetic F2) */}
-      {/* both at the panel's foot, so panels side by side end their last line on one baseline (design r1b L5) */}
+      {/* both at the panel's foot, so panels side by side end their last line on one baseline */}
       {(showCaption || showOmnibus) && (
         <div className={s.foot}>
           {showCaption && (

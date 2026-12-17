@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react";
 import { FigureThumb } from "./FigureThumb";
 
-// design r1b L4: the list's prints were black squares (and, for an overlay, nothing) until each whole file loaded
+// the list's prints were black squares (and, for an overlay, nothing) until each whole file loaded
 describe("a figure's print in the list", () => {
   it("asks for a small print of the figure, not the whole file", () => {
     const { container } = render(<FigureThumb path="/run/qc/a.png" bare={false} />);

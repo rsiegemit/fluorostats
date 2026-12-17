@@ -65,7 +65,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
   const parentValue = sw.runs.find((r) => r.parent)?.value ?? null;
   const ordered = series !== null;
   const apart = sw.separate ?? [];
-  // one conclusion said by every measure is said once, over them (review r2 N8)
+  // one conclusion said by every measure is said once, over them
   const judged = sw.measures.filter((m) => !unchangedBySetting(sw, m));
   const common = commonVerdict(judged.map((m) => measureVerdict(sw, m, parentValue, ordered)));
   const one = (m: string) => <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} said={!!common && judged.includes(m)} />;
@@ -123,7 +123,7 @@ function RunList({ sweep, path, unit, jobOf }: { sweep: Sweep; path: string; uni
   );
 }
 
-/** The measures some values did not make, said once per set of values that lack them (r41 NL-F). */
+/** The measures some values did not make, said once per set of values that lack them. */
 function UnsharedNotes({ sweep }: { sweep: Sweep & { unshared?: Record<string, number[]> } }) {
   const label = (m: string) => metricInfo(m, isAnalysisId(sweep.tool) ? sweep.tool : null).label;
   return unsharedNotes(sweep, label).map((text) => (
@@ -177,7 +177,7 @@ interface MeasureProps {
   said?: boolean;
 }
 
-/** Why a measure has no chart: a second value still running, or none other that measured it (r43 SW-1). */
+/** Why a measure has no chart: a second value still running, or none other that measured it. */
 const chartWaitText = (rs: readonly { name: string }[], waiting: readonly string[]) =>
   waiting.length || !rs.length ? "The chart appears once a second value has finished." : `No chart: only ${rs[0]!.name} measured it.`;
 
@@ -213,7 +213,7 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order, sa
       </h3>
       {v && <VerdictBlock verdict={v} />}
       {values.length > 1 ? (
-        // a handful of values reads at a width of its own, not the pane's (review r2 N8)
+        // a handful of values reads at a width of its own, not the pane's
         <div className={values.length <= FEW_VALUES ? s.chartFew : undefined}>
           <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} />
         </div>
@@ -290,7 +290,7 @@ function categoryRows(sweep: Sweep, measure: string, values: readonly number[], 
       const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
       if (!mn || mn.mean === null) return [];
       const sem = spreadOf(mn, kind);
-      // its SEM (or SD) at the mean's decimals, without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
+      // its SEM (or SD) at the mean's decimals, without a share's unit, as the Means band writes them
       const k = info.format === "percent" ? 100 : 1;
       const spread = sem === null ? "" : ` ± ${fmtSig(sem * k, sigFigureDecimals(mn.mean * k))}`;
       return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${valueText(mn.mean, info)}${spread} (n = ${mn.n})` }];

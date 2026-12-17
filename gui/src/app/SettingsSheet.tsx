@@ -2,10 +2,11 @@ import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, DEVICES } from "@/api/client";
 import { useRoots } from "@/api/hooks";
 import type { Device, DeviceChoice } from "@/api/client";
 import { host } from "@/lib/host";
+import { DEVICE_WORDS } from "@/lib/recordCompute";
 import { Button, Dialog, PathValue, Select, Switch, useOneSheet } from "@/components";
 import { checkForUpdates } from "./UpdateSheet";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
@@ -70,17 +71,12 @@ function UpdatesGroup() {
   );
 }
 
-const DEVICES: { value: DeviceChoice; label: string }[] = [
-  { value: "auto", label: "Automatic" },
-  { value: "cpu", label: "CPU" },
-  { value: "gpu", label: "GPU" },
-];
 
 /** What the hint under the device says: while it is asked, when it fails, and what Automatic does with or without a GPU. */
 function deviceHint(device: Device | undefined, failed: boolean): string {
   if (failed) return "The engine did not say which GPU this computer has.";
   if (!device) return "Looking for a GPU…";
-  if (device.gpu) return `GPU: ${device.gpu}. Automatic uses it; counts and masks are the same on either, measurements agree to rounding.`;
+  if (device.gpu) return `GPU: ${device.gpu}. Automatic uses it. On the benchmark data its counts and masks matched the CPU's, and measurements agreed to rounding; a voxel right at the threshold can differ.`;
   if (host.desktop) return "The desktop app computes on the CPU, so Automatic uses it and GPU cannot be chosen.";
   return "No supported GPU found, so Automatic uses the CPU and GPU cannot be chosen.";
 }
@@ -127,11 +123,11 @@ function ComputeGroup() {
         control={
           <Select quiet aria-label="Run analyses on" aria-describedby={hintId} disabled={!device} value={device?.choice ?? ""} onChange={(e) => choose(e.target.value as DeviceChoice)}>
             {!device && <option value="">…</option>}
-            {DEVICES.map((d) => {
-              const absent = d.value === "gpu" && !!device && !device.gpu;
+            {DEVICES.map((value) => {
+              const absent = value === "gpu" && !!device && !device.gpu;
               return (
-                <option key={d.value} value={d.value} disabled={absent}>
-                  {absent ? `${d.label} (not available)` : d.label}
+                <option key={value} value={value} disabled={absent}>
+                  {absent ? `${DEVICE_WORDS[value]} (not available)` : DEVICE_WORDS[value]}
                 </option>
               );
             })}

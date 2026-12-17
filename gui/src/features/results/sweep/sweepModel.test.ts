@@ -49,7 +49,7 @@ describe("a sweep's values and settings", () => {
     expect(names).not.toContain("workers");
     expect(sweepable({ ...domains, input: "folder", params: [{ name: "threshold_scale", kind: "number" } as Param] }).map((p) => p.name)).toEqual(["threshold_scale"]);
     expect(sweepable(undefined)).toEqual([]);
-    // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing (r41)
+    // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing
     const sizes = { ...domains, input: "folder", params: [{ name: "min_size", kind: "integer" } as Param, { name: "min_size_um3", kind: "number" } as Param] } as Analysis;
     expect(sweepable(sizes, { min_size: 64, min_size_um3: 50 }).map((p) => p.name)).toEqual(["min_size_um3"]);
     // a limit left at 0 in µm³ is no second entry: one row, in the unit the run used
@@ -60,7 +60,7 @@ describe("a sweep's values and settings", () => {
     expect(sweepable(radius, { bg_radius: 0, bg_radius_um: 3 }).map((p) => p.name)).toEqual(["bg_radius_um"]);
     expect(sweepable(radius, { bg_radius: 6, bg_radius_um: 0 }).map((p) => p.name)).toEqual(["bg_radius"]);
     expect(sweepable(radius, { bg_radius: 0, bg_radius_um: 0 }).map((p) => p.name)).toEqual(["bg_radius_um"]);
-    // seed options the run's Split from did not read are not offered: Blob size and Peak height with Shape (r42)
+    // seed options the run's Split from did not read are not offered: Blob size and Peak height with Shape
     const seeds = { ...sizes, params: ["split_min_distance_um", "seed_sigma_um", "seed_h"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
     expect(sweepable(seeds, { split_seeds: "distance", split_min_distance_um: 1 }).map((p) => p.name)).toEqual(["split_min_distance_um"]);
     expect(sweepable(seeds, { split_seeds: "log" }).map((p) => p.name)).toEqual(["seed_sigma_um"]);
@@ -269,7 +269,7 @@ describe("whether a conclusion holds across the sweep", () => {
       broken: false,
       sentence: "The conclusion (High 1.5% highest) is not yet tested at another value: waiting for 1.3 and 2.",
     });
-    // a finished sweep with no other value to test says so plainly: no "yet", no "no other value finished" (r44 E43-1)
+    // a finished sweep with no other value to test says so plainly: no "yet", no "no other value finished"
     expect(verdict(readings(own, "volume_fraction"), 1.5, false).sentence).toBe("The conclusion (High 1.5% highest) is not tested at another value.");
     const two = { ...running, means: running.means.filter((m) => m.value !== 2) };
     expect(verdict(readings(two, "volume_fraction"), 1.5, false, { waiting: ["2"] })).toMatchObject({
@@ -413,7 +413,7 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
   });
 });
 
-// r41 NL-F: a repeat that counted no objects made the sweep unreadable; r42: the measure is compared among the values that
+// a repeat that counted no objects made the sweep unreadable; the measure is compared among the values that
 // made it, and the ones that did not are said
 describe("measures some values did not make", () => {
   const runs = (values: number[]) => values.map((value) => ({ value, path: `/r/${value}`, status: "succeeded" })) as Sweep["runs"];
@@ -422,7 +422,7 @@ describe("measures some values did not make", () => {
     expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Not measured at None, so compared among the other values only: number of objects."]);
     expect(unsharedNotes({ names: [], runs: [] }, () => "")).toEqual([]);
   });
-  // r43 SW-1: of two values, one made the measure: nothing to compare, and nothing still to wait for
+  // of two values, one made the measure: nothing to compare, and nothing still to wait for
   it("say a measure only one value made is measured there alone, never waiting for a second value", () => {
     const sw = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: { n_objects: [1] } };
     expect(unsharedNotes(sw, () => "Objects counted")).toEqual(["Objects counted was measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
@@ -461,7 +461,7 @@ describe("measures some values did not make", () => {
   });
 });
 
-// review r1b M4: the sweep drew ± SEM at n = 3 where the run's own figures draw ± SD
+// the sweep drew ± SEM at n = 3 where the run's own figures draw ± SD
 describe("a sweep's error bars", () => {
   const mean = (n: number, sem: number | null = 0.1) => ({ measure: "m", value: 0, condition: "A", mean: 1, sem, n });
   it("are ± SD when every mean has fewer samples than the figures' rule, ± SEM otherwise", () => {
@@ -474,7 +474,7 @@ describe("a sweep's error bars", () => {
   });
 });
 
-// review r2 N8: one verdict sentence was said once for each of 13 measures
+// one verdict sentence was said once for each of 13 measures
 describe("a verdict the measures share", () => {
   const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
   const copy = <T extends { measure: string }>(rows: T[]) => [...rows, ...rows.map((r) => ({ ...r, measure: "n_domains" }))];

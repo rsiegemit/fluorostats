@@ -36,7 +36,7 @@ test("a first launch is not called Recent, and Open a folder… opens the librar
   await expect(sheet).toBeHidden();
 });
 
-// design r1b L3: a location's tile was a stack picked from deep inside it, the same picture as a Recent dataset's beside it
+// a location's tile was a stack picked from deep inside it, the same picture as a Recent dataset's beside it
 test("a location is marked by its folder, never by a picture from inside it", async ({ page }) => {
   const places = page.getByRole("list", { name: /^Folders .* may read$/ });
   // listed unless a Recent card already stands for it
@@ -45,7 +45,7 @@ test("a location is marked by its folder, never by a picture from inside it", as
   await expect(places.locator("img")).toHaveCount(0);
 });
 
-// design r1b L2: runs of one name read alike on Home; the second line then says the day and time each started
+// runs of one name read alike on Home; the second line then says the day and time each started
 test("two runs of one name are told apart on Home by their date and time", async ({ page }) => {
   test.setTimeout(150_000);
   const label = `E2E twin run ${Date.now()}`;

@@ -282,7 +282,7 @@ def test_a_pixel_size_limit_that_removes_most_of_the_signal_is_noted():
     assert not mask.any() and len(said) == 1
     assert said[0].fields["min_size_px"] == 64 and "removed 100% of the signal" in str(said[0])
     assert "--min-size counts pixels" in str(said[0]) and "size_um2" not in said[0].fields
-    # r40 HV-B: a limit given in µm² is said as given, never as "counted in pixels"
+    # a limit given in µm² is said as given, never as "counted in pixels"
     with notes.collecting() as got:
         cli_measure.segment_with_options(
             _spots(4), **{**seg, "min_size_um2": 40.0, "voxel_size_um": (1.0, 1.0)}

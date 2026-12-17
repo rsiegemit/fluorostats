@@ -23,7 +23,7 @@ test("the advanced settings are in labelled groups of three or more, shut at fir
   test.setTimeout(90_000);
   const panel = await openDense(page);
   const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Depth|Object measures|Coverage uniformity|Output|Reading and running)/ });
-  // a group of fewer than three settings has no header: its rows are shown (design r2 N2)
+  // a group of fewer than three settings has no header: its rows are shown
   await expect(heads).toHaveText([/^Image preparation/, /^Threshold/, /^Splitting touching objects/, /^Object measures/, /^Output/, /^Reading and running/]);
   for (const head of await heads.all()) await expect(head).toHaveAttribute("aria-expanded", "false");
   for (const name of ["Correct for dimming with depth", "Tiles for coverage uniformity", "Coverage per tile"]) await expect(panel.getByText(name, { exact: true }).first()).toBeVisible();
@@ -44,7 +44,7 @@ test("the advanced settings are in labelled groups of three or more, shut at fir
   await expect(panel.getByLabel("Blob size value")).toBeVisible();
 });
 
-// design r2 N3: what only means something beside a switch is under it, indented, while it is on; the tile grid is rows and columns
+// what only means something beside a switch is under it, indented, while it is on; the tile grid is rows and columns
 test("the settings of a switch sit under it while it is on, and the tiles are rows and columns", async ({ page }) => {
   test.setTimeout(90_000);
   const panel = await openDense(page);

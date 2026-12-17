@@ -257,7 +257,7 @@ describe("the control", () => {
   });
 });
 
-// r41 app-real L3: the app numbered "x.oib" before "x (2).oib", the command line after it: one replicate order for both
+// the app numbered "x.oib" before "x (2).oib", the command line after it: one replicate order for both
 describe("a folder run's stacks", () => {
   it("go in the command line's order (sorted paths), whatever order the sheet shows", () => {
     let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });

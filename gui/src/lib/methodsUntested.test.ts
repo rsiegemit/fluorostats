@@ -8,7 +8,7 @@ describe("the measures Methods says were tested for only some pairs", () => {
     expect(text).not.toContain("n<");
   });
 
-  // r43 design M10: "Junctions was not tested", "Objects counted was not tested", a line each for one reason
+  // "Junctions was not tested", "Objects counted was not tested", a line each for one reason
   it("agrees its verb with a plural measure, and says the measures untested for one reason as one list sentence", () => {
     const tied = (metric: string) => ({ metric, tested: 0, untested: 3, reasons: ["n<2"] });
     expect(untestedPairsSentence([tied("n_junction_nodes")], undefined)).toBe(" Junctions were not tested (fewer than two samples with a value).");
@@ -22,7 +22,7 @@ describe("the measures Methods says were tested for only some pairs", () => {
     expect(untestedPairsSentence([{ metric: "euler_number", tested: 0, untested: 1, reasons: [] }], undefined)).toMatch(/was not tested\.$/);
   });
 
-  // r43 r1b L7: one sentence five times over, once per measure
+  // one sentence five times over, once per measure
   it("says the measures tested for the same pairs and not tested for the same reason in one sentence", () => {
     const part = (metric: string, tested = 15) => ({ metric, tested, untested: 6, reasons: ["n<2"] });
     expect(untestedPairsSentence([part("n_objects"), part("n_junction_nodes"), part("euler_number"), part("n_branches")], undefined)).toBe(

@@ -79,7 +79,7 @@ describe("RecentScreen", () => {
     expect(onBrowse).toHaveBeenLastCalledWith(null);
   });
 
-  // design r1b L3: a location's tile was a deep stack's picture, the same image as a Recent dataset's beside it
+  // a location's tile was a deep stack's picture, the same image as a Recent dataset's beside it
   it("marks a location with the folder, never a stack picked from deep inside it", async () => {
     const deep: Record<string, Listing> = {
       "/lab": { path: "/lab", parent: null, entries: [entry("/lab", "depth", "folder"), entry("/lab", "quant", "folder")] },

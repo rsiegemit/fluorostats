@@ -111,7 +111,7 @@ export function paddedDomain(values: readonly number[]): [number, number] {
 export const isShare = (values: readonly number[]): boolean => values.length > 0 && values.every((v) => v >= 0 && v <= 1);
 
 /** `domain` held to a share's own range when the `values` (the means, never their intervals' ends) are shares: a share's axis
-    never reads past 100 % (design r1 L5: "110"), and any other mix is left as it is. */
+    never reads past 100 %, and any other mix is left as it is. */
 export function withinShare(domain: [number, number], values: readonly number[]): [number, number] {
   return isShare(values) ? [Math.max(0, domain[0]), Math.min(1, domain[1])] : domain;
 }

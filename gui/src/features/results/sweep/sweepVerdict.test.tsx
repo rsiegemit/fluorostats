@@ -86,8 +86,8 @@ describe("D8: the Sweep verdict claims nothing over time points counted as sampl
   });
 });
 
-// review r2 N8: one sentence, said once for each of 13 measures
-describe("N8: a verdict every measure shares is said once, above them", () => {
+// one sentence, said once for each of 13 measures
+describe("a verdict every measure shares is said once, above them", () => {
   const second = SWEEP.means.map((m) => ({ ...m, measure: "n_domains" }));
   const twoMeasures: Sweep = { ...SWEEP, measures: ["volume_fraction", "n_domains"], means: [...SWEEP.means, ...second], contrasts: [...SWEEP.contrasts, ...SWEEP.contrasts.map((c) => ({ ...c, measure: "n_domains" }))] };
 

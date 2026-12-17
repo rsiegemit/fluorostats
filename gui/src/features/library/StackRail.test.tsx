@@ -140,7 +140,7 @@ describe("LibrarySheet", () => {
     wrap(<LibrarySheet start={Agar} onClose={() => {}} />);
     const path = await screen.findByRole("navigation", { name: "Folder path" });
     await waitFor(() => expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("aria-current", "location"));
-    expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("title", "Agar 1.5%"); // whole on hover when cut (r41 app-real L2)
+    expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("title", "Agar 1.5%"); // whole on hover when cut
     expect(within(path).getByRole("button", { name: "Exp" })).toBeInTheDocument();
   });
 
@@ -161,7 +161,7 @@ describe("LibrarySheet", () => {
   });
 });
 
-// review r1b L13: a tile is always named, by its stem or, where the file is only an extension, by its whole name
+// a tile is always named, by its stem or, where the file is only an extension, by its whole name
 describe("a rail tile's name", () => {
   it("is never empty, whatever the file is called", async () => {
     const dir = "/data/Odd";

@@ -30,7 +30,7 @@ export function shortcutsUnavailable(params: readonly Param[], paths: readonly s
 }
 
 /** Until the experiment has stacks, whether to compare the 2D shortcuts is theirs to say (stacks of several slices turn it on): said so,
-    never shown off beside Explore's on for its stack (review r1b L10). Null once there are stacks, where the user has chosen, or Explore carried it on. */
+    never shown off beside Explore's on for its stack. Null once there are stacks, where the user has chosen, or Explore carried it on. */
 export function shortcutsWaiting(params: readonly Param[], paths: readonly string[], settings: SettingValues, overrides: SettingValues | undefined): string | null {
   const open = params.some((p) => p.name === SHORTCUTS_2D) && paths.length === 0 && overrides?.[SHORTCUTS_2D] === undefined && settings[SHORTCUTS_2D] !== true;
   return open ? "Set from the stacks once they are added." : null;

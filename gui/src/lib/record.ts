@@ -15,7 +15,7 @@ import { columnLabel } from "./columnLabel";
 import { countedWords, countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeLimitUnused, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { defaultSizeLimit } from "./dataNotes";
 import { isBlankName } from "./names";
-import { ZERO_IS_OFF } from "./offAtZero";
+import { OFF, ZERO_IS_OFF } from "./offAtZero";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
 const MISSED_KEYS = ["failures", "skipped"] as const;
@@ -264,9 +264,9 @@ const SWITCH_PHRASES: Record<string, [string, string]> = {
   parametric: ["Also run", "Not run"],
 };
 
-/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices", r35 real-data D1).
+/** The sizes the user gives for files without one: in µm whatever the run measured in (never "0.5 slices").
     A volume limit too: the voxels it came to on files with no size are its `um_in_pixels` note's, at the z-step a stack
-    recorded (50 µm³ came to 25 voxels at 2 µm per slice), never "50 voxels" (r40 NL-A). */
+    recorded (50 µm³ came to 25 voxels at 2 µm per slice), never "50 voxels". */
 const GIVEN_SIZES = new Set(["pixel_size_um", "z_step_um", "min_size_um3"]);
 const unitShown = (leaf: string, unit: string, asGiven = false) => (asGiven || GIVEN_SIZES.has(leaf) ? unit : shownUnits(unit));
 
@@ -278,7 +278,7 @@ export function settingValue(key: string, v: Json, asGiven = false): string {
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
   const withUnit = (s: string) => (unit ? `${s} ${unitShown(leaf, unit, asGiven)}` : s);
   if (v === null) return NONE_WHEN_EMPTY.has(leaf) ? "None" : "Automatic";
-  if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
+  if (v === 0 && ZERO_IS_OFF.has(leaf)) return OFF;
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];
     return phrase ? phrase[v ? 0 : 1] : v ? "On" : "Off";
@@ -328,7 +328,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
   // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
   else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
-  else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
+  else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = OFF;
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${unitShown(leaf, param.unit, asGiven)}`;
   else value = settingValue(key, v, asGiven);
   return { key, label: param.label, value };

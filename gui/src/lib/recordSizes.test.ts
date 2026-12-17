@@ -1,4 +1,4 @@
-// A size a run took in pixels or in µm is one row in the Record, as the form shows it: the one that applied, "Off" when off (review r44 HLP-1).
+// A size a run took in pixels or in µm is one row in the Record, as the form shows it: the one that applied, "Off" when off.
 
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";

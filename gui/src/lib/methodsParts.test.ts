@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { methodsParts, methodsText } from "./methodsParts";
 
-// design review r2 N9c: the Methods was one block of about 2,000 characters
+// the Methods was one block of about 2,000 characters
 describe("a run's Methods in parts", () => {
   const text =
     "Three-dimensional structure was quantified on 4 z-stacks. Volume fraction was measured per stack. Conditions: Packed (n = 2) and Sparse (n = 2). Values are reported per stack and summarised per condition. Every pair of conditions was compared with Mann–Whitney U tests.";

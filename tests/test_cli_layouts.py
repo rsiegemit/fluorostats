@@ -249,7 +249,7 @@ def test_files_in_um_and_files_in_pixels_in_one_run_say_the_unit_mix(tmp_path):
 
 
 def test_one_file_of_each_unit_is_said_in_the_singular():
-    # r41 (also v0.10.2): "1 have a pixel size ... and 1 do not"
+    # as v0.10.2 also said it: "1 have a pixel size ... and 1 do not"
     from fluorostats import report
 
     said = report._mixed_units((1, 1), [{"y", "x"}])

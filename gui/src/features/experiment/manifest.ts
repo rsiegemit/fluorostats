@@ -34,7 +34,7 @@ export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly 
   const shared = sharedStems(draft);
   const groups = draft.conditions.flatMap((c) => {
     // in the command line's order (`cli_paths.find_files`, sorted paths), so each stack's replicate number is the one a run
-    // of the folder gives it, "x (2).oib" before "x.oib" (r41 app-real L3)
+    // of the folder gives it, "x (2).oib" before "x.oib"
     const kept = c.stacks.filter((st) => !gone.has(st.path)).sort((a, b) => pathOrder(a.path, b.path));
     const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, ...timePointOf(st) }));
     if (!samples.length) return [];

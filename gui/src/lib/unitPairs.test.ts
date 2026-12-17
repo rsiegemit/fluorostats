@@ -35,7 +35,7 @@ describe("a size set in pixels or in µm", () => {
     expect(switchUnit(size, "um", { min_size: 64, min_size_um3: 0 }, { px: INT, um: NUM })).toEqual({ min_size_um3: 50 });
   });
 
-  // review r44 UM-1: "64 voxels" became "64 µm³", a different size
+  // "64 voxels" became "64 µm³", a different size
   describe("where the pixel size is known", () => {
     const cal = { xy: 0.5, z: 2 };
     const area = UNIT_PAIRS[2]!;

@@ -442,7 +442,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
           method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
           scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
           localThresholdStep(seg.local_block_um, "pixel"),
-          (asFinite(seg.bg_radius_um) ?? 0) > 0 ? `, after background subtraction (${topHat(asFinite(seg.bg_radius_um) ?? 0)})` : "",
+          (asFinite(seg.bg_radius_um) ?? 0) > 0 ? `, after background correction (${topHat(asFinite(seg.bg_radius_um) ?? 0)})` : "",
           opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
           minSize !== null ? `, removing objects below ${minSize} pixels` : "",
           minDiameter !== null ? diameterStep(minDiameter, defaultSizeLimit(m), noun) : "",

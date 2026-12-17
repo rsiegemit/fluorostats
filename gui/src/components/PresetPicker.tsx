@@ -2,13 +2,12 @@
 // fills the form below, every setting staying editable; Experiment's and Explore's alike.
 
 import type { Analysis } from "@/api/types";
-import "@/api/presets";
+import { PRESET } from "@/api/presets";
 import { listed } from "@/lib/format";
 import { SettingsForm, type SettingValues } from "./SettingsForm";
 import s from "./PresetPicker.module.css";
 
-/** The catalog setting a preset is chosen by (`cli_options.preset_option`). */
-export const PRESET = "preset";
+export { PRESET };
 
 /** The settings a preset fills that now hold another value, by name. */
 export function changedFromPreset(analysis: Analysis, values: SettingValues): string[] {
@@ -27,6 +26,22 @@ function fillsText(analysis: Analysis, settings: Readonly<Record<string, unknown
   return `It fills ${names.length} settings below${differ > 0 && differ < names.length ? `, ${differ} of them different from the defaults` : ""}; each stays editable.`;
 }
 
+/** What choosing preset `to` sets, as `presets.chosen_values` does (both held to tests/preset_values_cases.json): the
+    settings the current preset filled back to their `defaults`, then those `to` fills (`filled`: each preset's settings),
+    so None fills nothing and keeps nothing a preset filled. */
+export function presetChange(values: SettingValues, to: string, filled: Record<string, SettingValues>, defaults: SettingValues): SettingValues {
+  const of = (name: unknown): SettingValues => (Object.hasOwn(filled, String(name)) ? filled[String(name)]! : {});
+  const reset = Object.fromEntries(Object.keys(of(values[PRESET])).filter((k) => k in defaults).map((k) => [k, defaults[k]]));
+  return { ...reset, ...of(to), [PRESET]: to };
+}
+
+/** What choosing preset `to` sets in `analysis`'s settings (`presetChange` with the analysis's presets and defaults). */
+export function choosePreset(analysis: Analysis, values: SettingValues, to: string): SettingValues {
+  const filled = Object.fromEntries(Object.entries(analysis.presets ?? {}).map(([name, p]) => [name, p.settings]));
+  const defaults = Object.fromEntries(analysis.params.map((p) => [p.name, p.default]));
+  return presetChange(values, to, filled, defaults);
+}
+
 /** The preset menu, with what the chosen preset is and which of its settings were changed since; nothing for an
     analysis without presets. `onApply` sets every value it is given at once. */
 export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis; values: SettingValues; onApply: (set: SettingValues) => void }) {
@@ -37,12 +52,7 @@ export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis
   const preset = presets[chosen];
   const labelOf = (name: string) => analysis.params.find((p) => p.name === name)?.label ?? name;
   const changed = changedFromPreset(analysis, values).map(labelOf);
-  // a preset fills its settings; None puts those the chosen one filled back to their defaults
-  const defaults = Object.fromEntries(Object.keys(preset?.settings ?? {}).flatMap((name) => {
-    const p = analysis.params.find((q) => q.name === name);
-    return p ? [[name, p.default]] : [];
-  }));
-  const pick = (_: string, name: unknown) => onApply({ ...(presets[String(name)] ? {} : defaults), [PRESET]: name, ...(presets[String(name)]?.settings ?? {}) });
+  const pick = (_: string, name: unknown) => onApply(choosePreset(analysis, values, String(name)));
   return (
     <div className={s.preset}>
       <SettingsForm params={[param]} values={{ [PRESET]: chosen }} onChange={pick} />

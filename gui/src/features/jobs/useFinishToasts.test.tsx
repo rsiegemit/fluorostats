@@ -30,7 +30,7 @@ describe("a run that ends", () => {
     expect(result.current.toasts).toEqual([]);
   });
 
-  // design r1 L9: a finished repeat raised "Run finished · Open results" while the Sweep tab that shows it was on screen
+  // a finished repeat raised "Run finished · Open results" while the Sweep tab that shows it was on screen
   it("offers no notice for a repeat of the run on screen while its Sweep tab is open, and does when another tab is", () => {
     const repeat = (status: string) => job(status, { id: "j2", sweep: { setting: "threshold_scale", value: 1.2, parent: "j1" } });
     for (const [url, told] of [["/results?job=j1&tab=sweep", []], ["/results?job=j1&tab=record", ["j2"]], ["/results?job=other&tab=sweep", ["j2"]]] as const) {

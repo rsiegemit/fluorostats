@@ -1,5 +1,5 @@
 """quant3d --spheroid-geometry (`spheroid`) on synthetic spheres with known answers, and
-the calibrated label images of --save-labels (`cli_measure.write_label_tiff`)."""
+the calibrated label images of --save-labels (`cli_labels.write_label_tiff`)."""
 
 import io
 import json
@@ -10,7 +10,8 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import cli_measure, report, spheroid
+from fluorostats import cli_labels
+from fluorostats import report, spheroid
 from fluorostats.cli import cli
 
 CALIBRATED = "z:file,y:file,x:file"
@@ -286,7 +287,7 @@ def test_label_tiff_round_trips_with_its_calibration(tmp_path, shape):
     labels = np.arange(np.prod(shape), dtype=np.int64).reshape(shape) % 7
     vs = (2.5, 0.5, 0.25)[-len(shape) :]
     buffer = io.BytesIO()
-    cli_measure.write_label_tiff(buffer, labels, vs)
+    cli_labels.write_label_tiff(buffer, labels, vs)
     with tifffile.TiffFile(io.BytesIO(buffer.getvalue())) as tif:
         assert tif.asarray().dtype == np.uint16
         np.testing.assert_array_equal(tif.asarray(), labels)
@@ -299,7 +300,7 @@ def test_label_tiff_round_trips_with_its_calibration(tmp_path, shape):
 
 def test_a_label_tiff_of_more_than_65535_objects_keeps_its_calibration(tmp_path):
     labels = np.arange(1, 300 * 300 + 1, dtype=np.int64).reshape(1, 300, 300)
-    cli_measure.write_label_tiff(tmp_path / "l.tif", labels, (3.0, 2.0, 2.0))
+    cli_labels.write_label_tiff(tmp_path / "l.tif", labels, (3.0, 2.0, 2.0))
     with tifffile.TiffFile(tmp_path / "l.tif") as tif:
         np.testing.assert_array_equal(tif.asarray().reshape(labels.shape), labels)
         assert tif.asarray().dtype == np.uint32
@@ -313,11 +314,9 @@ def test_uncalibrated_labels_carry_no_calibration(tmp_path):
     labels = np.zeros((3, 5, 5), np.uint16)
     labels[1, 2, 2] = 1
     meta = _meta(source="z:file,y:default,x:default")
-    assert (
-        cli_measure.label_calibration(meta) is None and cli_measure.label_calibration(None) is None
-    )
-    assert cli_measure.label_calibration(_meta((2, 1, 1))) == (2.0, 1.0, 1.0)
-    cli_measure.save_labels(labels, labels.shape, (slice(None),) * 3, tmp_path / "l.tif", meta)
+    assert cli_labels.label_calibration(meta) is None and cli_labels.label_calibration(None) is None
+    assert cli_labels.label_calibration(_meta((2, 1, 1))) == (2.0, 1.0, 1.0)
+    cli_labels.save_labels(labels, labels.shape, (slice(None),) * 3, tmp_path / "l.tif", meta)
     with tifffile.TiffFile(tmp_path / "l.tif") as tif:
         assert tif.imagej_metadata is None
         np.testing.assert_array_equal(tif.asarray(), labels)

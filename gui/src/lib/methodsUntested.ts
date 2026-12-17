@@ -51,10 +51,10 @@ export function untestedPairsSentence(untested: readonly Untested[] | undefined,
   const items: { key: string; names: string[]; tested: number; untested: number; what: string; why: string }[] = [];
   for (const u of untested ?? []) {
     const info = metricInfo(u.metric, analysis?.id);
-    const name = inProse(info.label); // a label that is a place ("In the largest piece") by its noun (r15 depth walk N4)
+    const name = inProse(info.label); // a label that is a place ("In the largest piece") by its noun
     const censored = censoringSaid && u.reasons.length > 0 && u.reasons.every((r) => CENSORED.test(r));
-    // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it (r13 corr L5)
-    // and a twin's ("same values as …") with the measure it names, which the family counts in its place (r15 correctness N4)
+    // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it
+    // and a twin's ("same values as …") with the measure it names, which the family counts in its place
     const reasons = u.reasons
       .map((r) => reasonInWords(r, u.metric, analysis?.id, !!info.perWindow).replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${numberWord(Number(n))} samples with a value`))
       .join("; ");
