@@ -94,6 +94,8 @@ warn_unused_ignores = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# a test still running after 10 min dumps every thread's stack (a hang leaves a trace)
+faulthandler_timeout = 600
 
 [tool.coverage.run]
 source = ["fluorostats"]

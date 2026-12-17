@@ -866,6 +866,35 @@ def test_a_run_that_exited_cleanly_as_it_was_cancelled_succeeded(tmp_path, monke
     assert final.status == "succeeded" and final.returncode == 0 and final.error is None
 
 
+@pytest.mark.skipif(os.name == "nt", reason="process groups are POSIX")
+def test_a_cancel_after_the_job_was_reaped_signals_no_process_group(tmp_path, monkeypatch):
+    """Once its pump has reaped the job, its pid (and group id) may be reused by an
+    unrelated process: a cancel arriving then, before the exit is recorded, signals
+    nothing; a job still running is signalled."""
+    import subprocess
+
+    from fluorostats.gui import jobs as jobs_mod
+
+    sent = []
+    monkeypatch.setattr(jobs_mod.os, "killpg", lambda pgid, sig: sent.append((pgid, sig)))
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    proc.wait()  # reaped by its pump, whose _finish has not run yet
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    jm.cancel(job.id)
+    jobs_mod._kill(proc)
+    assert sent == []
+    alive = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        jobs_mod._terminate(alive)
+        assert sent == [(alive.pid, jobs_mod.signal.SIGTERM)]
+    finally:
+        alive.kill()
+        alive.wait()
+
+
 def test_a_failed_run_keeps_every_file_its_error_names(tmp_path):
     # Regression (M2): the reason was cut at "(failures.csv):", so no file was named.
     import subprocess
