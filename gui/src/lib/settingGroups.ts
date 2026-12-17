@@ -16,7 +16,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
   { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "split_min_distance_um", "seed_sigma_um", "seed_h"] },
   { id: "by_depth", label: "Depth", names: ["attenuation_correction", "depth_profile", "n_surface", "reducer", "retention_depths_um", "fit_offset", "fit_r2_threshold"] },
   { id: "sizes", label: "Size limits", names: ["min_size", "min_size_um3", "min_size_um2", "min_diameter_um", "large_diameter_um"] },
-  { id: "measures", label: "Measures", names: ["prune", "min_branch_length", "radial_centre", "exclude_border_objects", "associate_channel", "ring", "tile_grid", "tile_reducer"] },
+  { id: "measures", label: "Measures", names: ["prune", "min_branch_length", "radial_centre", "spheroid_geometry", "exclude_border_objects", "associate_channel", "ring", "tile_grid", "tile_reducer"] },
   { id: "output", label: "Output", names: ["no_overlays", "no_plots", "save_labels", "figures", "signal_label", "parametric"] },
   { id: "files", label: "Reading and running", names: ["pixel_size_um", "z_step_um", "time_points", "workers"] },
 ];

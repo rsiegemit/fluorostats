@@ -250,7 +250,7 @@ export async function splitPacked(page: Page, open = true): Promise<void> {
   const panel = page.getByRole("complementary", { name: "Inspector" });
   await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await panel.getByRole("button", { name: /more settings?,/ }).click();
+  await openSettingGroups(panel, "Splitting touching objects");
   await panel.getByRole("combobox", { name: "Split from" }).selectOption("log");
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
 }
