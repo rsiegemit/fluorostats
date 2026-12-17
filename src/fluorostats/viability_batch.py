@@ -166,6 +166,7 @@ from __future__ import annotations
 import csv
 import math
 import tempfile
+from typing import Any
 from pathlib import Path
 
 import numpy as np
@@ -369,6 +370,9 @@ def _note_size_limit(
         return
     n = seg.get("min_size", viab.AREA_MIN_SIZE)
     across = 2 * math.sqrt(n * px_area_um2 / math.pi)
+    in_sample: dict[str, Any] = {}
+    if axis_sources(meta).get("x") != "default":
+        in_sample["across_um"] = round(across, 1)
     notes.note(
         f"objects under {n} px ({across:.1f} µm across at this pixel size) were dropped, and "
         f"that removed most of the {' and '.join(lost)} signal; if the cells are that small "
@@ -377,7 +381,7 @@ def _note_size_limit(
         "size_limit",
         min_size_px=n,
         channels=lost,
-        **({} if axis_sources(meta).get("x") == "default" else {"across_um": round(across, 1)}),
+        **in_sample,
     )
 
 

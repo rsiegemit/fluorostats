@@ -16,6 +16,7 @@ import functools
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import click
 import numpy as np
@@ -348,7 +349,7 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "") -> None:
         w for w, ax in (("pixel size", "yx"), ("z-step", "z")) if set(ax) & set(axes)
     )
     per = " and per ".join(w for w, ax in (("pixel", "yx"), ("slice", "z")) if set(ax) & set(axes))
-    size: dict = {}
+    size: dict[str, Any] = {}
     said = ""
     if key := next((k for k in ("min_size_um3", "min_size_um2") if k in used), None):
         n = min_size_voxels(0, settings[key], meta["voxel_size_um"])
@@ -404,13 +405,14 @@ def _note_size_limit(
     removed = f"removed {1 - n_kept / n_whole:.0%} of the signal"
     if size_um > 0:
         area = ndim == 2
+        given: dict[str, Any] = {"size_um2" if area else "size_um3": size_um}
         notes.note(
             f"objects under {min_size} {unit} ({size_um:g} {'µm²' if area else 'µm³'}) were "
             f"dropped, and that {removed}; if the cells are that small here, set a smaller "
             f"{'--min-size-um2' if area else '--min-size-um3'}.",
             "size_limit",
             min_size_px=min_size,
-            **{"size_um2" if area else "size_um3": size_um},
+            **given,
         )
         return
     notes.note(

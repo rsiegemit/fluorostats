@@ -46,10 +46,12 @@ export function areaUnitSentence(pixel: string | undefined, inPixels: boolean, s
   return pixel ? `Cluster areas are given in µm², from ${from} (${pixel}).` : "Cluster areas are given in µm².";
 }
 
-/** The settings a run set in pixels or voxels, in words ("the smoothing and the minimum object size"). */
+/** The settings a run set in pixels or voxels, in words ("the smoothing and the minimum object size"); one given in µm in
+    their place (a µm³ or µm² size limit, a background radius in µm) is in the sample, never said to be in pixels (r40 M1). */
 function pixelSettings(m: Readonly<Record<string, unknown>>): string[] {
   const set = (v: unknown) => typeof v === "number" && v > 0;
-  return [set(m.sigma) ? "the smoothing" : "", set(m.bg_radius) ? "the background radius" : "", set(m.min_size) ? "the minimum object size" : ""].filter(Boolean);
+  const sizeInUm = set(m.min_size_um3) || set(m.min_size_um2);
+  return [set(m.sigma) ? "the smoothing" : "", set(m.bg_radius) && !set(m.bg_radius_um) ? "the background radius" : "", set(m.min_size) && !sizeInUm ? "the minimum object size" : ""].filter(Boolean);
 }
 
 /** The Methods sentence on `imagedAt` (`imagedAtPhrase`) for a run with settings `m`, or "" when the samples share one

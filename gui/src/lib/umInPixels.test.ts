@@ -7,6 +7,7 @@ import { methodsParagraph } from "./analyses";
 import { dataNoteSentences, dataNoteWarnings, recordNoteLines } from "./dataNotes";
 import { takeSettingLabels } from "./flagWords";
 import { setPixelUnits } from "./metrics";
+import { scalesSentence } from "./methodsScales";
 import { readRecord } from "./record";
 
 const env = { python: "3.13.5", packages: { fluorostats: "0.11.0" } };
@@ -106,6 +107,30 @@ describe("the preset's provenance on uncalibrated files (r40 NL-C)", () => {
     expect(text).toContain("white top-hat, radius 8 px in-plane");
     expect(text).toContain("objects smaller than 17 pixels were removed");
     expect(text).toContain("were applied with 1 µm per pixel assumed, not measured in the sample; the 16.4 µm² size limit came to 17 px.");
+  });
+});
+
+describe("a size limit in µm³ in place of the one in voxels (r40 app-real M1, L-a, L-c)", () => {
+  it("is never said to be set in pixels", () => {
+    const at = "2 pixel sizes (0.5–1 µm)";
+    expect(scalesSentence(at, { sigma: 0, min_size: 64, min_size_um3: 50 }, true)).toBe("");
+    expect(scalesSentence(at, { min_size: 64, min_size_um2: 16.4, bg_radius: 0, bg_radius_um: 8 }, false)).toBe("");
+    expect(scalesSentence(at, { min_size: 64 }, true)).toContain("the minimum object size is set in pixels and voxels");
+  });
+
+  it("is the only size row of the Record", () => {
+    const keys = readRecord({ tool: "quant3d", _environment: env, min_size: 64, min_size_um3: 50 })!.settings.map((s) => s.key);
+    expect(keys).toContain("min_size_um3");
+    expect(keys).not.toContain("min_size");
+    expect(readRecord({ tool: "quant3d", _environment: env, min_size: 64, min_size_um3: 0 })!.settings.map((s) => s.key)).toContain("min_size");
+  });
+
+  it("leaves the shape split's seeds out of the preset's values, which Methods says as a watershed", () => {
+    const preset = { label: "Dense nuclei (spheroids)", settings: { split_min_distance_um: 1, split_seeds: "distance" }, evidence: "chosen on the training volumes", summary: "" };
+    const catalog = [{ id: "quant3d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
+    const text = methodsParagraph({ ...run(["y", "x"], {}), preset: "dense_nuclei" }, catalog);
+    expect(text).toContain("preset (split touching objects 1 µm), chosen on the training volumes.");
+    expect(text).not.toMatch(/split from/i);
   });
 });
 

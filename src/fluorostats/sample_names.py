@@ -158,6 +158,18 @@ def _words_of(path: str) -> list[str]:
     return re.split(r"[\s_]+", stem_of(path).strip())
 
 
+_WORD_NUMBER = re.compile(r"^([^\W\d_]+)(\d+)$")
+
+
+def _numbered(words: Sequence[str]) -> bool:
+    """Whether ``words`` are one word, each with a number of its own ("sample1", "sample2";
+    "a1", "a2"): samples numbered under one name, not conditions (r40 dextran N-1). A number
+    two names share ("Day1 a", "Day1 b") may be a condition's."""
+    found = [_WORD_NUMBER.match(w) for w in words]
+    unique = len({w.lower() for w in words}) == len(words)
+    return unique and all(found) and len({m.group(1).lower() for m in found if m}) == 1
+
+
 def _by_word_place(
     samples: Sequence[str], each: int = 2, strays: bool = False
 ) -> list[tuple[str, list[str]]] | None:
@@ -169,7 +181,9 @@ def _by_word_place(
             words = _words_of(p)
             return words[i] if i < len(words) else ""
 
-        if all(_NOT_CONDITION.match(word(p)) for p in samples):
+        if all(_NOT_CONDITION.match(word(p)) for p in samples) or _numbered(
+            [word(p) for p in samples]
+        ):
             continue
         split = _groups_by(samples, lambda p: word(p).lower(), word, each, strays)
         if split:
