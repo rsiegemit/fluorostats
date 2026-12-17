@@ -43,6 +43,14 @@ test("Bright regions in a material previews on b1: 2 structures, their share of 
   await expect(outlines).toHaveAttribute("aria-checked", "true");
   // The depth column beside the image counts what each slice cuts through.
   await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
+  // a six-digit count still fits beside the column's axis, never cut by the inspector (r40 N-2: "12072 in this slic…")
+  const found = page.getByRole("region", { name: "Viewer" }).getByText(/^\d+ found$/);
+  const overflow = await found.evaluate((el) => {
+    el.textContent = "120720 found";
+    const column = el.closest("[class*='column']")!.getBoundingClientRect();
+    return el.getBoundingClientRect().right - column.right;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
 
   // The methods sentence states the settings and the version.
   const methods = panel.getByText(/^Regions brighter than the material around them were segmented with fluorostats \S+ using its bright-region analysis\./);

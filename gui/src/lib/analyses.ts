@@ -10,6 +10,7 @@ import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber, withoutAside } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { leftOutSentence } from "./methodsLeftOut";
+import { presetSentence } from "./methodsPreset";
 import { sampleNoun } from "./sampleNoun";
 import { spatialAgreementSentence } from "./methodsSpatial";
 import { areaUnitSentence, scalesSentence } from "./methodsScales";
@@ -252,7 +253,9 @@ export function methodsParagraph(
   // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
   const spatial = spatialAgreementSentence(r, m, catalog?.find((a) => a.id === r.tool));
   const units = runUnits(config, !!catalog?.find((a) => a.id === r.tool)?.fits_windows);
-  const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), r.tool === "quant2d" ? areaUnitSentence(facts.pixelSize, measuredInPixels(config), pixelSizeSource(config)) : "", facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (units === true ? inPixelWords(s) : units === "slices" ? inSliceWords(s) : s));
+  // a preset's values and where they were chosen stay in µm, as derived (r40 NL-C)
+  const preset = presetSentence(m, catalog?.find((a) => a.id === r.tool));
+  const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), r.tool === "quant2d" ? areaUnitSentence(facts.pixelSize, measuredInPixels(config), pixelSizeSource(config)) : "", facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (s === preset ? s : units === true ? inPixelWords(s) : units === "slices" ? inSliceWords(s) : s));
   // why each was left out: as the job says, else as the run's record does (`left_out_why`)
   const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
   const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy, sampleNoun(catalog?.find((a) => a.id === r.tool), isObj(config) && planar(config)), r.samplePaths), ...dataNoteSentences(config), blankNamedSentence(r)];

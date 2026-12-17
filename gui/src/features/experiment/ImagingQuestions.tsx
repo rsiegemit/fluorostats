@@ -70,6 +70,13 @@ const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!siz
 /** Whether the answer was to measure in pixels (and slices), whatever size was given before it. */
 const inPixels = (size: SizeAnswer | undefined) => size === "pixels" || !!size?.pixels;
 
+/** The settings given in µm that files with no size measure in pixels (`cli_measure.UM_SETTINGS`); the blob size only
+    when blobs seed the split, the one setting that reads it. */
+const UM_SETTINGS = ["bg_radius_um", "local_block_um", "min_size_um3", "min_size_um2", "split_min_distance_um", "seed_sigma_um"];
+/** Whether settings in µm are set: then a "measure in pixels" given while none was is asked again (r40). */
+const umSettingSet = (settings: Record<string, unknown> | undefined) =>
+  UM_SETTINGS.some((k) => Number(settings?.[k]) > 0 && (k !== "seed_sigma_um" || settings?.split_seeds === "log"));
+
 /**
  * Whether Run asks about time-lapses and files without a pixel size, and the answers. Each is asked once per data
  * folder and remembered there (`imagingMemory`) until its files change, unless the settings already give a pixel
@@ -93,7 +100,7 @@ export function useImagingAsk(ex: AskingExperiment) {
   const timeFiles = filesKey(lapses);
   const sizeFiles = filesKey(asks.uncalibrated.paths);
   const time = memory.timeFiles === timeFiles ? memory.time : undefined;
-  const size = memory.sizeFiles === sizeFiles ? memory.size : undefined;
+  const size = memory.sizeFiles === sizeFiles && (!umSettingSet(ex.settings) || !inPixels(memory.size) || memory.sizeUm) ? memory.size : undefined;
   // an experiment's stacks already split into time points need no answer
   const unsplit = ex.draft.conditions.some((c) => c.stacks.some((st) => st.timePoint === undefined && st.path in asks.timeLapse.byPath));
   const settle = (answers: FolderAnswers, then: (set: Record<string, unknown>) => void, set: Record<string, unknown>) => {
@@ -147,7 +154,7 @@ export function useImagingAsk(ex: AskingExperiment) {
         settle({ sizeFiles, size: both }, (wants.xy && pixel === null) || (wants.z && z === null) ? () => {} : then, both);
       },
       // a size given before stays with the answer: the files' other axis is still measured in µm
-      onPixels: () => settle({ sizeFiles, size: Object.keys(answered).length ? { ...answered, pixels: true } : "pixels" }, then, {}),
+      onPixels: () => settle({ sizeFiles, size: Object.keys(answered).length ? { ...answered, pixels: true } : "pixels", sizeUm: umSettingSet(ex.settings) }, then, {}),
     }),
     planes: (then: (set: Record<string, unknown>) => void) => planesQuestion(ex, asks, planes, then),
   };

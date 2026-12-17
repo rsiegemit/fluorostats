@@ -253,6 +253,16 @@
   row-gap: var(--space-half);
   padding: var(--space-1) 0;
 }
+/* a slider another setting replaced: why, in its track's place and as tall */
+.sliderWhy {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit-min);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
 .sliderHead {
   display: flex;
   align-items: center;

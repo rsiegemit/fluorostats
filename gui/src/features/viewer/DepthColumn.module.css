@@ -98,6 +98,7 @@
 .markerText {
   position: absolute;
   left: var(--label-x);
+  right: 0; /* within the column: a long count wraps (`.markerFound`), never runs under the inspector */
   top: calc(-1 * var(--space-2) - 1px);
   display: grid;
   white-space: nowrap;
@@ -114,6 +115,9 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   font-variant-numeric: tabular-nums;
+}
+.markerFound {
+  white-space: normal;
 }
 .plot:hover .markerLine,
 .plot:focus-visible .markerLine {

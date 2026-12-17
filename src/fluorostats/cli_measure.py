@@ -16,6 +16,7 @@ import functools
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import click
 import numpy as np
@@ -310,7 +311,7 @@ def segment_with_options(
     )
     min_size = min_size_voxels(min_size, min_size_um3 or min_size_um2, voxel_size_um)
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
-    _note_size_limit(whole, mask, min_size, img.ndim)
+    _note_size_limit(whole, mask, min_size, img.ndim, min_size_um3 or min_size_um2)
     return img, mask
 
 
@@ -325,18 +326,60 @@ UM_SETTINGS = (
 )
 
 
-def note_um_in_pixels(meta: dict, settings: dict) -> None:
+# The ones measured in-plane only (`preprocess.background_radii`); the rest along every axis.
+IN_PLANE_UM = frozenset({"bg_radius_um"})
+
+
+def note_um_in_pixels(meta: dict, settings: dict, group: str = "") -> None:
     """Note (``um_in_pixels``) when settings given in µm (`UM_SETTINGS`, the ones set above 0)
-    measure a file whose y/x pixel size is not calibrated: each µm is then one pixel."""
-    used = [k for k in UM_SETTINGS if (settings.get(k) or 0) > 0]
-    if not used or iq_io.axis_sources(meta).get("x") != "default":
+    are measured along an axis the file does not calibrate, 1 µm per pixel (slice) assumed
+    there: the settings (``settings``), those axes (``axes``) and, for a size limit, the
+    µm³ (``size_um3``; µm², ``size_um2``) given and the voxels (pixels) it came to
+    (``size_voxels``).
+    The text names each by its option, or by its manifest key in ``group`` (seg.bg_radius_um)."""
+    if not any((settings.get(k) or 0) > 0 for k in UM_SETTINGS):
         return
+    bare = [a for a, source in iq_io.axis_sources(meta).items() if source == "default"]
+    on = {k: [a for a in bare if a != "z" or k not in IN_PLANE_UM] for k in UM_SETTINGS}
+    used = [k for k in UM_SETTINGS if (settings.get(k) or 0) > 0 and on[k]]
+    if not used:
+        return
+    axes = [a for a in bare if any(a in on[k] for k in used)]
+    lacks = " or ".join(
+        w for w, ax in (("pixel size", "yx"), ("z-step", "z")) if set(ax) & set(axes)
+    )
+    per = " and per ".join(w for w, ax in (("pixel", "yx"), ("slice", "z")) if set(ax) & set(axes))
+    size: dict[str, Any] = {}
+    said = ""
+    if key := next((k for k in ("min_size_um3", "min_size_um2") if k in used), None):
+        n = min_size_voxels(0, settings[key], meta["voxel_size_um"])
+        size = {key.removeprefix("min_"): settings[key], "size_voxels": n}
+        unit = "µm³" if key.endswith("3") else "µm²"
+        said = f" (the {settings[key]:g} {unit} size limit came to {n} "
+        said += f"{'voxels' if unit == 'µm³' else 'px'})"
+    flags = ", ".join(f"{group}.{k}" if group else f"--{k.replace('_', '-')}" for k in used)
     notes.note(
-        f"the file has no pixel size, so {', '.join(used)} were counted in pixels (and slices), "
-        "not µm; give the pixel size (and z-step) to measure them in the sample.",
+        f"the file has no {lacks}, so {flags} {'was' if len(used) == 1 else 'were'} measured "
+        f"with 1 µm per {per} assumed, not in the sample{said}; give the "
+        f"{lacks.replace(' or ', ' and ')} to measure {'it' if len(used) == 1 else 'them'} "
+        "in the sample.",
         "um_in_pixels",
         settings=used,
+        axes=axes,
+        **size,
     )
+
+
+def um_split_settings(split_min_distance_um: float, seeds: str) -> dict:
+    """The settings in µm a split of touching objects reads (`note_um_in_pixels`): its
+    distance, and the blob size of ``seeds`` (`seeds_spec`) "log"; none without a split."""
+    if not cli_objects.splits(split_min_distance_um, seeds):
+        return {}
+    kind, value = objects.parse_seeds(seeds)
+    return {
+        "split_min_distance_um": split_min_distance_um,
+        "seed_sigma_um": value if kind == "log" else 0,
+    }
 
 
 def min_size_voxels(min_size: int, size_um: float, voxel_size_um) -> int:
@@ -348,16 +391,34 @@ def min_size_voxels(min_size: int, size_um: float, voxel_size_um) -> int:
     return segment.size_in_voxels(size_um, tuple(float(v) for v in voxel_size_um))
 
 
-def _note_size_limit(whole: np.ndarray, mask: np.ndarray, min_size: int, ndim: int) -> None:
+def _note_size_limit(
+    whole: np.ndarray, mask: np.ndarray, min_size: int, ndim: int, size_um: float = 0.0
+) -> None:
     """Note (``size_limit``) when ``min_size`` removed most of the segmented signal:
-    --min-size counts pixels (voxels), so at a low magnification it drops whole cells."""
+    --min-size counts pixels (voxels), so at a low magnification it drops whole cells. A
+    limit given in µm³ (µm², ``size_um``) is said as given and recorded (``size_um3``,
+    ``size_um2``)."""
     n_whole, n_kept = int(np.count_nonzero(whole)), int(np.count_nonzero(mask))
     if n_whole == 0 or n_kept >= segment.SIZE_LIMIT_KEPT * n_whole:
         return
+    unit = "px" if ndim == 2 else "voxels"
+    removed = f"removed {1 - n_kept / n_whole:.0%} of the signal"
+    if size_um > 0:
+        area = ndim == 2
+        given: dict[str, Any] = {"size_um2" if area else "size_um3": size_um}
+        notes.note(
+            f"objects under {min_size} {unit} ({size_um:g} {'µm²' if area else 'µm³'}) were "
+            f"dropped, and that {removed}; if the cells are that small here, set a smaller "
+            f"{'--min-size-um2' if area else '--min-size-um3'}.",
+            "size_limit",
+            min_size_px=min_size,
+            **given,
+        )
+        return
     notes.note(
-        f"objects under {min_size} {'px' if ndim == 2 else 'voxels'} were dropped, and that "
-        f"removed {1 - n_kept / n_whole:.0%} of the signal; if the cells are that small here "
-        "(a low magnification: --min-size counts pixels, not µm), set a smaller --min-size.",
+        f"objects under {min_size} {unit} were dropped, and that {removed}; if the cells are "
+        "that small here (a low magnification: --min-size counts pixels, not µm), set a "
+        "smaller --min-size.",
         "size_limit",
         min_size_px=min_size,
     )
@@ -403,6 +464,9 @@ def measure_volume(
         tile_grid=tile_grid,
         tile_reducer=tile_reducer,
         densities=densities,
+        split_um=um_split_settings(split_min_distance_um, split_seeds)
+        if count_objects or labels_dir
+        else None,
         **seg,
     )
     if overlay_dir is not None:
@@ -450,6 +514,7 @@ def measure_loaded_volume(
     tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
     densities=False,
+    split_um=None,
     **seg,
 ) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray | None]:
     """quant3d's metrics for an already-loaded (C, Z, Y, X) volume, plus the
@@ -458,8 +523,10 @@ def measure_loaded_volume(
     preview run, so a preview is exactly what the run measures. Coverage uniformity
     uses ``tile_grid`` tiles reduced by ``tile_reducer``
     (`spatial.coverage_heterogeneity`); ``densities`` appends
-    `metrics_3d.normalise_skeleton_metrics`'s densities over the measured volume. A
-    volume of one z-slice (a 2D image) is a ValueError."""
+    `metrics_3d.normalise_skeleton_metrics`'s densities over the measured volume;
+    ``split_um``, the object split's settings in µm (`um_split_settings`), is noted with
+    the segmentation's (`note_um_in_pixels`). A volume of one z-slice (a 2D image) is a
+    ValueError."""
     if arr.shape[1] == 1:
         raise ValueError(
             f"{SINGLE_PLANE}: the 3D analysis measures z-stacks "
@@ -467,7 +534,7 @@ def measure_loaded_volume(
         )
     voxel_size = meta["voxel_size_um"]
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    note_um_in_pixels(meta, seg)
+    note_um_in_pixels(meta, {**seg, **(split_um or {})})
     vol, mask = segment_with_options(arr[ch], voxel_size_um=voxel_size, **seg)
     valid = segment.finite_region(arr[ch])
 
@@ -526,7 +593,8 @@ def measure_image(
         crop_box = f"[{y0}:{y1}, {x0}:{x1}]"
         window = (slice(y0, y1), slice(x0, x1))
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-    note_um_in_pixels(meta, seg)
+    split = um_split_settings(split_min_distance_um, split_seeds)
+    note_um_in_pixels(meta, {**seg, **(split if count_objects or labels_dir else {})})
     img, mask = segment_with_options(arr[ch], voxel_size_um=meta["voxel_size_um"], **seg)
     valid = segment.finite_region(arr[ch])
     if overlay_dir is not None:
@@ -701,9 +769,6 @@ def object_labels(
     left out (`objects.clear_border_labels`). Returns ``(labels, n)``."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     if cli_objects.splits(split_min_distance_um, seeds):
-        kind, value = objects.parse_seeds(seeds)
-        split = {"split_min_distance_um": split_min_distance_um}
-        note_um_in_pixels(meta, {**split, "seed_sigma_um": value if kind == "log" else 0})
         labels, n = objects.watershed_split(
             mask,
             min_size=min_size,

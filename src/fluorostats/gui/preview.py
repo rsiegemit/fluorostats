@@ -167,6 +167,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         tile_grid=run_analysis(cli_options.parse_tile_grid, body.tile_grid),
         tile_reducer=body.tile_reducer,
         densities=body.densities,
+        split_um=cli_measure.um_split_settings(body.split_min_distance_um, _seeds(body)),
         sigma=body.sigma,
         bg_radius=body.bg_radius,
         threshold=body.threshold,

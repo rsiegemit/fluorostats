@@ -62,6 +62,22 @@ describe("a depth experiment's windows", () => {
     expect(fitted.result.current.shallow).toEqual([]);
   });
 
+  // r40 synthetic F2b: stacks with no z-step were fitted at 1 µm per slice (0–5 µm) whatever z-step the run was given
+  it("are fitted at the z-step given for the run on stacks that record none, and only on those", async () => {
+    const bare = (path: string, z: number): StackHeader => ({ ...read(path, z, 1), imaging: { ...read(path, z, 1).imaging!, calibrated: false, missing_axes: ["z"] } });
+    headers = new Map([["/d/a1.tif", bare("/d/a1.tif", 11)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    const { result } = renderHook(() => useDepthWindows({ ...settings, z_step_um: "2.5" }, draft, true, undefined), { wrapper: wrap });
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(fit).toHaveBeenLastCalledWith(expect.anything(), [{ shape: [1, 11, 64, 64], voxel_size_um: [2.5, 1, 1] }, { shape: [1, 11, 64, 64], voxel_size_um: [10, 1, 1] }], []);
+    expect(result.current.fittedTo).toBe(25);
+    // the folder reopened: no z-step in its settings, the answer remembered for the file is the one the run takes
+    localStorage.setItem("fluorostats.imagingAnswers", JSON.stringify({ "/d": { sizeFiles: "/d/a1.tif", size: { z_step_um: "5" } } }));
+    const reopened = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
+    await waitFor(() => expect(reopened.result.current.pending).toBe(false));
+    expect(fit).toHaveBeenLastCalledWith(expect.anything(), [{ shape: [1, 11, 64, 64], voxel_size_um: [5, 1, 1] }, { shape: [1, 11, 64, 64], voxel_size_um: [10, 1, 1] }], []);
+    localStorage.clear();
+  });
+
   it("record no fit when the engine changed nothing", async () => {
     headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 12)], ["/d/a2.tif", read("/d/a2.tif", 21, 24)]]);
     const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
