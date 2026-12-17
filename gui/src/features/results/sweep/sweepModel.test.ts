@@ -52,7 +52,14 @@ describe("a sweep's values and settings", () => {
     // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing (r41)
     const sizes = { ...domains, input: "folder", params: [{ name: "min_size", kind: "integer" } as Param, { name: "min_size_um3", kind: "number" } as Param] } as Analysis;
     expect(sweepable(sizes, { min_size: 64, min_size_um3: 50 }).map((p) => p.name)).toEqual(["min_size_um3"]);
-    expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
+    // a limit left at 0 in µm³ is no second entry: one row, in the unit the run used
+    expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size"]);
+    // without the run's settings both units are offered
+    expect(sweepable(sizes).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
+    const radius = { ...domains, input: "folder", params: [{ name: "bg_radius", kind: "integer" } as Param, { name: "bg_radius_um", kind: "number" } as Param] } as Analysis;
+    expect(sweepable(radius, { bg_radius: 0, bg_radius_um: 3 }).map((p) => p.name)).toEqual(["bg_radius_um"]);
+    expect(sweepable(radius, { bg_radius: 6, bg_radius_um: 0 }).map((p) => p.name)).toEqual(["bg_radius"]);
+    expect(sweepable(radius, { bg_radius: 0, bg_radius_um: 0 }).map((p) => p.name)).toEqual(["bg_radius_um"]);
     // seed options the run's Split from did not read are not offered: Blob size and Peak height with Shape (r42)
     const seeds = { ...sizes, params: ["split_min_distance_um", "seed_sigma_um", "seed_h"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
     expect(sweepable(seeds, { split_seeds: "distance", split_min_distance_um: 1 }).map((p) => p.name)).toEqual(["split_min_distance_um"]);

@@ -9,7 +9,8 @@ import { ellipsis } from "../board/labelLayout";
 import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
 import { CI_WORDS } from "@/lib/copy";
 import { isObj } from "@/lib/jsonValues";
-import { sizeReplaced, unreadSeed } from "@/lib/recordCompute";
+import { sizeLimitUnused, sizeReplaced, unreadSeed } from "@/lib/recordCompute";
+import { UNIT_PAIRS } from "@/lib/unitPairs";
 import { sdBelowN } from "@/lib/omnibusMin";
 
 
@@ -53,12 +54,22 @@ const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "cho
     switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
     analysis's, whose settings are its command's options). Not one the run's settings (`settings`) replaced by another,
     which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41), a seed option the
-    run's Split from did not read (r42: Blob size with Shape). */
+    run's Split from did not read (r42: Blob size with Shape). A size in two units (the radius, the size limit) is one entry,
+    in the unit the run used, as the form's row is (r44 HLP-1). */
 export const sweepable = (analysis: Analysis | undefined, settings?: unknown): Param[] =>
   (analysis?.params ?? [])
     .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
-    .filter((p) => !(isObj(settings) && (sizeReplaced(settings, p.name) || unreadSeed(settings, p.name))))
+    .filter((p) => !(isObj(settings) && (sizeReplaced(settings, p.name) || sizeLimitUnused(settings, p.name) || unreadSeed(settings, p.name))))
     .map(asChoice);
+
+/** A setting as the Repeat menu names it: a size in two units by its row's name and the unit it is typed in ("Background
+    correction radius (px)"), any other by its label. */
+export function optionLabel(p: Pick<Param, "name" | "label" | "unit">, params: readonly Pick<Param, "name" | "label">[]): string {
+  const pair = UNIT_PAIRS.find((u) => u.px === p.name || u.um === p.name);
+  if (!pair) return p.label;
+  const named = params.find((q) => q.name === pair[pair.named])?.label ?? p.label;
+  return p.unit ? `${named} (${p.unit})` : named;
+}
 
 /** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none
     (r14 walk-2 L-j: the robustness question asks of them too). */
