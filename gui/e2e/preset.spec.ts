@@ -139,7 +139,7 @@ test("on a stack with no z-step, the Record and Methods say the size limit in th
 
 // Regression (r40 H2): a repeat at Preset None kept every value the preset filled, so it ran the preset again and the
 // Sweep tab found nothing it changed; it now runs None's defaults, as the form's menu sets them
-test("a run repeated at Preset None runs the defaults, the command line's without --preset", async () => {
+test("a run repeated at Preset None runs the defaults, the command line's without --preset", async ({ page }) => {
   test.setTimeout(300_000);
   const input = path.join(dataRoot(), "dense");
   const run = await runJob({ kind: "quant3d", label: `E2E preset sweep ${Date.now()}`, input_dir: input, params: { preset: "dense_nuclei", ...DENSE } }, 180_000);
@@ -158,4 +158,9 @@ test("a run repeated at Preset None runs the defaults, the command line's withou
   } finally {
     await api.dispose();
   }
+  // r41 NL-F: None counts no objects, and the Sweep tab could not be read ('n_objects'); it compares what both made
+  await login(page, `/results?job=${run.id}`);
+  await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: "Sweep", exact: true }).click();
+  await expect(page.getByText(/was not measured at None, so it is compared at no value\./).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/could not be read/)).toHaveCount(0);
 });
