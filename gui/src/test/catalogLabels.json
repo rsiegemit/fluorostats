@@ -262,6 +262,12 @@
     "invert": false
    },
    {
+    "name": "preset",
+    "label": "Preset",
+    "kind": "choice",
+    "invert": false
+   },
+   {
     "name": "channel",
     "label": "Channel to measure",
     "kind": "channel",
@@ -286,6 +292,12 @@
     "invert": false
    },
    {
+    "name": "min_size_um2",
+    "label": "Ignore specks smaller than (area)",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
@@ -301,6 +313,12 @@
     "name": "bg_radius_um",
     "label": "Background correction radius",
     "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "label": "Speck removal",
+    "kind": "choice",
     "invert": false
    },
    {

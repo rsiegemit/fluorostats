@@ -44,7 +44,7 @@ describe("PresetPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "edit" }));
     expect(screen.getByText(/Changed since: Background correction radius\./)).toBeInTheDocument();
     fireEvent.change(menu, { target: { value: "none" } });
-    expect(seen.at(-1)).toEqual({ preset: "none" });  // None keeps the values as they are
+    expect(seen.at(-1)).toEqual({ threshold: "otsu", bg_radius_um: 0, preset: "none" });  // None puts what it filled back to the defaults
   });
 
   it("shows nothing for an analysis without presets, and the form leaves the preset setting to it", () => {

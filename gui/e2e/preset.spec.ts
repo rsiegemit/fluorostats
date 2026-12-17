@@ -65,6 +65,43 @@ test("the Experiment's preset heads its settings and fills them", async ({ page 
   expect(await violations(page)).toEqual([]);
 });
 
+test("2D coverage takes the preset with its 2D size limit, and None puts the settings back", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await openStack(page, ["dense2d", "Packed"], "p1.tif");
+  const panel = inspector(page);
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant2d");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const preset = panel.getByRole("combobox", { name: "Preset" });
+  const filled = page.waitForRequest((r) => r.url().endsWith("/api/preview/quant2d") && (r.postDataJSON() as Record<string, unknown>).min_size_um2 === 16.4);
+  await preset.selectOption("dense_nuclei");
+  await filled;
+  await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(panel.getByLabel("Ignore specks smaller than (area) value")).toHaveValue("16.4");
+  const back = page.waitForRequest((r) => r.url().endsWith("/api/preview/quant2d") && (r.postDataJSON() as Record<string, unknown>).threshold === "li");
+  await preset.selectOption("none");
+  await back;
+  await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("li");
+  await expect(panel.getByText(/Tuned on/)).toHaveCount(0);
+});
+
+test("a 2D run with the preset is the command line's, and Methods says how its 2D values were derived", async ({ page }) => {
+  test.setTimeout(240_000);
+  const input = path.join(dataRoot(), "dense2d");
+  const params = { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 1, sigma: 0, bg_radius: 0, bg_radius_um: 8, opening: "none", min_size_um2: 16.4, split_min_distance_um: 1, split_seeds: "distance", local_block_um: 0 };
+  const job = await runJob({ kind: "quant2d", label: `E2E preset 2D ${Date.now()}`, input_dir: input, params }, 180_000);
+  expect(job.status).toBe("succeeded");
+  const cli = mkdtempSync(path.join(E2E_BASE, "cli-preset2d-"));
+  const python = process.env.FLUOROSTATS_PYTHON ?? "python3";
+  execFileSync(python, ["-m", "fluorostats", "quant2d", "--input", input, "--output", cli, "--preset", "dense_nuclei"], { env: { ...process.env, PYTHONPATH: SRC }, stdio: "pipe" });
+  for (const table of ["per_file.csv", "objects.csv"]) expect(readFileSync(path.join(cli, table)), table).toEqual(readFileSync(path.join(job.output_dir, table)));
+  await login(page, `/results?job=${job.id}`);
+  await resultTab(page, /^Record/).click();
+  const panel = resultPanel(page);
+  await expect(panel.getByText(/For this analysis, the 2D size limit is the central cross-section of a sphere of the 3D limit's volume \(50 µm³ gives 16\.4 µm²\)/)).toBeVisible();
+  await expect(panel.getByText(/objects smaller than 16\.4 µm² were removed/)).toBeVisible();
+});
+
 test("a run with the preset is the command line's --preset, and its Record and Methods name it", async ({ page }) => {
   test.setTimeout(240_000);
   const input = path.join(dataRoot(), "dense");

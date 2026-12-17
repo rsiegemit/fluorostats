@@ -7,6 +7,8 @@ export interface AnalysisPreset {
   settings: Record<string, unknown>;
   evidence: string;
   summary: string;
+  /** How values not chosen on this analysis's own data were derived ("" when they were). */
+  derived?: string;
 }
 
 declare module "./types" {

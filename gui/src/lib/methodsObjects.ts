@@ -37,10 +37,12 @@ export function backgroundPhrase(m: Obj): string {
   return px > 0 ? `background-subtracted (rolling radius ${px} px)` : "";
 }
 
-/** The size limit a run applied: --min-size-um3 in µm³ when set, else --min-size in voxels (pixels); "" when unrecorded. */
+/** The size limit a run applied: --min-size-um3 (µm³) or --min-size-um2 (µm²) when set, else --min-size in voxels (pixels); "" when unrecorded. */
 export function sizeLimitStep(m: Obj, is3d: boolean): string {
   const um3 = asFinite(m.min_size_um3) ?? 0;
   if (um3 > 0) return `; objects smaller than ${pyG(um3)} µm³ were removed`;
+  const um2 = asFinite(m.min_size_um2) ?? 0;
+  if (um2 > 0) return `; objects smaller than ${pyG(um2)} µm² were removed`;
   const size = asFinite(m.min_size);
   return size !== null ? `; objects smaller than ${size} ${is3d ? "voxels" : "pixels"} were removed` : "";
 }

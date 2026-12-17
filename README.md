@@ -1049,13 +1049,16 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
 | `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
+| `--preset` | `none` | As quant3d's. `dense_nuclei` in 2D: the 3D values, with `--min-size-um2 16.4` (the central cross-section of a sphere of 50 µm³) in place of the volume limit; the run's Methods say so |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `li` | Same choices as quant3d |
 | `--threshold-scale` | `1.0` | Scale threshold, > 0 (lower = more sensitive) |
 | `--min-size` | `64` | Min object size in pixels (smaller objects are removed); counts pixels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
+| `--min-size-um2` | `0` | Min object area in µm², in place of `--min-size` (converted with the pixel size, rounded up; pixels on an uncalibrated image; 0 = use `--min-size`) |
 | `--sigma` | `1.0` | Gaussian blur sigma |
 | `--bg-radius` | `0` | Background subtraction radius in pixels (0 = off); set it above the largest object's radius at this magnification |
 | `--bg-radius-um` | `0` | As quant3d's, a radius in µm on y and x (pixels on an uncalibrated image; 0 = off) |
+| `--opening` | `disk` | Salt-noise opening after thresholding: `disk` (radius 1 px, as quant2d always opened) or `none` |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
