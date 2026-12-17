@@ -3,6 +3,7 @@
 
 import { asFinite } from "./format";
 import { str, type Obj } from "./record";
+import { countsObjects } from "./recordCompute";
 import { pyG } from "./windows";
 
 /** The reference slice of each depth-attenuation correction (`preprocess.attenuation_correct`), in prose. */
@@ -26,10 +27,6 @@ export function localThresholdStep(blockUm: unknown, element: "voxel" | "pixel")
   return block > 0 ? `, a ${element} counting as signal only if it was also above the local mean over a block about ${pyG(block)} µm across (scikit-image threshold_local)` : "";
 }
 
-/** The measures that count objects although Count objects is off (each says "Counts objects" in its help). */
-const COUNTING = (m: Obj) =>
-  m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null;
-
 /** How touching objects were split: from intensity seeds (--split-seeds log / hmax), else by distance, else "". */
 function splitPhrase(m: Obj, split: number): string {
   const seeds = str(m.split_seeds) ?? "distance";
@@ -40,9 +37,8 @@ function splitPhrase(m: Obj, split: number): string {
 
 /** The object count of a folder run (Count objects, or a measure that counts them; a split implies it), or "". */
 export function objectSentence(m: Obj, is3d: boolean): string {
+  if (!countsObjects(m)) return "";
   const split = asFinite(m.split_min_distance_um) ?? 0;
-  const seeded = (str(m.split_seeds) ?? "distance") !== "distance";
-  if (m.count_objects !== true && split <= 0 && !seeded && !COUNTING(m)) return "";
   const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
   const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
   return `Objects were counted as connected regions of the segmented signal${splitPhrase(m, split)}${edge} and reported as count, density per ${per}.`;
