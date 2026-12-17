@@ -333,7 +333,8 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "") -> None:
     """Note (``um_in_pixels``) when settings given in µm (`UM_SETTINGS`, the ones set above 0)
     are measured along an axis the file does not calibrate, 1 µm per pixel (slice) assumed
     there: the settings (``settings``), those axes (``axes``) and, for a size limit, the
-    µm³ (µm²) given (``size_um``) and the voxels (pixels) it came to (``size_voxels``).
+    µm³ (``size_um3``; µm², ``size_um2``) given and the voxels (pixels) it came to
+    (``size_voxels``).
     The text names each by its option, or by its manifest key in ``group`` (seg.bg_radius_um)."""
     if not any((settings.get(k) or 0) > 0 for k in UM_SETTINGS):
         return
@@ -343,16 +344,18 @@ def note_um_in_pixels(meta: dict, settings: dict, group: str = "") -> None:
     if not used:
         return
     axes = [a for a in bare if any(a in on[k] for k in used)]
-    lacks = " or ".join(w for w, ax in (("pixel size", "yx"), ("z-step", "z")) if set(ax) & set(axes))
+    lacks = " or ".join(
+        w for w, ax in (("pixel size", "yx"), ("z-step", "z")) if set(ax) & set(axes)
+    )
     per = " and per ".join(w for w, ax in (("pixel", "yx"), ("slice", "z")) if set(ax) & set(axes))
-    size_um = settings.get("min_size_um3") or settings.get("min_size_um2") or 0
     size: dict = {}
     said = ""
-    if size_um > 0 and {"min_size_um3", "min_size_um2"} & set(used):
-        n = min_size_voxels(0, size_um, meta["voxel_size_um"])
-        size = {"size_um": size_um, "size_voxels": n}
-        unit = "µm³" if len(meta["voxel_size_um"]) == 3 else "µm²"
-        said = f" (the {size_um:g} {unit} size limit came to {n} {'voxels' if unit == 'µm³' else 'px'})"
+    if key := next((k for k in ("min_size_um3", "min_size_um2") if k in used), None):
+        n = min_size_voxels(0, settings[key], meta["voxel_size_um"])
+        size = {key.removeprefix("min_"): settings[key], "size_voxels": n}
+        unit = "µm³" if key.endswith("3") else "µm²"
+        said = f" (the {settings[key]:g} {unit} size limit came to {n} "
+        said += f"{'voxels' if unit == 'µm³' else 'px'})"
     flags = ", ".join(f"{group}.{k}" if group else f"--{k.replace('_', '-')}" for k in used)
     notes.note(
         f"the file has no {lacks}, so {flags} {'was' if len(used) == 1 else 'were'} measured "
@@ -372,7 +375,10 @@ def um_split_settings(split_min_distance_um: float, seeds: str) -> dict:
     if not cli_objects.splits(split_min_distance_um, seeds):
         return {}
     kind, value = objects.parse_seeds(seeds)
-    return {"split_min_distance_um": split_min_distance_um, "seed_sigma_um": value if kind == "log" else 0}
+    return {
+        "split_min_distance_um": split_min_distance_um,
+        "seed_sigma_um": value if kind == "log" else 0,
+    }
 
 
 def min_size_voxels(min_size: int, size_um: float, voxel_size_um) -> int:
@@ -389,7 +395,8 @@ def _note_size_limit(
 ) -> None:
     """Note (``size_limit``) when ``min_size`` removed most of the segmented signal:
     --min-size counts pixels (voxels), so at a low magnification it drops whole cells. A
-    limit given in µm³ (µm², ``size_um``) is said as given and recorded as ``size_um``."""
+    limit given in µm³ (µm², ``size_um``) is said as given and recorded (``size_um3``,
+    ``size_um2``)."""
     n_whole, n_kept = int(np.count_nonzero(whole)), int(np.count_nonzero(mask))
     if n_whole == 0 or n_kept >= segment.SIZE_LIMIT_KEPT * n_whole:
         return
@@ -403,7 +410,7 @@ def _note_size_limit(
             f"{'--min-size-um2' if area else '--min-size-um3'}.",
             "size_limit",
             min_size_px=min_size,
-            size_um=size_um,
+            **{"size_um2" if area else "size_um3": size_um},
         )
         return
     notes.note(
