@@ -445,7 +445,10 @@ def test_quant2d_defaults_measure_large_cells_as_they_are(tmp_path):
 @pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 0"), ("quant3d", "[default: 0")])
 def test_help_states_defaults_and_result_changing_options(cmd, default):
     text = " ".join(CliRunner().invoke(cli, [cmd, "--help"]).output.split())
-    assert "Background correction: a white top-hat's disk radius in pixels; 0 = off" in text and default in text
+    assert (
+        "Background correction: a white top-hat's disk radius in pixels; 0 = off" in text
+        and default in text
+    )
     for opt in ("--channel", "--min-size", "--sigma", "--bg-radius", "--threshold-scale"):
         help_line = text.split(opt, 1)[1].split(" --", 1)[0]
         assert "(changes results)" in help_line, opt
