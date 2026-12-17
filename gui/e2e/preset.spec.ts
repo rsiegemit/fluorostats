@@ -122,7 +122,7 @@ test("a run with the preset is the command line's --preset, and its Record and M
   await expect(panel.getByText(/Preset\s*Dense nuclei \(spheroids\)/).first()).toBeVisible();
   await expect(panel.getByText(/Background correction radius\s*8 µm/).first()).toBeVisible();
   await expect(panel.getByText(/Settings were the Dense nuclei \(spheroids\) preset \(.*background correction radius 8 µm.*\), chosen on the CellTouch MaCS training and validation volumes/)).toBeVisible();
-  await expect(panel.getByText(/background-subtracted \(white top-hat, radius 8 µm in-plane\)/)).toBeVisible();
+  await expect(panel.getByText(/background-corrected \(white top-hat, radius 8 µm in-plane\)/)).toBeVisible();
   await expect(panel.getByText(/objects smaller than 50 µm³ were removed/)).toBeVisible();
 });
 
