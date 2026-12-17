@@ -33,6 +33,8 @@ export interface Overlay {
   perSlice?: number[];
   /** How many objects the preview counted (0: none, though its analysis can count them; absent: its analysis counts none), which the overlay can show one by one. */
   objects?: number;
+  /** The preview measured a central region of the stack only: its objects are not the whole stack's label image. */
+  partial?: boolean;
   /** What the outlines show when the preview counted objects: everything found in one ink, or each object in its own (default). */
   show?: "found" | "objects";
 }

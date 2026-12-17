@@ -376,6 +376,13 @@ Your browser opens on the interface. In it you can:
   it in orthogonal views and in 3D
 - tune one analysis live: pick an analysis and change its settings while the result on
   your own data updates
+- see the objects a 3D or 2D preview counts (nuclei split with "Split from", for
+  example): "Outlines show Objects" draws each object in its own colour on the slice
+  and in 3D, touching objects never in the same colour and every object outlined, and
+  the line under the image gives the object under the pointer, its volume, diameter
+  and centre. These are the preview's own objects, cut as a run cuts them; "Save object
+  labels…" in the viewer's ⋯ menu saves them as a label image (16-bit TIFF, or 32-bit past
+  65,535 objects, with the stack's voxel size when it has one), as `--save-labels` does
 - run a whole experiment: group stacks by condition, give each condition its blank
   control, and run the batch with statistics across conditions
 - read the results: tables, figures and a record of the parameters and version for the
@@ -390,7 +397,9 @@ Your browser opens on the interface. In it you can:
 - score the open stack, a label image, against a ground truth from the viewer's toolbar
   ("Score against a ground truth…"): `fluorostats validate`; and a whole 2D or 3D run
   saved with "Save the objects as label images" against a folder of true labels, from the
-  run ("Score against ground truth…", also in ⌘K), optionally paired against another
+  run ("Score against ground truth…", also in ⌘K; a run that split touching objects,
+  such as one with the Dense nuclei preset, offers it above its results and runs itself
+  again saving its objects when it saved none), optionally paired against another
   segmentation: `fluorostats validate --batch` (truths named apart from their images,
   `image-labels_7` for `image-final_7`, pair with "Pair each image with its truth")
 - repeat a finished run of conditions (3D, 2D, depth, Live/Dead or domains) at other values
@@ -423,7 +432,11 @@ The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
 `--split-min-distance-um`); the Results then chart their number, density and typical
 diameter, and every measure of every object (diameter; with `--object-shape` also
 elongation, solidity, axes and direction, the direction as a rose of 15° slices from 0
-to 180°), one measure per condition or two against each other. The Results chart
+to 180°), one measure per condition or two against each other. A 3D run with
+"Spheroid shells and depth" (`--spheroid-geometry`) adds a Spheroid view: each
+condition's nucleus density per shell, from the core to the rim, and per band below the
+spheroid's top surface, and says so when the files record no voxel size (the
+densities are then per voxel). The Results chart
 every number a run writes, beside the tables: the per-sample measures (strips, or a
 rose for an angle) and any two of them as a scatter; each condition's mean ± SD or
 SEM, as the run's condition table (`per_condition.csv`, `*_group_summary.csv`) states

@@ -129,7 +129,7 @@ describe("Count objects in the Record agrees with Methods", () => {
   const said = (config: Record<string, unknown>) => /Objects were counted/.test(methodsParagraph({ ...quant3d, count_objects: false, ...config }));
 
   it("says On, and why, when a split or a measure counted the objects with the switch off", () => {
-    for (const config of [{ split_seeds: "log" }, { split_seeds: "hmax" }, { split_min_distance_um: 4 }, { object_spacing: true }, { object_shape: true }, { exclude_border_objects: true }, { radial_centre: "image" }, { associate_channel: 1 }]) {
+    for (const config of [{ split_seeds: "log" }, { split_seeds: "hmax" }, { split_min_distance_um: 4 }, { object_spacing: true }, { object_shape: true }, { exclude_border_objects: true }, { radial_centre: "image" }, { associate_channel: 1 }, { spheroid_geometry: true }]) {
       expect(counted(config), JSON.stringify(config)).toBe("On (counted by another setting)");
       expect(said(config), JSON.stringify(config)).toBe(true);
     }
@@ -140,6 +140,11 @@ describe("Count objects in the Record agrees with Methods", () => {
     expect(counted({ split_seeds: "distance", split_min_distance_um: 0, radial_centre: "off" })).toBe("Off");
     expect(said({})).toBe(false);
     expect(counted({ count_objects: true, split_seeds: "log" })).toBe("On");
+  });
+
+  it("describes the spheroid's shells and bands, and says the choice was not benchmarked", () => {
+    const text = methodsParagraph({ ...quant3d, spheroid_geometry: true });
+    expect(text).toMatch(/five shells of equal width in distance from the outline.*five bands of equal depth below its top surface \(a documented choice, not benchmarked\)/);
   });
 });
 
