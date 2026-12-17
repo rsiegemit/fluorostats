@@ -398,10 +398,21 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
 // r41 NL-F: a repeat that counted no objects made the sweep unreadable; r42: the measure is compared among the values that
 // made it, and the ones that did not are said
 describe("measures some values did not make", () => {
+  const runs = (values: number[]) => values.map((value) => ({ value, path: `/r/${value}`, status: "succeeded" })) as Sweep["runs"];
   it("are said plainly, by the values that lack them", () => {
-    const sw = { names: ["Dense nuclei (spheroids)", "None"], unshared: { n_objects: [1] } };
+    const sw = { names: ["Dense nuclei (spheroids)", "None", "Other"], runs: runs([0, 1, 2]), unshared: { n_objects: [1] } };
     expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None; it is compared among the other values."]);
-    expect(unsharedNotes({ names: [] }, () => "")).toEqual([]);
+    expect(unsharedNotes({ names: [], runs: [] }, () => "")).toEqual([]);
+  });
+  // r43 SW-1: of two values, one made the measure: nothing to compare, and nothing still to wait for
+  it("say a measure only one value made is measured there alone, never waiting for a second value", () => {
+    const sw = { names: ["Dense nuclei (spheroids)", "None"], runs: runs([0, 1]), unshared: { n_objects: [1] } };
+    expect(unsharedNotes(sw, () => "Objects counted")).toEqual(["Objects counted was measured only at Dense nuclei (spheroids), so there is nothing to compare."]);
+    const one = [{ value: 0, name: "Dense nuclei (spheroids)", highest: "Dense", q: null, rho: null, p: null, trendQ: null, overallQ: null, unknown: null, censored: 0, missing: [], failed: false }];
+    const done = verdict(one, 0, false, { waiting: [], conditions: 2 }).sentence;
+    expect(done).toContain("The higher mean is Dense at Dense nuclei (spheroids), the only value that measured it.");
+    expect(done).not.toContain("finished so far");
+    expect(verdict(one, 0, false, { waiting: ["None"], conditions: 2 }).sentence).toContain("at the one value finished so far");
   });
   it("leave no conclusion to test when the run itself did not make the measure", () => {
     const v = verdict([], 0, false, { unmeasured: true });
