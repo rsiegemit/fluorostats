@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from fluorostats import dense_hint, presets
+from fluorostats.cli import cli
 
 ROOT = Path(__file__).parents[1]
 SEGMENTATION = (ROOT / "docs" / "SEGMENTATION.md").read_text("utf-8")
@@ -22,6 +23,8 @@ def _number(text: str) -> float:
 def _value(text: str):
     """A table cell's value: the first word, as a number when it is one."""
     word = text.strip().strip("`").split()[0].strip("`")
+    if word in ("on", "off"):  # a switch (--noise-guard)
+        return word == "on"
     return _number(word) if re.match(r"-?[\d.]+$", word) else word
 
 
@@ -43,9 +46,13 @@ def test_the_preset_table_is_the_presets_values():
                 shown[flag.removeprefix("--").replace("-", "_")] = _number(value)
             elif cell != "(3D only)":
                 shown[name.removeprefix("--").replace("-", "_")] = _value(cell)
-        # every value the table shows is the preset's; every value the preset sets but the
-        # pixel radius it clears (0, as the µm one replaces it) is shown
-        assert shown == {k: v for k, v in own.items() if k != "bg_radius"}, command
+        # every value the preset sets but the pixel radius it clears (0, as the µm one replaces
+        # it) is shown as set; a setting it leaves is shown at the command's default, or unused
+        defaults = {p.name: p.default for p in cli.commands[command].params}
+        for name, value in shown.items():
+            want = own.get(name, defaults.get(name))
+            assert value == "(unused)" or value == want, (command, name, value, want)
+        assert {k for k in own if k != "bg_radius"} <= set(shown), command
 
 
 def test_the_readme_gives_the_presets_values():
@@ -95,3 +102,15 @@ def test_the_hint_limits_table_is_dense_hints(measure, limit):
     lines = SEGMENTATION.split("It suggests the preset only when", 1)[1].splitlines()
     (row,) = [r for r in lines if r.startswith("| ") and measure in r]
     assert row.split("|")[2].strip() == limit
+
+
+def test_the_noise_guard_row_gives_segments_constants():
+    from fluorostats import segment
+
+    words = {0.5: "half", 1.0: "one", 2.0: "twice"}
+    (row,) = [r for r in SEGMENTATION.splitlines() if r.startswith("| `--noise-guard/")]
+    assert f"within {words[segment.NOISE_CLOSE_SIGMA]} a pixel-noise level" in row
+    assert segment.NOISE_PIECES_CLOSE == 1.0 and "into more pieces than objects" in row
+    assert f"or within {words[segment.NOISE_DETECT_SIGMA]} level" in row
+    assert f"more than {words[segment.NOISE_PIECES]} as many" in row
+    assert f"raised in {words[segment.NOISE_STEP_SIGMA]} noise levels" in row

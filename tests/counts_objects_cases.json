@@ -10,22 +10,127 @@
     "point_pattern": false,
     "radial_centre": "off",
     "exclude_border_objects": false,
-    "associate_channel": null
+    "associate_channel": null,
+    "spheroid_geometry": false,
+    "split_flood": "distance",
+    "object_opening": "none",
+    "z_trim": 0.0
   },
   "cases": [
-    { "set": {}, "counts": false },
-    { "set": { "count_objects": true }, "counts": true },
-    { "set": { "split_min_distance_um": 2.0 }, "counts": true },
-    { "set": { "split_seeds": "log" }, "counts": true },
-    { "set": { "split_seeds": "hmax" }, "counts": true },
-    { "set": { "split_seeds": "distance", "split_min_distance_um": 0.0 }, "counts": false },
-    { "set": { "object_shape": true }, "counts": true },
-    { "set": { "object_spacing": true }, "counts": true },
-    { "set": { "object_homogeneity": true }, "counts": true },
-    { "set": { "point_pattern": true }, "counts": true },
-    { "set": { "radial_centre": "centroid" }, "counts": true },
-    { "set": { "exclude_border_objects": true }, "counts": true },
-    { "set": { "associate_channel": 1 }, "counts": true },
-    { "set": { "associate_channel": 0 }, "counts": true }
+    {
+      "set": {},
+      "counts": false
+    },
+    {
+      "set": {
+        "count_objects": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "split_min_distance_um": 2.0
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "split_seeds": "log"
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "split_seeds": "hmax"
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "split_seeds": "distance",
+        "split_min_distance_um": 0.0
+      },
+      "counts": false
+    },
+    {
+      "set": {
+        "object_shape": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "object_spacing": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "object_homogeneity": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "point_pattern": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "radial_centre": "centroid"
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "exclude_border_objects": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "associate_channel": 1
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "associate_channel": 0
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "spheroid_geometry": true
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "split_flood": "intensity"
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "object_opening": "plane"
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "z_trim": 0.2
+      },
+      "counts": true
+    },
+    {
+      "set": {
+        "split_flood": "distance",
+        "object_opening": "none",
+        "z_trim": 0.0
+      },
+      "counts": false
+    }
   ]
 }
