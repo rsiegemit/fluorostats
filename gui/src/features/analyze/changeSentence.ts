@@ -1,5 +1,5 @@
 // The one sentence that says what the last settings change did to the readout:
-// "With smallest structure at 20 µm instead of 10 µm, 12 fewer structures found
+// "With smallest structure at 20 µm instead of 10 µm, structures found fell by 12
 // and share of material volume fell from 41.2 % to 38.4 %." Pure functions.
 
 import type { Param } from "@/api/types";
@@ -73,38 +73,52 @@ function settingClause(prev: PreviewRequest, next: PreviewRequest, params: Param
 
 const asNumber = (v: string) => Number(v.replace(/[,\s]/g, "").replace(MINUS, "-"));
 
-/** How one readout number moved: "12 fewer structures found", "share of material volume fell from 41.2 % to 38.4 %". */
+/** How one readout number moved, with a verb of its own: "structures found fell by 12", "share of material volume fell from 41.2 % to 38.4 %". */
 function rowClause(before: StatRow, after: StatRow): string {
   const label = lower(after.label);
   const a = asNumber(before.value);
   const b = asNumber(after.value);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return `${label} changed from ${withUnit(before.value, before.unit)} to ${withUnit(after.value, after.unit)}`;
-  // one more of a plural label ("1 more separate pieces") is no sentence: a step of one is said from and to
-  if (Number.isInteger(a) && Number.isInteger(b) && !after.unit && !/\./.test(after.value + before.value) && Math.abs(b - a) !== 1)
-    return `${Math.abs(b - a)} ${b > a ? "more" : "fewer"} ${label}`;
-  return `${label} ${b > a ? "rose" : "fell"} from ${withUnit(before.value, before.unit)} to ${withUnit(after.value, after.unit)}`;
+  const range = `from ${withUnit(before.value, before.unit)} to ${withUnit(after.value, after.unit)}`;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return `${label} changed ${range}`;
+  const verb = b > a ? "rose" : "fell";
+  // a count that moved by more than one is said by how much; a step of one, and a measure, from and to
+  if (Number.isInteger(a) && Number.isInteger(b) && !after.unit && !/\./.test(after.value + before.value) && Math.abs(b - a) !== 1) return `${label} ${verb} by ${Math.abs(b - a)}`;
+  return `${label} ${verb} ${range}`;
 }
 
-/** What the last change did, in one sentence; null for a different stack or when nothing changed. */
+/** "a", "a and b", "a, b and c". */
+const listOf = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/** The rows that moved, each with its verb, as one list; past three, the rest are counted. */
+function movedClause(moved: { before: StatRow; row: StatRow }[]): string {
+  const said = moved.slice(0, 3).map((m) => rowClause(m.before, m.row));
+  return listOf(moved.length > 3 ? [...said, `${moved.length - 3} more changed`] : said);
+}
+
+/** The results that came or went, as a sentence of its own: "3 results were added: objects 13 and mean area 2.5 µm²."
+    `more` counts every result the preview lists, `added` those that joined the readout. Null when none did. */
+function resultsSentence(added: StatRow[], more: number): string | null {
+  const count = added.length && more < added.length ? added.length : Math.abs(more);
+  if (!count) return null;
+  const noun = count === 1 ? "1 result was" : `${count} results were`;
+  if (!added.length) return `${noun} ${more > 0 ? "added" : "removed"}.`;
+  const said = added.slice(0, 2).map((r) => `${lower(r.label)} ${withUnit(r.value, r.unit)}`);
+  return `${noun} added: ${said.join(" and ")}${count > said.length ? " and more" : ""}.`;
+}
+
+/** What the last change did: the setting that moved and what the readout did, then, as a sentence of its own, the results
+    that came or went; null for a different stack or when nothing changed. */
 export function changeSentence(prev: Snapshot, next: Snapshot, params: Param[]): string | null {
   if (prev.request.kind !== next.request.kind || prev.request.body.path !== next.request.body.path) return null;
   const lead = settingClause(prev.request, next.request, params);
   const moved = next.rows
     .map((row) => ({ row, before: prev.rows.find((r) => r.key === row.key) }))
-    .filter((m): m is { row: StatRow; before: StatRow } => !!m.before && m.before.value !== m.row.value)
-    .slice(0, 2)
-    .map((m) => rowClause(m.before, m.row));
+    .filter((m): m is { row: StatRow; before: StatRow } => !!m.before && m.before.value !== m.row.value);
   const added = next.rows.filter((row) => !prev.rows.some((r) => r.key === row.key));
-  if (lead && added.length) {
-    const said = added.slice(0, 2).map((r) => `${lower(r.label)} ${withUnit(r.value, r.unit)}`);
-    return `${lead} added ${added.length === 1 ? "1 result" : `${added.length} results`}: ${said.join(" and ")}${added.length > 2 ? " and more" : ""}.`;
-  }
-  // results that came or went below the readout (a switch that measures more): counted, never "did not change"
-  const more = next.results !== undefined && prev.results !== undefined ? next.results - prev.results : 0;
-  const listed = more ? `${more > 0 ? "added" : "removed"} ${Math.abs(more) === 1 ? "1 result" : `${Math.abs(more)} results`}` : null;
-  if (!lead && !moved.length) return listed ? `Since the last preview, the preview ${listed}.` : null;
-  if (!moved.length) return listed ? `${lead} ${listed}.` : `${lead}, the readout did not change.`;
-  const effect = moved.join(" and ");
-  if (listed) return lead ? `${lead}, ${effect}, and ${listed}.` : `Since the last preview, ${effect}, and the preview ${listed}.`;
-  return lead ? `${lead}, ${effect}.` : `Since the last preview, ${effect}.`;
+  // results below the readout (a switch that measures more) count as well: never "did not change" when they came
+  const results = resultsSentence(added, next.results !== undefined && prev.results !== undefined ? next.results - prev.results : 0);
+  if (!lead && !moved.length) return results && `Since the last preview, ${results}`;
+  if (!moved.length) return results ? `${lead}, ${results}` : `${lead}, the readout did not change.`;
+  const effect = movedClause(moved);
+  return `${lead ?? "Since the last preview"}, ${effect}.${results ? ` ${results}` : ""}`;
 }
