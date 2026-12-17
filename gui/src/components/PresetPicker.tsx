@@ -22,7 +22,7 @@ export function changedFromPreset(analysis: Analysis, values: SettingValues): st
 /** The preset menu, with what the chosen preset is and which of its settings were changed since; nothing for an
     analysis without presets. `onApply` sets every value it is given at once. */
 export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis; values: SettingValues; onApply: (set: SettingValues) => void }) {
-  const param = analysis.params.find((p) => p.name === PRESET);
+  const param = analysis.params?.find((p) => p.name === PRESET);  // a partly loaded entry may have none yet
   const presets = analysis.presets ?? {};
   if (!param || Object.keys(presets).length === 0) return null;
   const chosen = String(values[PRESET] ?? param.default);
