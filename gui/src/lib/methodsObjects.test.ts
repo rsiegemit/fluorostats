@@ -90,9 +90,19 @@ describe("the 2D preset in Methods", () => {
     const params = [{ name: "min_size_um2", label: "Ignore specks smaller than (area)", kind: "number", unit: "µm²" }];
     const catalog = [{ id: "quant2d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
     const text = methodsParagraph({ ...quant3d, tool: "quant2d", preset: "dense_nuclei", min_size_um2: 16.4 }, catalog);
-    expect(text).toContain("preset (ignore specks smaller than (area) 16.4 µm²), chosen on the CellTouch MaCS training and validation volumes. For this analysis, the 2D size limit is the central cross-section");
+    expect(text).toContain("preset (ignore specks smaller than 16.4 µm²), chosen on the CellTouch MaCS training and validation volumes. For this analysis, the 2D size limit is the central cross-section");
     expect(text).toContain("objects smaller than 16.4 µm² were removed");
     expect(settingValue("min_size_um2", 16.4)).toBe("16.4 µm²");
+  });
+
+  // design review r2 N9a: the menu's "(volume)" and "(area)" belong to the Record's table, not to a sentence of the paper
+  it("never prints the menu's qualifier of the size limit", () => {
+    const preset = { label: "Dense nuclei (spheroids)", settings: { min_size_um3: 50 }, evidence: "chosen on volumes", summary: "" };
+    const params = [{ name: "min_size_um3", label: "Ignore specks smaller than (volume)", kind: "number", unit: "µm³" }];
+    const catalog = [{ id: "quant3d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
+    const text = methodsParagraph({ ...quant3d, preset: "dense_nuclei", min_size_um3: 50 }, catalog);
+    expect(text).toContain("(ignore specks smaller than 50 µm³)");
+    expect(text).not.toMatch(/\((volume|area)\)/);
   });
 });
 

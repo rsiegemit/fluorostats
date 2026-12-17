@@ -362,7 +362,8 @@ describe("methodsParagraph", () => {
     expect(text).toContain("Glass (n = 3) and Agar 1% (n = 3)");
     expect(text).toContain("One additional field was analysed");
     expect(text).toContain("Mann–Whitney U");
-    expect(text).toContain("Library source revision 42ebbe5.");
+    // the revision is the Record's ("Source revision"), never a git hash in a sentence of the paper (review r2 N9b)
+    expect(text).not.toMatch(/revision|42ebbe5/);
   });
 
   it("says what a run did with blanks: files left out of the samples, stacks deeper than their blank", () => {
