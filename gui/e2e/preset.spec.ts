@@ -32,7 +32,10 @@ test("Explore's preset fills the settings the preview takes, each stays editable
   const filled = page.waitForRequest(sends(DENSE));
   await preset.selectOption("dense_nuclei");
   await filled;
-  await expect(panel.getByText(/Tuned on CellTouch MaCS spheroids .* It fills 11 settings below; each stays editable\./)).toBeVisible();
+  // the note says how many of the 11 differ (the change sentence below counts the same), and where it was chosen is one click down
+  await expect(panel.getByText(/^It fills 11 settings below, \d+ of them different from the defaults; each stays editable\./)).toBeVisible();
+  await panel.getByText("About this preset").click();
+  await expect(panel.getByText(/^Tuned on CellTouch MaCS spheroids \(training and validation volumes\)\.$/)).toBeVisible();
   await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   expect(await violations(page)).toEqual([]);
@@ -63,7 +66,7 @@ test("the Experiment's preset heads its settings and fills them", async ({ page 
   const preset = settings.getByRole("combobox", { name: "Preset" });
   await preset.selectOption("dense_nuclei");
   await expect(settings.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
-  await expect(settings.getByText(/It fills 11 settings below; each stays editable\./)).toBeVisible();
+  await expect(settings.getByText(/It fills 11 settings below(, \d+ of them different from the defaults)?; each stays editable\./)).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 

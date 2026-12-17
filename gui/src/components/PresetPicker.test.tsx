@@ -40,11 +40,21 @@ describe("PresetPicker", () => {
     expect(screen.queryByText(/Tuned on/)).toBeNull();
     fireEvent.change(menu, { target: { value: "dense_nuclei" } });
     expect(seen).toEqual([{ preset: "dense_nuclei", threshold: "consensus", bg_radius_um: 8 }]);
-    expect(screen.getByText(/Tuned on CellTouch MaCS spheroids\. It fills 2 settings below; each stays editable\./)).toBeInTheDocument();
+    expect(screen.getByText(/^It fills 2 settings below; each stays editable\./)).toBeInTheDocument();
+    // where it was chosen sits one line down, behind "About this preset"
+    expect(screen.getByText("About this preset")).toBeInTheDocument();
+    expect(screen.getByText(/^Tuned on CellTouch MaCS spheroids\.$/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "edit" }));
     expect(screen.getByText(/Changed since: Background correction radius\./)).toBeInTheDocument();
     fireEvent.change(menu, { target: { value: "none" } });
     expect(seen.at(-1)).toEqual({ threshold: "otsu", bg_radius_um: 0, preset: "none" });  // None puts what it filled back to the defaults
+  });
+
+  // design r1 L6: "fills 11 settings" beside "After changing 7 settings": the note says how many of the 11 differ from the defaults
+  it("says how many of the settings it fills differ from the defaults, when some already match", () => {
+    const some = { ...ANALYSIS, presets: { dense_nuclei: { ...ANALYSIS.presets!.dense_nuclei!, settings: { threshold: "otsu", bg_radius_um: 8 } } } };
+    render(<PresetPicker analysis={some} values={{ preset: "dense_nuclei" }} onApply={() => {}} />);
+    expect(screen.getByText(/^It fills 2 settings below, 1 of them different from the defaults; each stays editable\./)).toBeInTheDocument();
   });
 
   it("shows nothing for an analysis without presets, and the form leaves the preset setting to it", () => {

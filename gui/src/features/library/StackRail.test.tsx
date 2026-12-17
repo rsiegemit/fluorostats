@@ -160,3 +160,16 @@ describe("LibrarySheet", () => {
     expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 2.oib`);
   });
 });
+
+// review r1b L13: a tile is always named, by its stem or, where the file is only an extension, by its whole name
+describe("a rail tile's name", () => {
+  it("is never empty, whatever the file is called", async () => {
+    const dir = "/data/Odd";
+    LISTINGS[dir] = { path: dir, parent: "/data", entries: [entry(dir, ".tif"), entry(dir, "plain.tif")] };
+    useApp.getState().openStack(`${dir}/plain.tif`);
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Odd" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
+    expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([".tif", "plain"]);
+  });
+});
