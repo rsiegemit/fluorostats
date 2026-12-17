@@ -24,9 +24,9 @@ test("the advanced settings are in labelled groups of three or more, shut at fir
   const panel = await openDense(page);
   const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Depth|Object measures|Coverage uniformity|Output|Reading and running)/ });
   // a group of fewer than three settings has no header: its rows are shown (design r2 N2)
-  await expect(heads).toHaveText([/^Image preparation/, /^Splitting touching objects/, /^Object measures/, /^Output/, /^Reading and running/]);
+  await expect(heads).toHaveText([/^Image preparation/, /^Threshold/, /^Splitting touching objects/, /^Object measures/, /^Output/, /^Reading and running/]);
   for (const head of await heads.all()) await expect(head).toHaveAttribute("aria-expanded", "false");
-  for (const name of ["Local threshold", "Speck removal", "Correct for dimming with depth", "Tiles for coverage uniformity", "Coverage per tile"]) await expect(panel.getByText(name, { exact: true }).first()).toBeVisible();
+  for (const name of ["Correct for dimming with depth", "Tiles for coverage uniformity", "Coverage per tile"]) await expect(panel.getByText(name, { exact: true }).first()).toBeVisible();
   // one group alone opens, and holds what belongs with it
   await panel.getByRole("button", { name: /^Splitting touching objects/ }).click();
   await expect(panel.getByRole("combobox", { name: "Split from" })).toBeVisible();
@@ -134,7 +134,7 @@ test("a radius in pixels set beside the preset's µm one is never an error: one 
 test("0 reads Off where it switches a setting off, and a value typed over it is the number", async ({ page }) => {
   test.setTimeout(90_000);
   const panel = await openDense(page);
-  await openSettingGroups(panel, "Image preparation");
+  await openSettingGroups(panel, "Image preparation", "Threshold");
   const block = panel.getByLabel("Local threshold value");
   await expect(block).toHaveValue("Off");
   // smoothing is on by default: it reads its number

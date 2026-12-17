@@ -1,6 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { afterEach } from "vitest";
+import { useOpenGroups } from "./components/openGroups";
 import { applyConditionTokens } from "./lib/conditionTokens";
 
 // jsdom does not cascade stylesheet custom properties, so the tokens' first :root block is set
@@ -10,3 +12,6 @@ const rootBlock = (/:root\s*\{([^}]*)\}/.exec(tokens)?.[1] ?? "").replace(/\/\*[
 for (const [, name, value] of rootBlock.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) document.documentElement.style.setProperty(name!, value!.trim());
 // the condition colours, as the app sets them (src/fluorostats/condition_colors.json)
 applyConditionTokens(document.documentElement);
+
+// the settings groups a test opened are not open for the next
+afterEach(() => useOpenGroups.setState({ open: [] }));

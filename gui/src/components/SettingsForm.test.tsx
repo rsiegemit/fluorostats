@@ -514,6 +514,18 @@ describe("SettingsForm groups", () => {
     expect(container.querySelectorAll("[aria-expanded]")).toHaveLength(2);
   });
 
+  // a form drawn again (the stacks of an experiment arriving) must not shut a group a person has just opened
+  it("keeps a group open when the form is drawn again from nothing", () => {
+    const { unmount } = render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
+    fireEvent.click(screen.getByRole("button", { name: "Image preparation" }));
+    expect(screen.getByRole("button", { name: "Image preparation" })).toHaveAttribute("aria-expanded", "true");
+    unmount();
+    render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
+    expect(screen.getByRole("button", { name: "Image preparation" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("slider", { name: "Smoothing" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Splitting touching objects" })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("opens one group alone, and keeps the values of a group once it is closed again", () => {
     const seen: unknown[] = [];
     const { rerender } = render(<SettingsForm params={params} values={values} onChange={(n, v) => seen.push([n, v])} groups={groups} />);
