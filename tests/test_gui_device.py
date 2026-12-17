@@ -31,7 +31,13 @@ def client(tmp_path, monkeypatch):
 
 
 def test_the_choice_is_kept_and_the_gpu_refused_without_one(client, tmp_path, monkeypatch):
-    no_gpu = {"choice": "auto", "gpu": None, "message": backend.NO_GPU}
+    # what a GPU needs is the engine's own words, for the page to say where there is none
+    no_gpu = {
+        "choice": "auto",
+        "gpu": None,
+        "message": backend.NO_GPU,
+        "install": backend.GPU_EXTRA,
+    }
     assert client.get("/api/device").json() == no_gpu
     assert client.post("/api/device", json={"choice": "cpu"}).json()["choice"] == "cpu"
     assert chosen_device(tmp_path / "work") == "cpu"
@@ -40,7 +46,7 @@ def test_the_choice_is_kept_and_the_gpu_refused_without_one(client, tmp_path, mo
     assert client.post("/api/device", json={"choice": "tpu"}).status_code == 422
     monkeypatch.setattr(device, "gpu_status", lambda: FOUND)
     got = client.post("/api/device", json={"choice": "gpu"}).json()
-    assert got == {"choice": "gpu", **FOUND}
+    assert got == {"choice": "gpu", **FOUND, "install": backend.GPU_EXTRA}
     assert client.get("/api/prefs").json() == {}  # the engine's own value, not the page's
 
 

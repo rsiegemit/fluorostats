@@ -36,6 +36,8 @@ test("Explore previews each dense-nuclei setting of a z-stack live", async ({ pa
   expect((await blobs).n_objects).toBeGreaterThan(1);
   await expect(panel.getByLabel("Blob size value")).toBeVisible();
   await expect(panel.getByLabel("Peak height value")).toHaveCount(0);
+  // the split distance is the Shape seeds': Blobs and Bright peaks ignore it, so it is not offered beside them
+  await expect(panel.getByLabel("Split touching objects value")).toHaveCount(0);
   const peaks = previewWith(page, "quant3d", { split_seeds: "hmax" });
   await panel.getByRole("combobox", { name: "Split from" }).selectOption("hmax");
   const seeded = await peaks;
@@ -43,7 +45,7 @@ test("Explore previews each dense-nuclei setting of a z-stack live", async ({ pa
 
   // the depth correction and the local threshold each change what counts as signal
   const corrected = previewWith(page, "quant3d", { attenuation_correction: "max" });
-  await panel.getByRole("combobox", { name: "Correct fading with depth" }).selectOption("max");
+  await panel.getByRole("combobox", { name: "Correct for dimming with depth" }).selectOption("max");
   const fraction = (await corrected).volume_fraction;
   expect(fraction).toBeGreaterThan(seeded.volume_fraction!);
   const local = previewWith(page, "quant3d", { local_block_um: 10 });
@@ -63,7 +65,7 @@ test("2D coverage previews the local threshold and the seeds of a 2D image", asy
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   await panel.getByRole("button", { name: /more settings?,/ }).click();
   // a 2D image has no depth to correct along
-  await expect(panel.getByRole("combobox", { name: "Correct fading with depth" })).toHaveCount(0);
+  await expect(panel.getByRole("combobox", { name: "Correct for dimming with depth" })).toHaveCount(0);
   const blobs = previewWith(page, "quant2d", { split_seeds: "log" });
   await panel.getByRole("combobox", { name: "Split from" }).selectOption("log");
   expect((await blobs).n_objects).toBeGreaterThan(1);
@@ -90,17 +92,22 @@ test("a run with every dense-nuclei option is the command line's, and its Record
   await login(page, `/results?job=${job.id}`);
   await resultTab(page, /^Record/).click();
   const panel = resultPanel(page);
-  for (const [label, value] of [["Correct fading with depth", "To the brightest slice"], ["Local threshold", "10 µm"], ["Split from", "Blobs"], ["Blob size", "2.5 µm"]]) {
+  for (const [label, value] of [["Correct for dimming with depth", "To the brightest slice"], ["Local threshold", "10 µm"], ["Split from", "Blobs"], ["Blob size", "2.5 µm"]]) {
     await expect(panel.getByText(new RegExp(`${label}\\s*${value}`)).first()).toBeVisible();
   }
   await expect(panel.getByText(/corrected for signal lost with depth \(every z-slice scaled so that its mean intensity matched that of the brightest slice\)/)).toBeVisible();
+  // the seeds' other options, which this run did not read, are not listed as though it had
+  for (const unread of ["Peak height", "Split touching objects"]) await expect(panel.getByText(unread, { exact: true })).toHaveCount(0);
+  await expect(panel.getByText(/Computed on\s*CPU/)).toBeVisible();
+  // the seeds counted the objects with Count objects off, as Methods says
+  await expect(panel.getByText(/Count objects \(for example nuclei\)\s*On \(counted by another setting\)/)).toBeVisible();
   await expect(panel.getByText(/above the local mean over a block about 10 µm across/)).toBeVisible();
   await expect(panel.getByText(/seeded at the peaks of the scale-normalised Laplacian of Gaussian of the signal \(σ = 2\.5 µm\)/)).toBeVisible();
 });
 
 test("the Experiment's settings offer the dense-nuclei options for 3D, 2D and Live/Dead analyses", async ({ page }) => {
   for (const [analysis, title, folder, labels] of [
-    ["quant3d", "3D network and coverage", "dense", ["Correct fading with depth", "Local threshold value", "Split from"]],
+    ["quant3d", "3D network and coverage", "dense", ["Correct for dimming with depth", "Local threshold value", "Split from"]],
     ["quant2d", "2D coverage", "dense2d", ["Local threshold value", "Split from"]],
     ["viability", "Live/Dead viability", "livedead", ["Local threshold value"]],
   ] as const) {
