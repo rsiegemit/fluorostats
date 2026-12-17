@@ -49,3 +49,14 @@ export function rememberAnswers(folder: string | null, answers: FolderAnswers): 
     /* storage blocked or full: the question is asked again next time */
   }
 }
+
+/** The z-step answered for each file that records none (µm, by path), from every folder's remembered size answer: what a
+    run of that file takes without asking again, so its depth windows are fitted at that z-step too (r40 F2b). */
+export function rememberedZSteps(): ReadonlyMap<string, number> {
+  return new Map(
+    Object.values(readAll()).flatMap((a) => {
+      const z = a.size && a.size !== "pixels" ? Number(a.size.z_step_um) : NaN;
+      return z > 0 && a.sizeFiles ? a.sizeFiles.split("\n").map((p) => [p, z] as const) : [];
+    }),
+  );
+}

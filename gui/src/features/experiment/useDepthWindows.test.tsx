@@ -70,6 +70,12 @@ describe("a depth experiment's windows", () => {
     await waitFor(() => expect(result.current.pending).toBe(false));
     expect(fit).toHaveBeenLastCalledWith(expect.anything(), [{ shape: [1, 11, 64, 64], voxel_size_um: [2.5, 1, 1] }, { shape: [1, 11, 64, 64], voxel_size_um: [10, 1, 1] }], []);
     expect(result.current.fittedTo).toBe(25);
+    // the folder reopened: no z-step in its settings, the answer remembered for the file is the one the run takes
+    localStorage.setItem("fluorostats.imagingAnswers", JSON.stringify({ "/d": { sizeFiles: "/d/a1.tif", size: { z_step_um: "5" } } }));
+    const reopened = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
+    await waitFor(() => expect(reopened.result.current.pending).toBe(false));
+    expect(fit).toHaveBeenLastCalledWith(expect.anything(), [{ shape: [1, 11, 64, 64], voxel_size_um: [5, 1, 1] }, { shape: [1, 11, 64, 64], voxel_size_um: [10, 1, 1] }], []);
+    localStorage.clear();
   });
 
   it("record no fit when the engine changed nothing", async () => {
