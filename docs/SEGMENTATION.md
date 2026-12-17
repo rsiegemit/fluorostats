@@ -15,11 +15,18 @@ the README's [All CLI Options](../README.md#all-cli-options) lists them per comm
 3. background subtraction, a white top-hat per slice (`--bg-radius` in pixels or
    `--bg-radius-um` in µm, opt-in);
 4. the threshold (`--threshold`, `--threshold-scale`), and with `--local-block-um` a local
-   threshold as well;
+   threshold as well; with `--noise-guard`, a threshold found to lie in the noise is raised
+   (see the table);
 5. the opening (`--opening`);
 6. the size limit (`--min-size` in voxels or pixels, or `--min-size-um3` / `--min-size-um2`).
 
-Counting (`--count-objects`) and splitting touching objects come after.
+Counting (`--count-objects`) and splitting touching objects come after. The split's
+objects can then be redrawn (`split_refine`), each step opt-in: an intensity flood from each
+object's core over the mask grown by a local Otsu threshold (`--split-flood intensity`,
+`--split-core-fraction`, `--extent-local-otsu-um`), an in-plane opening of each object
+(`--object-opening plane`) and a z-trim (`--z-trim`, 3D only); objects under the size limit
+are dropped last. A run whose objects are mostly under twice the size limit is noted
+(`near_size_limit`): specks of noise more likely than objects.
 
 ## Options
 
@@ -33,6 +40,12 @@ Counting (`--count-objects`) and splitting touching objects come after.
 | `--split-seeds distance\|log\|hmax` | Split from: Shape / Blobs / Bright peaks | | Where the watershed that splits touching objects starts each object (`objects.watershed_split`). `distance` (Shape) uses the distance-transform peaks that `--split-min-distance-um` sets, so it splits only at a neck between objects. `log` (Blobs) and `hmax` (Bright peaks) seed from the signal itself and split dense nuclei whose joint outline has no neck; they ignore `--split-min-distance-um` and imply `--count-objects` |
 | `--seed-sigma-um S` | Blob size (µm) | | `log` seeds' scale: about a nucleus radius / √3 (≈ 1.7) in 3D, / √2 (≈ 1.4) in 2D. Default 3 µm, not benchmarked |
 | `--seed-h H` | Peak height | | `hmax` seeds: how far a peak must rise above its saddle to start an object, as a fraction of the 1–99th percentile signal range inside the mask. Higher splits less. Default 0.1, not benchmarked |
+| `--split-flood distance\|intensity` | Draw objects by: Shape / Signal | | `distance` (Shape) keeps the split's objects. `intensity` (Signal) redraws them by a watershed of the negative signal from each object's core, so the cut between two nuclei follows the dark gap between them; a part of the mask no core reaches becomes its own object when it touches the threshold's mask. Implies `--count-objects` |
+| `--split-core-fraction F` | Core size | | With Signal: an object's core is its voxels at least F (0–1) of its greatest distance from its own edge. Default 0.3 |
+| `--extent-local-otsu-um M` | Local threshold margin (µm) | | With Signal: the mask is grown, per object, by the voxels above the Otsu threshold of the object's bounding box widened by M µm on each axis, so a nucleus's dim edge is kept. 0 = off |
+| `--object-opening none\|plane` | Smooth object outlines: Off / In each plane | | `plane` opens each object with the one-pixel in-plane cross (never across z), removing one-pixel spurs. Implies `--count-objects` |
+| `--z-trim T` (3D) | Trim object tops and bottoms | | Removes each object's z-slices whose area is under T (0–1) of its largest slice's: the axial blur above and below a nucleus. 0 = off. Implies `--count-objects` |
+| `--noise-guard/--no-noise-guard` | Guard against a threshold in the noise | | In a mostly empty field the threshold can land in the background's noise. When it lies within one pixel-noise level of the median (the noise from neighbouring pixels' differences, which cancel smooth signal) and cuts the field into more pieces than objects of the size limit could fill it with, it is raised in half noise levels to the first at which they could all be objects; the run's notes say so (`noise_guard`). Changes the results only then |
 
 Each of these changes the results (the split options change the counts). A run records
 every one in `run_config.json`; the app's Record lists those the run used (the seed
@@ -43,7 +56,9 @@ says nothing of those that were off. The numeric ones, and the choices, can be s
 From Python, the same steps are `segment.segment_channel(..., attenuation_correction=,
 local_block_um=, bg_radius_um=, voxel_size_um=)` and
 `objects.watershed_split(mask, seeds="log:<sigma>" | "hmax:<h>", image=intensity,
-sampling=voxel_size)`.
+sampling=voxel_size)`, then `split_refine.refine(labels, threshold_mask, intensity,
+voxel_size, split_refine.Refine("intensity", 3.0, 0.3, "plane", 0.2), min_size)`; the guard is
+`segment.noise_guarded(intensity, threshold_mask, min_size)`.
 
 ## Settings in µm on files without a calibration
 
@@ -100,14 +115,26 @@ The presets are defined in `src/fluorostats/presets.py`.
 | `--split-seeds` | `distance` | `distance` |
 | `--attenuation-correction` | `none` | (3D only) |
 | `--local-block-um` | 0 (off) | 0 (off) |
+| `--split-flood` | `intensity` | `distance` (off) |
+| `--split-core-fraction` | 0.3 | (unused) |
+| `--extent-local-otsu-um` | 3 | 0 (off) |
+| `--object-opening` | `plane` | `none` |
+| `--z-trim` | 0.2 | (3D only) |
+| `--noise-guard` | on | off |
 
 The split counts objects, so a run with the preset writes `n_objects`, the density and
 `objects.csv` as `--count-objects` does.
 
 **How the values were chosen.** On the CellTouch MaCS training and validation volumes
 (Grexa et al., Zenodo 24563346), as the setting with the highest mean 3D instance F1 at
-IoU 0.5 against the annotated nuclei. The dataset's test volumes were not used to choose
-it. The 2D values are the 3D ones applied to single planes, with the size limit carried
+IoU 0.5 against the annotated nuclei; then, on tiles of the same volumes, the refinement of
+the split's objects (the intensity flood from cores over a 3 µm local-Otsu extent, the in-plane
+opening and the 0.2 z-trim) as the setting with the highest mean F1 over IoU 0.5–0.9. The
+dataset's test volumes were not used to choose either. The noise guard was added after the
+preset found thousands of noise specks in sparse embryo stacks (BlastoSPIM: seen, so not used
+to set it); its limits are units (one noise level, the size limit), checked on the training
+tiles and on synthetic sparse and dense fields. The refinement is 3D only: in 2D it was not
+tuned, and the 2D preset keeps its values. The 2D values are the 3D ones applied to single planes, with the size limit carried
 over as the central cross-section of a sphere of 50 µm³ (16.4 µm²); on 2D planes of the
 same training and validation volumes no 2D value was clearly better. `--help` and the
 run's Methods give this provenance in full.

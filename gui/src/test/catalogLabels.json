@@ -108,6 +108,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -471,6 +479,14 @@
     "kind": "number",
     "invert": false,
     "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
     "advanced": true
    },
    {
@@ -1718,6 +1734,14 @@
     "advanced": true
    },
    {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
+   },
+   {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
@@ -1881,6 +1905,14 @@
     "kind": "number",
     "invert": false,
     "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
     "advanced": true
    },
    {

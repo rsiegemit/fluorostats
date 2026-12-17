@@ -130,6 +130,7 @@
    "opening",
    "attenuation_correction",
    "local_block_um",
+   "noise_guard",
    "bg_radius_um",
    "min_size_um3",
    "channel_is_labels",
@@ -215,6 +216,11 @@
    },
    {
     "name": "local_block_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "noise_guard",
     "group": null,
     "invert": false
    },
@@ -511,6 +517,7 @@
    "sigma",
    "bg_radius",
    "local_block_um",
+   "noise_guard",
    "bg_radius_um",
    "min_size_um2",
    "opening",
@@ -584,6 +591,11 @@
    },
    {
     "name": "local_block_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "noise_guard",
     "group": null,
     "invert": false
    },

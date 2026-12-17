@@ -195,8 +195,8 @@ SEGMENTATION_TEXT: dict[str, Text] = {
     "noise_guard": Text(
         "Guard against a threshold in the noise",
         "In a mostly empty field the threshold can land in the background's noise and find "
-        "thousands of specks. When it lies that low, signal is taken above the noise instead "
-        "(the median plus three times the noise level), and the run's notes say so. Changes "
+        "thousands of specks. When it lies that low, it is raised just far enough that the "
+        "pieces could all be objects of the size limit, and the run's notes say so. Changes "
         "the results only then.",
         True,
     ),

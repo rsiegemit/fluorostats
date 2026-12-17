@@ -314,25 +314,26 @@ def segment_whole(
         voxel_size_um=voxel_size_um,
         bg_radius_um=bg_radius_um,
     )
-    if noise_guard:
-        whole = _guard_noise(img, whole, valid)
     min_size = min_size_voxels(min_size, min_size_um3 or min_size_um2, voxel_size_um)
+    if noise_guard:
+        whole = _guard_noise(img, whole, min_size, valid)
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim, min_size_um3 or min_size_um2)
     return img, mask, whole
 
 
-def _guard_noise(img: np.ndarray, whole: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+def _guard_noise(img: np.ndarray, whole: np.ndarray, min_size: int, valid) -> np.ndarray:
     """``whole`` with `segment.noise_guarded` applied, noted (``noise_guard``) when it acted."""
-    guarded, found = segment.noise_guarded(img, whole, valid)
+    guarded, found = segment.noise_guarded(img, whole, min_size, valid)
     if found is not None:
         kept = np.count_nonzero(guarded) / np.count_nonzero(whole)
         notes.note(
             f"the threshold ({found['threshold']:.4g}) lay in the image's noise (median "
-            f"{found['median']:.4g}, noise {found['noise_sigma']:.3g}; it took "
-            f"{np.count_nonzero(whole) / whole.size:.0%} of the field as signal), so signal "
-            f"was taken above the noise floor, the median plus {segment.NOISE_FLOOR_SIGMA:g} "
-            f"times the noise ({found['floor']:.4g}), which kept {kept:.1%} of it.",
+            f"{found['median']:.4g}, pixel noise {found['noise_sigma']:.3g}) and cut the field "
+            f"into {found['pieces']:.1f} times more pieces than objects of the size limit could "
+            f"fill it with, so it was raised to the median plus {found['floor_sigmas']:g} times "
+            f"the noise ({found['floor']:.4g}), the lowest such level at which they could all "
+            f"be objects; that kept {kept:.1%} of the signal.",
             "noise_guard",
             **{k: round(v, 4) for k, v in found.items()},
             kept=round(kept, 4),

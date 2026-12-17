@@ -28,6 +28,11 @@ export function localThresholdStep(blockUm: unknown, element: "voxel" | "pixel")
   return block > 0 ? `, a ${element} counting as signal only if it was also above the local mean over a block about ${pyG(block)} µm across (scikit-image threshold_local)` : "";
 }
 
+/** The noise guard a run had on (--noise-guard), or "": what it checks; a file it acted on says so in its own note. */
+export function noiseGuardStep(m: Obj): string {
+  return m.noise_guard === true ? ", guarded against a threshold in the noise (one within one pixel-noise level of the median that cut the field into more pieces than objects of the size limit could fill was raised, in half noise levels, until they could all be objects)" : "";
+}
+
 /** A white top-hat of `um` µm (--bg-radius-um, a Live/Dead run's `seg.bg_radius_um`), in words. */
 export const topHat = (um: number) => `white top-hat, radius ${pyG(um)} µm in-plane`;
 

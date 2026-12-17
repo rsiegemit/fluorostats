@@ -46,6 +46,12 @@ describe("the dense-nuclei options in Methods", () => {
     expect(methodsParagraph({ ...quant3d, tool: "quant2d", split_flood: "intensity", split_core_fraction: 0.3, extent_local_otsu_um: 2 })).toContain("(its pixels at least 0.3 of its greatest depth from its edge), over the mask grown, for each object, by the pixels above the Otsu threshold of its bounding box widened by 2 µm");
   });
 
+  it("describe the noise guard with the threshold when it was on, and nothing when off", () => {
+    const guarded = methodsParagraph({ ...quant3d, noise_guard: true });
+    expect(guarded).toContain("segmented with otsu thresholding scaled by 0.9, guarded against a threshold in the noise (one within one pixel-noise level of the median");
+    expect(methodsParagraph({ ...quant3d, noise_guard: false })).not.toMatch(/guard/);
+  });
+
   it("describe the depth correction by its reference slice, before the smoothing", () => {
     const depth = methodsParagraph({ ...quant3d, attenuation_correction: "max" });
     expect(depth).toContain("Stacks were corrected for signal lost with depth (every z-slice scaled so that its mean intensity matched that of the brightest slice), smoothed");

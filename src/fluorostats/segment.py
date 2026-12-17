@@ -132,44 +132,62 @@ def segment_channel(
     )
 
 
-# The noise guard (`noise_guarded`): a threshold under the median of the measured voxels plus
-# NOISE_DETECT_SIGMA noise sigmas (1.4826 x their median absolute deviation) takes about a
-# third of a mostly empty field as signal, so it lies in the noise; signal must then be above the
-# median plus NOISE_FLOOR_SIGMA sigmas. Both chosen on development data (MaCS train/val tiles,
-# synthetic sparse and dense fields): dense fields' thresholds sat 1.35 sigmas up or more, and
-# thresholds in the noise of sparse fields within 0.2.
+# The noise guard (`noise_guarded`). The pixel noise is estimated from neighbouring pixels'
+# differences, which cancel smooth signal: sigma = 1.4826 x the median absolute deviation of
+# the in-plane differences / sqrt(2). A threshold lies in the noise when it is under the median
+# plus NOISE_DETECT_SIGMA noise sigmas and the mask is in more pieces than objects of the size
+# limit could fill the field with (`pieces_per_room` > 1). It is then raised, in steps of
+# NOISE_STEP_SIGMA from the median plus NOISE_DETECT_SIGMA, to the first at which the pieces
+# could all be objects (at most NOISE_MAX_SIGMA). Units, not tuned values: on the development
+# data (MaCS train/val tiles, synthetic sparse and dense fields) thresholds that held sat 2.47
+# noise sigmas up or more with at most 0.47 pieces per room, thresholds in the noise of sparse
+# fields within 0.17 sigmas with 1.6 or more.
 NOISE_DETECT_SIGMA = 1.0
-NOISE_FLOOR_SIGMA = 3.0
-# The median and MAD are taken over every n-th measured voxel, so that at most this many are read.
+NOISE_STEP_SIGMA = 0.5
+NOISE_MAX_SIGMA = 10.0
+# The median and the noise are taken over every n-th voxel, so that at most this many are read.
 NOISE_SAMPLE = 4_000_000
 
 
-def noise_level(img: np.ndarray, valid: np.ndarray | None = None) -> tuple[float, float]:
-    """``(median, sigma)`` of the measured voxels of ``img`` (every n-th, at most
-    `NOISE_SAMPLE`): sigma = 1.4826 x the median absolute deviation, the noise's standard
-    deviation where most of the field is background."""
+def pixel_noise(img: np.ndarray, valid: np.ndarray | None = None) -> tuple[float, float]:
+    """``(median, sigma)``: the median of the measured voxels of ``img`` and the pixel noise's
+    standard deviation, from the differences between neighbours along the last axis (each over
+    every n-th value, at most `NOISE_SAMPLE`)."""
     seen = (img if valid is None else img[valid]).ravel()
     seen = seen[:: max(1, seen.size // NOISE_SAMPLE)].astype(np.float64)
-    median = float(np.median(seen))
-    return median, 1.4826 * float(np.median(np.abs(seen - median)))
+    step = np.diff(np.asarray(img, dtype=np.float64), axis=-1).ravel()
+    step = step[:: max(1, step.size // NOISE_SAMPLE)].astype(np.float64)
+    mad = float(np.median(np.abs(step - np.median(step))))
+    return float(np.median(seen)), 1.4826 * mad / np.sqrt(2.0)
+
+
+def pieces_per_room(mask: np.ndarray, min_size: int) -> float:
+    """The connected pieces of ``mask`` (face-connected, as `objects.label_3d`) over the most
+    objects of ``min_size`` voxels its field could hold: above 1, they cannot all be objects."""
+    return float(ndi.label(mask)[1]) * min_size / mask.size
 
 
 def noise_guarded(
-    img: np.ndarray, mask: np.ndarray, valid: np.ndarray | None = None
+    img: np.ndarray, mask: np.ndarray, min_size: int, valid: np.ndarray | None = None
 ) -> tuple[np.ndarray, dict | None]:
-    """``(mask, None)``, or, when the dimmest voxel ``mask`` takes as signal lies under the
-    `noise_level` median plus `NOISE_DETECT_SIGMA` sigmas (the threshold is in the noise),
-    ``mask`` without the voxels at or under the median plus `NOISE_FLOOR_SIGMA` sigmas and
-    what was found (threshold, median, noise sigma, floor)."""
-    if not mask.any():
+    """``(mask, None)``, or, when ``mask``'s threshold (its dimmest voxel of ``img``) lies in
+    the noise (see `NOISE_DETECT_SIGMA`), ``mask`` above the lowest floor of the median plus
+    ``k`` noise sigmas at which `pieces_per_room` is at most 1, and what was found."""
+    if min_size <= 0 or not mask.any():
         return mask, None
-    median, sigma = noise_level(img, valid)
+    median, sigma = pixel_noise(img, valid)
     threshold = float(img[mask].min())
-    if threshold >= median + NOISE_DETECT_SIGMA * sigma:
+    near = sigma > 0 and threshold < median + NOISE_DETECT_SIGMA * sigma
+    if not near or (pieces := pieces_per_room(mask, min_size)) <= 1:
         return mask, None
-    floor = median + NOISE_FLOOR_SIGMA * sigma
-    found = {"threshold": threshold, "median": median, "noise_sigma": sigma, "floor": floor}
-    return mask & (img > floor), found
+    k = NOISE_DETECT_SIGMA
+    while True:
+        guarded = mask & (img > median + k * sigma)
+        if k >= NOISE_MAX_SIGMA or pieces_per_room(guarded, min_size) <= 1:
+            break
+        k += NOISE_STEP_SIGMA
+    found = {"threshold": threshold, "median": median, "noise_sigma": sigma, "pieces": pieces}
+    return guarded, {**found, "floor_sigmas": k, "floor": median + k * sigma}
 
 
 def finite_region(channel: np.ndarray) -> np.ndarray | None:
