@@ -479,7 +479,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.pooledQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
   const notes = <FooterNotes ex={ex} lines={lines} />;
   return (
-    <footer className={s.foot}>
+    <footer className={s.foot} data-asking={q.shown || undefined}>
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* the answer to the Run press comes first, in view and focused: never under the standing notes */}
         {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.keepInRuns())} />}

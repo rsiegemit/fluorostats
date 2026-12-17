@@ -236,3 +236,35 @@
     overflow: visible;
   }
 }
+
+/* Narrow (a window at 150 % to 200 % zoom): the workspace scrolls as one column, so the foot stays at the window's edge
+   while the settings are in view, as Explore's does: Run and what it says never wait at the end of a long page. What it
+   asks is read where it is, at its own height, so a question is never a strip of a window. */
+@media (max-width: 999px) {
+  .panel {
+    overflow: visible;
+  }
+  .scroll {
+    flex: none;
+    overflow: visible;
+    padding-bottom: 0;
+    background: none;
+  }
+  .foot {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    max-height: 40vh;
+    background: var(--paper);
+  }
+  .foot[data-asking] {
+    position: static;
+    max-height: none;
+  }
+  .scope {
+    overflow-y: auto;
+  }
+  .foot[data-asking] .scope {
+    overflow: visible;
+  }
+}
