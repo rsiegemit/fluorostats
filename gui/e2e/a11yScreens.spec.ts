@@ -193,6 +193,8 @@ test("Settings names each Copy path button by its folder", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+,");
   const settings = page.getByRole("dialog", { name: "Settings" });
   await expect(settings).toBeVisible();
+  // the folders come from the server after the sheet opens: wait for them, not for the sheet
+  await expect.poll(() => settings.getByRole("button", { name: /^Copy path/ }).count(), { timeout: 15_000 }).toBeGreaterThan(1);
   const names = await settings.getByRole("button", { name: /^Copy path/ }).evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
   expect(names.length).toBeGreaterThan(1);
   expect(new Set(names).size).toBe(names.length);

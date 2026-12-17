@@ -90,7 +90,8 @@ test("a radius in pixels set beside the preset's µm one is never an error: one 
   await expect(panel.getByLabel("Uneven background correction value")).toHaveCount(0);
   const seen: Record<string, unknown>[] = [];
   page.on("request", (r) => isPreview(r) && seen.push(previewBody(r)));
-  const px = page.waitForRequest((r) => isPreview(r) && previewBody(r).bg_radius === 8);
+  // the stack's pixels are 0.5 µm: 8 µm is 16 px, the same size in the other unit (not the number 8)
+  const px = page.waitForRequest((r) => isPreview(r) && previewBody(r).bg_radius === 16);
   await panel.getByRole("combobox", { name: "Background correction radius unit" }).selectOption("px");
   const body = previewBody(await px);
   // pixels in force: the µm radius is cleared, never sent beside it
