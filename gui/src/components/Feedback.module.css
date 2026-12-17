@@ -108,6 +108,9 @@ button.tag {
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
+.plain {
+  grid-template-columns: minmax(0, 1fr);
+}
 .warnMark {
   margin-top: var(--space-half);
   color: var(--warn);

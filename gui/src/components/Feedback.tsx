@@ -61,14 +61,16 @@ interface NoticeProps {
   title?: string;
   /** Shown because of something the user just did, so a screen reader announces it; static page content is a note, read in place. */
   live?: boolean;
+  /** A suggestion, not a problem: the sentence alone, without a mark before it. */
+  plain?: boolean;
   children: ReactNode;
 }
 
 /** A problem said in place: a small mark, then what happens and what to do, in body colour. No box, no banner. */
-export function Notice({ tone = "warn", title, live = false, children }: NoticeProps) {
+export function Notice({ tone = "warn", title, live = false, plain = false, children }: NoticeProps) {
   return (
-    <div className={s.notice} role={tone === "error" ? "alert" : live ? "status" : "note"}>
-      {tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
+    <div className={clsx(s.notice, plain && s.plain)} role={tone === "error" ? "alert" : live ? "status" : "note"}>
+      {plain ? null : tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
       <div className={s.noticeBody}>
         {/* the lead is a sentence of its own: it ends in a full stop, so it never runs into the body */}
         {title && <strong className={s.noticeTitle}>{/[.?!:…]$/.test(title) ? title : `${title}.`}</strong>} {children}

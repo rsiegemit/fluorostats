@@ -33,6 +33,8 @@ describe("PresetHint", () => {
     render(hint({ onApply }), { wrapper });
     const note = await screen.findByRole("status");
     expect(note.textContent).toContain("Looks like dense nuclei. Try the Dense nuclei (spheroids) preset.");
+    // a suggestion, not a problem: no mark before the sentence (review r2: the grey bullet was decoration)
+    expect(note.querySelector('[aria-hidden="true"]')).toBeNull();
     // only what the check reads is sent: the stack and its channel, never the other settings
     expect(ask).toHaveBeenCalledWith({ path: STACK, channel: 2, time_points: undefined, pixel_size_um: undefined, z_step_um: undefined });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));

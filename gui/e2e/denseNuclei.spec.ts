@@ -119,11 +119,8 @@ test("the Experiment's settings offer the dense-nuclei options for 3D, 2D and Li
       await page.getByRole("menuitemradio", { name: new RegExp(`^${title}`) }).click();
     }
     await expect(heading, analysis).toBeVisible();
-    // asked again if a click lands while the settings are still settling
-    await expect(async () => {
-      await openSettingGroups(page);
-      await expect(page.getByRole("button", { name: /^Image preparation/ })).toHaveAttribute("aria-expanded", "true", { timeout: 2000 });
-    }).toPass();
+    // (a group of fewer than three settings, as Live/Dead's, has no header: its rows are shown)
+    await openSettingGroups(page);
     for (const label of labels) await expect(page.getByLabel(label, { exact: true }).first(), `${analysis}: ${label}`).toBeVisible();
   }
 });
