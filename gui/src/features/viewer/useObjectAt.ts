@@ -23,7 +23,9 @@ export function objectText(o: PreviewObject, voxel: StackMeta["voxel_size_um"], 
   const [vz, vy, vx] = voxel;
   const [cz, cy, cx] = o.centroid_um;
   const unknown = uncalibratedAxes(source);
-  const size = unknown.size ? `${fmtNumber(o.volume_um3 / (vz * vy * vx), 0)} voxels` : `${fmtNumber(o.volume_um3, 0)} µm³, ${um(o.eq_diameter_um)} µm across`;
+  // a 2D image's object has an area, a stack's a volume
+  const [value, cell, units] = o.area_um2 !== null ? [o.area_um2, vy * vx, ["pixels", "µm²"]] : [o.volume_um3 ?? 0, vz * vy * vx, ["voxels", "µm³"]];
+  const size = unknown.size ? `${fmtNumber(value / cell, 0)} ${units[0]}` : `${fmtNumber(value, 0)} ${units[1]}, ${um(o.eq_diameter_um)} µm across`;
   const at = unknown.has("x") || unknown.has("y") ? `${fmtNumber(cx / vx, 0)}, ${fmtNumber(cy / vy, 0)} px` : `${um(cx)}, ${um(cy)} µm`;
   const depth = unknown.has("z") ? `slice ${fmtNumber(cz / vz + 1, 1)}` : `${um(cz)} µm deep`;
   return `Object ${o.id}: ${size}, centre at ${at}, ${depth}`;

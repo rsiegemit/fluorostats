@@ -513,7 +513,9 @@ def measure_volume(
     counted = counted_objects(arr, mask, meta, seg, analyses, found, valid) if count_objects else {}
     if analyses.get("spheroid_geometry"):
         ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], ch_override)
-        counted = with_object_columns(counted, spheroid.geometry(found[0], mask, meta, arr[ch]))
+        geo = spheroid.geometry(found[0], mask, meta, arr[ch])
+        per_object = {report.OBJECT_COLUMNS: geo.pop(spheroid.OBJECTS)}
+        counted = with_object_columns(counted, {**geo, **per_object})
     return {**metrics, **counted, **cli_field.field_metrics(vol, mask, meta, analyses, valid)}
 
 

@@ -16,7 +16,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Request, Response
 from scipy import ndimage as ndi
 
-from ..colors import DEAD_RGB, LIVE_RGB, OBJECT_RGB
+from ..colors import DEAD_RGB, FOUND_FILL_ALPHA, LIVE_RGB, OBJECT_RGB
 from ..label_colours import distinct_colours
 from ..qc import FOUND_RGB
 from ..render3d import laplacian_smooth
@@ -50,7 +50,7 @@ class Result:
     calibrated: bool = True
     # each object's ink (`label_colours.distinct_colours`), worked out once when first drawn
     inks: np.ndarray | None = field(default=None, repr=False)
-    # each object's voxel count and z, y, x centroid in grid voxels, by label (`object_sizes`)
+    # each object's size, diameter and z, y, x centroid in grid voxels, by label (`object_sizes`)
     sizes: np.ndarray | None = field(default=None, repr=False)
 
     @property
@@ -158,7 +158,7 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
         checker = np.indices(labels.shape).sum(0) % 2 == 0
         rgba[(labels == 1) | ((labels == 3) & checker), :3] = LIVE_RGB
         rgba[(labels == 2) | ((labels == 3) & ~checker), :3] = DEAD_RGB
-    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, 56, 0))
+    rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, FOUND_FILL_ALPHA, 0))
     return png(rgba)
 
 

@@ -152,7 +152,8 @@ const listing = async (path: string): Promise<Listing> => answered<Listing>(awai
 /** One counted object of a preview, under the pointer (`preview_objects.py` ObjectOut): µm on the stack, 1 µm per pixel on an uncalibrated axis. */
 export interface PreviewObject {
   id: number;
-  volume_um3: number;
+  volume_um3: number | null; // a stack's object
+  area_um2: number | null; // a 2D image's
   eq_diameter_um: number;
   centroid_um: [number, number, number]; // z, y, x
 }

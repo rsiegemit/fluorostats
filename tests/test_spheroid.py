@@ -52,7 +52,7 @@ def test_nuclei_count_by_shell_on_a_ball():
     mask = _ball(shape, c, R)
     labels = _cubes(shape, _ring_points(c, R))
     out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
-    shells = [p for p in out[report.SPHEROID_PROFILE] if p["profile"] == "shell"]
+    shells = [p for p in out[spheroid.PROFILE] if p["profile"] == "shell"]
     assert [p["n_objects"] for p in shells] == [1, 2, 3, 4, 5]
     ball = 4 / 3 * np.pi * R**3
     assert out["spheroid_volume_um3"] == pytest.approx(ball, rel=0.01)
@@ -64,7 +64,7 @@ def test_nuclei_count_by_shell_on_a_ball():
         assert p["density_per_mm3"] == pytest.approx(p["n_objects"] / p["volume_um3"] * 1e9)
     assert out["spheroid_core_density_per_mm3"] == shells[0]["density_per_mm3"]
     assert out["spheroid_rim_density_per_mm3"] == shells[-1]["density_per_mm3"]
-    cols = out[report.OBJECT_COLUMNS]
+    cols = out[spheroid.OBJECTS]
     assert list(cols) == list(spheroid.PER_OBJECT)
     assert list(cols["shell"]) == [1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5]
     assert np.all(cols["volume_um3"] == 27.0)
@@ -82,8 +82,8 @@ def test_depth_bands_below_the_top_surface():
     depths = [5.0, 7.0, 15.0, 25.0, 35.0, 45.0]
     labels = _cubes(shape, [(int(c[0] - R + d), 30, 30 + 3 * (d == 7.0)) for d in depths])
     out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
-    assert np.allclose(out[report.OBJECT_COLUMNS]["depth_um"], depths, atol=1.0)
-    bands = [p for p in out[report.SPHEROID_PROFILE] if p["profile"] == "depth"]
+    assert np.allclose(out[spheroid.OBJECTS]["depth_um"], depths, atol=1.0)
+    bands = [p for p in out[spheroid.PROFILE] if p["profile"] == "depth"]
     assert [p["n_objects"] for p in bands] == [2, 1, 1, 1, 1]
     assert bands[-1]["to"] == pytest.approx(2 * R, abs=1.0)
     assert sum(p["volume_um3"] for p in bands) == out["spheroid_volume_um3"]
@@ -106,9 +106,9 @@ def test_anisotropic_voxels_measure_in_um():
     labels = _cubes(shape, _ring_points((25, 50, 50), R, vs=vs))
     out = spheroid.geometry(labels, mask, _meta(vs), mask.astype(float))
     assert out["spheroid_volume_um3"] == pytest.approx(4 / 3 * np.pi * R**3, rel=0.02)
-    shells = [p["n_objects"] for p in out[report.SPHEROID_PROFILE] if p["profile"] == "shell"]
+    shells = [p["n_objects"] for p in out[spheroid.PROFILE] if p["profile"] == "shell"]
     assert shells == [1, 2, 3, 4, 5]
-    assert np.all(out[report.OBJECT_COLUMNS]["volume_um3"] == 54.0)
+    assert np.all(out[spheroid.OBJECTS]["volume_um3"] == 54.0)
 
 
 def test_a_hull_closes_the_gaps_between_nuclei():
@@ -130,7 +130,7 @@ def test_a_hull_closes_the_gaps_between_nuclei():
     hull_r = (out["spheroid_volume_um3"] * 3 / (4 * np.pi)) ** (1 / 3)
     assert 22 <= hull_r <= 30  # inside the lattice's reach (27) plus a nucleus radius
     assert out["spheroid_volume_um3"] > 3 * mask.sum()  # the gaps between nuclei closed
-    assert not np.isnan(out[report.OBJECT_COLUMNS]["shell"]).any()
+    assert not np.isnan(out[spheroid.OBJECTS]["shell"]).any()
     assert out["spheroid_core_density_per_mm3"] > 0  # the core is filled, not a hole
 
 
@@ -145,7 +145,7 @@ def test_large_nuclei_pool_the_hull_grid():
     assert f == (5, 5, 5) and h.shape == (21, 21, 22)
     out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
     assert out["spheroid_volume_um3"] == pytest.approx(4 / 3 * np.pi * R**3, rel=0.1)
-    assert out[report.OBJECT_COLUMNS]["shell"][0] == 1
+    assert out[spheroid.OBJECTS]["shell"][0] == 1
 
 
 def test_only_the_largest_piece_is_the_spheroid():
@@ -160,7 +160,7 @@ def test_only_the_largest_piece_is_the_spheroid():
     labels = _cubes(shape, big + small)
     out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
     assert out["spheroid_volume_um3"] == pytest.approx(4 / 3 * np.pi * 25**3, rel=0.02)
-    cols = out[report.OBJECT_COLUMNS]
+    cols = out[spheroid.OBJECTS]
     assert not np.isnan(cols["shell"][: len(big)]).any()
     assert np.isnan(cols["shell"][len(big) :]).all()
     assert np.isnan(cols["depth_um"][-1]) and np.isnan(cols["rim_distance_um"][-1])
@@ -171,7 +171,7 @@ def test_a_hull_filling_the_stack_measures_in_from_its_edges(recwarn):
     labels = _cubes(mask.shape, [(4, 4, 4)])
     out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
     assert out["spheroid_volume_um3"] == 729.0
-    assert out[report.OBJECT_COLUMNS]["rim_distance_um"][0] == 5.0
+    assert out[spheroid.OBJECTS]["rim_distance_um"][0] == 5.0
     texts = [str(w.message) for w in recwarn]
     assert any("first slice" in t for t in texts) and any("last slice" in t for t in texts)
 
@@ -179,8 +179,8 @@ def test_a_hull_filling_the_stack_measures_in_from_its_edges(recwarn):
 def test_no_objects_no_spheroid():
     out = spheroid.geometry(np.zeros((5, 5, 5), int), np.zeros((5, 5, 5), bool), _meta(), None)
     assert all(np.isnan(out[c]) for c in report.OPTIONAL_METRICS["spheroid_geometry"])
-    assert out[report.SPHEROID_PROFILE] == []
-    assert all(v.size == 0 for v in out[report.OBJECT_COLUMNS].values())
+    assert out[spheroid.PROFILE] == []
+    assert all(v.size == 0 for v in out[spheroid.OBJECTS].values())
 
 
 def test_uncalibrated_axes_are_said_plainly():
@@ -346,7 +346,7 @@ def test_sparse_nuclei_are_outlined_by_their_spacing():
     hull_r = (out["spheroid_volume_um3"] * 3 / (4 * np.pi)) ** (1 / 3)
     assert 24 <= hull_r <= 32  # the lattice reaches 30, its outer nuclei facetted
     assert out["spheroid_volume_um3"] > 10 * mask.sum()  # filled, not a sponge of nuclei
-    assert not np.isnan(out[report.OBJECT_COLUMNS]["shell"]).any()
+    assert not np.isnan(out[spheroid.OBJECTS]["shell"]).any()
 
 
 def test_an_outline_round_part_of_the_nuclei_says_so(recwarn):

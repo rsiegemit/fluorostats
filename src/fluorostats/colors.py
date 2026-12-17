@@ -123,6 +123,11 @@ DEAD_RGB = FOUND_RGB
 # and under simulated deuteranopia, protanopia and tritanopia (gui/src/styles/objects.test.ts).
 OBJECT_COLORS = ("#77aadd", "#aaaa00", "#ee8866", "#ffaabb", "#f0e442")
 OBJECT_RGB = tuple(tuple(int(c[i : i + 2], 16) for i in (1, 3, 5)) for c in OBJECT_COLORS)
+# How strongly the previews tint the inside of what was found and of each counted object
+# (0-255), under a solid outline: enough to tell the ink (an object's more, as it has its
+# own), little enough to see the signal through it.
+FOUND_FILL_ALPHA = 56
+OBJECT_FILL_ALPHA = 72
 
 # Dark render palette (presentation slides)
 DARK_PALETTE = {

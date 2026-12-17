@@ -22,7 +22,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from . import io as iq_io
-from . import notes, objects, report
+from . import notes, objects
 
 # The closing radius, in the larger of the median nucleus diameter and the median spacing
 # of neighbouring nuclei: a documented choice, not benchmarked.
@@ -118,11 +118,23 @@ def _note_limits(meta: dict, h: np.ndarray) -> None:
 def _empty() -> dict:
     """The measure's columns when there is no spheroid to measure (no objects)."""
     return {
-        **dict.fromkeys(report.OPTIONAL_METRICS["spheroid_geometry"], np.nan),
-        report.OBJECT_COLUMNS: dict.fromkeys(PER_OBJECT, np.array([])),
-        report.SPHEROID_PROFILE: [],
+        **dict.fromkeys(PER_FILE, np.nan),
+        OBJECTS: dict.fromkeys(PER_OBJECT, np.array([])),
+        PROFILE: [],
     }
 
+
+# The per-file columns `geometry` gives (report.OPTIONAL_METRICS takes them from here), and the
+# keys of its per-object columns (for objects.csv) and its shell and depth rows (for
+# spheroid_profile.csv).
+PER_FILE = (
+    "spheroid_volume_um3",
+    "spheroid_eq_diameter_um",
+    "spheroid_core_density_per_mm3",
+    "spheroid_rim_density_per_mm3",
+)
+OBJECTS = "objects"
+PROFILE = "spheroid_profile"
 
 PER_OBJECT = (
     "volume_um3",
@@ -140,9 +152,9 @@ PER_OBJECT = (
 def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray) -> dict:
     """quant3d --spheroid-geometry for the counted objects ``labels`` of the segmented
     ``mask`` (``image``: the measured channel, for each object's mean intensity): the
-    per-file columns (`report.OPTIONAL_METRICS`), the per-object columns for objects.csv
-    (`report.OBJECT_COLUMNS`, `PER_OBJECT`, in label order) and the shell and depth
-    profile rows for spheroid_profile.csv (`report.SPHEROID_PROFILE`)."""
+    per-file columns (`PER_FILE`), the per-object columns for objects.csv (under
+    `OBJECTS`: `PER_OBJECT`, in label order) and the shell and depth profile rows for
+    spheroid_profile.csv (under `PROFILE`)."""
     vs = np.asarray([float(v) for v in meta["voxel_size_um"]][-3:])
     ids = np.unique(labels)[1:]
     if not ids.size:
@@ -211,7 +223,7 @@ def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray
         "spheroid_eq_diameter_um": 2.0 * np.cbrt(3.0 * total / (4.0 * np.pi)),
         "spheroid_core_density_per_mm3": core["density_per_mm3"],
         "spheroid_rim_density_per_mm3": rim_row["density_per_mm3"],
-        report.OBJECT_COLUMNS: {
+        OBJECTS: {
             "volume_um3": sizes * float(np.prod(vs)),
             "centroid_z_um": cent_um[:, 0],
             "centroid_y_um": cent_um[:, 1],
@@ -222,5 +234,5 @@ def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray
             "centre_distance_um": np.linalg.norm(cent_um - centre_um, axis=1),
             "shell": shell,
         },
-        report.SPHEROID_PROFILE: profile,
+        PROFILE: profile,
     }
