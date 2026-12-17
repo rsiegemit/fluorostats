@@ -235,7 +235,8 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
     in its own words, as a manifest run says it (`report.measure_or_failure`), any other
     exception, a bug, after its type."""
     try:
-        with notes.about(Path(fpath)):  # its notes on the data name the file
+        # its notes on the data name the file; a long stack says how far it has got
+        with notes.about(Path(fpath)), preprocess.reporting(report.say_progress):
             return measure(fpath), None
     # exception ERR-1: one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
