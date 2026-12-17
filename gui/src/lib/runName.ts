@@ -95,6 +95,13 @@ export { fmtDate };
 
 const DAY = 86_400_000;
 
+/** A timestamp (seconds) as its date and time, "19 Nov 2026, 14:02": how two runs of one name are told apart. */
+export function fmtDateTime(seconds: number | null | undefined): string {
+  if (!isFiniteNumber(seconds)) return MISSING;
+  const d = new Date(seconds * 1000);
+  return `${fmtDate(d)}, ${fmtClock(d)}`;
+}
+
 /** A timestamp (seconds) as "today 00:14", "yesterday 22:58", "Mon 14:02" within a week, else "19 Nov 2026". */
 export function fmtWhen(seconds: number | null | undefined, now: Date = new Date()): string {
   if (!isFiniteNumber(seconds)) return MISSING;
