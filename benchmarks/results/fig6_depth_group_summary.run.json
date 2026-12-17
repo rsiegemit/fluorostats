@@ -29,6 +29,8 @@
         "fit_offset": false,
         "fit_r2_threshold": 0.85,
         "parametric": false,
+        "surface": "first_slice",
+        "retention_depths_um": [],
         "windows": [
           [
             0.0,
@@ -56,16 +58,16 @@
       "environment": {
         "python": "3.13.5",
         "packages": {
-          "fluorostats": "0.9.0",
-          "numpy": "2.4.6",
-          "scipy": "1.17.1",
+          "fluorostats": "0.10.2",
+          "numpy": "2.5.5",
+          "scipy": "1.18.1",
           "scikit-image": "0.26.0",
-          "tifffile": "2026.3.3",
-          "pandas": "3.0.2",
-          "matplotlib": "3.10.8",
+          "tifffile": "2026.12.12",
+          "pandas": "3.1.2",
+          "matplotlib": "3.11.2",
           "skan": "0.13.1"
         },
-        "fluorostats_commit": "f84193e",
+        "fluorostats_commit": "67ecd5ef",
         "optional_readers": {
           "oiffile": true,
           "czifile": true,
@@ -76,12 +78,12 @@
     },
     "source": "group_depth_summary.csv"
   },
-  "git_commit": "fd3b8cc",
+  "git_commit": "67ecd5ef",
   "versions": {
     "python": "3.13.5",
-    "numpy": "2.4.6",
-    "scipy": "1.17.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.9.0"
+    "fluorostats": "0.10.2"
   }
 }
