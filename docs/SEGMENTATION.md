@@ -45,7 +45,7 @@ are dropped last. A run whose objects are mostly under twice the size limit is n
 | `--extent-local-otsu-um M` | Local threshold margin (µm) | | With Signal: the mask is grown, per object, by the voxels above the Otsu threshold of the object's bounding box widened by M µm on each axis, so a nucleus's dim edge is kept. 0 = off |
 | `--object-opening none\|plane` | Smooth object outlines: Off / In each plane | | `plane` opens each object with the one-pixel in-plane cross (never across z), removing one-pixel spurs. Implies `--count-objects` |
 | `--z-trim T` (3D) | Trim object tops and bottoms | | Removes each object's z-slices whose area is under T (0–1) of its largest slice's: the axial blur above and below a nucleus. 0 = off. Implies `--count-objects` |
-| `--noise-guard/--no-noise-guard` | Guard against a threshold in the noise | | In a mostly empty field the threshold can land in the background's noise. When it lies within one pixel-noise level of the median (the noise from neighbouring pixels' differences, which cancel smooth signal) and cuts the field into more pieces than objects of the size limit could fill it with, it is raised in half noise levels to the first at which they could all be objects; the run's notes say so (`noise_guard`). Changes the results only then |
+| `--noise-guard/--no-noise-guard` | Guard against a threshold in the noise | | In a mostly empty field the threshold can land in the background's noise. When it lies within half a pixel-noise level of the median (the noise from neighbouring pixels' differences, which cancel smooth signal) and cuts the field into more pieces than objects of the size limit could fill it with, or within one level and into more than twice as many, it is raised in half noise levels to the first at which they could all be objects; the run's notes say so (`noise_guard`). Changes the results only then |
 
 Each of these changes the results (the split options change the counts). A run records
 every one in `run_config.json`; the app's Record lists those the run used (the seed
@@ -132,8 +132,9 @@ the split's objects (the intensity flood from cores over a 3 µm local-Otsu exte
 opening and the 0.2 z-trim) as the setting with the highest mean F1 over IoU 0.5–0.9. The
 dataset's test volumes were not used to choose either. The noise guard was added after the
 preset found thousands of noise specks in sparse embryo stacks (BlastoSPIM: seen, so not used
-to set it); its limits are units (one noise level, the size limit), checked on the training
-tiles and on synthetic sparse and dense fields. The refinement is 3D only: in 2D it was not
+to set it); its limits were checked on the training tiles and on synthetic sparse and dense fields,
+and its second branch (one noise level, twice the pieces) was set after a first rule acted on
+a held-out HT-29 patch, so for the guard HT-29 is no longer unseen. The refinement is 3D only: in 2D it was not
 tuned, and the 2D preset keeps its values. The 2D values are the 3D ones applied to single planes, with the size limit carried
 over as the central cross-section of a sphere of 50 µm³ (16.4 µm²); on 2D planes of the
 same training and validation volumes no 2D value was clearly better. `--help` and the

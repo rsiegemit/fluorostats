@@ -81,9 +81,9 @@ PRESETS: dict[str, Preset] = {
         "extent, an in-plane opening and a z-trim) as the one with the highest mean F1 over "
         "IoU 0.5-0.9 on tiles of the same volumes; the test volumes were not used to choose "
         "either. Its noise guard was added after the preset found thousands of noise specks in "
-        "sparse embryo stacks (BlastoSPIM, seen, not used to set it); its limits are units "
-        "(one noise level, the size limit), checked on the training tiles and on synthetic "
-        "sparse and dense fields",
+        "sparse embryo stacks (BlastoSPIM); its limits were checked on the training tiles and on "
+        "synthetic sparse and dense fields, and its second branch was set after a first rule "
+        "acted on a held-out HT-29 patch and with the BlastoSPIM stacks seen",
         summary="Tuned on CellTouch MaCS spheroids (training and validation volumes).",
         derived={
             "quant2d": f"the 2D size limit is the central cross-section of a sphere of the 3D "

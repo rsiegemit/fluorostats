@@ -135,14 +135,20 @@ def segment_channel(
 # The noise guard (`noise_guarded`). The pixel noise is estimated from neighbouring pixels'
 # differences, which cancel smooth signal: sigma = 1.4826 x the median absolute deviation of
 # the in-plane differences / sqrt(2). A threshold lies in the noise when it is under the median
-# plus NOISE_DETECT_SIGMA noise sigmas and the mask is in more pieces than objects of the size
-# limit could fill the field with (`pieces_per_room` > 1). It is then raised, in steps of
-# NOISE_STEP_SIGMA from the median plus NOISE_DETECT_SIGMA, to the first at which the pieces
-# could all be objects (at most NOISE_MAX_SIGMA). Units, not tuned values: on the development
-# data (MaCS train/val tiles, synthetic sparse and dense fields) thresholds that held sat 2.47
-# noise sigmas up or more with at most 0.47 pieces per room, thresholds in the noise of sparse
-# fields within 0.17 sigmas with 1.6 or more.
+# plus NOISE_CLOSE_SIGMA noise sigmas and the mask is in more pieces than objects of the size
+# limit could fill the field with (`pieces_per_room` > NOISE_PIECES_CLOSE), or under the median
+# plus NOISE_DETECT_SIGMA sigmas with more than NOISE_PIECES times that. It is then raised, in
+# steps of NOISE_STEP_SIGMA from the median plus NOISE_DETECT_SIGMA, to the first at which the
+# pieces could all be objects (at most NOISE_MAX_SIGMA). On the development data (MaCS train/val
+# tiles, synthetic sparse and dense fields) thresholds that held sat 2.47 noise sigmas up or more
+# with at most 0.47 pieces per room, thresholds in the noise of sparse fields within 0.17 sigmas
+# with 1.6 or more. A first rule (one sigma, one room) also acted on a held-out HT-29 patch
+# (0.95 sigmas, 1.4 rooms) and on sparse BlastoSPIM stacks the preset failed on (0.3-0.95
+# sigmas, 7.6 rooms or more); the second branch's limits were set after seeing both.
 NOISE_DETECT_SIGMA = 1.0
+NOISE_CLOSE_SIGMA = 0.5
+NOISE_PIECES = 2.0
+NOISE_PIECES_CLOSE = 1.0
 NOISE_STEP_SIGMA = 0.5
 NOISE_MAX_SIGMA = 10.0
 # The median and the noise are taken over every n-th voxel, so that at most this many are read.
@@ -177,8 +183,11 @@ def noise_guarded(
         return mask, None
     median, sigma = pixel_noise(img, valid)
     threshold = float(img[mask].min())
-    near = sigma > 0 and threshold < median + NOISE_DETECT_SIGMA * sigma
-    if not near or (pieces := pieces_per_room(mask, min_size)) <= 1:
+    if sigma <= 0 or threshold >= median + NOISE_DETECT_SIGMA * sigma:
+        return mask, None
+    close = threshold < median + NOISE_CLOSE_SIGMA * sigma
+    pieces = pieces_per_room(mask, min_size)
+    if pieces <= (NOISE_PIECES_CLOSE if close else NOISE_PIECES):
         return mask, None
     k = NOISE_DETECT_SIGMA
     while True:

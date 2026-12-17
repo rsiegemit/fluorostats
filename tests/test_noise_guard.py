@@ -66,6 +66,21 @@ def test_a_dense_field_is_unchanged():
     assert all(a.tobytes() == b.tobytes() for a, b in zip(plain, guarded))
 
 
+def test_a_threshold_within_one_noise_level_needs_twice_the_pieces():
+    """White noise cut at 0.7 sigma (within one noise level, not within half): left alone at
+    1.5 times the pieces that objects of the size limit could hold, raised at 3 times."""
+    img = np.random.default_rng(1).normal(0, 1, (16, 64, 64))
+    mask = img > 0.7
+    def per_room(m, rooms):  # the size limit at which m's pieces fill the field ``rooms`` times
+        return max(1, round(rooms * m.size / ndi.label(m)[1]))
+
+    assert segment.noise_guarded(img, mask, per_room(mask, 1.5))[1] is None
+    guarded, found = segment.noise_guarded(img, mask, per_room(mask, 3.0))
+    assert found is not None and found["pieces"] > 2 and guarded.sum() < mask.sum()
+    within_half = img > 0.3
+    assert segment.noise_guarded(img, within_half, per_room(within_half, 1.5))[1] is not None
+
+
 def test_the_guard_needs_a_size_limit_and_signal():
     img = np.random.default_rng(0).normal(0, 1, (8, 32, 32))
     mask = img > 0

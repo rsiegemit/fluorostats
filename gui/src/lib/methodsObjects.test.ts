@@ -48,7 +48,7 @@ describe("the dense-nuclei options in Methods", () => {
 
   it("describe the noise guard with the threshold when it was on, and nothing when off", () => {
     const guarded = methodsParagraph({ ...quant3d, noise_guard: true });
-    expect(guarded).toContain("segmented with otsu thresholding scaled by 0.9, guarded against a threshold in the noise (one within one pixel-noise level of the median");
+    expect(guarded).toContain("segmented with otsu thresholding scaled by 0.9, guarded against a threshold in the noise (one within half a pixel-noise level of the median");
     expect(methodsParagraph({ ...quant3d, noise_guard: false })).not.toMatch(/guard/);
   });
 

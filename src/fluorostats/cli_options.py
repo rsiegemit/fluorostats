@@ -88,10 +88,12 @@ noise_guard_option = click.option(
     default=False,
     show_default=True,
     help="Guard against a threshold in the noise of a mostly empty field: when the threshold "
-    f"lies within {segment.NOISE_DETECT_SIGMA:g} pixel-noise level of the image's median (from "
-    "neighbouring pixels' differences) and cuts the field into more pieces than objects of the "
-    "size limit could fill it with, it is raised in half noise levels to the first at which "
-    f"they could all be objects, and the run's notes say so {report.CHANGES_RESULTS}",
+    f"lies within {segment.NOISE_CLOSE_SIGMA:g} pixel-noise level of the image's median (noise "
+    "from neighbouring pixels' differences) and cuts the field into more pieces than objects of "
+    f"the size limit could fill it with, or within {segment.NOISE_DETECT_SIGMA:g} level and "
+    f"into more than {segment.NOISE_PIECES:g} times that, it is raised in half noise levels to "
+    f"the first at which they could all be objects, and the run's notes say so "
+    f"{report.CHANGES_RESULTS}",
 )
 
 # The background radius in µm (`segment.segment_channel`'s bg_radius_um) of quant2d and quant3d.

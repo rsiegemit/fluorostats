@@ -30,7 +30,7 @@ export function localThresholdStep(blockUm: unknown, element: "voxel" | "pixel")
 
 /** The noise guard a run had on (--noise-guard), or "": what it checks; a file it acted on says so in its own note. */
 export function noiseGuardStep(m: Obj): string {
-  return m.noise_guard === true ? ", guarded against a threshold in the noise (one within one pixel-noise level of the median that cut the field into more pieces than objects of the size limit could fill was raised, in half noise levels, until they could all be objects)" : "";
+  return m.noise_guard === true ? ", guarded against a threshold in the noise (one within half a pixel-noise level of the median that cut the field into more pieces than objects of the size limit could fill, or within one level into more than twice as many, was raised in half noise levels until they could all be objects)" : "";
 }
 
 /** A white top-hat of `um` µm (--bg-radius-um, a Live/Dead run's `seg.bg_radius_um`), in words. */
