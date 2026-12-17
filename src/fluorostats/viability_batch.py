@@ -294,7 +294,7 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     names = meta["channel_names"]
     li, di = viab.live_dead_channels(names, cfg["live_channel"], cfg["dead_channel"])
     live, dead = (_channel(vol[i], cfg.get("attenuation_correction")) for i in (li, di))
-    note_um_in_pixels(meta, cfg["seg"], "seg")
+    note_um_in_pixels(meta, cfg["seg"], "seg", viab.AREA_MIN_SIZE)
     seg = resolved_seg(cfg["seg"], meta)
 
     # surface culture -> analyse the maximum-intensity projection (quasi-monolayer)

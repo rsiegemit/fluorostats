@@ -232,12 +232,23 @@ function umAssumed(notes: readonly DataNote[]): { lacks: string; per: string } {
 /** "the 50 µm³ size limit came to 25 voxels" ("25–30 voxels" over files of different sizes), from the notes' `size_um3`
     (`size_um2`) and `size_voxels`; "" when no note gives the size limit. */
 function umSizeLimit(notes: readonly DataNote[]): string {
+  // Live/Dead's size limit, a disk's diameter, which a stack with no pixel size replaces by the default pixels (r41 HV-C)
+  const replaced = notes.find((n) => typeof n.diameter_um === "number" && typeof n.size_px === "number");
+  if (replaced) return `the ${pyG(replaced.diameter_um as number)} µm size limit was replaced by the default of ${replaced.size_px as number} px`;
   const sized = notes.filter((n) => typeof n.size_voxels === "number" && (typeof n.size_um3 === "number" || typeof n.size_um2 === "number"));
   if (!sized.length) return "";
   const volume = typeof sized[0]!.size_um3 === "number";
   const voxels = sized.map((n) => n.size_voxels as number);
   const [lo, hi] = [Math.min(...voxels), Math.max(...voxels)];
   return `the ${pyG((volume ? sized[0]!.size_um3 : sized[0]!.size_um2) as number)} ${volume ? "µm³" : "µm²"} size limit came to ${lo === hi ? lo : `${lo}–${hi}`} ${volume ? "voxels" : "px"}`;
+}
+
+/** The pixels a Live/Dead run applied in place of its size limit in µm when no stack it measured has a pixel size (every
+    file's `um_in_pixels` note gives `size_px`); null when any stack measured the limit in the sample. */
+export function defaultSizeLimit(config: unknown): number | null {
+  const replaced = runDataNotes(config).filter((n) => n.code === "um_in_pixels" && typeof n.size_px === "number");
+  if (!replaced.length || new Set(replaced.map((n) => noteFile(n.text))).size < filesMeasured(config)) return null;
+  return replaced[0]!.size_px as number;
 }
 
 /** The size limit a run applied, in voxels (pixels), when every file it measured noted that its µm³ (µm²) limit was

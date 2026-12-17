@@ -287,9 +287,11 @@ def _mixed_units(mix: tuple[int, int], missing: Sequence[Collection[str]]) -> st
     units = " and ".join(f"{u}s" for u, _ in words)
     what = " and ".join(w for _, w in words)
     lengths = "depths, volumes and lengths" if axes == {"z"} else "lengths, areas and densities"
+    have, their = ("has", "its") if mix[0] == 1 else ("have", "their")
+    do, theirs = ("does", f"its {lengths}") if mix[1] == 1 else ("do", "theirs")
     return (
-        f"the files mix units: {mix[0]} have a {what} (their {lengths} are in µm) and "
-        f"{mix[1]} do not (1 µm per {unit} is assumed, so theirs are in {units}), and the "
+        f"the files mix units: {mix[0]} {have} a {what} ({their} {lengths} are in µm) and "
+        f"{mix[1]} {do} not (1 µm per {unit} is assumed, so {theirs} are in {units}), and the "
         "two cannot be compared"
     )
 

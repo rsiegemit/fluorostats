@@ -41,6 +41,10 @@ const GIVEN_SIZES = ["pixel_size_um", "z_step_um"];
     as stacks by an analysis of single-plane pictures (`images`). A folder of single pictures and no z-stack opens the
     general analysis of 2D images (`twoD`), which measures them, and says so. `blankTakers`: the analyses that take blanks, named
     where a fill leaves out a blank for want of one. */
+/** The folder the experiment was last filled from, how, and the draft that fill made. */
+type LastFill = { folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft };
+let lastFill: LastFill | null = null;
+
 export function useFillFromFolder(
   { draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides }: ExperimentSetup,
   usesBlanks: boolean,
@@ -50,7 +54,13 @@ export function useFillFromFolder(
 ) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
-  const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft } | null>(null);
+  // kept beyond this view: leaving Experiment (to change the analysis in Explore) and coming back still fills the folder
+  // again for the analysis now chosen, its blanks taken as a fresh fill takes them (r41)
+  const [last, setLastHere] = useState<LastFill | null>(() => lastFill);
+  const setLast = (to: LastFill) => {
+    lastFill = to;
+    setLastHere(to);
+  };
   // the experiment's folder before a fill, read when it lands (never a reason to make a new `fill`)
   const before = useRef(draft);
   before.current = draft;

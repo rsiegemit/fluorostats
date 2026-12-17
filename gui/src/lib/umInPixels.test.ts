@@ -143,6 +143,20 @@ describe("Split from with splitting off (r40 NL-D)", () => {
   });
 });
 
+describe("Live/Dead's size limit in µm on stacks with no pixel size (r41 HV-C)", () => {
+  const note = (f: string) => ({ code: "um_in_pixels", settings: ["min_diameter_um"], axes: ["y", "x"], diameter_um: 6.8, size_px: 32, text: `${f}: the file has no pixel size, so seg.min_diameter_um was measured with 1 µm per pixel assumed.` });
+  const run = (notes: object[]) => ({ tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg: { method: "otsu", min_diameter_um: 6.8 }, count_method: "all", groups: [{ name: "Day 1", stacks: [{}, {}] }] }, files_read: { stacks: files.map((f) => `/d/${f}`) }, notes, _environment: env });
+  it("is in the note, said as replaced by the default pixels, and Methods says the pixels applied", () => {
+    const both = run(files.map(note));
+    expect(dataNoteWarnings(both).map((w) => w.summary)).toContain("2 files with no pixel size: “Min diameter” measured with 1 µm per pixel assumed (the 6.8 µm size limit was replaced by the default of 32 px)");
+    const text = methodsParagraph(both);
+    expect(text).toContain("removing objects below 32 pixels (the default for stacks with no pixel size)");
+    expect(text).not.toContain("converted to pixels at each");
+    // a stack with a pixel size among them measured the limit in the sample: said as converted
+    expect(methodsParagraph(run([note(files[0]!)]))).toContain("removing objects smaller than a disk 6.8 µm across (converted to pixels at each stack's pixel size)");
+  });
+});
+
 describe("a size limit given in µm that removed most of the signal (r40 HV-B)", () => {
   const limit = (fields: Record<string, number>) => ({ notes: [{ code: "size_limit", min_size_px: 40, ...fields, text: "A/s.tif: objects under 40 px were dropped." }] });
   it("says the limit in the sample, never counted in pixels", () => {

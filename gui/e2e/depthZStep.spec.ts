@@ -25,4 +25,16 @@ test("the depth windows follow the z-step given at Run's question", async ({ pag
   expect(Math.max(...ends)).toBeGreaterThan(11);
   await page.getByRole("button", { name: "Stop the run" }).click();
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
+
+  // the folder opened again in a new session, its settings gone: the z-step answered is remembered for its files, so the
+  // ranges' help says µm, as their values are (r41)
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key !== "fluorostats.imagingAnswers") localStorage.removeItem(key);
+    sessionStorage.clear();
+  });
+  await login(page,`/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "nozstep"))}`);
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: "Dye penetration with depth" }).click();
+  const ranges = page.getByLabel("Depth ranges for the area under the curve", { exact: true });
+  await expect(ranges).toHaveAccessibleDescription(/^Ranges below the surface in µm/, { timeout: 30_000 });
 });

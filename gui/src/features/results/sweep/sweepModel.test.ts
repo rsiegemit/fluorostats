@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -49,6 +49,10 @@ describe("a sweep's values and settings", () => {
     expect(names).not.toContain("workers");
     expect(sweepable({ ...domains, input: "folder", params: [{ name: "threshold_scale", kind: "number" } as Param] }).map((p) => p.name)).toEqual(["threshold_scale"]);
     expect(sweepable(undefined)).toEqual([]);
+    // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing (r41)
+    const sizes = { ...domains, input: "folder", params: [{ name: "min_size", kind: "integer" } as Param, { name: "min_size_um3", kind: "number" } as Param] } as Analysis;
+    expect(sweepable(sizes, { min_size: 64, min_size_um3: 50 }).map((p) => p.name)).toEqual(["min_size_um3"]);
+    expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
   });
   it("finds a setting's value in the run's manifest, else its default", () => {
     const enrich = { name: "enrich", group: "params", default: 1.5 } as Param;
@@ -384,5 +388,14 @@ describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)"
     expect(separateNote(one)).toBe("Tested apart from the main measures: one test in each run, so no correction for multiple testing.");
     const three = { ...base, separate: ["volume_fraction"] };
     expect(separateNote(three)).toBe("Corrected for multiple testing among themselves (6 tests in each run), apart from the main measures, as the run tested them.");
+  });
+});
+
+// r41 NL-F: a repeat that counted no objects made the sweep unreadable; the measures it lacks are said, not compared
+describe("measures some values did not make", () => {
+  it("are said plainly, by the values that lack them", () => {
+    const sw = { names: ["Dense nuclei (spheroids)", "None"], unshared: { n_objects: [1] } };
+    expect(unsharedNotes(sw, () => "Number of objects")).toEqual(["Number of objects was not measured at None, so it is compared at no value."]);
+    expect(unsharedNotes({ names: [] }, () => "")).toEqual([]);
   });
 });

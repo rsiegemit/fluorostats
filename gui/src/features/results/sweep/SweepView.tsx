@@ -17,7 +17,7 @@ import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
 import { valueText } from "../board/words";
 import { fmtSig, sigFigureDecimals } from "@/lib/format";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, unsharedNotes, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { orderedSeries } from "@/lib/series";
@@ -80,6 +80,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
         {progress && <p className={s.note}>{progress}</p>}
         <RunMissing sweep={sw} parentJob={jobOf(sw.parent, null)} />
         <p className={s.note}>{SWEEP_CAVEAT}</p>
+        <UnsharedNotes sweep={sw} />
       </div>
       {scoreMeasures(sw).length > 0 && <ScoresSweep sweep={sw} parentValue={parentValue} />}
       {sw.measures.filter((m) => !apart.includes(m)).map(one)}
@@ -93,6 +94,16 @@ export function SweepView({ path, order, control, jobs }: Props) {
       )}
     </div>
   );
+}
+
+/** The measures some values did not make, one plain sentence each (r41 NL-F). */
+function UnsharedNotes({ sweep }: { sweep: Sweep & { unshared?: Record<string, number[]> } }) {
+  const label = (m: string) => metricInfo(m, isAnalysisId(sweep.tool) ? sweep.tool : null).label;
+  return unsharedNotes(sweep, label).map((text) => (
+    <p key={text} className={s.note}>
+      {text}
+    </p>
+  ));
 }
 
 /** "Run the missing values": the repeats that ended without results, started again at their own values (scored again when they were). */

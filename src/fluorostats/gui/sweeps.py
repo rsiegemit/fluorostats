@@ -142,6 +142,9 @@ class Sweep(BaseModel):
     # a value's exact trend count is still being made: its trend is read from random
     # arrangements meanwhile, labelled so, and the sweep is to be read again
     pending: bool = False
+    # the measures some runs did not make, each with the values (`SweepRun.value`) that lack
+    # it: compared in none of them (a repeat at Preset None counts no objects)
+    unshared: dict[str, list[float]] = {}
 
 
 class SummaryIn(BaseModel):
@@ -297,10 +300,19 @@ def sweep_summary(
     measures += separate
     read = [r for r in runs if _has_tables(r)]
     col = group_column(tool)
+    tables = {r.path: read_per_sample(Path(r.path))[1] for r in read}
     own_conditions = {
-        r.path: list(dict.fromkeys(read_per_sample(Path(r.path))[1][col].dropna().astype(str)))
-        for r in read
+        path: list(dict.fromkeys(t[col].dropna().astype(str))) for path, t in tables.items()
     }
+    # a measure a repeat did not make (a repeat at Preset None counts no objects) is compared
+    # in no run, and said, by the values that lack it (r41 NL-F: the sweep could not be read)
+    unshared = {
+        m: [r.value for r in read if m not in tables[r.path].columns]
+        for m in measures
+        if any(m not in t.columns for t in tables.values())
+    }
+    measures = [m for m in measures if m not in unshared]
+    separate = [m for m in separate if m not in unshared]
     conditions, rename = _series(kind, own_conditions, groups, order)
     parts = [read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache, background, tuple(separate)) for r in read]  # fmt: skip
     files: dict[str, int] = next((p["files"] for p in parts if p["files"]), {})
@@ -316,6 +328,7 @@ def sweep_summary(
         untested=PSEUDO_REPLICATED if files else None,
         files=files,
         pending=any(t.method and t.method.endswith(PENDING) for p in parts for t in p["trends"]),
+        unshared=unshared,
     )  # fmt: skip
 
 

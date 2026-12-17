@@ -321,7 +321,10 @@ Under folders named like dates or batches (`2026-03-01`, `batch 2`, `Plate 1`), 
 as conditions across them (`Ctrl_1` ... `Drug_2` in each), and `--condition-from filename` groups them so. Names that only
 number the samples are no conditions: a bare number, a replicate or sample word with its number (`rep1`, `s2`), or one
 word whose number is all that differs (`sample1`, `sample2`; `a1`, `a2`). A plate well (`A1`, `B12`: a capital row
-letter and its column) is the same treatment on every plate, so wells are read as conditions.
+letter and its column) is never read as a sample number, but the names are split as any others are: wells of one row
+are each a condition (`A1`, `A2`, `A3`), and wells of several rows are grouped by their row letter (`A1` and `A2` are
+`A`, `B1` is `B`), which the run says. When each well is a treatment of its own, name the conditions with
+`--conditions` (in the interface, make a condition of each well and move its stacks into it).
 Some layouts would be measured as something else, so the run says so. The files macOS leaves
 in a zip (`._name.tif` forks, the `__MACOSX` folder) are no images and are left out, named on
 the console. A condition that `--condition-from parent` (or `grandparent`) names for

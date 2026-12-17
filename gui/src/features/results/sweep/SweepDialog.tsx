@@ -101,7 +101,7 @@ function useValuesCheck(check: Props["check"], setting: string, values: readonly
 }
 
 export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, relocated = null, truth, onClose, onStart, check }: Props) {
-  const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
+  const params = [...sweepable(analysis, resolved), ...(folder ? [FOLDER_PARAM] : [])];
   const notSwept = notSweptText(analysis);
   const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");

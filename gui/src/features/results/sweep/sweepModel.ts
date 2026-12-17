@@ -8,6 +8,8 @@ import { isFiniteNumber, listed, isClear } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
 import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
 import { CI_WORDS } from "@/lib/copy";
+import { isObj } from "@/lib/jsonValues";
+import { sizeReplaced } from "@/lib/recordCompute";
 
 
 /** The settings of a manifest run that are options of its command, never swept. */
@@ -48,10 +50,12 @@ const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "cho
 
 /** The settings a run can be repeated at other values of: its number settings, its choices (the threshold method) and the
     switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
-    analysis's, whose settings are its command's options). */
-export const sweepable = (analysis: Analysis | undefined): Param[] =>
+    analysis's, whose settings are its command's options). Not one the run's settings (`settings`) replaced by another,
+    which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41). */
+export const sweepable = (analysis: Analysis | undefined, settings?: unknown): Param[] =>
   (analysis?.params ?? [])
     .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
+    .filter((p) => !(isObj(settings) && sizeReplaced(settings, p.name)))
     .map(asChoice);
 
 /** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none
@@ -219,6 +223,15 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
   const n = sw.contrasts.filter((c) => c.value === value && apart.has(c.measure) && c.p !== null).length;
   if (n === 1) return "Tested apart from the main measures: one test in each run, so no correction for multiple testing.";
   return n > 1 ? `Corrected for multiple testing among themselves (${n} tests in each run), apart from the main measures, as the run tested them.` : "Corrected for multiple testing apart from the main measures, as the run tested them.";
+}
+
+/** The measures some values did not make, said plainly ("Objects counted (Number of objects) was not measured at None,
+    so it is compared at no value"), one sentence each; none when every run made every measure (r41 NL-F). */
+export function unsharedNotes(sw: Pick<Sweep, "names"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
+  return Object.entries(sw.unshared ?? {}).map(([measure, values]) => {
+    const at = listNames(values.map((v) => nameOf(sw, v)));
+    return `${label(measure)} was not measured at ${at}, so it is compared at no value.`;
+  });
 }
 
 /** Said where a trend is claimed: the sweep tests it itself, the run's board does not. */
