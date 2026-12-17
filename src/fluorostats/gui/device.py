@@ -30,7 +30,7 @@ class Device(BaseModel):
     """The choice, the GPU found (its name; None without one) in words (`backend.status`), and
     what a GPU needs, which the page says where there is none."""
 
-    choice: Literal["auto", "cpu", "gpu"]
+    choice: Literal[*backend.DEVICES]  # type: ignore[valid-type]
     gpu: str | None = None
     message: str = ""
     install: str = backend.GPU_EXTRA
@@ -45,31 +45,40 @@ def chosen_device(workdir: Path) -> str:
 # What `backend.status` says on a machine without a usable GPU.
 NO_GPU_STATUS = {"gpu": None, "message": backend.NO_GPU}
 STATUS_CODE = "import json; from fluorostats import backend; print(json.dumps(backend.status()))"
+# How long the process that asks may take: importing CuPy and cuCIM the first time is slow.
+GPU_PROBE_SECONDS = 120
 
 
 @functools.cache
+def _asked() -> dict:
+    """`backend.status`, from a process that exits (CUDA is never initialised in the server);
+    remembered once it answers, never when it fails (functools.cache keeps no exception)."""
+    done = subprocess.run(
+        [sys.executable, "-c", STATUS_CODE],
+        env=job_env(os.environ),
+        capture_output=True,
+        text=True,
+        timeout=GPU_PROBE_SECONDS,
+        check=True,
+    )
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
 def gpu_status() -> dict:
-    """`backend.status`, asked once of a process that exits (CUDA is never initialised in
-    the server); none found when that process fails or the engine is frozen (the desktop
-    app's engine carries no CUDA)."""
+    """`backend.status`, asked once of a process of its own (`_asked`); none found when that
+    process fails, which is asked again next time (after installing the GPU stack, say), or
+    when the engine is frozen (the desktop app's engine carries no CUDA)."""
     if getattr(sys, "frozen", False):
         return NO_GPU_STATUS
     try:
-        done = subprocess.run(
-            [sys.executable, "-c", STATUS_CODE],
-            env=job_env(os.environ),
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=True,
-        )
-        return json.loads(done.stdout.strip().splitlines()[-1])
+        return _asked()
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
         return NO_GPU_STATUS  # exception ERR-2: no answer is no GPU, as the page says
 
 
 @router.get("/device", response_model=Device)
 def get_device(request: Request) -> Device:
+    """The device chosen in Settings and the GPU this machine has, if any (`gpu_status`)."""
     workdir = request.app.state.settings.workdir
     return Device.model_validate({"choice": chosen_device(workdir), **gpu_status()})
 

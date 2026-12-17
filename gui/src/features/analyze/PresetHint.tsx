@@ -6,13 +6,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Analysis } from "@/api/types";
 import { api } from "@/api/client";
+import { DENSE_NUCLEI } from "@/api/presets";
 import { Button, Notice, NoticeActions, PRESET, type SettingValues } from "@/components";
 import { dirname } from "@/lib/format";
 import { previewBody } from "@/lib/settingsRequest";
 import { safeLocalStorage } from "@/lib/storage";
 
-/** The preset the engine may suggest (`preset_hint.DENSE_NUCLEI`). */
-export const DENSE_NUCLEI = "dense_nuclei";
 const KEY = "fluorostats.presetHintDismissed";
 
 function dismissedFolders(): string[] {

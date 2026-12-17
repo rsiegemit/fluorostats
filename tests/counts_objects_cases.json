@@ -1,0 +1,31 @@
+{
+  "about": "Whether a folder run counted objects: cli_objects.counts_objects (tests/test_cli_objects.py) and the Record's countsObjects (gui/src/lib/recordCompute.test.ts) read these alike. Each case is the run's parameters: base with set over it.",
+  "base": {
+    "count_objects": false,
+    "split_min_distance_um": 0.0,
+    "split_seeds": "distance",
+    "object_shape": false,
+    "object_spacing": false,
+    "object_homogeneity": false,
+    "point_pattern": false,
+    "radial_centre": "off",
+    "exclude_border_objects": false,
+    "associate_channel": null
+  },
+  "cases": [
+    { "set": {}, "counts": false },
+    { "set": { "count_objects": true }, "counts": true },
+    { "set": { "split_min_distance_um": 2.0 }, "counts": true },
+    { "set": { "split_seeds": "log" }, "counts": true },
+    { "set": { "split_seeds": "hmax" }, "counts": true },
+    { "set": { "split_seeds": "distance", "split_min_distance_um": 0.0 }, "counts": false },
+    { "set": { "object_shape": true }, "counts": true },
+    { "set": { "object_spacing": true }, "counts": true },
+    { "set": { "object_homogeneity": true }, "counts": true },
+    { "set": { "point_pattern": true }, "counts": true },
+    { "set": { "radial_centre": "centroid" }, "counts": true },
+    { "set": { "exclude_border_objects": true }, "counts": true },
+    { "set": { "associate_channel": 1 }, "counts": true },
+    { "set": { "associate_channel": 0 }, "counts": true }
+  ]
+}

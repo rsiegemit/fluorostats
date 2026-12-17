@@ -2,7 +2,7 @@
 // chosen, and any of them the run changed. Nothing for a run without one.
 
 import type { Analysis } from "@/api/types";
-import "@/api/presets";
+import { NO_PRESET } from "@/api/presets";
 import { listed } from "./format";
 import { str, type Json, type Obj } from "./jsonValues";
 import { describeSetting } from "./record";
@@ -11,7 +11,7 @@ import { describeSetting } from "./record";
     values, whatever the run measured in: what a run of uncalibrated files applied is its `um_in_pixels` note's (r40 NL-C). */
 export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
   const name = str(m.preset);
-  if (!name || name === "none") return "";
+  if (!name || name === NO_PRESET) return "";
   const preset = analysis?.presets?.[name];
   if (!preset) return `Settings were those of the ${name} preset.`;
   const params = new Map((analysis?.params ?? []).map((p) => [p.name, p]));

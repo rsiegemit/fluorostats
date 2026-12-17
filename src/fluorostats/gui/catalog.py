@@ -38,7 +38,7 @@ QUANT_TEXT: dict[str, Text] = {
     "condition_from": Text(
         "Condition comes from", "How samples are grouped into conditions.", labels=CONDITION_LABELS
     ),
-    "preset": Text(
+    presets.SETTING: Text(
         "Preset",
         "Fills the settings below with values chosen for one kind of sample; each stays "
         "editable. None keeps your own settings.",
