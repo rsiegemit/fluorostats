@@ -278,7 +278,21 @@ def test_the_size_limit_in_um_on_an_uncalibrated_stack_is_noted_as_replaced(monk
         "diameter_um": viability_batch.viab.AREA_MIN_DIAMETER_UM,
         "size_px": size,
     }
-    assert f"6.8 µm size limit was replaced by the default of {size} px" in str(said)
+    assert str(said).endswith(
+        f"no pixel size, so the 6.8 µm size limit (seg.min_diameter_um) was replaced by the "
+        f"default of {size} px; give the pixel size to measure it in the sample."
+    )
+    # r42 HV-E: beside a setting measured at 1 µm per pixel, the replaced limit is said apart
+    with notes.collecting() as got:
+        viability_batch.analyse_stack(
+            Path("x.npy"), _cfg(seg={**viability_batch.DEFAULT_SEG, "local_block_um": 10.0})
+        )
+    (both,) = [w.message for w in got if getattr(w.message, "code", "") == "um_in_pixels"]
+    assert (
+        "so seg.local_block_um was measured with 1 µm per pixel and per slice assumed, not in the "
+        f"sample, and the 6.8 µm size limit (seg.min_diameter_um) was replaced by the default of "
+        f"{size} px;" in str(both)
+    )
 
 
 def test_a_local_block_in_um_becomes_voxels_of_the_stack_and_0_is_off():

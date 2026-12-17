@@ -13,6 +13,7 @@ import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
 import { countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
+import { defaultSizeLimit } from "./dataNotes";
 import { isBlankName } from "./names";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
@@ -583,7 +584,7 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: "On (counted by another setting)" }) })),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: "On (counted by another setting)" }), ...(s.key.endsWith("min_diameter_um") && defaultSizeLimit(config) !== null && { value: `${defaultSizeLimit(config)} px (the default for stacks with no pixel size)` }) })),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),
