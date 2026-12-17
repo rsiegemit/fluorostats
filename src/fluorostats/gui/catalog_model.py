@@ -25,20 +25,26 @@ from .forms import (
 
 
 class PresetEntry(BaseModel):
-    """One preset as the interface offers it: its name in words, the settings it fills and
-    where they were chosen (`presets.Preset`)."""
+    """One preset as the interface offers it for one analysis: its name in words, the settings
+    it fills there, where they were chosen, that in a few words, and how values not chosen on
+    that analysis's own data were derived ("" when they were) (`presets.Preset`)."""
 
     label: str
     settings: dict[str, Any]
     evidence: str
     summary: str
+    derived: str = ""
 
 
 def preset_entries(command: str) -> dict[str, PresetEntry]:
     """``command``'s presets (`presets.for_command`) for its catalog entry."""
     return {
         name: PresetEntry(
-            label=p.label, settings=p.settings, evidence=p.evidence, summary=p.summary
+            label=p.label,
+            settings=p.settings[command],
+            evidence=p.evidence,
+            summary=p.summary,
+            derived=p.derived.get(command, ""),
         )
         for name, p in presets.for_command(command).items()
     }

@@ -256,12 +256,13 @@ def segment_with_options(
     voxel_size_um=None,
     bg_radius_um=0.0,
     min_size_um3=0.0,
+    min_size_um2=0.0,
 ):
     """The CLI's options mapped onto `segment.segment_channel`: the segmentation
     quant2d, quant3d and render run (quant2d has no --opening: its 2D opening is
     disk(1) for every choice but "none"; nor --attenuation-correction, for z-stacks
     only). ``voxel_size_um`` is the image's, which turns --local-block-um, --bg-radius-um
-    and --min-size-um3 (`min_size_voxels`) into voxels (an uncalibrated image's default of
+    and --min-size-um3 / --min-size-um2 (`min_size_voxels`) into voxels (an uncalibrated image's default of
     1 µm: pixels). A channel with one value everywhere is
     refused (nothing to segment). Voxels that are not a number (a masked, stitched or
     registered field) are left out: the threshold is found from the others, they are
@@ -307,18 +308,19 @@ def segment_with_options(
         voxel_size_um=voxel_size_um,
         bg_radius_um=bg_radius_um,
     )
-    min_size = min_size_voxels(min_size, min_size_um3, voxel_size_um)
+    min_size = min_size_voxels(min_size, min_size_um3 or min_size_um2, voxel_size_um)
     mask = segment.remove_small(whole, min_size)  # as `segment.binarize` does last
     _note_size_limit(whole, mask, min_size, img.ndim)
     return img, mask
 
 
-def min_size_voxels(min_size: int, min_size_um3: float, voxel_size_um) -> int:
-    """The size limit a run applies, in voxels: --min-size-um3 in voxels of ``voxel_size_um``
-    when it is set (`segment.size_in_voxels`), else --min-size."""
-    if min_size_um3 <= 0:
+def min_size_voxels(min_size: int, size_um: float, voxel_size_um) -> int:
+    """The size limit a run applies, in voxels (pixels): ``size_um`` (--min-size-um3 of a
+    stack, --min-size-um2 of an image) in voxels of ``voxel_size_um`` when it is set
+    (`segment.size_in_voxels`), else --min-size."""
+    if size_um <= 0:
         return min_size
-    return segment.size_in_voxels(min_size_um3, tuple(float(v) for v in voxel_size_um))
+    return segment.size_in_voxels(size_um, tuple(float(v) for v in voxel_size_um))
 
 
 def _note_size_limit(whole: np.ndarray, mask: np.ndarray, min_size: int, ndim: int) -> None:
@@ -632,7 +634,8 @@ def _objects_if(wanted, mask, meta, split_min_distance_um, seg, analyses, seeds,
     if not wanted:
         return None
     exclude = analyses.get("exclude_border_objects", False)
-    size = min_size_voxels(seg["min_size"], seg.get("min_size_um3", 0.0), meta["voxel_size_um"])
+    size_um = seg.get("min_size_um3", 0.0) or seg.get("min_size_um2", 0.0)
+    size = min_size_voxels(seg["min_size"], size_um, meta["voxel_size_um"])
     return object_labels(mask, meta, split_min_distance_um, size, exclude, seeds=seeds, image=image)
 
 
