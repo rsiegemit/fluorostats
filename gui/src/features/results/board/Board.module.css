@@ -27,7 +27,7 @@
   order: calc(2 * var(--at, 0));
 }
 .opened {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 calc(-1 * var(--stroke-w)) 0 var(--accent);
 }
 /* With the board's columns (--board-cols, two or three; SummaryTab) the row's last place is
    rounded from --at; an engine without CSS round() keeps the two-column place (--row-end). */
@@ -78,7 +78,7 @@
 .titleButton:hover .title {
   text-decoration: underline;
   text-decoration-color: var(--line);
-  text-underline-offset: 4px;
+  text-underline-offset: var(--space-1);
 }
 .titleButton:focus-visible {
   box-shadow: var(--focus-ring);

@@ -128,7 +128,7 @@
   z-index: var(--z-sticky);
   display: grid;
   gap: var(--space-half);
-  min-width: 140px;
+  min-width: var(--tip-min-w);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -137,7 +137,7 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 12px));
+  transform: translate(-50%, calc(-100% - var(--space-3)));
   white-space: nowrap;
 }
 .tooltip strong {
@@ -150,7 +150,7 @@
 }
 .tipRow {
   display: grid;
-  grid-template-columns: 10px 1fr auto;
+  grid-template-columns: var(--dot-md) 1fr auto;
   gap: var(--space-2);
   align-items: center;
 }
@@ -164,7 +164,7 @@
   gap: var(--space-2);
 }
 .profile .tooltip {
-  transform: translate(12px, 0);
+  transform: translate(var(--space-3), 0);
 }
 .legend {
   display: flex;
@@ -183,8 +183,8 @@
 }
 .key {
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: var(--dot-md);
+  height: var(--dot-md);
   border-radius: var(--radius-xs);
 }
 .legendN {
@@ -205,7 +205,7 @@
 }
 .head > figcaption,
 .head > ul {
-  flex: 1 1 260px;
+  flex: 1 1 var(--list-col-min);
   min-width: 0;
 }
 /* A chart's own buttons (data, SVG, PNG) show while the pointer or focus is on it, or
@@ -243,7 +243,7 @@
 .data {
   display: grid;
   gap: var(--space-2);
-  max-height: 360px;
+  max-height: var(--chart-data-max-h);
   overflow: auto;
 }
 

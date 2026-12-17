@@ -91,7 +91,7 @@
 }
 .slider {
   flex: 1;
-  max-width: 480px;
+  max-width: var(--slider-max-w);
   accent-color: var(--accent);
 }
 .depthText {

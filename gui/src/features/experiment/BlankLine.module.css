@@ -32,7 +32,7 @@
 }
 .blankMenu {
   display: grid;
-  min-width: 220px;
+  min-width: var(--menu-min-w);
   padding: var(--space-1);
 }
 .blankItem {
