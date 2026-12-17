@@ -81,7 +81,7 @@ describe("the dense-nuclei options in Methods", () => {
 describe("the background radius, size limit and preset in Methods", () => {
   it("say a background radius and size limit in µm when given in µm, and the pixel ones otherwise", () => {
     const um = methodsParagraph({ ...quant3d, sigma: 0, bg_radius_um: 8, min_size_um3: 50 });
-    expect(um).toContain("Stacks were background-subtracted (white top-hat, radius 8 µm in-plane) and segmented");
+    expect(um).toContain("Stacks were background-corrected (white top-hat, radius 8 µm in-plane) and segmented");
     expect(um).toContain("objects smaller than 50 µm³ were removed");
     expect(um).not.toContain("64 voxels");
     const px = methodsParagraph({ ...quant3d, bg_radius: 12 });
@@ -89,7 +89,7 @@ describe("the background radius, size limit and preset in Methods", () => {
     expect(px).toContain("objects smaller than 64 voxels were removed");
     const seg = { method: "otsu", bg_radius_um: 6 };
     const viability = { tool: "viability", resolved: { live_channel: 0, dead_channel: 1, seg, count_method: "all", groups: [{ name: "Day 1", stacks: [{}] }] }, _environment: env };
-    expect(methodsParagraph(viability)).toContain("after background subtraction (white top-hat, radius 6 µm in-plane)");
+    expect(methodsParagraph(viability)).toContain("after background correction (white top-hat, radius 6 µm in-plane)");
   });
 
   const preset = { label: "Dense nuclei (spheroids)", settings: { threshold: "consensus", bg_radius_um: 8 }, evidence: "chosen on the CellTouch MaCS training and validation volumes", summary: "" };

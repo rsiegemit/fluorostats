@@ -54,8 +54,8 @@ export function unreadSeed(source: Obj, key: string): boolean {
   return reading !== undefined && (str(source[reading[0]]) ?? "distance") !== reading[1];
 }
 
-/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed (r40 L-a). */
+/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed. */
 export const sizeReplaced = (source: Obj, key: string) => key === "min_size" && ((asFinite(source.min_size_um3) ?? 0) > 0 || (asFinite(source.min_size_um2) ?? 0) > 0);
 
-/** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step (r40 NL-D). */
+/** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step. */
 export const splitOff = (source: Obj, key: string) => key === "split_seeds" && (str(source.split_seeds) ?? "distance") === "distance" && !((asFinite(source.split_min_distance_um) ?? 0) > 0);

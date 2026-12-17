@@ -355,7 +355,7 @@ def read_as_mask(
 
 def _this(which: str | None) -> str:
     """How a note opens on its channel: "the dead channel" when the caller names it (Live/Dead
-    has two, one note each: r40 synthetic L-1), else "this channel"."""
+    has two, one note each), else "this channel"."""
     return f"the {which} channel" if which else "this channel"
 
 

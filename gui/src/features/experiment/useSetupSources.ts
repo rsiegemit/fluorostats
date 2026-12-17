@@ -55,7 +55,7 @@ export function useFillFromFolder(
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
   // kept beyond this view: leaving Experiment (to change the analysis in Explore) and coming back still fills the folder
-  // again for the analysis now chosen, its blanks taken as a fresh fill takes them (r41)
+  // again for the analysis now chosen, its blanks taken as a fresh fill takes them
   const [last, setLastHere] = useState<LastFill | null>(() => lastFill);
   const setLast = (to: LastFill) => {
     lastFill = to;

@@ -43,7 +43,7 @@ describe("session folders holding every condition's files", () => {
     expect(notesOf(["Plate A", "Plate B"], ["4h_1.tif", "4h_2.tif"])).not.toContain("read as dates");
   });
 
-  // owner decision after r41 NL-E: wells of several rows were pooled by row letter (as v0.10.2 did); each is its own condition
+  // owner's decision: wells of several rows were pooled by row letter (as v0.10.2 did); each is its own condition
   it("say plate wells are each a condition of their own, and how to group a row or column", () => {
     const { root, subs } = sessions(["batch 1", "batch 2"], ["A1.tif", "A2.tif", "B1.tif"]);
     const filled = conditionsFromFolders(root, subs);

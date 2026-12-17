@@ -65,7 +65,7 @@ export class PrefsStorage implements Storage {
       () => undefined,
       (error: unknown) => {
         this.pending = { ...changes, ...this.pending };
-        // a save the page dropped as it went (a reload) is no failure to warn of (r43)
+        // a save the page dropped as it went (a reload) is no failure to warn of
         if (isAborted(error)) return;
         if (!this.warned) this.onFail(error);
         this.warned = true;

@@ -1,4 +1,4 @@
-// r41: on a folder analysis, "Use as blanks" ran at once, past the pixel-size question that "Question 1 of 2"
+// on a folder analysis, "Use as blanks" ran at once, past the pixel-size question that "Question 1 of 2"
 // announced; the questions after it are asked in order, and the run takes the blanks answered.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";

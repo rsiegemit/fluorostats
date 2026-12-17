@@ -93,7 +93,7 @@ describe("blanks in a fill", () => {
     expect(conditionsFromFolders(flatRoot, [], "auto", false, false, ["Dye penetration with depth"]).notes).toContain(
       "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks (Dye penetration with depth) to use it as one.",
     );
-    // with an analysis that takes blanks chosen since (the conditions edited, so not filled again), the offer goes (r41)
+    // with an analysis that takes blanks chosen since (the conditions edited, so not filled again), the offer goes
     const offered = conditionsFromFolders(flatRoot, [], "auto", false, false, ["Dye penetration with depth"]).notes.find((n) => n.includes("no dye.tif"))!;
     expect(withoutBlankOffer(offered, true)).toBe("no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample.");
     expect(withoutBlankOffer(offered, false)).toBe(offered);

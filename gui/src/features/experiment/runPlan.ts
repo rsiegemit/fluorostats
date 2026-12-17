@@ -70,7 +70,7 @@ const switchedOn = (p: Param, v: unknown) => settingValue(p, v, []) === "On";
     switch that is on (a switch under "more settings", such as Live and dead by depth, is part of this run). */
 const settingRows = (params: readonly Param[], values: Record<string, unknown>, channels: readonly ChannelInfo[]): SettingRow[] =>
   params
-    // the size limit a limit in µm³ (µm²) replaced is no setting of this run, as the Record has it (r41 app-real N-1)
+    // the size limit a limit in µm³ (µm²) replaced is no setting of this run, as the Record has it
     .filter((p) => ((!p.advanced && !p.needs) || changed(p, values[p.name]) || switchedOn(p, values[p.name])) && !sizeReplaced(values as Obj, p.name))
     .map((p) => ({ label: p.label, value: settingValue(p, values[p.name], channels) }));
 
