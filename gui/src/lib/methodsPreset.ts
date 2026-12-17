@@ -23,9 +23,13 @@ export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
   };
   // the steps it switches off say nothing, as Methods says nothing of a step that is off
   const set = Object.entries(preset.settings).map(([key, v]) => words(key, v)).filter(Boolean);
+  // "changed split touching objects to 2 µm", "… to off" (r40 L3)
   const changed = Object.entries(preset.settings)
     .filter(([key, v]) => key in m && JSON.stringify(m[key]) !== JSON.stringify(v))
-    .map(([key]) => words(key, m[key]) || `${describeSetting(key, m[key] as Json, params, [], true).label.toLowerCase()} off`);
+    .map(([key]) => {
+      const shown = describeSetting(key, m[key] as Json, params, [], true);
+      return `${shown.label.toLowerCase()} to ${shown.value === "Off" ? "off" : shown.value}`;
+    });
   const after = changed.length ? ` The run then changed ${listed(changed)}.` : "";
   const derived = preset.derived ? ` For this analysis, ${preset.derived}.` : "";
   return `Settings were the ${preset.label} preset (${listed(set)}), ${preset.evidence}.${derived}${after}`;

@@ -253,8 +253,7 @@
   row-gap: var(--space-half);
   padding: var(--space-1) 0;
 }
-/* a slider another setting replaced: dimmed, with why under it */
-.sliderOff .sliderHead,
+/* a slider another setting replaced: its track dimmed (its words keep their contrast), with why under it */
 .sliderOff .range {
   opacity: 0.5;
 }
