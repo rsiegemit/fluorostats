@@ -5,7 +5,10 @@ the objects so they can be scored against a ground truth.
 
 ## Count the nuclei
 
-Start from the `dense_nuclei` preset, which splits touching nuclei by their signal:
+Start from the `dense_nuclei` preset. It splits touching nuclei by their shape: a
+distance-transform watershed (`--split-seeds distance`). The other seeds split from the
+signal instead: Blobs (`--split-seeds log`) and Bright peaks (`--split-seeds hmax`).
+The app's Preset menu lists every setting the preset fills.
 
 ```bash
 fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei
