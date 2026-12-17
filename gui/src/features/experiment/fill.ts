@@ -423,6 +423,11 @@ function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draf
   };
 }
 
+/** A fill's note without its offer to choose an analysis that takes blanks (`asideNote`) once the analysis chosen takes
+    them (`usesBlanks`): never asking for the analysis already chosen (r41 TC-1). */
+export const withoutBlankOffer = (note: string, usesBlanks: boolean): string =>
+  usesBlanks ? note.replace(/, or choose an analysis that takes blanks(?: \([^)]*\))? to use (?:it|them) as one/, "") : note;
+
 /** The question the fill leaves about files named like blanks that belong to no condition; `takers`: the analyses that take blanks, named. */
 function asideNote(paths: readonly string[], usesBlanks: boolean, takers: readonly string[]): string {
   const one = paths.length === 1;
