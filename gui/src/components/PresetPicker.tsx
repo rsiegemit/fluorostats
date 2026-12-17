@@ -27,6 +27,13 @@ export function presetChange(values: SettingValues, to: string, filled: Record<s
   return { ...reset, ...of(to), [PRESET]: to };
 }
 
+/** What choosing preset `to` sets in `analysis`'s settings (`presetChange` with the analysis's presets and defaults). */
+export function choosePreset(analysis: Analysis, values: SettingValues, to: string): SettingValues {
+  const filled = Object.fromEntries(Object.entries(analysis.presets ?? {}).map(([name, p]) => [name, p.settings]));
+  const defaults = Object.fromEntries(analysis.params.map((p) => [p.name, p.default]));
+  return presetChange(values, to, filled, defaults);
+}
+
 /** The preset menu, with what the chosen preset is and which of its settings were changed since; nothing for an
     analysis without presets. `onApply` sets every value it is given at once. */
 export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis; values: SettingValues; onApply: (set: SettingValues) => void }) {
@@ -37,9 +44,7 @@ export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis
   const preset = presets[chosen];
   const labelOf = (name: string) => analysis.params.find((p) => p.name === name)?.label ?? name;
   const changed = changedFromPreset(analysis, values).map(labelOf);
-  const filled = Object.fromEntries(Object.entries(presets).map(([name, p]) => [name, p.settings]));
-  const defaults = Object.fromEntries(analysis.params.map((p) => [p.name, p.default]));
-  const pick = (_: string, name: unknown) => onApply(presetChange(values, String(name), filled, defaults));
+  const pick = (_: string, name: unknown) => onApply(choosePreset(analysis, values, String(name)));
   return (
     <div className={s.preset}>
       <SettingsForm params={[param]} values={{ [PRESET]: chosen }} onChange={pick} />

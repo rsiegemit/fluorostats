@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { api } from "@/api/client";
 import type { Analysis } from "@/api/types";
-import { PresetHint } from "./PresetHint";
+import { DISMISSED_KEPT, PresetHint } from "./PresetHint";
 
 const ANALYSIS = {
   id: "quant3d",
@@ -76,5 +76,15 @@ describe("PresetHint", () => {
     render(hint({ folder: "/elsewhere" }), { wrapper });
     fireEvent.click(await screen.findByRole("button", { name: /Dismiss/ }));
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps only the latest dismissed folders", async () => {
+    vi.spyOn(api, "presetHint").mockResolvedValue({ preset: "dense_nuclei", seconds: 0.1 });
+    const many = Array.from({ length: DISMISSED_KEPT }, (_, i) => `/old/${i}`);
+    localStorage.setItem("fluorostats.presetHintDismissed", JSON.stringify(many));
+    render(hint({ folder: "/new" }), { wrapper });
+    fireEvent.click(await screen.findByRole("button", { name: /Dismiss/ }));
+    const kept = JSON.parse(localStorage.getItem("fluorostats.presetHintDismissed") ?? "") as string[];
+    expect([kept.length, kept[0], kept.at(-1)]).toEqual([DISMISSED_KEPT, "/old/1", "/new"]);
   });
 });
