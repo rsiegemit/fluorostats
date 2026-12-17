@@ -314,7 +314,7 @@ PROJECT_TEXT = {
     "overlay": Text(
         "Outline the measured signal",
         "Outlines on the projection the signal the 3D network and coverage analysis measures, "
-        "with the settings below.",
+        "with this command's segmentation settings.",
     ),
     **_OUTLINE_TEXT,
     "clip": Text(

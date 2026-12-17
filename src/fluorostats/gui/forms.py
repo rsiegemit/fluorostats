@@ -168,18 +168,19 @@ SEGMENTATION_TEXT: dict[str, Text] = {
     ),
     "bg_radius_um": Text(
         "Background correction radius",
-        "The uneven background correction above, as a radius in the sample: removes haze "
-        "around each object, slice by slice; set it above the radius of the largest object. "
-        "Use it or the pixel radius, not both. Without a calibration, in pixels. 0 turns it "
-        "off. Changes the results.",
+        "Radius of the uneven background correction: removes haze around each object, slice "
+        "by slice; set it above the radius of the largest object. In µm, or in pixels from the "
+        "menu beside the value. Without a calibration, in pixels. 0 turns it off. Changes the "
+        "results.",
         True,
         unit="µm",
         range=(0.0, 50.0, 0.5),
     ),
     "min_size_um3": Text(
         "Ignore specks smaller than (volume)",
-        "The limit above as a volume in the sample, so it holds at any magnification; when "
-        "set it replaces the voxel count. Without a calibration, in voxels. 0 uses the voxels.",
+        "Objects smaller than this are removed as noise: a volume in the sample, so it holds "
+        "at any magnification, or a voxel count from the menu beside the value. Without a "
+        "calibration, in voxels. 0 removes none.",
         unit="µm³",
         range=(0.0, 500.0, 5.0),
     ),

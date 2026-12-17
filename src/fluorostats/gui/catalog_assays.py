@@ -518,7 +518,7 @@ def _cell_finding_params() -> list[Param]:
     ]
 
 
-# Live/Dead has no pixel radius above it for the quant help's "above" and "not both" to name.
+# Live/Dead has no pixel radius, so no unit menu for the quant help to name.
 _VIABILITY_HELP = {
     "bg_radius_um": "Removes the haze around each cell, slice by slice, before thresholding; "
     "set it above the radius of the largest cell. Without a calibration, in pixels. 0 turns it "

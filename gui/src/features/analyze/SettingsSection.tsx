@@ -1,5 +1,6 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
 import { Notice, PRESET, PresetPicker, Section, SettingsForm, withoutPreset, type GivenValues, type SettingValues } from "@/components";
+import type { Calibration } from "@/lib/calibration";
 import { listed } from "@/lib/format";
 import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { previewTakes } from "@/lib/settingsRequest";
@@ -32,11 +33,13 @@ interface SettingsSectionProps {
   given?: GivenValues;
   /** The stack's time points (1: not a time-lapse): how to read a time-lapse is offered only for one (r15 walk-6 L11). */
   timePoints?: number;
+  /** The stack's pixel size and z-step, so a size changed to the other unit keeps its meaning. */
+  calibration?: Calibration | null;
 }
 
 /** The chosen analysis's settings, with the blank picker where it needs one. A
     combination the server cannot run comes back as the preview's error, in the form's words. */
-export function SettingsSection({ analysis, values, onChange, onApply, stackPath, blank, blankGroup, blankAveraged, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
+export function SettingsSection({ analysis, values, onChange, onApply, stackPath, blank, blankGroup, blankAveraged, onBlankChange, channels, onReset, given, timePoints = 1, calibration }: SettingsSectionProps) {
   const params = withoutPreset(withRunOnly(analysis).filter((p) => p.name !== "time_points" || timePoints > 1));
   const apply = onApply ?? ((set: SettingValues) => Object.entries(set).forEach(([name, v]) => onChange(name, v)));
   return (
@@ -45,7 +48,7 @@ export function SettingsSection({ analysis, values, onChange, onApply, stackPath
       <PresetPicker analysis={analysis} values={values} onApply={apply} />
       <PresetHint analysis={analysis} values={values} stackPath={stackPath} onApply={apply} />
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} group={blankGroup} averaged={blankAveraged} />}
-      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} groups={SETTING_GROUPS} onApply={apply} />
+      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} groups={SETTING_GROUPS} onApply={apply} calibration={calibration} />
       <RunOnlyNote analysis={analysis} values={values} own={given?.values} />
     </Section>
   );

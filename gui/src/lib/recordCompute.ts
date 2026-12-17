@@ -62,8 +62,19 @@ export function unreadSeed(source: Obj, key: string): boolean {
   return reader !== undefined && (str(source.split_seeds) ?? "distance") !== reader;
 }
 
-/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed (r40 L-a). */
-export const sizeReplaced = (source: Obj, key: string) => key === "min_size" && ((asFinite(source.min_size_um3) ?? 0) > 0 || (asFinite(source.min_size_um2) ?? 0) > 0);
+/** The other unit of a size, when this one is not the one that applied, so a size is one row, as the form shows it: the size limit
+    in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it (r40 L-a); the background radius in pixels of a run whose
+    radius was in µm or off, and the one in µm of a run whose radius was in pixels (the radius when on, Off when off: r44 HLP-1). */
+export function sizeReplaced(source: Obj, key: string): boolean {
+  const set = (k: string) => (asFinite(source[k]) ?? 0) > 0;
+  if (key === "min_size") return set("min_size_um3") || set("min_size_um2");
+  // off in pixels too: the µm row says Off, where a record has one (an older one has the pixel row alone)
+  if (key === "bg_radius") return set("bg_radius_um") || (!set("bg_radius") && source.bg_radius_um !== undefined);
+  return key === "bg_radius_um" && !set("bg_radius_um") && set("bg_radius");
+}
+
+/** A size limit in µm³ (µm²) a run left at 0: the Record's row for the voxel (pixel) limit says it, so there is no second row for it. */
+export const sizeLimitUnused = (source: Obj, key: string) => (key === "min_size_um3" || key === "min_size_um2") && !((asFinite(source[key]) ?? 0) > 0);
 
 /** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step (r40 NL-D). */
 export const splitOff = (source: Obj, key: string) => key === "split_seeds" && (str(source.split_seeds) ?? "distance") === "distance" && !((asFinite(source.split_min_distance_um) ?? 0) > 0);
