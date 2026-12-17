@@ -6,7 +6,7 @@
     "n_boot": 10000,
     "ci": 0.95
   },
-  "git_commit": "e1dc3a1f",
+  "git_commit": "682e9100",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",

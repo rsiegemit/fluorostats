@@ -9,7 +9,7 @@
     "watershed_min_distance": 4,
     "threshold_failures": {}
   },
-  "git_commit": "e1dc3a1f",
+  "git_commit": "682e9100",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
