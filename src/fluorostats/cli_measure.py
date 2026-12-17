@@ -515,7 +515,7 @@ def measure_volume(
     with notes.quiet(qc.NAN_NOTE):  # `segment_with_options` says it
         loaded = iq_io.load_volume(fpath)
     arr, meta = pooled_volume(*loaded, downsample_xy)
-    metrics, vol, mask, valid, whole = measure_loaded_volume(
+    metrics, vol, mask, valid, threshold_mask = measure_loaded_volume(
         arr,
         meta,
         ch_override=ch_override,
@@ -542,7 +542,7 @@ def measure_volume(
         split_seeds,
         vol,
         refine,
-        whole,
+        threshold_mask,
     )
     if labels_dir is not None:
         whole = (slice(None),) * mask.ndim
