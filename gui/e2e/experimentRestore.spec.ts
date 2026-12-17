@@ -85,7 +85,7 @@ test("a stack left out is put back in the condition it came from, after the app 
   await expect(condition(page, "Control")).toBeVisible();
   await expect(left().getByText("from Treated")).toBeVisible();
   await expect(left().getByText("from Control")).toHaveCount(0);
-  await left().getByRole("button", { name: "Put t1 back in Treated" }).click();
+  await left().getByRole("button", { name: "Put back t1 in Treated" }).click();
   await expect(tile(page, "Treated", "t1")).toBeVisible();
   await expect(tile(page, "Control", "t1")).toHaveCount(0);
   await expect(left()).toHaveCount(0);

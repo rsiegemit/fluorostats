@@ -1,6 +1,7 @@
 // A folder run's dense-nuclei segmentation steps and object count, in Methods' words
 // (kept apart from methods.ts, which holds the sentences of every analysis).
 
+import { appliedSizeLimit } from "./dataNotes";
 import { asFinite } from "./format";
 import { str, type Obj } from "./record";
 import { countsObjects } from "./recordCompute";
@@ -38,8 +39,12 @@ export function backgroundPhrase(m: Obj): string {
   return px > 0 ? `background-subtracted (rolling radius ${px} px)` : "";
 }
 
-/** The size limit a run applied: --min-size-um3 (µm³) or --min-size-um2 (µm²) when set, else --min-size in voxels (pixels); "" when unrecorded. */
+/** The size limit a run applied: --min-size-um3 (µm³) or --min-size-um2 (µm²) when set, else --min-size in voxels (pixels); "" when unrecorded.
+    A limit in µm that every file applied along an axis with no size is said in the voxels it came to (`appliedSizeLimit`): never
+    as µm³, nor as voxels of its µm³ value, which a stack with only its z-step known did not apply (r40 NL-A). */
 export function sizeLimitStep(m: Obj, is3d: boolean): string {
+  const applied = appliedSizeLimit(m);
+  if (applied) return `; objects smaller than ${applied} were removed`;
   const um3 = asFinite(m.min_size_um3) ?? 0;
   if (um3 > 0) return `; objects smaller than ${pyG(um3)} µm³ were removed`;
   const um2 = asFinite(m.min_size_um2) ?? 0;

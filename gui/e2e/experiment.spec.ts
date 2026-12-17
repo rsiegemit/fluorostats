@@ -364,7 +364,7 @@ test("a folder analysis chosen in Experiment runs on its conditions: its control
   // a stack left out stays listed, and can be put back however long ago it went
   const leftOut = page.getByRole("region", { name: /^Left out of the run/ });
   await expect(leftOut.getByRole("listitem")).toHaveText(/t2\s*from Treated/);
-  await leftOut.getByRole("button", { name: "Put t2 back in Treated" }).click();
+  await leftOut.getByRole("button", { name: "Put back t2 in Treated" }).click();
   await expect(tile(page, "Treated", "t2")).toBeVisible();
   await expect(leftOut).toHaveCount(0);
   await tile(page, "Treated", "t2").hover();
