@@ -23,7 +23,7 @@ from skimage.morphology import (
 )
 from skimage.morphology import opening as binary_opening
 
-from . import notes
+from . import backend, notes
 from .preprocess import background_subtract, denoise
 
 # A size limit (``min_size``) that leaves less than this share of a channel's segmented
@@ -288,10 +288,21 @@ def _open(mask: np.ndarray, footprint: np.ndarray, valid: np.ndarray | None) -> 
     """The binary opening of ``mask``; with ``valid``, the voxels outside the measured region
     are foreground to the erosion, as the image border is, so a structure the region's edge
     cuts is not eroded there, and the dilation sets nothing outside."""
+    if (out := backend.offload(_open_gpu, mask, footprint, valid)) is not None:
+        return out
     if valid is None:
         return binary_opening(mask, footprint=footprint)
     eroded = erosion(mask | ~valid, footprint=footprint) & valid
     return dilation(eroded, footprint=footprint) & valid
+
+
+def _open_gpu(g, mask: np.ndarray, footprint: np.ndarray, valid) -> np.ndarray:
+    morph, m, fp = g.ski.morphology, g.xp.asarray(mask), g.xp.asarray(footprint)
+    if valid is None:
+        return backend.to_host(morph.opening(m, footprint=fp))
+    v = g.xp.asarray(valid)
+    eroded = morph.erosion(m | ~v, footprint=fp) & v
+    return backend.to_host(morph.dilation(eroded, footprint=fp) & v)
 
 
 def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
@@ -305,10 +316,19 @@ def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
     """
     if min_size <= 0:
         return mask
+    if (kept := backend.offload(_remove_small_gpu, mask, min_size)) is not None:
+        return kept
     labels, n = label_compact(mask)
     keep = label_sizes(labels, n) >= min_size
     keep[0] = False  # background
     return keep[labels]  # the survivors' voxels, without a relabelled copy
+
+
+def _remove_small_gpu(g, mask: np.ndarray, min_size: int) -> np.ndarray:
+    labels, n = g.ndi.label(g.xp.asarray(mask))
+    keep = g.xp.bincount(labels.ravel(), minlength=n + 1) >= min_size
+    keep[0] = False  # background
+    return backend.to_host(keep[labels])
 
 
 # The label image dtypes `label_compact` tries, smallest first.
@@ -319,6 +339,8 @@ def label_compact(mask: np.ndarray) -> tuple[np.ndarray, int]:
     """``scipy.ndimage.label(mask)`` (face-connected) in the smallest of `_LABEL_DTYPES`
     that holds its count: the same labels and count, at half the memory of int32 for up
     to 65,535 objects (a larger count is labelled again in int32)."""
+    if (found := backend.offload(_label_compact_gpu, mask)) is not None:
+        return found
     for dtype in _LABEL_DTYPES[:-1]:
         try:
             return ndi.label(mask, output=dtype)
@@ -327,15 +349,28 @@ def label_compact(mask: np.ndarray) -> tuple[np.ndarray, int]:
     return ndi.label(mask, output=_LABEL_DTYPES[-1])
 
 
+def _label_compact_gpu(g, mask: np.ndarray) -> tuple[np.ndarray, int]:
+    labels, n = g.ndi.label(g.xp.asarray(mask))
+    small = n <= np.iinfo(_LABEL_DTYPES[0]).max
+    return backend.to_host(labels.astype(_LABEL_DTYPES[0] if small else _LABEL_DTYPES[-1])), int(n)
+
+
 def label_sizes(labels: np.ndarray, n: int) -> np.ndarray:
     """Voxels of each label 0..``n`` of ``labels`` (``np.bincount(labels.ravel())`` with
     ``n + 1`` bins), counted a z-slice at a time: bincount's int64 copy of a whole
     volume is never made."""
+    if (sizes := backend.offload(_label_sizes_gpu, labels, n)) is not None:
+        return sizes
     planes = labels if labels.ndim == 3 else (labels,)
     sizes = np.zeros(n + 1, np.int64)
     for plane in planes:
         sizes += np.bincount(plane.ravel(), minlength=n + 1)
     return sizes
+
+
+def _label_sizes_gpu(g, labels: np.ndarray, n: int) -> np.ndarray:
+    sizes = g.xp.bincount(g.xp.asarray(labels).ravel(), minlength=n + 1)
+    return backend.to_host(sizes).astype(np.int64)
 
 
 def remove_small_labels(labels: np.ndarray, min_size: int) -> tuple[np.ndarray, int]:

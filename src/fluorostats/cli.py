@@ -154,6 +154,7 @@ def _manifest_command(name: str, module: str, doc: str) -> None:
     @_overwrite_option
     @cli_measure.reading_options
     @cli_measure.workers_option
+    @cli_options.device_option
     def command(manifest, output_dir, overwrite, workers):
         driver = importlib.import_module(f".{module}", __package__)
         _run_driver(driver.run, manifest, output_dir, overwrite, workers)
@@ -283,6 +284,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @_overwrite_option
 @cli_measure.reading_options
 @cli_measure.workers_option
+@cli_options.device_option
 def quant3d(
     input_dir,
     output_dir,
@@ -461,6 +463,7 @@ def quant3d(
 @_overwrite_option
 @cli_measure.image_reading_options
 @cli_measure.workers_option
+@cli_options.device_option
 def quant2d(
     input_dir,
     output_dir,

@@ -14,7 +14,7 @@ from scipy import ndimage
 from skimage.filters import gaussian
 from skimage.morphology import dilation, disk, erosion, white_tophat
 
-from . import notes
+from . import backend, notes
 
 
 # `auto_crop`: an edge row or column is padding only when its intensity SD is below this
@@ -179,6 +179,8 @@ def _blur(arr: np.ndarray, sigma: float) -> np.ndarray:
             f"denoise expects a 2D (Y, X) image or a 3D (Z, Y, X) stack, got "
             f"shape {arr.shape}; pass one channel of a (C, Z, Y, X) volume"
         )
+    if (out := backend.offload(_blur_gpu, arr, sigma)) is not None:
+        return out
     if arr.ndim == 2:
         return gaussian(arr, sigma=sigma, preserve_range=True)
 
@@ -187,6 +189,16 @@ def _blur(arr: np.ndarray, sigma: float) -> np.ndarray:
     for z in range(arr.shape[0]):
         out[z] = gaussian(arr[z], sigma=sigma, preserve_range=True)
     return out
+
+
+def _blur_gpu(g, arr: np.ndarray, sigma: float) -> np.ndarray:
+    """`_blur` on the GPU: the whole stack at once, blurred in-plane only, in the float type
+    skimage blurs ``arr`` in (float32 for float16/32, else float64)."""
+    single = arr.dtype in (np.float16, np.float32)
+    a = g.xp.asarray(arr, dtype=np.float32 if single else np.float64)
+    sig = sigma if arr.ndim == 2 else (0, sigma, sigma)
+    out = backend.to_host(g.ski.filters.gaussian(a, sigma=sig, preserve_range=True))
+    return out if arr.ndim == 2 else out.astype(np.float64, copy=False)
 
 
 def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
@@ -218,6 +230,8 @@ def background_subtract(
     neutral to the opening, as the image border is, so its edge is not read as dark.
     """
     selem = disk(radius)
+    if (out := backend.offload(_background_gpu, arr, selem, valid)) is not None:
+        return out
 
     if arr.ndim == 2:
         return _tophat(arr, selem, valid)
@@ -236,6 +250,24 @@ def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> n
         return white_tophat(plane, footprint=selem)
     eroded = erosion(np.where(valid, plane, plane.max()), footprint=selem)
     return plane - dilation(np.where(valid, eroded, plane.min()), footprint=selem)
+
+
+def _background_gpu(g, arr: np.ndarray, selem: np.ndarray, valid) -> np.ndarray:
+    """`background_subtract` on the GPU: every plane at once (a footprint one plane deep),
+    each as `_tophat` does it."""
+    xp, morph = g.xp, g.ski.morphology
+    a = xp.asarray(arr if arr.ndim == 3 else arr[None])
+    fp = xp.asarray(selem[None])
+    if valid is None:
+        out = morph.white_tophat(a, footprint=fp)
+    else:
+        v = xp.asarray(valid if arr.ndim == 3 else valid[None])
+        top = a.max(axis=(1, 2), keepdims=True)
+        eroded = morph.erosion(xp.where(v, a, top), footprint=fp)
+        out = a - morph.dilation(
+            xp.where(v, eroded, a.min(axis=(1, 2), keepdims=True)), footprint=fp
+        )
+    return backend.to_host(out).reshape(arr.shape)
 
 
 def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:

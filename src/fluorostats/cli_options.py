@@ -3,7 +3,8 @@
 ``--overwrite`` (every command that writes an output folder), the segmentation
 options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
 measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d``,
-``quant3d``'s ``--downsample-xy`` and ``--densities``, the look of their comparison plots, the figure theme options of
+``quant3d``'s ``--downsample-xy`` and ``--densities``, the ``--device`` every analysis
+command takes, the look of their comparison plots, the figure theme options of
 the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RRGGBB`` colours.
 """
 
@@ -15,8 +16,9 @@ from pathlib import Path
 
 import click
 
-from . import ground_truth, pubfig, report, segment, spatial, stats
+from . import backend, ground_truth, pubfig, report, segment, spatial, stats
 from .items import split_items, split_pairs
+from .manifest import DEVICE_FIELD, reading_of_file
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
 overwrite_option = click.option(
@@ -25,6 +27,35 @@ overwrite_option = click.option(
     help="Replace files in the output folder that another tool or the user wrote "
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
+
+
+def device_option(f):
+    """--device, which every analysis command takes: the run (and its worker processes)
+    computes on that device (`backend.using`). Unset: the manifest's ``device``, else the
+    ``FLUOROSTATS_DEVICE`` environment variable (the interface's setting), else auto."""
+
+    @functools.wraps(f)
+    def run(*args, device, **kwargs):
+        source = click.get_current_context().get_parameter_source("device")
+        if source is not click.core.ParameterSource.COMMANDLINE and "manifest" in kwargs:
+            device = reading_of_file(kwargs["manifest"]).get(DEVICE_FIELD, device)
+        try:
+            resolved = backend.resolve(device or backend.AUTO)
+        except ValueError as e:
+            raise click.UsageError(str(e)) from e
+        with backend.using(resolved):
+            return f(*args, **kwargs)
+
+    return click.option(
+        "--device",
+        type=click.Choice(backend.DEVICES),
+        default=None,
+        envvar=backend.DEVICE_ENV,
+        help="Where the heavy image steps run: auto (an NVIDIA GPU when one is set up, else "
+        "the CPU), cpu, or gpu (refused without one). Counts and masks are the same; "
+        "measurements agree to rounding. Unset: the manifest's device, else auto",
+    )(run)
+
 
 # A label or class image is never recognised on a guess: the user says the channel is one
 # (quant2d, quant3d, render, project; the Live/Dead manifest's ``seg.channel_is_labels``).
