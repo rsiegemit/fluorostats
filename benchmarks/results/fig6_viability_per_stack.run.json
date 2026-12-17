@@ -22,7 +22,7 @@
       "environment": {
         "python": "3.13.5",
         "packages": {
-          "fluorostats": "0.10.1",
+          "fluorostats": "0.10.2",
           "numpy": "2.5.5",
           "scipy": "1.18.1",
           "scikit-image": "0.26.0",
@@ -31,7 +31,7 @@
           "matplotlib": "3.11.2",
           "skan": "0.13.1"
         },
-        "fluorostats_commit": "b10507c0",
+        "fluorostats_commit": "67ecd5ef",
         "optional_readers": {
           "oiffile": true,
           "czifile": true,
@@ -42,12 +42,12 @@
     },
     "source": "viability_per_stack.csv"
   },
-  "git_commit": "b10507c0",
+  "git_commit": "67ecd5ef",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.1"
+    "fluorostats": "0.10.2"
   }
 }

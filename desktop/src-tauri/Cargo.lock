@@ -1005,7 +1005,7 @@ dependencies = [
 
 [[package]]
 name = "fluorostats-desktop"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "block2",
  "libc",

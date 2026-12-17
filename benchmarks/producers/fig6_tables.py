@@ -17,8 +17,9 @@ and package versions, and the analysis settings (data paths omitted).
 Inputs: the driver output folders in ``$FIG6_DEPTH_OUT`` and ``$FIG6_VIABILITY_OUT``; a
 table set is rewritten only when its variable is set, so the Live/Dead tables can be
 regenerated without touching the depth ones. The Live/Dead run is
-``fluorostats viability fig6_viability_manifest.json`` with that manifest copied into the
-folder holding the stacks (its paths are relative to it).
+``fluorostats viability fig6_viability_manifest.json`` and the depth run
+``fluorostats depth fig6_depth_manifest.json``, each with its manifest placed in a folder
+that holds the stacks (its paths are relative to it; a folder of links to the stacks does).
 """
 from __future__ import annotations
 

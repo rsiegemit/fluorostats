@@ -6,12 +6,12 @@
     "stack": "FD2000 time course, 4 h stack 1, channel 0 (laboratory data)",
     "export_decimals": 9
   },
-  "git_commit": "b56652f",
+  "git_commit": "67ecd5ef",
   "versions": {
     "python": "3.13.5",
-    "numpy": "2.4.6",
-    "scipy": "1.17.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.9.0"
+    "fluorostats": "0.10.2"
   }
 }
