@@ -178,6 +178,7 @@ from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: rea
 from . import notes, parallel, report
 from . import viability as viab
 from . import preprocess, segment
+from .cli_measure import note_um_in_pixels
 from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
@@ -292,6 +293,7 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     names = meta["channel_names"]
     li, di = viab.live_dead_channels(names, cfg["live_channel"], cfg["dead_channel"])
     live, dead = (_channel(vol[i], cfg.get("attenuation_correction")) for i in (li, di))
+    note_um_in_pixels(meta, cfg["seg"], "seg")
     seg = resolved_seg(cfg["seg"], meta)
 
     # surface culture -> analyse the maximum-intensity projection (quasi-monolayer)
@@ -303,7 +305,7 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     # live_dead_by_count's `method` is the COUNT mode; the threshold goes as `threshold`
     seg_count = {k: v for k, v in seg.items() if k != "method"}
     area = viab.live_dead_fractions(live_mip, dead_mip, **seg)  # area / coverage
-    _note_size_limit(live_mip, dead_mip, seg, area, py * px)
+    _note_size_limit(live_mip, dead_mip, seg, area, py * px, meta)
     counts = viab.live_dead_by_count(
         live_mip,
         dead_mip,
@@ -353,9 +355,13 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     return row
 
 
-def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float) -> None:
+def _note_size_limit(
+    live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float, meta: dict
+) -> None:
     """Note (``size_limit``) when the size limit removed most of the live or dead signal of
-    the projections: at a low magnification a whole cell is fewer pixels than the limit."""
+    the projections: at a low magnification a whole cell is fewer pixels than the limit.
+    On a stack whose ``meta`` gives its pixel size, its size in the sample is recorded too
+    (``across_um``)."""
     whole = viab.live_dead_fractions(live_mip, dead_mip, **{**seg, "min_size": 0})
     kept = SIZE_LIMIT_KEPT
     lost = [c for c in ("live", "dead") if area[f"{c}_fraction"] < kept * whole[f"{c}_fraction"]]
@@ -371,6 +377,7 @@ def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: flo
         "size_limit",
         min_size_px=n,
         channels=lost,
+        **({} if axis_sources(meta).get("x") == "default" else {"across_um": round(across, 1)}),
     )
 
 
