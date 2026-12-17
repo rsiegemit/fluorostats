@@ -279,6 +279,7 @@
   --multiples-col-min: 420px; /* a small multiple of the results at its narrowest */
   --list-col-min: 260px; /* a ticked list's column, and a chart legend's entries, at their narrowest */
   --samples-basis: 240px; /* the sentence beside a table's samples: the width it starts at */
+  --sweep-chart-max-w: 720px; /* a sweep's chart of two to four values: no wider than a few points need */
   --chart-data-max-h: 360px; /* a chart's data table before it scrolls */
   --columns-max-h: 380px; /* the Tables tab's list of columns before it scrolls */
   --summary-image-max-h: 420px; /* the picture of a command's summary at its tallest */

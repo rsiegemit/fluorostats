@@ -85,6 +85,11 @@
   gap: var(--space-2);
 }
 
+/* a chart of two to four values: its plot no wider than they need */
+.chartFew {
+  max-width: var(--sweep-chart-max-w);
+}
+
 /* a measure's verdict: its line in the body ink, the reasons and the rest under it in the quiet ink, none wider than a reading line */
 .verdict {
   display: grid;
