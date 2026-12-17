@@ -324,3 +324,26 @@ describe("SettingsForm dense-nuclei settings", () => {
     expect(seen).toEqual([["attenuation_correction", "max"], ["local_block_um", 15]]);
   });
 });
+
+// r40 L-a: the voxel size limit looked live beside the µm³ one that replaced it
+describe("a size limit another replaces", () => {
+  const SIZE = { name: "min_size", label: "Ignore specks smaller than", help: "", kind: "integer", default: 64, min: 0, max: 500, unit: "voxels", advanced: false } as unknown as Param;
+  const UM3 = { name: "min_size_um3", label: "Ignore specks smaller than (volume)", help: "", kind: "number", default: 0, min: 0, max: 500, unit: "µm³", advanced: false } as unknown as Param;
+  it("is shown disabled, saying why, while the µm³ limit is set, and live without it", () => {
+    const { rerender } = render(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 50 }} onChange={() => {}} />);
+    const track = screen.getByRole("slider", { name: "Ignore specks smaller than" });
+    expect(track).toBeDisabled();
+    expect(screen.getByLabelText("Ignore specks smaller than value")).toBeDisabled();
+    expect(track).toHaveAccessibleDescription("Not used: the size limit in µm³ replaces it.");
+    rerender(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 0 }} onChange={() => {}} />);
+    expect(screen.getByRole("slider", { name: "Ignore specks smaller than" })).toBeEnabled();
+    expect(screen.queryByText(/replaces it/)).toBeNull();
+  });
+
+  // r40 L1: a value off the track's step (1 on a 0.036 grid) was read out as the step it snapped to, 1.008
+  it("reads out the value set, not the step its track snaps to", () => {
+    const SCALE = { name: "threshold_scale", label: "Sensitivity", help: "", kind: "number", default: 1, min: 0, max: 3.6, advanced: false } as unknown as Param;
+    render(<SettingsForm params={[SCALE]} values={{ threshold_scale: 1 }} onChange={() => {}} />);
+    expect(screen.getByRole("slider", { name: "Sensitivity" })).toHaveAttribute("aria-valuetext", "1");
+  });
+});

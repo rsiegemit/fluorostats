@@ -121,6 +121,14 @@ interface SettingsFormProps {
   unavailable?: Readonly<Record<string, string>>;
 }
 
+/** Why a setting does not apply because another replaced it, or undefined: a size limit in µm³ (µm²) replaces the one
+    in voxels (pixels), which then stays shown but disabled, never looking live (r40 L-a). */
+function replacedBy(name: string, values: Readonly<Record<string, unknown>>): string | undefined {
+  if (name !== "min_size") return undefined;
+  const um = Number(values.min_size_um3) > 0 ? "µm³" : Number(values.min_size_um2) > 0 ? "µm²" : null;
+  return um ? `Not used: the size limit in ${um} replaces it.` : undefined;
+}
+
 /** A settings form generated from an analysis's or command's catalog entry: common
     settings first, advanced ones folded under "More settings"; a setting that needs
     another's value shows only with it. */
@@ -136,7 +144,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} stacked={stacked} off={unavailable[p.name]} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} stacked={stacked} off={unavailable[p.name] ?? replacedBy(p.name, values)} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
   return (
     <div className={s.form}>
@@ -238,7 +246,7 @@ function SettingRow({ param: p, value, onChange, channels, note, standard, stack
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
     const [lo, hi] = bounds(p, v);
     return (
-      <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit ? shownUnits(p.unit) : p.unit} integer={p.kind === "integer"} />
+      <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit ? shownUnits(p.unit) : p.unit} integer={p.kind === "integer"} off={off} />
     );
   }
   if (p.kind === "boolean") {
