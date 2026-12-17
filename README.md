@@ -132,9 +132,13 @@ The GPU takes the in-plane Gaussian denoise, the top-hat background subtraction,
 opening after thresholding, connected-component labelling and the small-object filter,
 object sizes and centroids, the Euler number and skeleton neighbour counts, the
 distance transform (distances only) and the domains analysis's binary morphology and
-percentile filter. Counts, labels and masks are the CPU's exactly, and intensities agree
-to rounding (the Gaussian sums in another order); `benchmarks/results/b_gpu_agreement.csv`
-compares every table and label image of every analysis run both ways. These stay on the
+percentile filter. On the agreement benchmark (`benchmarks/results/b_gpu_agreement.csv`,
+every table and label image of every analysis run both ways) the counts, labels and masks
+matched the CPU's exactly and intensities agreed to rounding (the Gaussian sums in another
+order). That is what was measured, not a guarantee: a voxel right at the threshold can fall
+the other way. With `auto`, the default, a run on a computer with the `gpu` extra may
+therefore differ from a CPU run in the last digits; `--device cpu` gives the CPU's results
+exactly. These stay on the
 CPU: the threshold itself (its histogram), the local threshold, the depth-attenuation
 correction and the Laplacian-of-Gaussian and h-maxima seeds of `--split-seeds` (all run
 the same on every device), the watershed and peak finding (cuCIM has no
@@ -1137,6 +1141,7 @@ options and their defaults.
 | `--no-plots` | off | Skip comparison plots |
 | `--plot-order` | sorted | Conditions in the comparison plots, comma-separated, left to right; conditions not named follow, sorted. Plots only |
 | `--plot-colors` | theme | Condition colours in the comparison plots, comma-separated `CONDITION=#RRGGBB`. Plots only |
+| `--device` | `auto` | Where the heavy image steps run: `auto` (an NVIDIA GPU when one is set up, else the CPU), `cpu`, or `gpu` (refused without one); unset, the `FLUOROSTATS_DEVICE` environment variable chooses, else `auto`. A GPU run's numbers can differ from the CPU's in the last digits ([GPU acceleration](#gpu-acceleration)); the device is recorded in `run_config.json` |
 | `--plot-percent` | off | Draw `volume_fraction`, `area_fraction` and `largest_component_fraction` as percentages (0–100, axis "(%)") in the comparison plots; the tables keep fractions |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
 
@@ -1190,6 +1195,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--device` | `auto` | As quant3d |
 | `--plot-order`, `--plot-colors`, `--plot-percent` | | As quant3d: the comparison plots only |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
 
@@ -1220,6 +1226,10 @@ a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) f
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
 `reason` for any comparison that could not be tested.
+
+`depth`, `domains` and `viability` take `--device auto|cpu|gpu` as quant3d does; unset, the
+manifest's `device` field chooses, else the `FLUOROSTATS_DEVICE` environment variable, else
+`auto`.
 
 A depth, Live/Dead or domains manifest may carry `"sweep": {"setting": ..., "value": ...,
 "parent": ...}`, which the interface writes on a run repeated at another value of one

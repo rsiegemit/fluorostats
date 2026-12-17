@@ -52,8 +52,10 @@ def device_option(f):
         default=None,
         envvar=backend.DEVICE_ENV,
         help="Where the heavy image steps run: auto (an NVIDIA GPU when one is set up, else "
-        "the CPU), cpu, or gpu (refused without one). Counts and masks are the same; "
-        "measurements agree to rounding. Unset: the manifest's device, else the "
+        "the CPU), cpu, or gpu (refused without one). On the benchmark data the GPU's counts "
+        "and masks matched the CPU's and its measurements agreed to rounding, so a GPU run "
+        "can differ in the last digits; cpu for the CPU's exactly. Unset: the manifest's "
+        "device, else the "
         f"{backend.DEVICE_ENV} environment variable, else auto",
     )(run)
 

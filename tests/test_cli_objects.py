@@ -285,3 +285,17 @@ def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, pl
         assert tif.series[0].axes == "ZYX" and len(tif.pages) == planes
         assert tif.pages[0].photometric == tifffile.PHOTOMETRIC.MINISBLACK
         np.testing.assert_array_equal(tif.asarray(), labels)
+
+
+def test_counts_objects_reads_the_shared_cases():
+    # the Record's countsObjects (gui/src/lib/recordCompute.test.ts) reads these alike
+    import json
+    from pathlib import Path
+
+    from fluorostats import cli_objects
+
+    shared = json.loads((Path(__file__).parent / "counts_objects_cases.json").read_text("utf-8"))
+    assert set(shared["base"]) >= set(cli_objects.OPTION_NAMES)  # every measure that counts
+    for case in shared["cases"]:
+        config = {**shared["base"], **case["set"]}
+        assert (case["set"], cli_objects.counts_objects(config)) == (case["set"], case["counts"])

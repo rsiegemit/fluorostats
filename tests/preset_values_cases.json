@@ -1,0 +1,42 @@
+{
+  "about": "A command's settings at another preset, as the preset menu sets them: presets.chosen_values (tests/test_presets.py; a preset sweep's repeats) and the interface's presetValues (gui/src/components/PresetPicker.test.tsx) read these alike. presets: each preset's settings; defaults: the command's.",
+  "setting": "preset",
+  "none": "none",
+  "presets": {
+    "packed": { "sigma": 2.0, "split_min_distance_um": 1.0, "threshold": "li" },
+    "sparse": { "sigma": 0.5, "min_size": 10 }
+  },
+  "defaults": { "preset": "none", "sigma": 1.0, "split_min_distance_um": 0.0, "threshold": "otsu", "min_size": 64, "bg_radius": 15 },
+  "cases": [
+    {
+      "values": { "preset": "none", "sigma": 1.0, "threshold": "otsu", "bg_radius": 20 },
+      "to": "packed",
+      "expect": { "preset": "packed", "sigma": 2.0, "split_min_distance_um": 1.0, "threshold": "li", "bg_radius": 20 }
+    },
+    {
+      "values": { "preset": "packed", "sigma": 2.0, "split_min_distance_um": 1.0, "threshold": "li", "bg_radius": 20 },
+      "to": "none",
+      "expect": { "preset": "none", "sigma": 1.0, "split_min_distance_um": 0.0, "threshold": "otsu", "bg_radius": 20 }
+    },
+    {
+      "values": { "preset": "packed", "sigma": 3.0, "split_min_distance_um": 1.0, "threshold": "li", "min_size": 30 },
+      "to": "none",
+      "expect": { "preset": "none", "sigma": 1.0, "split_min_distance_um": 0.0, "threshold": "otsu", "min_size": 30 }
+    },
+    {
+      "values": { "preset": "packed", "sigma": 2.0, "split_min_distance_um": 1.0, "threshold": "li" },
+      "to": "sparse",
+      "expect": { "preset": "sparse", "sigma": 0.5, "split_min_distance_um": 0.0, "threshold": "otsu", "min_size": 10 }
+    },
+    {
+      "values": { "preset": "none", "sigma": 1.5 },
+      "to": "none",
+      "expect": { "preset": "none", "sigma": 1.5 }
+    },
+    {
+      "values": { "sigma": 1.5 },
+      "to": "sparse",
+      "expect": { "preset": "sparse", "sigma": 0.5, "min_size": 10 }
+    }
+  ]
+}

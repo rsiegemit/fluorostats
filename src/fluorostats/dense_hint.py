@@ -102,6 +102,8 @@ def measure(channel: np.ndarray, pixel_um: float) -> dict[str, Any]:
     if float(smooth.max()) <= float(smooth.min()):
         return dict(NOTHING)
     fg = smooth > THRESHOLD_SCALE * threshold_otsu(smooth)
+    if not fg.any():  # all below 0.9 of a negative Otsu level (a background-subtracted export)
+        return dict(NOTHING)
     best: tuple[float, float, np.ndarray] = (-math.inf, 0.0, smooth)
     for s in SIGMAS_UM:
         r = log_response(image, s, (1.0, px_um, px_um), _IN_PLANE)
