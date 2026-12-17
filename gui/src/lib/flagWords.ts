@@ -4,7 +4,8 @@
 import { upperFirst } from "./format";
 import { metricInfo } from "./metrics";
 
-/** Each option an engine message sends the reader to, as the interface says it. */
+/** Each option an engine message sends the reader to, as the interface says it in a sentence: a noun phrase that reads in
+    Methods and in a note. An option not listed here is said by its setting's label (`flagLabels`). */
 const WHERE: Record<string, string> = {
   "--pixel-size-um": "the pixel size for the run",
   "--z-step-um": "the z-step for the run",
@@ -33,11 +34,16 @@ export const settingLabelOf = (name: string): string => labels.get(name) ?? uppe
 // the catalog gives its setting (`takeSettingLabels`): Live/Dead has one label switch per channel, and a hint says which one.
 let settings = new Map<string, string>();
 
+// Each setting's label by the command-line option it sets ("--min-size-um3" → "Ignore specks smaller than (volume)"), as the first
+// analysis that has it labels it: what a message calls an option when no phrase above is written for it.
+let flagLabels = new Map<string, string>();
+
 /** Take the words for each setting the catalog serves in a manifest group, by the key a note names it by ("<group>.<name>"). */
-export function takeSettingLabels(analyses: readonly { params: readonly { name: string; label: string; kind: string; group?: string | null }[] }[]): void {
+export function takeSettingLabels(analyses: readonly { params: readonly { name: string; label: string; kind: string; group?: string | null; flag?: string | null }[] }[]): void {
   settings = new Map(analyses.flatMap((a) => a.params.flatMap((p) => (p.group ? [[`${p.group}.${p.name}`, p.kind === "boolean" ? `the switch “${p.label}”` : `“${p.label}”`] as const] : []))));
   // the first analysis's label wins: Map keeps the last of a repeated key, so the list goes in reversed
   labels = new Map(analyses.flatMap((a) => a.params.map((p) => [p.name, p.label] as const)).reverse());
+  flagLabels = new Map(analyses.flatMap((a) => a.params.flatMap((p) => (p.flag ? [[p.flag, p.label] as const] : []))).reverse());
 }
 
 /** `text` with each setting it names by its manifest key said as its form does, a switch as "the switch “…”" and any
@@ -48,12 +54,17 @@ export function inSettingWords(text: string): string {
   return named.replace(/\ba smaller min_size\b/g, "a smaller value");
 }
 
+/** How the interface names the setting an option sets: the phrase written for it, else its label as the form shows it, else
+    (an option no setting has) "its setting". */
+export const whereOf = (flag: string): string => WHERE[flag] ?? (flagLabels.has(flag) ? `“${flagLabels.get(flag)}”` : "its setting");
+
 /** `text` with every option said as where the interface sets it, and each of `columns` (raw column names a note lists) by its label.
+    An option is letters, digits and hyphens ("--min-size-um3"): a digit never ends it, or "3" would be left after the words.
     Each phrase opens with its article ("the", "its"); after one of the text's own ("a smaller --min-size", "the --x") it is dropped,
     so the text reads "a smaller minimum object size", never "a smaller the minimum object size". */
 export function inInterfaceWords(text: string, columns: readonly string[] = []): string {
-  const said = text.replace(/((?:\b(?:an?|the|its|their|another)\b(?: [a-z]+)? )?)(--[a-z][a-z-]*)/gi, (_all, lead: string, flag: string) => {
-    const where = WHERE[flag] ?? "its setting";
+  const said = text.replace(/((?:\b(?:an?|the|its|their|another)\b(?: [a-z]+)? )?)(--[a-z][a-z0-9-]*)/gi, (_all, lead: string, flag: string) => {
+    const where = whereOf(flag);
     return lead + (lead ? where.replace(/^(?:the|its) /, "") : where);
   });
   return columns.reduce((out, column) => out.split(column).join(metricInfo(column).label), inSettingWords(said));
