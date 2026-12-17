@@ -256,6 +256,8 @@ export const api = {
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
   preview: (id: AnalysisId, body: Record<string, unknown>) => previewPost<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  /** The previewed stack's nucleus diameter (`gui/nucleus.py`); a stack it cannot be measured on is refused in words. */
+  nucleusDiameter: (body: Record<string, unknown>) => previewPost<{ diameter_um: number; in_pixels: boolean }>("/preview/nucleus-diameter", body),
   /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
   checkDepth: (body: Record<string, unknown>) => post<{ problem: string | null }>("/preview/depth/check", body),
   /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. A stack that cannot be

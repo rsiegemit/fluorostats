@@ -16,6 +16,12 @@
     "invert": false
    },
    {
+    "name": "nucleus_diameter_um",
+    "label": "Nucleus diameter",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "channel",
     "label": "Channel to measure",
     "kind": "channel",
@@ -265,6 +271,12 @@
     "name": "preset",
     "label": "Preset",
     "kind": "choice",
+    "invert": false
+   },
+   {
+    "name": "nucleus_diameter_um",
+    "label": "Nucleus diameter",
+    "kind": "number",
     "invert": false
    },
    {

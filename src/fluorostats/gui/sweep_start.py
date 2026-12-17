@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import io as fio
-from .. import presets
+from .. import cli_diameter, presets
 from ..cli import quant_inputs
 from ..cli_paths import get_condition, name_conditions
 from .catalog import analysis
@@ -432,7 +432,24 @@ def with_preset(kind: str, params: dict, value: Value) -> dict:
     defaults = {p.name: p.default for p in analysis(kind).params}
     filled = old.settings[kind] if old else {}
     reset = {k: defaults[k] for k in filled if k in defaults}
+    # the nucleus diameter belongs to the preset it scales: another preset starts without one
+    reset |= {DIAMETER: None} if DIAMETER in params else {}
     return {**params, **reset, **(new.settings[kind] if new else {})}
+
+
+# The setting the dense_nuclei preset is scaled by (`cli_diameter`).
+DIAMETER = "nucleus_diameter_um"
+
+
+def with_diameter(kind: str, params: dict, value: Value) -> dict:
+    """A folder analysis's ``params`` at nucleus diameter ``value`` as the form's field sets them:
+    the scaled preset's size-dependent settings at that diameter (`presets.scaled`), so a
+    repeat at another diameter differs by what the diameter sets, not only by its name."""
+    if params.get(PRESET) != cli_diameter.SCALED_PRESET:
+        return params
+    sizes = presets.PRESETS[cli_diameter.SCALED_PRESET].scales
+    at = presets.scaled(cli_diameter.SCALED_PRESET, kind, float(value))
+    return {**params, **{k: v for k, v in at.items() if k in sizes}}
 
 
 def _repeat_spec(kind: Kind, held: dict, param: Param, v: Value, parent_out: str) -> dict:
@@ -451,6 +468,7 @@ def _repeat_spec(kind: Kind, held: dict, param: Param, v: Value, parent_out: str
         }
     base = held.get("params", {})
     base = with_preset(kind, base, v) if param.name == PRESET else base
+    base = with_diameter(kind, base, v) if param.name == DIAMETER else base
     again = with_value(base, param, v, parent_out)
     spec = {**held, "params": {k: x for k, x in again.items() if k != "sweep"}}
     return {**spec, "sweep": again["sweep"]}

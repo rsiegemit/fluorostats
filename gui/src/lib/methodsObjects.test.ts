@@ -158,3 +158,36 @@ describe("the device in the Record and Methods", () => {
     expect(methodsParagraph({ ...quant3d, ...gpu })).toContain("fluorostats 0.11.0 (Python 3.13.5; computed on a GPU: NVIDIA H100; CuPy 13.3.0, cuCIM 24.10.0) on 2 z-stacks");
   });
 });
+
+describe("the nucleus diameter a preset was scaled to, in the Record and Methods", () => {
+  const preset = { label: "Dense nuclei (spheroids)", settings: { threshold: "consensus", bg_radius_um: 8, min_size_um3: 50 }, evidence: "chosen on the CellTouch MaCS training and validation volumes", summary: "", diameter_um: 12.3, scales: { bg_radius_um: 1, min_size_um3: 3 } };
+  const params = [
+    { name: "threshold", label: "Signal threshold", kind: "choice", choice_labels: { consensus: "Consensus of methods" } },
+    { name: "bg_radius_um", label: "Background correction radius", kind: "number", unit: "µm" },
+    { name: "min_size_um3", label: "Ignore specks smaller than (volume)", kind: "number", unit: "µm³" },
+    { name: "nucleus_diameter_um", label: "Nucleus diameter", kind: "number", unit: "µm" },
+  ];
+  const catalog = [{ id: "quant3d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
+  const scaled = { diameter_um: 24.6, source: "given", reference_um: 12.3, settings: { bg_radius_um: 16, min_size_um3: 400 } };
+  const run = { ...quant3d, preset: "dense_nuclei", threshold: "consensus", bg_radius_um: 16, min_size_um3: 400, nucleus_diameter_um: 24.6, nucleus_diameter: scaled };
+  const estimated = { ...scaled, diameter_um: 14.0372, source: "estimated", estimates_um: { "/d/B/b1.tif": 13.9, "/d/B/b2.tif": 14.1744 }, settings: { bg_radius_um: 9.130211382113822, min_size_um3: 74.3913 } };
+  const row = (config: Record<string, unknown>) => readRecord(config, catalog)!.settings.find((s) => s.key === "nucleus_diameter_um");
+
+  it("say the values scaled to it and how it was obtained, and compare the run's values with the scaled ones", () => {
+    const text = methodsParagraph(run, catalog);
+    expect(text).toContain("background correction radius 8 µm and ignore specks smaller than (volume) 50 µm³), chosen on the CellTouch MaCS training and validation volumes. Its size-dependent values were scaled to a nucleus diameter of 24.6 µm (as given for the run) from the 12.3 µm nuclei it was chosen on: background correction radius 16 µm and ignore specks smaller than (volume) 400 µm³.");
+    expect(text).not.toContain("The run then changed");
+    expect(methodsParagraph({ ...run, bg_radius_um: 8 }, catalog)).toContain("The run then changed background correction radius to 8 µm.");
+    expect(methodsParagraph({ ...run, nucleus_diameter_um: "auto", nucleus_diameter: estimated }, catalog)).toContain("scaled to a nucleus diameter of 14 µm (estimated from the images as the median of the files' estimates) from the 12.3 µm nuclei it was chosen on: background correction radius 9.13 µm and ignore specks smaller than (volume) 74.4 µm³.");
+    expect(methodsParagraph({ ...run, nucleus_diameter_um: null, nucleus_diameter: null, bg_radius_um: 8, min_size_um3: 50 }, catalog)).not.toContain("nucleus diameter");
+  });
+
+  it("show the diameter in the Record with how it was obtained, once, and nothing for a run given none", () => {
+    expect(row(run)).toEqual({ key: "nucleus_diameter_um", label: "Nucleus diameter", value: "24.6 µm, given" });
+    expect(row({ ...run, nucleus_diameter_um: "auto", nucleus_diameter: estimated })?.value).toBe("14.0372 µm, estimated from the images (the median of 2 files' estimates)");
+    expect(row({ ...run, nucleus_diameter_um: "auto", nucleus_diameter: { ...estimated, estimates_um: { "/d/B/b1.tif": 13.9 } } })?.value).toContain("(the median of 1 file's estimate)");
+    expect(readRecord(run, catalog)!.settings.map((s) => s.key).filter((k) => k.startsWith("nucleus_diameter"))).toEqual(["nucleus_diameter_um"]);
+    expect(row({ ...run, nucleus_diameter: null })?.value).toBe("24.6 µm");
+    expect(row({ ...quant3d, nucleus_diameter_um: null, nucleus_diameter: null })).toBeUndefined();
+  });
+});

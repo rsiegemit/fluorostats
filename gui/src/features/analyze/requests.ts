@@ -20,6 +20,16 @@ export function buildPreviewRequest(analysis: Analysis, values: SettingValues, p
   return { kind: analysis.id, body: { path, ...(analysis.uses_blank && { blank }), ...several, ...previewBody(analysis, values) } };
 }
 
+/** The preview's fields that say how it reads its stack, which a nucleus diameter is estimated on as well (`nucleus.DiameterIn`). */
+const READING = ["time_points", "pixel_size_um", "z_step_um", "channel", "downsample_xy", "auto_crop"];
+
+/** The request for the nucleus diameter of the stack at `path`, read as its preview reads it; measured in pixels
+    (`inPixels`) while its units show so, the stack recording no pixel size. */
+export function diameterRequest(analysis: Analysis, values: SettingValues, path: string, inPixels: boolean): Record<string, unknown> {
+  const reading = previewBody(analysis, values);
+  return { path, kind: analysis.id, in_pixels: inPixels, ...Object.fromEntries(READING.filter((k) => k in reading).map((k) => [k, reading[k]])) };
+}
+
 type Shape = Pick<Analysis, "title" | "planes" | "found_classes">;
 
 /** Whether an analysis counts live and dead apart, each from its own channel (the catalog's `found_classes`). */

@@ -159,6 +159,11 @@
     "invert": false
    },
    {
+    "name": "nucleus_diameter_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "channel",
     "group": null,
     "invert": false
@@ -500,6 +505,11 @@
    },
    {
     "name": "preset",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "nucleus_diameter_um",
     "group": null,
     "invert": false
    },

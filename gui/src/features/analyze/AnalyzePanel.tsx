@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
+import { api } from "@/api/client";
 import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -20,7 +21,7 @@ import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
 import { analyzeRecord, previewChannels } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest, dyeMismatch, stackMismatch } from "./requests";
+import { buildPreviewRequest, diameterRequest, dyeMismatch, stackMismatch } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
 import { RegionNote } from "./RegionNote";
@@ -175,8 +176,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
-  const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
-  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated, missingAxes: meta.data ? [...missingAxesOf(meta.data)] : undefined, slices: meta.data?.shape[1] ?? null });
+  const units = useStackUnits(meta.data, !!analysis.fits_windows);
+  const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated: units ? stackPath : null, missingAxes: meta.data ? [...missingAxesOf(meta.data)] : undefined, slices: meta.data?.shape[1] ?? null });
   // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
   const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
   // a preview's notes hold the stack's own (the server seeds them from the stack's), less the kinds the analysis raised again in its own words:
@@ -200,7 +201,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} onApply={(set) => setValues(id, { ...values, ...set })} stackPath={stackPath} blank={blank} blankGroup={group} blankAveraged={averaged} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
+      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} onApply={(set) => setValues(id, { ...values, ...set })} estimate={() => api.nucleusDiameter(diameterRequest(analysis, values, stackPath, units === true)).then((r) => r.diameter_um)} stackPath={stackPath} blank={blank} blankGroup={group} blankAveraged={averaged} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} timePoints={meta.data?.time_points} given={exploreGiven(analysis, meta.data, fitted, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, fitted), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

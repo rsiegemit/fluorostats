@@ -11,7 +11,7 @@ from __future__ import annotations
 from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
 from ..cli_quant import QUANT_OUTPUTS
-from .. import presets
+from .. import cli_diameter, presets
 from ..point_patterns import MIN_POINTS
 from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS, SWITCHED_ON_TESTED
 from .budget import MAX_DOWNSAMPLE
@@ -43,6 +43,16 @@ QUANT_TEXT: dict[str, Text] = {
         "Fills the settings below with values chosen for one kind of sample; each stays "
         "editable. None keeps your own settings.",
         labels={presets.NO_PRESET: "None", **{n: p.label for n, p in presets.PRESETS.items()}},
+    ),
+    "nucleus_diameter_um": Text(
+        "Nucleus diameter",
+        "The typical nucleus diameter of your sample. Scales the preset's background "
+        "correction radius and split distance in proportion, and its size limit with the "
+        "nucleus volume (area). Empty keeps the preset's values, chosen on nuclei of "
+        f"{presets.DENSE_NUCLEUS_DIAMETER_UM:g} µm. Without a calibration, in pixels.",
+        unit="µm",
+        kind="number",
+        needs=f"preset={cli_diameter.SCALED_PRESET}",
     ),
     **SEGMENTATION_TEXT,
     "auto_crop": Text(

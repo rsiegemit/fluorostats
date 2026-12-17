@@ -55,7 +55,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
-            {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
+            {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} estimate={NO_ESTIMATE} />}
             <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
             <PlanesSaid ex={ex} />
             {/* one condition is read against nothing: no control to choose */}
@@ -68,6 +68,9 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
     </div>
   );
 }
+
+/** Why the nucleus diameter is not estimated here: no stack is previewed in Experiment. */
+const NO_ESTIMATE = "Open one of the stacks in Explore to estimate it from the image.";
 
 /** Depth in slices while no z-step is recorded or given for the run, whatever the in-plane size: the depth windows' help says so, as the run measures them and as
     Explore says them (r15 ood L4, r33 real-data N-1, r35 prep gaps). */

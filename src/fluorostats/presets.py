@@ -5,6 +5,10 @@ and the interface's preset menu, which fills its form and leaves every setting e
 records the preset it was given, and its Record and Methods name the preset, its values and
 where they were chosen (`Preset.evidence`, and `Preset.derived` for a command whose values were
 carried over from another's rather than chosen on its own data).
+
+A preset chosen at one nucleus size (`Preset.diameter_um`) can be carried to another
+(`scaled`): its lengths in proportion to the nucleus diameter, its areas and volumes as
+its square and cube (`Preset.scales`).
 """
 
 from __future__ import annotations
@@ -16,14 +20,18 @@ from typing import Any, NamedTuple
 class Preset(NamedTuple):
     """One preset: its name in words; the settings it gives each command it is for (by
     command, the command's option names and values); the data that chose them (for Methods)
-    and that in a few words (for the interface); and, by command, how values that were not
-    chosen on that command's own data were derived (said in Methods)."""
+    and that in a few words (for the interface); by command, how values that were not
+    chosen on that command's own data were derived (said in Methods); and, for one chosen
+    at a nucleus size, that diameter in µm and the power of it each size-dependent
+    setting goes with (1 a length, 2 an area, 3 a volume)."""
 
     label: str
     settings: dict[str, dict[str, Any]]
     evidence: str
     summary: str
     derived: dict[str, str]
+    diameter_um: float | None = None
+    scales: dict[str, int] = {}
 
 
 # What no preset is called, for a choice that needs a name (`--preset none`).
@@ -50,6 +58,10 @@ _DENSE = {
     "local_block_um": 0.0,
 }
 _DENSE_MIN_UM3 = 50.0
+# The median equivalent-sphere diameter (6V/π)^(1/3) of the 4671 annotated nuclei of the
+# MaCS training and validation volumes (each nucleus's voxels times the voxel size of
+# metadata.csv; 12.34 µm): the nucleus size dense_nuclei's values were chosen at.
+DENSE_NUCLEUS_DIAMETER_UM = 12.3
 
 PRESETS: dict[str, Preset] = {
     "dense_nuclei": Preset(
@@ -69,8 +81,35 @@ PRESETS: dict[str, Preset] = {
             "planes of the same training and validation volumes no 2D value was clearly better "
             "(the best split distance, 0.5 µm, raised the mean F1 by 0.02 and won 14 of 24 planes)",
         },
+        diameter_um=DENSE_NUCLEUS_DIAMETER_UM,
+        scales={
+            "bg_radius_um": 1,
+            "split_min_distance_um": 1,
+            "min_size_um3": 3,
+            "min_size_um2": 2,
+        },
     ),
 }
+
+
+def scaled(name: str, command: str, diameter_um: float) -> dict[str, Any]:
+    """Preset ``name``'s settings of ``command`` carried to nuclei of ``diameter_um`` µm: each
+    size-dependent one times ``diameter_um / Preset.diameter_um`` to its power
+    (`Preset.scales`), the rest as they are; at the preset's own diameter, its settings
+    exactly. ValueError for a preset chosen at no nucleus size, or a diameter that is no
+    positive number."""
+    preset = PRESETS[name]
+    if preset.diameter_um is None:
+        raise ValueError(f"the {name} preset was not chosen at a nucleus size")
+    if not (math.isfinite(diameter_um) and diameter_um > 0):
+        raise ValueError(f"a nucleus diameter is a positive number of µm, not {diameter_um}")
+    ratio = diameter_um / preset.diameter_um
+    # one factor of the ratio at a time, as the interface multiplies (`presetScaling.ts`),
+    # so both come to the same number to the last bit
+    return {
+        k: v * math.prod([ratio] * preset.scales[k]) if k in preset.scales else v
+        for k, v in preset.settings[command].items()
+    }
 
 
 def for_command(command: str) -> dict[str, Preset]:
@@ -78,4 +117,12 @@ def for_command(command: str) -> dict[str, Preset]:
     return {name: p for name, p in PRESETS.items() if command in p.settings}
 
 
-__all__ = ["NO_PRESET", "PRESETS", "Preset", "for_command", "section_area_um2"]
+__all__ = [
+    "DENSE_NUCLEUS_DIAMETER_UM",
+    "NO_PRESET",
+    "PRESETS",
+    "Preset",
+    "for_command",
+    "scaled",
+    "section_area_um2",
+]

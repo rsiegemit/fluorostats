@@ -12,7 +12,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
-import { countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
+import { countsObjects, deviceWords, diameterWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { defaultSizeLimit } from "./dataNotes";
 import { isBlankName } from "./names";
 
@@ -212,6 +212,7 @@ const NOT_SETTINGS = new Set([
   "mip_columns", // the projection columns a Live/Dead run wrote: output, not a setting
   "unmatched", // a scoring run's images with no partner: said with its scores (`pairingNote`), never as a setting
   "sweep", // what a repeat changed and of which run: said in words with the run (`RecordView.sweep`)
+  "nucleus_diameter", // the diameter a preset was scaled to and how it was obtained: said with Nucleus diameter (`diameterWords`)
   "tool",
   "status",
   "manifest",
@@ -474,7 +475,7 @@ const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Arra
 /** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read,
     nor a splitting option the run's seeds did not use (`unreadSeed`). */
 const unusedIn = (source: Obj, key: string) =>
-  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key);
+  (key === "nucleus_diameter_um" && source[key] == null) || (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key);
 
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
@@ -584,7 +585,7 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: "On (counted by another setting)" }), ...(s.key.endsWith("min_diameter_um") && defaultSizeLimit(config) !== null && { value: `${defaultSizeLimit(config)} px (the default for stacks with no pixel size)` }) })),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "nucleus_diameter_um" && { value: diameterWords(config, describe) ?? s.value }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: "On (counted by another setting)" }), ...(s.key.endsWith("min_diameter_um") && defaultSizeLimit(config) !== null && { value: `${defaultSizeLimit(config)} px (the default for stacks with no pixel size)` }) })),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),

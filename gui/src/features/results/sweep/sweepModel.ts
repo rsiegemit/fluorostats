@@ -10,6 +10,7 @@ import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../boar
 import { CI_WORDS } from "@/lib/copy";
 import { isObj } from "@/lib/jsonValues";
 import { sizeReplaced, unreadSeed } from "@/lib/recordCompute";
+import { needsMet } from "@/components/settingsModel";
 
 
 /** The settings of a manifest run that are options of its command, never swept. */
@@ -52,11 +53,12 @@ const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "cho
     switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
     analysis's, whose settings are its command's options). Not one the run's settings (`settings`) replaced by another,
     which a repeat at other values would not change: the voxel limit beside a limit in µm³ (r41), a seed option the
-    run's Split from did not read (r42: Blob size with Shape). */
+    run's Split from did not read (r42: Blob size with Shape), nor one that scales a preset the run was not given (the
+    nucleus diameter without Dense nuclei, which the run would refuse). */
 export const sweepable = (analysis: Analysis | undefined, settings?: unknown): Param[] =>
   (analysis?.params ?? [])
     .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
-    .filter((p) => !(isObj(settings) && (sizeReplaced(settings, p.name) || unreadSeed(settings, p.name))))
+    .filter((p) => !(isObj(settings) && (sizeReplaced(settings, p.name) || unreadSeed(settings, p.name) || (!!p.needs?.startsWith("preset=") && !needsMet(p, settings)))))
     .map(asChoice);
 
 /** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none

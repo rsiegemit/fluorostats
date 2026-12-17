@@ -9,7 +9,14 @@ export interface AnalysisPreset {
   summary: string;
   /** How values not chosen on this analysis's own data were derived ("" when they were). */
   derived?: string;
+  /** The nucleus diameter (µm) it was chosen at, which the Nucleus diameter setting scales it from; null when none. */
+  diameter_um?: number | null;
+  /** The power of the diameter each size-dependent setting goes with (1 a length, 2 an area, 3 a volume), by name. */
+  scales?: Record<string, number>;
 }
+
+/** The setting a preset chosen at a nucleus size is scaled by (`cli_diameter`). */
+export const DIAMETER = "nucleus_diameter_um";
 
 declare module "./types" {
   interface Analysis {

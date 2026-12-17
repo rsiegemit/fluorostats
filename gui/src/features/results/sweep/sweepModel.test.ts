@@ -57,6 +57,10 @@ describe("a sweep's values and settings", () => {
     const seeds = { ...sizes, params: ["split_min_distance_um", "seed_sigma_um", "seed_h"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
     expect(sweepable(seeds, { split_seeds: "distance", split_min_distance_um: 1 }).map((p) => p.name)).toEqual(["split_min_distance_um"]);
     expect(sweepable(seeds, { split_seeds: "log" }).map((p) => p.name)).toEqual(["seed_sigma_um"]);
+    // the nucleus diameter scales the preset it needs: offered only for a run given that preset, which the server rescales
+    const diameter = { ...sizes, params: [{ name: "nucleus_diameter_um", kind: "number", needs: "preset=dense_nuclei" } as Param] } as Analysis;
+    expect(sweepable(diameter, { preset: "dense_nuclei", nucleus_diameter_um: null }).map((p) => p.name)).toEqual(["nucleus_diameter_um"]);
+    expect(sweepable(diameter, { preset: "none" })).toEqual([]);
   });
   it("finds a setting's value in the run's manifest, else its default", () => {
     const enrich = { name: "enrich", group: "params", default: 1.5 } as Param;

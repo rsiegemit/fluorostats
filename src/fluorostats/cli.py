@@ -14,6 +14,7 @@ import click
 import matplotlib
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
+from . import cli_diameter
 from . import io as iq_io
 from . import notes, parallel, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
@@ -252,6 +253,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @_leave_out_option
 @cli_options.label_images_option
 @cli_options.preset_option("quant3d")
+@cli_diameter.option
 @cli_options.segmentation_options
 @cli_options.downsample_xy_option
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
@@ -294,6 +296,7 @@ def quant3d(
     leave_out,
     label_images,
     preset,
+    nucleus_diameter_um,
     channel,
     threshold,
     threshold_scale,
@@ -360,6 +363,13 @@ def quant3d(
     if not files:
         raise cli_paths.nothing_found(input_path, True, auto_out)
     workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
+    sized, nucleus_diameter = cli_diameter.resolve(
+        "quant3d", preset, nucleus_diameter_um, files, workers,
+        ch_override=ch_override, downsample_xy=downsample_xy,
+    )  # fmt: skip
+    bg_radius_um = sized.get("bg_radius_um", bg_radius_um)
+    split_min_distance_um = sized.get("split_min_distance_um", split_min_distance_um)
+    min_size_um3 = sized.get("min_size_um3", min_size_um3)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
         output_path, "quant3d", overwrite, not no_overlays or save_labels
@@ -418,6 +428,7 @@ def quant3d(
 @_leave_out_option
 @cli_options.label_images_option
 @cli_options.preset_option("quant2d")
+@cli_diameter.option
 @_channel_option
 @click.option(
     "--threshold",
@@ -491,6 +502,7 @@ def quant2d(
     leave_out,
     label_images,
     preset,
+    nucleus_diameter_um,
     channel,
     threshold,
     threshold_scale,
@@ -548,6 +560,13 @@ def quant2d(
     if not files:
         raise cli_paths.nothing_found(input_path, False, auto_out)
     workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
+    sized, nucleus_diameter = cli_diameter.resolve(
+        "quant2d", preset, nucleus_diameter_um, files, workers,
+        ch_override=ch_override, auto_crop=auto_crop,
+    )  # fmt: skip
+    bg_radius_um = sized.get("bg_radius_um", bg_radius_um)
+    split_min_distance_um = sized.get("split_min_distance_um", split_min_distance_um)
+    min_size_um2 = sized.get("min_size_um2", min_size_um2)
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
         output_path, "quant2d", overwrite, not no_overlays or save_labels

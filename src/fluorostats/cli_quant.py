@@ -216,6 +216,13 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
             **({"left_out_auto": config["auto_out"]} if config.get("auto_out") else {}),
             # the files it could not measure (failures.csv): read, never among the results
             **({"failures": failures} if failures else {}),
+            # the dense_nuclei preset scaled to a nucleus size: the diameter, how it was
+            # obtained and the values it set (`cli_diameter.resolve`)
+            **(
+                {"nucleus_diameter": config["nucleus_diameter"]}
+                if config.get("nucleus_diameter")
+                else {}
+            ),
         }
         if config.get("groups"):  # --conditions: the conditions as the run resolved them
             nested["resolved"] = {"groups": config["groups"]}

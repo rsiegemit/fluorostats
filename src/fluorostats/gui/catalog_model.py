@@ -34,6 +34,10 @@ class PresetEntry(BaseModel):
     evidence: str
     summary: str
     derived: str = ""
+    # the nucleus diameter it was chosen at (µm) and the power of it each size-dependent
+    # setting goes with, for the nucleus-diameter field (`presets.scaled`); None: none
+    diameter_um: float | None = None
+    scales: dict[str, int] = {}
 
 
 def preset_entries(command: str) -> dict[str, PresetEntry]:
@@ -45,6 +49,8 @@ def preset_entries(command: str) -> dict[str, PresetEntry]:
             evidence=p.evidence,
             summary=p.summary,
             derived=p.derived.get(command, ""),
+            diameter_um=p.diameter_um,
+            scales={k: n for k, n in p.scales.items() if k in p.settings[command]},
         )
         for name, p in presets.for_command(command).items()
     }

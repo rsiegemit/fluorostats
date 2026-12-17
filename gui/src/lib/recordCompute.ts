@@ -1,8 +1,9 @@
 // What a run's record says in more than one key: where it computed (`backend.record`), which splitting options its
-// seeds used, and whether it counted objects (kept apart from record.ts, which holds the Record's rules for every analysis).
+// seeds used, whether it counted objects, and the nucleus diameter its preset was scaled to (kept apart from record.ts, which holds the Record's rules for every analysis).
 
 import { asFinite } from "./format";
-import { str, type Obj } from "./jsonValues";
+import { isObj, str, type Json, type Obj } from "./jsonValues";
+import { pyG } from "./windows";
 
 /** The devices a run may compute on (`backend.DEVICES`), by the names Settings gives them. */
 const DEVICE_WORDS: Record<string, string> = { auto: "Automatic", cpu: "CPU", gpu: "GPU" };
@@ -48,3 +49,13 @@ export const sizeReplaced = (source: Obj, key: string) => key === "min_size" && 
 
 /** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step (r40 NL-D). */
 export const splitOff = (source: Obj, key: string) => key === "split_seeds" && (str(source.split_seeds) ?? "distance") === "distance" && !((asFinite(source.split_min_distance_um) ?? 0) > 0);
+
+/** The nucleus diameter a run scaled its preset to (`cli_diameter.resolve`), and how it was obtained: "14.2 µm, estimated
+    from the images (the median of 6 files' estimates)", "16 µm, given"; null for a run that recorded none. */
+export function diameterWords(config: Obj, describe: (key: string, v: Json) => { value: string }): string | null {
+  const said = isObj(config.nucleus_diameter) ? config.nucleus_diameter : null;
+  if (typeof said?.diameter_um !== "number") return null;
+  const n = isObj(said.estimates_um) ? Object.keys(said.estimates_um).length : 0;
+  const how = said.source === "estimated" ? `estimated from the images (the median of ${n} ${n === 1 ? "file's estimate" : "files' estimates"})` : "given";
+  return `${describe("nucleus_diameter_um", Number(pyG(said.diameter_um))).value}, ${how}`;
+}
