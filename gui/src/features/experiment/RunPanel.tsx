@@ -59,7 +59,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
             {ex.analysis && <PresetHint analysis={ex.analysis} values={ex.settings} stackPath={ex.draft.conditions[0]?.stacks[0]?.path} folder={dataFolder(ex.draft)} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
-            <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} groups={SETTING_GROUPS} />
+            <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} calibration={ex.calibration} given={ex.given} unavailable={ex.unavailable} groups={SETTING_GROUPS} />
             <PlanesSaid ex={ex} />
           </section>
         )}

@@ -9,6 +9,7 @@ import { Select, Switch, TextInput } from "./Form";
 import { Slider } from "./Slider";
 import { Button } from "./Button";
 import { SettingFold } from "./SettingFold";
+import type { Calibration } from "@/lib/calibration";
 import { UnitRow } from "./UnitRow";
 import { bounds, limitsOf, openOf, placeholderOf, settingProblem, shownParams, zeroLabelOf, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
@@ -137,12 +138,14 @@ interface SettingsFormProps {
   groups?: readonly SettingGroup[];
   /** Several settings at once (a size's unit changed); one by one through `onChange` when not given. */
   onApply?: (set: SettingValues) => void;
+  /** The pixel size and z-step the stacks in hand share, so a size changed to the other unit keeps its meaning; none: the number stays. */
+  calibration?: Calibration | null;
 }
 
 /** A settings form generated from an analysis's or command's catalog entry: common settings first, the advanced ones
     folded away (in labelled groups, or under one "N more settings"); a setting that needs another's value shows only
     with it. One row type: a menu or a field sits under its label, a slider's value beside it, a switch beside its label. */
-export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {}, groups, onApply = (set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)) }: SettingsFormProps) {
+export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {}, groups, calibration, onApply = (set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)) }: SettingsFormProps) {
   const [more, setMore] = useState(false);
   // the groups open, by id: a closed group keeps its values, which the form holds
   const [open, setOpen] = useState<readonly string[]>([]);
@@ -163,7 +166,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     const [px, um] = [params.find((q) => q.name === pair.px)!, params.find((q) => q.name === pair.um)!];
     return p.name === pair.px ? (
       <div key={`${pair.px}+${pair.um}`} className={s.stack}>
-        <UnitRow pair={pair} px={px} um={um} values={values} onChange={onChange} onApply={onApply} />
+        <UnitRow pair={pair} px={px} um={um} values={values} onChange={onChange} onApply={onApply} calibration={calibration} />
       </div>
     ) : null;
   };

@@ -86,9 +86,9 @@ QUANT_TEXT: dict[str, Text] = {
     "split_seeds": Text(
         "Split from",
         "Where each object starts when touching objects are split. Shape uses the narrow "
-        "necks between objects (the split distance above). Blobs and Bright peaks use the "
-        "signal itself and split dense nuclei whose outline has no neck. Changes the counts, "
-        "and counts objects.",
+        "necks between objects (the distance set by Split touching objects). Blobs and "
+        "Bright peaks use the signal itself and split dense nuclei whose outline has no "
+        "neck. Changes the counts, and counts objects.",
         True,
         labels={"distance": "Shape", "log": "Blobs", "hmax": "Bright peaks"},
     ),
@@ -212,8 +212,9 @@ QUANT2D_TEXT: dict[str, Text] = {
     ),
     "min_size_um2": QUANT_TEXT["min_size_um3"]._replace(
         label="Ignore specks smaller than (area)",
-        help="The limit above as an area in the sample, so it holds at any magnification; when "
-        "set it replaces the pixel count. Without a calibration, in pixels. 0 uses the pixels.",
+        help="Objects smaller than this are removed as noise: an area in the sample, so it holds "
+        "at any magnification, or a pixel count from the menu beside the value. Without a "
+        "calibration, in pixels. 0 removes none.",
         unit="µm²",
         range=(0.0, 100.0, 1.0),
     ),

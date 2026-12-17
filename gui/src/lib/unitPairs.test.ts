@@ -35,6 +35,37 @@ describe("a size set in pixels or in µm", () => {
     expect(switchUnit(size, "um", { min_size: 64, min_size_um3: 0 }, { px: INT, um: NUM })).toEqual({ min_size_um3: 50 });
   });
 
+  // review r44 UM-1: "64 voxels" became "64 µm³", a different size
+  describe("where the pixel size is known", () => {
+    const cal = { xy: 0.5, z: 2 };
+    const area = UNIT_PAIRS[2]!;
+
+    it("converts the size, so it means the same in the other unit, in both directions", () => {
+      expect(switchUnit(bg, "px", { bg_radius: 0, bg_radius_um: 3 }, { px: INT, um: NUM }, cal)).toEqual({ bg_radius: 6, bg_radius_um: 0 });
+      expect(switchUnit(bg, "um", { bg_radius: 6, bg_radius_um: 0 }, { px: INT, um: NUM }, cal)).toEqual({ bg_radius_um: 3, bg_radius: 0 });
+      // a voxel is 0.5 x 0.5 x 2 = 0.5 µm³; a pixel 0.25 µm²
+      expect(switchUnit(size, "um", { min_size: 64, min_size_um3: 0 }, { px: INT, um: NUM }, cal)).toEqual({ min_size_um3: 32 });
+      expect(switchUnit(size, "px", { min_size: 0, min_size_um3: 32 }, { px: INT, um: NUM }, cal)).toEqual({ min_size: 64, min_size_um3: 0 });
+      expect(switchUnit(area, "um", { min_size: 100, min_size_um2: 0 }, { px: INT, um: NUM }, cal)).toEqual({ min_size_um2: 25 });
+      expect(switchUnit(area, "px", { min_size: 0, min_size_um2: 25 }, { px: INT, um: NUM }, cal)).toEqual({ min_size: 100, min_size_um2: 0 });
+    });
+
+    it("takes the size in force, not a stale value of the unit chosen", () => {
+      expect(switchUnit(size, "px", { min_size: 64, min_size_um3: 50 }, { px: INT, um: NUM }, cal)).toEqual({ min_size: 100, min_size_um3: 0 });
+    });
+
+    it("rounds to 4 significant figures, a count to a whole number of at least 1, and holds to what the command accepts", () => {
+      expect(switchUnit(bg, "um", { bg_radius: 7, bg_radius_um: 0 }, { px: INT, um: NUM }, { xy: 0.3333, z: null })).toEqual({ bg_radius_um: 2.333, bg_radius: 0 });
+      expect(switchUnit(bg, "px", { bg_radius: 0, bg_radius_um: 0.1 }, { px: INT, um: NUM }, { xy: 0.65, z: null })).toEqual({ bg_radius: 1, bg_radius_um: 0 });
+      expect(switchUnit(bg, "um", { bg_radius: 100, bg_radius_um: 0 }, { px: INT, um: NUM }, { xy: 2, z: null })).toEqual({ bg_radius_um: 50, bg_radius: 0 });
+    });
+
+    it("converts a volume only with a z-step, and leaves off as off", () => {
+      expect(switchUnit(size, "um", { min_size: 40, min_size_um3: 0 }, { px: INT, um: NUM }, { xy: 0.5, z: null })).toEqual({ min_size_um3: 40 });
+      expect(switchUnit(bg, "px", { bg_radius: 0, bg_radius_um: 0 }, { px: INT, um: NUM }, cal)).toEqual({ bg_radius: 0, bg_radius_um: 0 });
+    });
+  });
+
   it("is sent in one unit: a radius in pixels beside one in µm is left out, as the command refuses both", () => {
     expect(withoutReplaced({ bg_radius: 5, bg_radius_um: 8, sigma: 1 })).toEqual({ bg_radius_um: 8, sigma: 1 });
     expect(withoutReplaced({ bg_radius: 5, bg_radius_um: 0, sigma: 1 })).toEqual({ bg_radius: 5, bg_radius_um: 0, sigma: 1 });

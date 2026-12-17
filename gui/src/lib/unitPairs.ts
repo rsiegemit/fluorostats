@@ -2,24 +2,27 @@
 // The form shows one row with a unit to choose; this is what choosing does, and which of the two a request carries.
 
 import type { Param } from "@/api/types";
+import type { Calibration } from "./calibration";
 
 type Values = Readonly<Record<string, unknown>>;
 export type Unit = "px" | "um";
 
 /** The two settings of one size: `px` in pixels (voxels), `um` in µm (µm², µm³). `named`: the one whose label the row takes.
     `exclusive`: the command refuses both set (the background radius), so choosing one clears the other; otherwise the µm one,
-    when above 0, replaces the pixel one (the size limit). */
+    when above 0, replaces the pixel one (the size limit). `dims`: what the µm one measures, a length (the radius), an area or
+    a volume, so how many µm one pixel is, to that power. */
 export interface UnitPair {
   px: string;
   um: string;
   named: Unit;
   exclusive: boolean;
+  dims: 1 | 2 | 3;
 }
 
 export const UNIT_PAIRS: readonly UnitPair[] = [
-  { px: "bg_radius", um: "bg_radius_um", named: "um", exclusive: true },
-  { px: "min_size", um: "min_size_um3", named: "px", exclusive: false },
-  { px: "min_size", um: "min_size_um2", named: "px", exclusive: false },
+  { px: "bg_radius", um: "bg_radius_um", named: "um", exclusive: true, dims: 1 },
+  { px: "min_size", um: "min_size_um3", named: "px", exclusive: false, dims: 3 },
+  { px: "min_size", um: "min_size_um2", named: "px", exclusive: false, dims: 2 },
 ];
 
 /** The pair the setting `name` is one of, when the form has both of its settings. */
@@ -29,8 +32,10 @@ export const pairOf = (name: string, present: ReadonlySet<string>): UnitPair | u
 /** The unit a pair is in force in: the µm one when above 0 (it replaces the other), else the pixel one when above 0; null when both are 0. */
 export const unitInForce = (pair: UnitPair, values: Values): Unit | null => (Number(values[pair.um]) > 0 ? "um" : Number(values[pair.px]) > 0 ? "px" : null);
 
+type Bounds = Pick<Param, "kind" | "lowest" | "highest" | "min" | "max">;
+
 /** `n` as the setting `to` takes it: whole for a count, within what the command accepts; 0 stays 0 (off). */
-function asSetting(n: number, to: Pick<Param, "kind" | "lowest" | "highest" | "min" | "max">): number {
+function asSetting(n: number, to: Bounds): number {
   if (!(n > 0)) return 0;
   const lo = to.lowest ?? to.min;
   const hi = to.highest ?? to.max;
@@ -38,13 +43,26 @@ function asSetting(n: number, to: Pick<Param, "kind" | "lowest" | "highest" | "m
   return to.kind === "integer" ? Math.round(bounded) : bounded;
 }
 
-/** The settings to set when the row's unit is changed to `to`: the number it already holds, in the new unit (its own value if it
-    has one, else the number it was in the other unit: the unit changes, not the number), and the other cleared where it would
-    still apply. Nothing about the size is converted: that needs the pixel size, which a form does not know. */
-export function switchUnit(pair: UnitPair, to: Unit, values: Values, params: Readonly<Record<Unit, Pick<Param, "kind" | "lowest" | "highest" | "min" | "max">>>): Record<string, number> {
+/** How many µm (µm², µm³) one pixel (a pixel's area, a voxel) is by the pixel size and z-step known; null without the axes it needs. */
+function perPixel(pair: UnitPair, calibration: Calibration | null | undefined): number | null {
+  if (!calibration) return null;
+  if (pair.dims === 3) return calibration.z === null ? null : calibration.xy ** 2 * calibration.z;
+  return calibration.xy ** pair.dims;
+}
+
+/** `n`, worked out in the other unit, as the setting `to` holds it: 4 significant figures, and at least 1 for a count. */
+const converted = (n: number, to: Bounds): number => asSetting(to.kind === "integer" ? Math.max(1, Math.round(n)) : Number(n.toPrecision(4)), to);
+
+/** The settings to set when the row's unit is changed to `to`: the size it holds, in the new unit, and the other cleared where it
+    would still apply. Where the pixel size (and, for a volume, the z-step) is known (`calibration`) the size is converted, so
+    what it means stays: "64 voxels" at 0.5 × 0.5 × 2 µm becomes "32 µm³". Without it the number stays and the unit changes (its
+    own value if it has one, else the number it was in the other unit), as not every form knows the pixel size. */
+export function switchUnit(pair: UnitPair, to: Unit, values: Values, params: Readonly<Record<Unit, Bounds>>, calibration?: Calibration | null): Record<string, number> {
   const from: Unit = to === "px" ? "um" : "px";
   const own = Number(values[pair[to]]);
-  const kept = own > 0 ? own : asSetting(Number(values[pair[from]]), params[to]);
+  const held = Number(values[pair[from]]);
+  const factor = perPixel(pair, calibration);
+  const kept = held > 0 && factor !== null ? converted(to === "um" ? held * factor : held / factor, params[to]) : own > 0 ? own : asSetting(held, params[to]);
   // a pixel size beside a µm one is refused (exclusive) or replaced by it, so choosing pixels always clears the µm one
   return { [pair[to]]: kept, ...(to === "px" || pair.exclusive ? { [pair[from]]: 0 } : {}) };
 }

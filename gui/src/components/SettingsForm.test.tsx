@@ -380,6 +380,32 @@ describe("a size set in two units", () => {
     expect(seen).toEqual([["min_size_um3", 64]]);
   });
 
+  // review r44 UM-1: with the pixel size known the other unit is the same size, not the same number
+  it("converts the size to the other unit where the pixel size is known, both ways", () => {
+    const cal = { xy: 0.5, z: 2 };
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 0 }} onChange={(n, v) => seen.push([n, v])} calibration={cal} />);
+    fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "um" } });
+    expect(seen).toEqual([["min_size_um3", 32]]);
+    seen.length = 0;
+    rerender(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 32 }} onChange={(n, v) => seen.push([n, v])} calibration={cal} />);
+    fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "px" } });
+    expect(seen).toEqual([["min_size", 64], ["min_size_um3", 0]]);
+    seen.length = 0;
+    rerender(<SettingsForm params={[BG, BGUM]} values={{ bg_radius: 0, bg_radius_um: 3 }} onChange={(n, v) => seen.push([n, v])} calibration={cal} />);
+    fireEvent.change(menu("Background correction radius"), { target: { value: "px" } });
+    expect(seen).toEqual([["bg_radius", 6], ["bg_radius_um", 0]]);
+  });
+
+  it("says one thing about the row for both units: the µm setting's help", () => {
+    const { rerender } = render(<SettingsForm params={[BG, { ...BGUM, help: "Radius of the correction, in µm or px." } as Param]} values={{ bg_radius: 0, bg_radius_um: 3 }} onChange={() => {}} />);
+    const text = () => screen.getByRole("slider", { name: "Background correction radius" }).getAttribute("aria-describedby");
+    expect(text()).not.toBeNull();
+    expect(document.getElementById(text()!.split(" ")[0]!)).toHaveTextContent("Radius of the correction, in µm or px.");
+    rerender(<SettingsForm params={[{ ...BG, help: "Rolling radius in pixels." } as Param, { ...BGUM, help: "Radius of the correction, in µm or px." } as Param]} values={{ bg_radius: 6, bg_radius_um: 0 }} onChange={() => {}} />);
+    expect(document.getElementById(text()!.split(" ")[0]!)).toHaveTextContent("Radius of the correction, in µm or px.");
+  });
+
   it("is the background radius in one unit at a time: choosing one clears the other, which the command refuses beside it", () => {
     const seen: unknown[] = [];
     render(<SettingsForm params={[BG, BGUM]} values={{ bg_radius: 0, bg_radius_um: 8 }} onChange={(n, v) => seen.push([n, v])} />);
