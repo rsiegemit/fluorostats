@@ -542,6 +542,7 @@ def test_manifest_settings_accept_what_the_manifest_accepts():
         ("depth", "fit_r2_threshold"): (0, 1),
         ("viability", "min_diameter_um"): (0, None),
         ("viability", "threshold_scale"): (0, None),
+        ("viability", "bg_radius_um"): (0, None),
         ("viability", "local_block_um"): (0, None),
     }
     got = {

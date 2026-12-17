@@ -1,0 +1,15 @@
+/* the preset menu heads the settings: a hairline under it sets it apart from what it fills */
+.preset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}

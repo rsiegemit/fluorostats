@@ -8,6 +8,7 @@ export { focusOnPress, Slider } from "./Slider";
 export { Select, Switch, Segmented, TextInput } from "./Form";
 export { PanelHeader, Disclosure, Section, Tabs, tabPanelProps, Stat } from "./Layout";
 export { SettingsForm, defaultValues, moreText, type GivenValues, type SettingValues } from "./SettingsForm";
+export { PRESET, PresetPicker, changedFromPreset, withoutPreset } from "./PresetPicker";
 export { needsMet, settingProblems, shownParams, valuesToSend, type TableContext } from "./settingsModel";
 export { Dialog, InDialog, wrapTab } from "./Dialog";
 export { Announcer, announce } from "./Announcer";

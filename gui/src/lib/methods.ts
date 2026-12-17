@@ -15,7 +15,8 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { runUnits } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { depthCorrectionStep, localThresholdStep, objectSentence } from "./methodsObjects";
+import { backgroundPhrase, depthCorrectionStep, localThresholdStep, objectSentence, sizeLimitStep, topHat } from "./methodsObjects";
+import { presetSentence } from "./methodsPreset";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
@@ -438,6 +439,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
           method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
           scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
           localThresholdStep(seg.local_block_um, "pixel"),
+          (asFinite(seg.bg_radius_um) ?? 0) > 0 ? `, after background subtraction (${topHat(asFinite(seg.bg_radius_um) ?? 0)})` : "",
           opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
           minSize !== null ? `, removing objects below ${minSize} pixels` : "",
           minDiameter !== null ? `, removing objects smaller than a disk ${minDiameter} µm across (converted to pixels at each ${noun}'s pixel size)` : "",
@@ -476,22 +478,21 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
 /** How a folder run's images were segmented, in one sentence. */
 function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: boolean): string {
   const sigma = asFinite(m.sigma);
-  const bg = asFinite(m.bg_radius);
+  const bg = backgroundPhrase(m);
   const thr = str(m.threshold);
   const scale = asFinite(m.threshold_scale);
   const opening = str(m.opening);
-  const minSize = asFinite(m.min_size);
   const pool = asFinite(m.downsample_xy);
   const corrected = depthCorrectionStep(m);
   const steps = [
     corrected ? `${corrected}${sigma || bg ? "," : ""}` : "",
     // σ 0 is no smoothing: never "smoothed (Gaussian σ = 0 px)"
     sigma ? ` smoothed (Gaussian σ = ${pyG(sigma)} px${is3d ? " in-plane" : ""})` : "",
-    bg ? `${sigma ? "," : ""} background-subtracted (rolling radius ${bg} px)` : "",
+    bg ? `${sigma ? "," : ""} ${bg}` : "",
     `${sigma || bg || corrected ? " and" : ""} segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null && scale !== 1 ? ` scaled by ${pyG(scale)}` : ""}`,
     localThresholdStep(m.local_block_um, is3d ? "voxel" : "pixel"),
     opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
-    minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : "",
+    sizeLimitStep(m, is3d),
   ];
   const pooled = pool !== null && pool > 1 ? `Every ${pool} × ${pool} pixels were first averaged into one, in-plane. ` : "";
   // the user said the channel is a label image: every value above 0 is signal, nothing is thresholded (`qc.read_as_mask`)
@@ -551,6 +552,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       blanksLeftOutSentence(r.blanksLeftOut),
       labelsLeftOutSentence(r.labelsLeftOut),
       ...autoLeftOutSentences(r.autoLeftOut),
+      presetSentence(m, analysis),
       segmentationSentence(m, analysis, is3d),
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune},` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`

@@ -166,6 +166,23 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         True,
         labels=ATTENUATION_LABELS,
     ),
+    "bg_radius_um": Text(
+        "Background correction radius",
+        "The uneven background correction above, as a radius in the sample: removes haze "
+        "around each object, slice by slice; set it above the radius of the largest object. "
+        "Use it or the pixel radius, not both. Without a calibration, in pixels. 0 turns it "
+        "off. Changes the results.",
+        True,
+        unit="µm",
+        range=(0.0, 50.0, 0.5),
+    ),
+    "min_size_um3": Text(
+        "Ignore specks smaller than (volume)",
+        "The limit above as a volume in the sample, so it holds at any magnification; when "
+        "set it replaces the voxel count. Without a calibration, in voxels. 0 uses the voxels.",
+        unit="µm³",
+        range=(0.0, 500.0, 5.0),
+    ),
     "local_block_um": Text(
         "Local threshold",
         "For uneven signal, such as dense nuclei or a deep spheroid: a voxel counts as signal "

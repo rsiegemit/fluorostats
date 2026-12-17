@@ -76,6 +76,7 @@ _NEUTRAL_DEFAULTS = {
     "iou": "0.5, the usual IoU match (validate)",
     "attenuation_correction": "none: no depth correction",
     "split_seeds": "distance: the split of earlier releases",
+    "preset": "none: no preset, every setting its own default",
 }
 
 

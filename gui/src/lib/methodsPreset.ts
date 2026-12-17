@@ -1,0 +1,28 @@
+// The preset a folder run was given (`--preset`), in Methods' words: its name, the values it set, where they were
+// chosen, and any of them the run changed. Nothing for a run without one.
+
+import type { Analysis } from "@/api/types";
+import "@/api/presets";
+import { listed } from "./format";
+import { str, type Json, type Obj } from "./jsonValues";
+import { describeSetting } from "./record";
+
+/** "Settings were the Dense nuclei (spheroids) preset (…), chosen on …", or "". */
+export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
+  const name = str(m.preset);
+  if (!name || name === "none") return "";
+  const preset = analysis?.presets?.[name];
+  if (!preset) return `Settings were those of the ${name} preset.`;
+  const params = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
+  const words = (key: string, v: unknown) => {
+    const shown = describeSetting(key, v as Json, params);
+    return shown.value === "Off" ? "" : `${shown.label.toLowerCase()} ${shown.value}`;
+  };
+  // the steps it switches off say nothing, as Methods says nothing of a step that is off
+  const set = Object.entries(preset.settings).map(([key, v]) => words(key, v)).filter(Boolean);
+  const changed = Object.entries(preset.settings)
+    .filter(([key, v]) => key in m && JSON.stringify(m[key]) !== JSON.stringify(v))
+    .map(([key]) => words(key, m[key]) || `${describeSetting(key, m[key] as Json, params).label.toLowerCase()} off`);
+  const after = changed.length ? ` The run then changed ${listed(changed)}.` : "";
+  return `Settings were the ${preset.label} preset (${listed(set)}), ${preset.evidence}.${after}`;
+}

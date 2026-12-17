@@ -10,6 +10,12 @@
     "invert": false
    },
    {
+    "name": "preset",
+    "label": "Preset",
+    "kind": "choice",
+    "invert": false
+   },
+   {
     "name": "channel",
     "label": "Channel to measure",
     "kind": "channel",
@@ -34,6 +40,12 @@
     "invert": false
    },
    {
+    "name": "min_size_um3",
+    "label": "Ignore specks smaller than (volume)",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
@@ -43,6 +55,12 @@
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
     "invert": false
    },
    {
@@ -280,6 +298,12 @@
     "invert": false
    },
    {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "local_block_um",
     "label": "Local threshold",
     "kind": "number",
@@ -468,6 +492,12 @@
    {
     "name": "threshold_scale",
     "label": "Sensitivity",
+    "kind": "number",
+    "invert": false
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
     "kind": "number",
     "invert": false
    },
@@ -1162,6 +1192,12 @@
     "invert": false
    },
    {
+    "name": "min_size_um3",
+    "label": "Ignore specks smaller than (volume)",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
@@ -1171,6 +1207,12 @@
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
     "invert": false
    },
    {
@@ -1276,6 +1318,12 @@
     "invert": false
    },
    {
+    "name": "min_size_um3",
+    "label": "Ignore specks smaller than (volume)",
+    "kind": "number",
+    "invert": false
+   },
+   {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
@@ -1285,6 +1333,12 @@
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
+    "invert": false
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
     "invert": false
    },
    {
