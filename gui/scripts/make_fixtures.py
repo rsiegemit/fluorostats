@@ -106,6 +106,10 @@ and a Live/Dead folder whose first stack by name was imaged with other dyes (an 
 and touching nuclei with no neck between them, for the dense-nuclei options::
 
     dense/{Sparse,Packed}/{s,p}{1,2}.tif (z-stacks), dense2d/... (2D images)
+
+and a spheroid's packed nuclei, which the default joins, for the preset suggestion::
+
+    spheroid/Packed/sph1.tif
 """
 
 from __future__ import annotations
@@ -392,6 +396,20 @@ def make_dense(root: Path) -> dict[str, str]:
                 tifffile.imwrite(path, img, imagej=True, resolution=res, metadata=meta)
                 paths[f"{kind}/{condition}/{path.stem}"] = str(path)
     return paths
+
+
+def make_spheroid(root: Path) -> dict[str, str]:
+    """spheroid/Packed/sph1.tif: nuclei 12 µm across packed edge to edge
+    (`test_dense_hint.nuclei`), which `dense_hint` judges dense: Explore suggests the preset."""
+    from test_dense_hint import PX, nuclei
+
+    folder = root / "spheroid" / "Packed"
+    folder.mkdir(parents=True)
+    path = folder / "sph1.tif"
+    img = nuclei(0, planes=6).astype(np.float32)
+    meta = {"unit": "um", "spacing": 2.0, "axes": "ZYX"}
+    tifffile.imwrite(path, img, imagej=True, resolution=(1 / PX, 1 / PX), metadata=meta)
+    return {"spheroid/Packed/sph1": str(path)}
 
 
 def make_cells2d(root: Path) -> dict[str, str]:
@@ -701,7 +719,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many, make_no_z_step)
     parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes, make_session_folders)
-    parts += (make_addon, make_dense)
+    parts += (make_addon, make_dense, make_spheroid)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
