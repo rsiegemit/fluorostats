@@ -29,11 +29,14 @@ interface NumberInputProps {
   width?: number;
   /** Plain text until hovered or focused: the value at the right of a slider's label row. */
   bare?: boolean;
+  /** Shown but not settable; `aria-describedby` then names why (a Slider's `off`). */
+  disabled?: boolean;
+  "aria-describedby"?: string;
 }
 
 /** A number box that commits on Enter or blur and steps with arrow keys
     (Shift × 10). Invalid text reverts. */
-export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, ...aria }: NumberInputProps) {
+export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, disabled, ...aria }: NumberInputProps) {
   const [text, setText] = useState(String(value));
   const describedBy = useFieldDescription();
   useEffect(() => setText(String(value)), [value]);
@@ -60,7 +63,8 @@ export function NumberInput({ value, onChange, min, max, open = [false, false], 
         value={text}
         size={bare ? Math.max(2, text.length) : undefined}
         aria-label={aria["aria-label"]}
-        aria-describedby={describedBy}
+        aria-describedby={aria["aria-describedby"] ?? describedBy}
+        disabled={disabled}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -93,6 +97,8 @@ interface SliderProps extends Omit<NumberInputProps, "width" | "bare"> {
   limits?: [number | null, number | null];
   /** Whether the limits themselves are refused. */
   open?: [boolean, boolean];
+  /** Why the setting does not apply (another replaced it): shown under the track, which is then disabled. */
+  off?: string;
 }
 
 /** The hint: the help, then what the ends mean. */
@@ -107,18 +113,19 @@ const hintOf = (help: ReactNode, ends?: [string, string]): ReactNode =>
 
 /** A settings slider: the heading on the left and the exact value on the right (type to set
     it), the track under them. Arrow keys step; Shift steps ten. */
-export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max], open }: SliderProps) {
+export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max], open, off }: SliderProps) {
   const auto = useId();
+  const why = `${id ?? auto}-off`;
   const head = useRef<HTMLDivElement>(null);
   const st = step ?? (integer ? 1 : (max - min) / 100);
   // the track may start on an open limit (e.g. 0 for a sensitivity): it never sends it
   const inside = (v: number) => !(open?.[0] && limits[0] != null && v <= limits[0]) && !(open?.[1] && limits[1] != null && v >= limits[1]);
   const pct = ((Math.min(Math.max(value, min), max) - min) / (max - min || 1)) * 100;
-  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unit} integer={integer} aria-label={`${label} value`} />;
+  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unit} integer={integer} aria-label={`${label} value`} disabled={!!off} aria-describedby={off ? why : undefined} />;
   return (
     <Hint help={help || ends ? hintOf(help, ends) : undefined} anchor={head}>
       {(hover) => (
-        <div className={clsx(s.slider, heading != null && s.sliderRow)}>
+        <div className={clsx(s.slider, heading != null && s.sliderRow, off && s.sliderOff)}>
           <div ref={head} className={s.sliderHead} {...hover}>
             {heading != null && (
               <label className={s.sliderLabel} htmlFor={id ?? auto}>
@@ -127,14 +134,19 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
             )}
             {valueBox}
           </div>
-          <SliderTrack label={label} value={value} onChange={(v) => inside(v) && onChange(v)} min={min} max={max} step={st} pct={pct} />
+          <SliderTrack label={label} value={value} onChange={(v) => inside(v) && onChange(v)} min={min} max={max} step={st} pct={pct} unit={unit} off={off ? why : undefined} />
+          {off && (
+            <p id={why} className={s.sliderWhy}>
+              {off}
+            </p>
+          )}
         </div>
       )}
     </Hint>
   );
 }
 
-function SliderTrack({ label, value, onChange, min, max, step, pct }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; pct: number }) {
+function SliderTrack({ label, value, onChange, min, max, step, pct, unit, off }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number; pct: number; unit?: string | null; off?: string }) {
   const describedBy = useFieldDescription();
   return (
     <input
@@ -145,7 +157,10 @@ function SliderTrack({ label, value, onChange, min, max, step, pct }: { label: s
       step={step}
       value={value}
       aria-label={label}
-      aria-describedby={describedBy}
+      // the value set, not the track's step it snaps to (1, never 1.008: r40 L1)
+      aria-valuetext={unit ? `${value} ${unit}` : String(value)}
+      aria-describedby={off ?? describedBy}
+      disabled={!!off}
       style={{ "--pct": `${pct}%` } as CSSProperties}
       onPointerUp={focusOnPress}
       onChange={(e) => onChange(Number(e.target.value))}
