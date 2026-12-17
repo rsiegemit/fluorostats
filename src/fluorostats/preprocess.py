@@ -300,7 +300,8 @@ def _flat(plane: np.ndarray, selem: np.ndarray, op) -> np.ndarray:
     footprint whose rows are each one centred run (a disk or ellipse), with the image's
     border reflected: exactly skimage's `erosion` / `dilation` (mode "reflect"), but as the
     minimum or maximum of one 1D running filter per row width, shifted over the rows, so it
-    costs the footprint's height, not its area (a 65-pixel disk: ~100× faster)."""
+    costs the footprint's height, not its area: for a 65-pixel disk on a 1024 × 1024 float
+    plane, about 20× faster (0.24 s against 5.3 s; 6× for a 17-pixel disk)."""
     half, h = selem.shape[0] // 2, plane.shape[0]
     if 2 * half >= h or selem.shape[1] > plane.shape[1]:
         # a footprint wider than the plane is reflected more than once, which ndimage's 2D
