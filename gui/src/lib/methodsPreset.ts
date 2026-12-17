@@ -24,5 +24,6 @@ export function presetSentence(m: Obj, analysis: Analysis | undefined): string {
     .filter(([key, v]) => key in m && JSON.stringify(m[key]) !== JSON.stringify(v))
     .map(([key]) => words(key, m[key]) || `${describeSetting(key, m[key] as Json, params).label.toLowerCase()} off`);
   const after = changed.length ? ` The run then changed ${listed(changed)}.` : "";
-  return `Settings were the ${preset.label} preset (${listed(set)}), ${preset.evidence}.${after}`;
+  const derived = preset.derived ? ` For this analysis, ${preset.derived}.` : "";
+  return `Settings were the ${preset.label} preset (${listed(set)}), ${preset.evidence}.${derived}${after}`;
 }

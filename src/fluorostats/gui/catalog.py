@@ -218,7 +218,7 @@ QUANT2D_TEXT: dict[str, Text] = {
     ),
     "opening": QUANT_TEXT["opening"]._replace(
         help="Clean-up after thresholding: removes specks one pixel across.",
-        labels={"disk": "On", "none": "Off"},
+        labels={"disk": "Disk of 1 px", "none": "Off"},
     ),
 }
 

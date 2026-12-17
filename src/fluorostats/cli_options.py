@@ -126,11 +126,11 @@ opening_2d_option = click.option(
 )
 
 
-def _fill_preset(ctx: click.Context, param: click.Parameter, name: str) -> str:
+def _fill_preset(command: str, ctx: click.Context, param: click.Parameter, name: str) -> str:
     """--preset's callback, run before every other option (eager): its settings become the
     command's defaults, so an option given as well still wins."""
     if name != presets.NO_PRESET:
-        own = presets.PRESETS[name].settings[ctx.command.name]  # this command's values
+        own = presets.PRESETS[name].settings[command]
         ctx.default_map = {**(ctx.default_map or {}), **own}
     return name
 
@@ -150,7 +150,7 @@ def preset_option(command: str):
         default=presets.NO_PRESET,
         show_default=True,
         is_eager=True,
-        callback=_fill_preset,
+        callback=functools.partial(_fill_preset, command),
         help=f"Fill the settings from a named preset ({words}); any option given as well "
         f"overrides it {report.CHANGES_RESULTS}",
     )

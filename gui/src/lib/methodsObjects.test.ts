@@ -83,6 +83,19 @@ describe("the background radius, size limit and preset in Methods", () => {
   });
 });
 
+describe("the 2D preset in Methods", () => {
+  it("says the 2D size limit in µm² and how the 2D values were derived from the 3D ones", () => {
+    const derived = "the 2D size limit is the central cross-section of a sphere of the 3D limit's volume (50 µm³ gives 16.4 µm²), and the other values are the 3D ones, applied to single planes";
+    const preset = { label: "Dense nuclei (spheroids)", settings: { min_size_um2: 16.4 }, evidence: "chosen on the CellTouch MaCS training and validation volumes", summary: "", derived };
+    const params = [{ name: "min_size_um2", label: "Ignore specks smaller than (area)", kind: "number", unit: "µm²" }];
+    const catalog = [{ id: "quant2d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
+    const text = methodsParagraph({ ...quant3d, tool: "quant2d", preset: "dense_nuclei", min_size_um2: 16.4 }, catalog);
+    expect(text).toContain("preset (ignore specks smaller than (area) 16.4 µm²), chosen on the CellTouch MaCS training and validation volumes. For this analysis, the 2D size limit is the central cross-section");
+    expect(text).toContain("objects smaller than 16.4 µm² were removed");
+    expect(settingValue("min_size_um2", 16.4)).toBe("16.4 µm²");
+  });
+});
+
 describe("the dense-nuclei options in the Record", () => {
   it("say a local threshold of 0 is off, and give the scales in µm", () => {
     expect(settingValue("local_block_um", 0)).toBe("Off");

@@ -2,6 +2,7 @@
 wins, the run records it, and the µm options a preset uses equal their voxel equivalents."""
 
 import json
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -154,3 +155,39 @@ def test_a_2d_size_limit_in_um2_is_the_pixels_it_converts_to(tmp_path):
         by_um["n_objects"] == by_px["n_objects"]
         and by_um["area_fraction"] == by_px["area_fraction"]
     )
+
+
+@pytest.mark.parametrize("command", ["quant3d", "quant2d"])
+def test_the_app_turns_a_chosen_preset_into_its_command_line_option(command):
+    pytest.importorskip("fastapi")
+    from fluorostats.gui.jobs import option_args
+
+    assert option_args(command, {"preset": "dense_nuclei"}) == ["--preset", "dense_nuclei"]
+
+
+def test_a_preset_runs_on_a_chosen_device_with_the_same_results(tmp_path):
+    row, config = _run(tmp_path, "auto", "--preset", "dense_nuclei")
+    on_cpu, cpu_config = _run(tmp_path, "cpu", "--preset", "dense_nuclei", "--device", "cpu")
+    assert cpu_config["preset"] == "dense_nuclei"
+    for column in ("volume_fraction", "n_objects"):
+        assert row[column] == on_cpu[column]
+
+
+def test_settings_in_um_on_a_file_with_no_pixel_size_say_they_counted_pixels():
+    from fluorostats import cli_measure
+    from fluorostats.notes import DataNote
+
+    plain = {"voxel_size_um": (1.0, 1.0), "voxel_size_source": "y:default,x:default"}
+    with pytest.warns(DataNote, match="bg_radius_um, min_size_um2 were counted in pixels"):
+        cli_measure.note_um_in_pixels(
+            plain, {"bg_radius_um": 8.0, "min_size_um2": 16.4, "sigma": 1}
+        )
+    mask = np.zeros((20, 20), bool)
+    mask[5:15, 3:17] = True
+    with pytest.warns(DataNote, match="split_min_distance_um, seed_sigma_um were counted"):
+        cli_measure.object_labels(mask, plain, 1.0, 1, seeds="log:2.0", image=mask * 1.0)
+    calibrated = {"voxel_size_um": (0.5, 0.5), "voxel_size_source": "y:file,x:file"}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cli_measure.note_um_in_pixels(calibrated, {"bg_radius_um": 8.0})
+        cli_measure.note_um_in_pixels(plain, {"bg_radius_um": 0.0, "sigma": 2})

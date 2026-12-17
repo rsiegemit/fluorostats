@@ -29,7 +29,12 @@ export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis
   const preset = presets[chosen];
   const labelOf = (name: string) => analysis.params.find((p) => p.name === name)?.label ?? name;
   const changed = changedFromPreset(analysis, values).map(labelOf);
-  const pick = (_: string, name: unknown) => onApply({ [PRESET]: name, ...(presets[String(name)]?.settings ?? {}) });
+  // a preset fills its settings; None puts those the chosen one filled back to their defaults
+  const defaults = Object.fromEntries(Object.keys(preset?.settings ?? {}).flatMap((name) => {
+    const p = analysis.params.find((q) => q.name === name);
+    return p ? [[name, p.default]] : [];
+  }));
+  const pick = (_: string, name: unknown) => onApply({ ...(presets[String(name)] ? {} : defaults), [PRESET]: name, ...(presets[String(name)]?.settings ?? {}) });
   return (
     <div className={s.preset}>
       <SettingsForm params={[param]} values={{ [PRESET]: chosen }} onChange={pick} />
