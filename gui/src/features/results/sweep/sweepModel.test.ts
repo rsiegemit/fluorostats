@@ -49,6 +49,10 @@ describe("a sweep's values and settings", () => {
     expect(names).not.toContain("workers");
     expect(sweepable({ ...domains, input: "folder", params: [{ name: "threshold_scale", kind: "number" } as Param] }).map((p) => p.name)).toEqual(["threshold_scale"]);
     expect(sweepable(undefined)).toEqual([]);
+    // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing (r41 extrusion)
+    const sizes = { ...domains, input: "folder", params: [{ name: "min_size", kind: "integer" } as Param, { name: "min_size_um3", kind: "number" } as Param] } as Analysis;
+    expect(sweepable(sizes, { min_size: 64, min_size_um3: 50 }).map((p) => p.name)).toEqual(["min_size_um3"]);
+    expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
   });
   it("finds a setting's value in the run's manifest, else its default", () => {
     const enrich = { name: "enrich", group: "params", default: 1.5 } as Param;
