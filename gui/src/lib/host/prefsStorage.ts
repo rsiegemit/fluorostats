@@ -4,6 +4,7 @@
 // (loaded once before the interface starts); writes go to the engine shortly after.
 
 import { api } from "@/api/client";
+import { isAborted } from "@/lib/leaving";
 
 const FLUSH_MS = 200;
 
@@ -64,6 +65,8 @@ export class PrefsStorage implements Storage {
       () => undefined,
       (error: unknown) => {
         this.pending = { ...changes, ...this.pending };
+        // a save the page dropped as it went (a reload) is no failure to warn of (r43)
+        if (isAborted(error)) return;
         if (!this.warned) this.onFail(error);
         this.warned = true;
       },
