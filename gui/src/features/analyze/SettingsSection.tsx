@@ -1,6 +1,7 @@
 import type { Analysis, ChannelInfo } from "@/api/types";
 import { Notice, PRESET, PresetPicker, Section, SettingsForm, withoutPreset, type GivenValues, type SettingValues } from "@/components";
 import { listed } from "@/lib/format";
+import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { previewTakes } from "@/lib/settingsRequest";
 import { BlankPicker } from "./BlankPicker";
 
@@ -36,12 +37,13 @@ interface SettingsSectionProps {
     combination the server cannot run comes back as the preview's error, in the form's words. */
 export function SettingsSection({ analysis, values, onChange, onApply, stackPath, blank, blankGroup, blankAveraged, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
   const params = withoutPreset(withRunOnly(analysis).filter((p) => p.name !== "time_points" || timePoints > 1));
+  const apply = onApply ?? ((set: SettingValues) => Object.entries(set).forEach(([name, v]) => onChange(name, v)));
   return (
     // named apart from the app's Settings in the top bar
     <Section title="Settings" name="Analysis settings">
-      <PresetPicker analysis={analysis} values={values} onApply={onApply ?? ((set) => Object.entries(set).forEach(([name, v]) => onChange(name, v)))} />
+      <PresetPicker analysis={analysis} values={values} onApply={apply} />
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} group={blankGroup} averaged={blankAveraged} />}
-      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
+      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} groups={SETTING_GROUPS} onApply={apply} />
       <RunOnlyNote analysis={analysis} values={values} own={given?.values} />
     </Section>
   );

@@ -1,7 +1,7 @@
 // Analyze: live previews on the open stack, the overlay, and the methods sentence.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, openStack, test, waitForApi, image } from "./fixtures";
+import { expect, login, openSettingGroups, openStack, test, waitForApi, image } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const toolbar = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("toolbar", { name: "View" });
@@ -134,8 +134,7 @@ test("every setting of every analysis shows its whole label in a 1280 px window,
   expect(ids.length).toBeGreaterThan(1);
   for (const id of ids) {
     await picker.selectOption(id);
-    const more = panel.getByRole("button", { name: /more settings?,/ });
-    if (await more.count()) await more.click();
+    await openSettingGroups(panel);
     // no label of a row or a slider is cut: a long one wraps under itself, inside its box
     // (an inline label has no scroll box of its own in Firefox: its text must lie inside its parent's)
     const cut = await panel.evaluate((root) =>

@@ -106,6 +106,18 @@
   }
 }
 
+/* the stage kept above the settings at 150-200 % zoom of a short window (ExploreWorkspace): only the stack's name and the
+   tools, the room left to the image */
+@media (max-width: 999px) and (min-width: 481px) and (max-height: 899px) {
+  .bar {
+    min-height: 0;
+    padding-bottom: var(--space-1);
+  }
+  .place {
+    display: none;
+  }
+}
+
 .display {
   display: inline-flex;
   align-items: center;

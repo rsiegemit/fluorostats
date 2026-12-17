@@ -6,6 +6,7 @@ import path from "node:path";
 import { test as base, expect, request, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { BASE_URL, E2E_BASE, TOKEN } from "./env";
+import { OTHER_SETTINGS, SETTING_GROUPS } from "../src/lib/settingGroups";
 
 const TOKEN_HEADER = "X-Fluorostats-Token";
 
@@ -24,6 +25,18 @@ export async function chooseTable(scope: Page | Locator, words: string): Promise
   await segments.or(popup).or(alone).first().waitFor();
   if (await segments.count()) await segments.getByRole("radio", { name: words, exact: true }).click();
   else if (await popup.count()) await popup.selectOption({ label: words });
+}
+
+/** Open the groups of advanced settings (Image preparation, Threshold, …) under `scope`: the ones named, else every one that
+    is shut. A header's name is its group and, after it, what moved in it ("Threshold 1 changed"). */
+export async function openSettingGroups(scope: Page | Locator, ...names: string[]): Promise<void> {
+  const labels = names.length ? names : [...SETTING_GROUPS.map((g) => g.label), OTHER_SETTINGS];
+  const head = (label: string) => scope.getByRole("button", { name: new RegExp(`^${label}( \\d|$)`) });
+  // the groups come with the settings, which load after the page: wait for the first of them
+  await head(`(${labels.join("|")})`).first().waitFor();
+  for (const label of labels) {
+    if ((await head(label).count()) && (await head(label).first().getAttribute("aria-expanded")) === "false") await head(label).first().click();
+  }
 }
 
 /** The fixture folder the server may read, as the server reports paths (symlinks resolved). */

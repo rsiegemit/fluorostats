@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page, Request } from "@playwright/test";
-import { apiClient, dataRoot, expect, login, openStack, resultPanel, resultTab, runJob, test, violations } from "./fixtures";
+import { apiClient, dataRoot, expect, login, openSettingGroups, openStack, resultPanel, resultTab, runJob, test, violations } from "./fixtures";
 import { E2E_BASE } from "./env";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -37,7 +37,9 @@ test("Explore's preset fills the settings the preview takes, each stays editable
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   expect(await violations(page)).toEqual([]);
 
-  await panel.getByRole("button", { name: /more settings?,/ }).click();
+  // the groups say where the preset moved settings: Image preparation holds the radius it set
+  await expect(panel.getByRole("button", { name: /^Image preparation \d+ changed$/ })).toBeVisible();
+  await openSettingGroups(panel, "Image preparation");
   const radius = panel.getByLabel("Background correction radius value");
   await expect(radius).toHaveValue("8");
   const edited = page.waitForRequest(sends({ bg_radius_um: 5, threshold: "consensus" }));
@@ -77,7 +79,9 @@ test("2D coverage takes the preset with its 2D size limit, and None puts the set
   await preset.selectOption("dense_nuclei");
   await filled;
   await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
-  await expect(panel.getByLabel("Ignore specks smaller than (area) value")).toHaveValue("16.4");
+  // one row for the size limit in pixels or in µm², in the unit the preset set
+  await expect(panel.getByLabel("Ignore specks smaller than value")).toHaveValue("16.4");
+  await expect(panel.getByRole("combobox", { name: "Ignore specks smaller than unit" })).toHaveValue("um");
   const back = page.waitForRequest((r) => r.url().endsWith("/api/preview/quant2d") && (r.postDataJSON() as Record<string, unknown>).threshold === "li");
   await preset.selectOption("none");
   await back;
@@ -159,9 +163,9 @@ test("a run repeated at Preset None runs the defaults, the command line's withou
     await api.dispose();
   }
   // r41 NL-F: None counts no objects, and the Sweep tab could not be read ('n_objects'); r42: the objects are compared
-  // among the values that counted them, and None is said not to
+  // among the values that counted them, and None is said not to: once, naming the measures
   await login(page, `/results?job=${run.id}`);
   await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: "Sweep", exact: true }).click();
-  await expect(page.getByText(/was not measured at None; it is compared among the other values\./).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^Not measured at None, so left out of the comparison: .*objects counted/i)).toHaveCount(1, { timeout: 60_000 });
   await expect(page.getByText(/could not be read/)).toHaveCount(0);
 });
