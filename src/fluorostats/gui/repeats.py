@@ -42,9 +42,9 @@ from .sweeps import (
 router = APIRouter(prefix="/api", tags=["sweeps"])
 
 # a folder analysis's recorded options that are not given again: the conditions file of
-# the run's own job (its groups are given instead) and the processes it ran in (the
-# repeat chooses its own)
-NOT_GIVEN = (*OWN_OPTIONS, "conditions", "workers", "leave_out")
+# the run's own job (its groups are given instead) and the processes and device it ran on
+# (the repeat chooses its own: the device is the Settings choice)
+NOT_GIVEN = (*OWN_OPTIONS, "conditions", "workers", "device", "leave_out")
 NOT_RECORDED = "this run did not record what it read, so it cannot be repeated"
 NO_TOOL = "this run's record does not say which analysis made it, so it cannot be repeated"
 

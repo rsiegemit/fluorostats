@@ -13,7 +13,7 @@ from pydantic import BaseModel, model_validator
 from .. import stats, stats_omnibus, stats_trend
 from ..cli import cli as _cli
 from ..manifest import (
-    READING_FIELDS,
+    RUN_FIELDS,
     Bound,
 )
 from .forms import (
@@ -27,8 +27,9 @@ from .forms import (
 def form_fields(fields: tuple[str, ...]) -> list[str]:
     """A batch manifest's keys the settings form writes: how a run reads its files
     (`manifest.READING_FIELDS`) goes as its job options, which the job's manifest then
-    keeps (`jobs.cli_args`)."""
-    return [f for f in fields if f not in READING_FIELDS]
+    keeps (`jobs.cli_args`), and its device is the interface's Settings choice
+    (`device`)."""
+    return [f for f in fields if f not in RUN_FIELDS]
 
 
 class Analysis(BaseModel):

@@ -13,7 +13,6 @@ output folder, reports) are in `cli`.
 from __future__ import annotations
 
 import functools
-import json
 import os
 import sys
 from pathlib import Path
@@ -25,7 +24,7 @@ import tifffile
 from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
 from .io_canonical import PLANES, TIME_POINTS_ENV
-from .manifest import reading_of
+from .manifest import reading_of_file
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
 from . import skeleton, spatial
 
@@ -132,7 +131,7 @@ def reading_options(f, planes_help: str = PLANES_HELP):
             ctx = click.get_current_context()
             unset = {
                 k: v
-                for k, v in _manifest_reading(kwargs["manifest"]).items()
+                for k, v in reading_of_file(kwargs["manifest"]).items()
                 if ctx.get_parameter_source(k) is click.core.ParameterSource.DEFAULT
             }
             time_points = unset.get("time_points", time_points)
@@ -178,16 +177,6 @@ def reading_options(f, planes_help: str = PLANES_HELP):
     for option in reversed(options):
         run = option(run)
     return run
-
-
-def _manifest_reading(path: str) -> dict:
-    """A manifest file's valid reading fields (`manifest.reading_of`); none when it cannot
-    be read as JSON, which its driver then reports."""
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return reading_of(json.load(fh))
-    except (OSError, ValueError):
-        return {}
 
 
 def quantify_files(

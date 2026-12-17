@@ -13,7 +13,7 @@ from .manifest import (
     CHANNEL_BOUND,
     NON_NEGATIVE,
     POSITIVE,
-    READING_FIELDS,
+    RUN_FIELDS,
     STACK_ROLES,
     check_groups,
     expand_series,
@@ -41,7 +41,7 @@ DEFAULT_COUNT_METHOD = "all"
 FIELDS = (
     "title", "data_folder", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
     "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups", "sweep",
-    *READING_FIELDS,
+    *RUN_FIELDS,
 )  # fmt: skip
 
 
