@@ -62,12 +62,12 @@ export const sweepable = (analysis: Analysis | undefined, settings?: unknown): P
 /** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none
     (r14 walk-2 L-j: the robustness question asks of them too). */
 export function notSweptText(analysis: Pick<Analysis, "params" | "uses_blank"> | undefined): string | null {
+  const params = analysis?.params ?? [];
+  // the reason for every channel setting is the same: said once, naming them all
+  const channels = params.filter((p) => p.kind === "channel").map((p) => inSentence(p.label));
   const why = [
-    ...(analysis?.params ?? []).flatMap((p) => {
-      if (p.kind === "windows") return [`${inSentence(p.label)}, since a run reports every range it is given side by side: add the ranges to the run instead`];
-      if (p.kind === "channel") return [`${inSentence(p.label)}, since another channel is another stain, not another way of measuring this one`];
-      return [];
-    }),
+    ...(channels.length ? [`${listNames(channels)}, since another channel is another stain, not another way of measuring this one`] : []),
+    ...params.flatMap((p) => (p.kind === "windows" ? [`${inSentence(p.label)}, since a run reports every range it is given side by side: add the ranges to the run instead`] : [])),
     ...(analysis?.uses_blank ? ["the blanks, chosen in Experiment: run the experiment again with other blanks"] : []),
   ];
   return why.length ? `Not repeated here: ${why.join("; ")}.` : null;
@@ -226,12 +226,22 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
   return n > 1 ? `Corrected for multiple testing among themselves (${n} tests in each run), apart from the main measures, as the run tested them.` : "Corrected for multiple testing apart from the main measures, as the run tested them.";
 }
 
-/** The measures some values did not make, said plainly ("Number of objects was not measured at None; it is compared among
-    the other values": `Sweep.unshared`), one sentence each; none when every run made every measure (r41 NL-F, r42). */
-export function unsharedNotes(sw: Pick<Sweep, "names"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
-  return Object.entries(sw.unshared ?? {}).map(([measure, values]) => {
+/** The measures some values did not make (`Sweep.unshared`), said once per set of values that lack them, naming the
+    measures in one list: "Not measured at None, so left out of the comparison: objects counted, objects per mm³."; with
+    two or more other values the measure is still compared among those, which the sentence says instead; none when every
+    run made every measure (r41 NL-F, r42). */
+export function unsharedNotes(sw: Pick<Sweep, "names"> & { runs?: readonly Pick<SweepRun, "value">[]; unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
+  const total = sw.names?.length || new Set((sw.runs ?? []).map((r) => r.value)).size;
+  const lacking = new Map<string, { values: number[]; measures: string[] }>();
+  for (const [measure, values] of Object.entries(sw.unshared ?? {})) {
+    const group = lacking.get(values.join()) ?? { values, measures: [] };
+    group.measures.push(inSentence(label(measure)));
+    lacking.set(values.join(), group);
+  }
+  return [...lacking.values()].map(({ values, measures }) => {
     const at = listNames(values.map((v) => nameOf(sw, v)));
-    return `${label(measure)} was not measured at ${at}; it is compared among the other values.`;
+    const rest = total - values.length;
+    return `Not measured at ${at}, so ${rest >= 2 ? "compared among the other values only" : "left out of the comparison"}: ${listNames(measures)}.`;
   });
 }
 
@@ -246,14 +256,30 @@ export function untestedText(sweep: Pick<Sweep, "untested" | "files" | "conditio
   return `No test is possible: ${sweep.untested}${files}.`;
 }
 
-interface Verdict {
+export interface Verdict {
   /** The conclusion at the run's own value, in a few words; null when there is none to test. */
   claim: string | null;
   /** Whether it holds at every value, every value having finished. */
   holds: boolean;
   /** Whether a finished value breaks it: the one case said as a caution. */
   broken: boolean;
+  /** The verdict itself, said once, in one line. */
+  lead: string;
+  /** Why the conclusion fails at the values it does, one reason each; empty otherwise. */
+  because: string[];
+  /** What else is to be said, a sentence each: where the highest mean lies, what was not tested, what is still running. */
+  notes: string[];
+  /** All of it as one sentence run (the same words as `lead`, `because` and `notes`). */
   sentence: string;
+}
+
+const stop = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+
+/** A verdict from its parts: the lead (its full stop and colon are put right here), the reasons it fails, the notes after it. */
+function verdictOf(claim: string | null, holds: boolean, broken: boolean, lead: string, because: string[] = [], rest: string[] = []): Verdict {
+  const notes = rest.map((n) => n.trim()).filter(Boolean);
+  const whole = because.length ? `${lead}: ${because.join("; ")}.` : stop(lead);
+  return { claim, holds, broken, lead: stop(lead), because, notes, sentence: [whole, ...notes].join(" ") };
 }
 
 /** What else the verdict needs: the values still running (named), and why nothing is tested (`untestedText`). */
@@ -269,7 +295,7 @@ interface VerdictContext {
 /** "highest", or "higher" of two conditions. */
 const topWord = (context: VerdictContext) => (context.conditions === 2 ? "higher" : "highest");
 
-const none = (sentence: string): Verdict => ({ claim: null, holds: false, broken: false, sentence });
+const none = (lead: string, ...rest: string[]): Verdict => verdictOf(null, false, false, lead, [], rest);
 
 /** Where the highest mean lies at a value that does not name one: "not known at 0.95 (3 values beyond the depths sampled)". */
 const noHighest = (r: Reading, top = "highest") =>
@@ -317,14 +343,6 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
 /** The values read, as many as have finished: "the 2 values finished so far" while others run, "all 3 values" once none does. */
 export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : n === 2 ? "both values" : `all ${n} values`);
 
-/** A run of the sweep as its list names it: its value, and for the run repeated "the original run", never in a second
-    pair of parentheses ("Otsu (most images), the original run"). */
-export function runText(name: string, unit: string, parent: boolean): string {
-  const text = `${name}${unit}`;
-  if (!parent) return text;
-  return text.endsWith(")") ? `${text}, the original run` : `${text} (the original run)`;
-}
-
 /**
  * Whether the conclusion at the run's own value (`parentValue`) holds at every value of the sweep, by the
  * run's own rules (q < 0.05, as on its board): a clear difference between the highest and the lowest mean
@@ -351,12 +369,12 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   if (!difference && !trend && !overall) {
     // a run that tested nothing says so, never "no pair differs clearly (…, not tested)" (r13 walk-1 L-10)
     const tested = base.q !== null || base.overallQ !== null || (base.trendQ ?? null) !== null;
-    if (!tested) return none(`This run tested no pairs, so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
+    if (!tested) return none("This run tested no pairs, so there is no conclusion to test.", highestAcross(rs, base, waiting, top), waitingText(waiting));
     // the run's own test across all conditions, not clear either, is stated beside the pair's (corr L8)
     const kw = base.overallQ === null ? "" : `; Kruskal–Wallis ${qText(base.overallQ)}`;
     // of two conditions, the pair is the two of them, never "the higher mean against the lowest"
     const pair = context.conditions === 2 ? "the two conditions" : `the ${top} mean against the lowest`;
-    return none(`No pair of conditions differs clearly at this run's own value (${pair}, ${qText(base.q)}${kw}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
+    return none(`No pair of conditions differs clearly at this run's own value (${pair}, ${qText(base.q)}${kw}), so there is no conclusion to test.`, highestAcross(rs, base, waiting, top), waitingText(waiting));
   }
   const claim = [
     difference ? `${conditionText(base.highest)} ${top}` : "",
@@ -372,7 +390,7 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   const notTested = notTestedText(untested);
   if (tested.length < 2) {
     const why = [waiting.length ? `waiting for ${listNames(waiting)}` : "", untested.map(untestedWhy).join("; ")].filter(Boolean).join("; ") || "no other value finished";
-    return { claim, holds: false, broken: false, sentence: `The conclusion (${claim}) is not yet tested at another value: ${why}.${note}` };
+    return verdictOf(claim, false, false, `The conclusion (${claim}) is not yet tested at another value: ${why}.`, [], [note]);
   }
   const why = tested.map((r) => ({ r, why: breaks(r, base, difference, trend, top, overall) }));
   const kept = why.filter((w) => !w.why).map((w) => w.r.name);
@@ -380,10 +398,10 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   if (!lost.length) {
     const where = untested.length ? `at ${listNames(kept)}` : `at ${finishedText(rs.length, waiting)} (${listNames(kept)})`;
     const clearOverall = overall && !untested.length ? ` Kruskal–Wallis q < ${SIGNIFICANT} at ${rs.filter((r) => isClear(r.overallQ)).length} of ${rs.length}.` : "";
-    return { claim, holds: !waiting.length && !untested.length, broken: false, sentence: `The conclusion (${claim}) holds ${where}.${clearOverall}${notTested}${waitingText(waiting)}${note}` };
+    return verdictOf(claim, !waiting.length && !untested.length, false, `The conclusion (${claim}) holds ${where}.`, [], [clearOverall, notTested, waitingText(waiting), note]);
   }
   const where = kept.length ? `holds at ${listNames(kept)} but not at ${listNames(lost.map((w) => w.r.name))}` : "holds at no other value";
-  return { claim, holds: false, broken: true, sentence: `The conclusion (${claim}) ${where}: ${lost.map((w) => w.why).join("; ")}.${notTested}${waitingText(waiting)}${note}` };
+  return verdictOf(claim, false, true, `The conclusion (${claim}) ${where}`, lost.map((w) => w.why!), [notTested, waitingText(waiting), note]);
 }
 
 /** A job's states that end it without its results. */

@@ -244,8 +244,13 @@
   align-items: center;
   color: var(--accent);
 }
+/* a long name is cut in its menu (whole on hover, and in the menu), so "Compare [A] with [B]" stays one line */
 .choice select {
   appearance: none;
+  max-width: var(--pair-select-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 var(--space-5) 1px 0;
   border: 0;
   border-bottom: 1px solid var(--accent-line);
@@ -266,7 +271,7 @@
 }
 /* the verdict at the panel-title size: the numbers under it carry the weight */
 .verdict {
-  max-width: 620px;
+  max-width: var(--measure);
   color: var(--ink);
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
@@ -339,15 +344,23 @@
   outline: var(--focus-outline);
 }
 .pairNames {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
+  align-items: baseline;
+  gap: 0 var(--space-1);
+}
+/* a colour dot and its name stay together: the name may wrap beside its dot, the dot never ends a line */
+.pairName {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-1);
+  min-width: 0;
 }
 .dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
   margin-left: var(--space-half);
   border-radius: var(--radius-round);
 }
@@ -371,12 +384,12 @@
   display: grid;
   gap: var(--space-2);
   align-content: center;
-  min-height: 330px;
+  min-height: var(--board-wait-min-h);
   color: var(--ink-2);
 }
 
 .samples {
-  max-height: 240px;
+  max-height: var(--samples-max-h);
   overflow: auto;
 }
 .table {

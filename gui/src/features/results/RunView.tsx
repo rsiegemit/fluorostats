@@ -336,10 +336,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
-      {/* named as the tab it opens, so Export, Record and Repeat… share the index's one row (r12 aes N19) */}
-      <Button variant="quiet" onClick={() => setTab("record")}>
-        Record
-      </Button>
+      {/* the Record is a tab, never a second button; Export and Repeat share the index's one row (r12 aes N19) */}
       <RepeatButton job={job} run={run} footer autoOpen />
     </>
   );

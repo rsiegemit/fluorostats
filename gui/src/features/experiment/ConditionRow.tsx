@@ -17,7 +17,7 @@ import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
 import { ROLE } from "@/api/types";
-import { shownConditionNames, withoutCondition } from "./naming";
+import { HEADER_NAME_CHARS, shownConditionNames, withoutCondition } from "./naming";
 import { canvasFont } from "@/lib/textFit";
 import { tileCaptions } from "./tileCaptions";
 import type { Condition, Draft } from "./draft";
@@ -133,7 +133,7 @@ export function ConditionRow(p: ConditionRowProps) {
       </button>
       <ConditionHeader
         {...p}
-        shownName={shownConditionNames(draft.conditions.map((x) => x.name))[p.index] ?? c.name}
+        shownName={shownConditionNames(draft.conditions.map((x) => x.name), HEADER_NAME_CHARS)[p.index] ?? c.name}
         isControl={draft.control === c.id}
         blankPool={experimentBlanks(draft)}
         blankOver={drag.blankOver === c.id}

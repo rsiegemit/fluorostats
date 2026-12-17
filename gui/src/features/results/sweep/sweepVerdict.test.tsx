@@ -95,14 +95,18 @@ describe("D9: the Sweep verdict reads a repeat that failed as untested, never as
   it("says the value was not tested because its run did not finish", async () => {
     api.sweep.mockResolvedValue(crashed);
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText("The conclusion (the conditions differ overall) holds at 1.3 and 1.5. Not tested at 2: the run at 2 did not finish.")).toBeInTheDocument();
+    // the verdict in its line, what was not tested under it in another
+    const line = await screen.findByText("The conclusion (the conditions differ overall) holds at 1.3 and 1.5.");
+    expect(within(line.closest("[data-broken]") as HTMLElement).getByText("Not tested at 2: the run at 2 did not finish.")).toBeInTheDocument();
     expect(screen.queryByText(/do not differ clearly overall/)).toBeNull();
   });
 
   it("still says the conditions do not differ clearly at a value whose run finished and tested them", async () => {
     api.sweep.mockResolvedValue({ ...crashed, runs: SWEEP.runs, omnibus: [...kruskal, { value: 2, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] });
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q = 0\.4\)/)).toBeInTheDocument();
+    // the verdict in its line, the reason for the value it fails at in the list under it
+    expect(await screen.findByText(/holds at 1\.3 and 1\.5 but not at 2\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Where it fails, and why" })).toHaveTextContent("the conditions do not differ clearly overall at 2 (Kruskal–Wallis q = 0.4)");
   });
 });
 

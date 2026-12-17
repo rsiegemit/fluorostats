@@ -24,13 +24,13 @@
 }
 .indexFoot {
   display: flex;
-  flex-wrap: wrap; /* Export, Record and Repeat… in one row; on a narrower index a second line, never cut */
+  flex-wrap: wrap; /* Export and Repeat at other values… in one row; on a narrower index a second line, never cut */
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-3);
   border-top: 1px solid var(--line-soft);
 }
-/* the footer's buttons a step tighter than elsewhere, so the three fit the index's width (r12 aes N19) */
+/* the footer's buttons a step tighter than elsewhere, so both fit the index's width (r12 aes N19) */
 .indexFoot button {
   padding-inline: var(--space-2);
 }
@@ -132,7 +132,7 @@
   left: 0;
   z-index: var(--z-sheet);
   display: grid;
-  min-width: 220px;
+  min-width: var(--run-menu-min);
   padding: var(--space-1);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -230,7 +230,7 @@
 @media (max-width: 1279px) {
   .view {
     position: relative;
-    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-columns: var(--index-fold-w) minmax(0, 1fr);
   }
   .main {
     grid-column: 2;

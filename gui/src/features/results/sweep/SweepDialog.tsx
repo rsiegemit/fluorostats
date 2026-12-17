@@ -6,6 +6,7 @@ import { Button, Dialog, Field, Notice, Select, Switch, TextInput } from "@/comp
 import { useDataAsk } from "@/features/commands/useDataAsk";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { basename, dirname } from "@/lib/format";
+import { groupedSettings } from "@/lib/settingGroups";
 import { lastSeen, readsFrom } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
 import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
@@ -194,16 +195,29 @@ function NotRepeatable({ refused, missing, onRelocate }: { refused: string | nul
   return <Notice title="Nothing to vary">This analysis has no setting to repeat it at.</Notice>;
 }
 
+/** The label of the menu's first section: the settings a form shows before its groups. */
+const MAIN_SETTINGS = "Main settings";
+
 function SettingField({ params, setting, onSetting }: { params: Param[]; setting: string; onSetting: (name: string) => void }) {
   const id = useId();
+  const option = (p: Param) => (
+    <option key={p.name} value={p.name}>
+      {p.kind === "folder" ? "Folder (the same analysis on other folders)" : p.label}
+    </option>
+  );
+  // the settings form's own sections: the settings it shows first, then its labelled groups of the rest
+  const sections = [{ id: "main", label: MAIN_SETTINGS, params: params.filter((p) => !p.advanced) }, ...groupedSettings(params.filter((p) => p.advanced))].filter((sec) => sec.params.length > 0);
   return (
-    <Field label="Setting" htmlFor={id}>
+    // under its label, as the values field is: both start at the dialog's one left edge
+    <Field label="Setting" htmlFor={id} inline={false}>
       <Select id={id} value={setting} onChange={(e) => onSetting(e.target.value)}>
-        {params.map((p) => (
-          <option key={p.name} value={p.name}>
-            {p.kind === "folder" ? "Folder (the same analysis on other folders)" : p.label}
-          </option>
-        ))}
+        {sections.length > 1
+          ? sections.map((sec) => (
+              <optgroup key={sec.id} label={sec.label}>
+                {sec.params.map(option)}
+              </optgroup>
+            ))
+          : params.map(option)}
       </Select>
     </Field>
   );
@@ -215,7 +229,7 @@ function NumberValues({ text, onText, current, error }: { text: string; onText: 
   const example = current !== null ? `e.g. ${valueText(current * 0.8)}, ${valueText(current)}, ${valueText(current * 1.3)}` : "e.g. 1, 2, 3";
   const hint = "Numbers separated by commas or spaces.";
   return (
-    <Field label="Values" htmlFor={id} help={error ? `${error} ${hint}` : hint}>
+    <Field label="Values" htmlFor={id} help={error ? `${error} ${hint}` : hint} inline={false}>
       <TextInput id={id} value={text} onChange={onText} placeholder={example} aria-invalid={!!error} />
     </Field>
   );
@@ -228,10 +242,11 @@ function Picks({ legend, options, name, ticked, onTicked }: { legend: string; op
     <fieldset className={s.picks}>
       <legend className={s.legend}>{legend}</legend>
       {options.map((o) => (
-        // a switch each, as every other list of things to tick in a sheet (Compare's measures, Agree's "Also rank"): r13 aes X18
-        <div key={o} className={s.pick} title={o}>
-          <Switch label={name(o)} showLabel checked={ticked.includes(o)} onChange={(on) => toggle(o, on)} />
-        </div>
+        // a checkbox each: the hint says "tick", and a value to run is ticked, never switched on (a switch is for a setting)
+        <label key={o} className={s.pick} title={o}>
+          <input type="checkbox" checked={ticked.includes(o)} onChange={(e) => toggle(o, e.target.checked)} />
+          <span>{name(o)}</span>
+        </label>
       ))}
     </fieldset>
   );
