@@ -5,8 +5,9 @@
 
 import type { Page } from "@playwright/test";
 
-/** Make `page` the desktop app's window, before its first load. */
-export async function asDesktopApp(page: Page): Promise<void> {
+/** Make `page` the desktop app's window, before its first load. `sheetAnswer`: how the system's question sheets
+    (`host.confirm`: Stop the run?, …) are answered, Cancel unless asked otherwise. */
+export async function asDesktopApp(page: Page, { sheetAnswer = "cancel" }: { sheetAnswer?: "ok" | "cancel" } = {}): Promise<void> {
   let prefs: Record<string, string> = {};
   await page.route("**/api/prefs", async (route) => {
     if (route.request().method() === "POST") {
@@ -18,7 +19,7 @@ export async function asDesktopApp(page: Page): Promise<void> {
   });
   // the engine here is a browser's, which keeps to its roots: the folders chosen already lie inside them
   await page.route("**/api/roots/grant", async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(/\/grant$/, ""), method: "GET" }) }));
-  await page.addInitScript(() => {
+  await page.addInitScript((answer: "ok" | "cancel") => {
     type Callback = (payload: unknown) => void;
     const w = window as unknown as Record<string, unknown> & { __picks: string[]; __title: string; __opened: string[]; __open: (paths: string[]) => void };
     const callbacks = new Map<number, Callback>();
@@ -67,6 +68,14 @@ export async function asDesktopApp(page: Page): Promise<void> {
             return null;
           case "take_opened":
             return w.__opened.splice(0);
+          case "plugin:dialog|message": {
+            // a sheet (`ask`, `confirm`, `message`): the label of its OK button, or of Cancel, as the plugin's Rust answers
+            const buttons = args?.buttons as string | { OkCancelCustom?: [string, string]; OkCustom?: string } | undefined;
+            if (buttons && typeof buttons === "object" && buttons.OkCancelCustom) return buttons.OkCancelCustom[answer === "ok" ? 0 : 1];
+            if (buttons === "YesNo") return answer === "ok" ? "Yes" : "No";
+            if (buttons && typeof buttons === "object" && buttons.OkCustom) return buttons.OkCustom; // one button: always it
+            return answer === "ok" ? "Ok" : "Cancel";
+          }
           case "plugin:app|version":
             return "0.0.0";
           case "plugin:app|name":
@@ -76,7 +85,7 @@ export async function asDesktopApp(page: Page): Promise<void> {
         }
       },
     };
-  });
+  }, sheetAnswer);
 }
 
 /** Queue `path` as what the next Open sheet returns. */

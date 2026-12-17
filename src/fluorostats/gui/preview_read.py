@@ -19,7 +19,7 @@ from ..io import READ_ERRORS, given_size
 from ..io_canonical import planes as planes_read
 from ..io_vendors import MissingReader
 from ..manifest import Bound
-from ..notes import collecting
+from ..notes import DataNote, collecting
 from .security import confine
 from .stacks import MISSING_PART, Stack, note_codes, request_stack, user_notes
 
@@ -56,13 +56,21 @@ def given_path(request: Request, value: str | None) -> Path | None:
     return p
 
 
-def run_analysis(fn, *args, notes: list[str] | None = None, again: Stack | None = None, **kw):
+def run_analysis(
+    fn,
+    *args,
+    notes: list[str] | None = None,
+    again: Stack | None = None,
+    coded: list[dict[str, Any]] | None = None,
+    **kw,
+):
     """Run an analysis, turning a data or settings problem into HTTP 422; the
     warnings it raises (missing calibration, a window past the stack) are appended
     to ``notes`` for the interface to show; ``again`` is the stack ``notes`` start from (``fn``
     may read its file again): its notes of a kind ``fn`` raised are dropped from ``notes``, and
     so are the notes ``fn`` raised in the stack's own words of a kind it also said in words
-    of its own, so a kind is said once, by the analysis that measured it."""
+    of its own, so a kind is said once, by the analysis that measured it. ``coded`` takes each
+    `DataNote` as its kind and fields, for a reading the interface shows by its numbers."""
     try:
         with collecting() as caught:
             out = fn(*args, **kw)
@@ -78,7 +86,16 @@ def run_analysis(fn, *args, notes: list[str] | None = None, again: Stack | None 
             notes[:] = [n for n in notes if again.codes.get(n) not in set(codes.values())]
             said = [n for n in said if again.codes.get(n) not in own]
         notes.extend(said)
+    if coded is not None:
+        coded.extend({"code": m.code, **m.fields} for w in caught if isinstance(m := w.message, DataNote))  # fmt: skip
     return out
+
+
+def size_limit_of(coded: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The size limit's note among ``coded`` (`run_analysis`), without its kind; None when
+    the limit removed little of what the threshold found."""
+    found = next((n for n in coded if n.get("code") == "size_limit"), None)
+    return None if found is None else {k: v for k, v in found.items() if k != "code"}
 
 
 def found_per_slice(found: np.ndarray) -> list[int]:
@@ -113,6 +130,9 @@ class PreviewOut(BaseModel):
     summary: dict[str, Any]
     table: list[dict[str, Any]] = []
     warnings: list[str] = []
+    # the size limit's note (`cli_measure._note_size_limit`'s fields) when it removed most of what the
+    # threshold found, for the readout to say beside its numbers (review r1b M1); None otherwise
+    size_limit: dict[str, Any] | None = None
     per_slice: list[int] = []  # `found_per_slice` of a 3D preview, top slice first
     # the central region previewed (y0, y1, x0, x1, stack pixels); None: the whole stack
     region: Region | None = None
@@ -161,6 +181,7 @@ __all__ = [
     "Reading",
     "Region",
     "run_on_file",
+    "size_limit_of",
     "blank_value",
     "bounded",
     "clean",

@@ -4,12 +4,13 @@
 // (`gui/sweeps.py` reads the runs).
 
 import type { Analysis, Job, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
-import { isFiniteNumber, listed, isClear } from "@/lib/format";
+import { isFiniteNumber, listed, isClear, upperFirst } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
 import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
 import { CI_WORDS } from "@/lib/copy";
 import { isObj } from "@/lib/jsonValues";
 import { sizeReplaced, unreadSeed } from "@/lib/recordCompute";
+import { sdBelowN } from "@/lib/omnibusMin";
 
 
 /** The settings of a manifest run that are options of its command, never swept. */
@@ -228,10 +229,9 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
 
 /** The measures some values did not make (`Sweep.unshared`), said once per set of values that lack them, naming the
     measures in one list: "Not measured at None, so left out of the comparison: objects counted, objects per mm³."; with
-    two or more other values the measure is still compared among those, which the sentence says instead; none when every
-    run made every measure (r41 NL-F, r42). */
-export function unsharedNotes(sw: Pick<Sweep, "names"> & { runs?: readonly Pick<SweepRun, "value">[]; unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
-  const total = sw.names?.length || new Set((sw.runs ?? []).map((r) => r.value)).size;
+    two or more other values the measure is still compared among those, which the sentence says instead; with one other
+    value, only that one made them, so there is nothing to compare; none when every run made every measure (r41 NL-F, r42, r43 SW-1). */
+export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
   const lacking = new Map<string, { values: number[]; measures: string[] }>();
   for (const [measure, values] of Object.entries(sw.unshared ?? {})) {
     const group = lacking.get(values.join()) ?? { values, measures: [] };
@@ -239,11 +239,22 @@ export function unsharedNotes(sw: Pick<Sweep, "names"> & { runs?: readonly Pick<
     lacking.set(values.join(), group);
   }
   return [...lacking.values()].map(({ values, measures }) => {
-    const at = listNames(values.map((v) => nameOf(sw, v)));
-    const rest = total - values.length;
-    return `Not measured at ${at}, so ${rest >= 2 ? "compared among the other values only" : "left out of the comparison"}: ${listNames(measures)}.`;
+    const made = sw.runs.map((r) => r.value).filter((v) => !values.includes(v));
+    if (made.length === 1) return `${upperFirst(listNames(measures))} ${measures.length > 1 ? "were" : "was"} measured only at ${nameOf(sw, made[0]!)}, so there is nothing to compare.`;
+    return `Not measured at ${listNames(values.map((v) => nameOf(sw, v)))}, so ${made.length >= 2 ? "compared among the other values only" : "left out of the comparison"}: ${listNames(measures)}.`;
   });
 }
+
+/** How a measure's means are drawn: ± SD when every mean with a sample has fewer than `sdBelowN` of them, else ± SEM: the
+    rule of the board's charts and the run's own figures (`stats.spread_is_sd`; review r1b M4: the sweep drew ± SEM at n = 3). */
+export function sweepSpread(sweep: Pick<Sweep, "means">, measure: string): "SD" | "SEM" {
+  const n = sweep.means.filter((m) => m.measure === measure && m.mean !== null && m.n > 0).map((m) => m.n);
+  return n.length > 0 && n.every((k) => k < sdBelowN()) ? "SD" : "SEM";
+}
+
+/** A mean's spread as drawn (`sweepSpread`): its SEM, or its SD (the SEM × √n); null without one. */
+export const spreadOf = (mean: { sem?: number | null; n: number }, kind: "SD" | "SEM"): number | null =>
+  mean.sem === null || mean.sem === undefined ? null : kind === "SD" ? mean.sem * Math.sqrt(mean.n) : mean.sem;
 
 /** Said where a trend is claimed: the sweep tests it itself, the run's board does not. */
 export const TREND_NOTE = "The trend is this sweep's own Spearman test along the conditions' order, not one of the board's tests.";
@@ -335,7 +346,8 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
   const top = conditionText(base.highest!);
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
   const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r, word)));
-  if (rs.length === 1) return `The ${word} mean is ${top} at the one value finished so far.`;
+  // one value read because the others did not measure it, not because they are still running (r43 SW-1)
+  if (rs.length === 1) return waiting.length ? `The ${word} mean is ${top} at the one value finished so far.` : `The ${word} mean is ${top} at ${rs[0]!.name}, the only value that measured it.`;
   if (!other.length) return `The ${word} mean stays ${top} at ${finishedText(rs.length, waiting)}.`;
   return `The ${word} mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;
 }

@@ -7,8 +7,11 @@ import { host, installHost } from "./lib/host";
 import { App } from "./app/App";
 import { tabToEveryControl } from "./lib/webkitTab";
 import { applyConditionTokens } from "./lib/conditionTokens";
+import { ignoreAbortedRejections } from "./lib/leaving";
 
 installHost();
+// a request the page drops as it is left (a reload) is no page error (r43)
+ignoreAbortedRejections();
 // the condition colours, from the palette the engine's figures read too
 applyConditionTokens(document.documentElement);
 // WebKit (Safari, the desktop app) reaches buttons with plain Tab too

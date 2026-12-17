@@ -5,6 +5,7 @@
 
 import { defaultChannels } from "@/app/store";
 import { channelRgb } from "./color";
+import { leaving } from "./leaving";
 
 /** The header naming the channels of an all-channel thumbnail, in order (percent-encoded JSON). */
 const CHANNELS_HEADER = "X-Channels";
@@ -93,24 +94,6 @@ async function paintThumb(blob: Blob, names: readonly string[], size: number): P
 
 /** A thumbnail's JPEG quality: small to keep, sharp enough for a 96 px tile. */
 const JPEG_QUALITY = 0.8;
-
-let unload: AbortController | null = null;
-
-/** Aborted when the page is left (a reload, a new address): the pictures still on their way are dropped as aborted, which
-    their callers catch, never left to the browser to fail as it unloads (WebKit's "access control checks" errors). WebKit
-    cancels a leaving page's requests before "pagehide", so "beforeunload" aborts them; and a page being left asks for no
-    more (a queue would start the next picture as the last is dropped) until it is shown again from the back-forward
-    cache (r14 walk-2 L-f). The app asks nothing on leaving, so "beforeunload" is always followed by the page going. */
-function leaving(): AbortController {
-  if (unload) return unload;
-  const controller = new AbortController();
-  unload = controller;
-  if (typeof window !== "undefined") {
-    for (const event of ["beforeunload", "pagehide"]) window.addEventListener(event, () => controller.abort(), { once: true });
-    window.addEventListener("pageshow", (e) => e.persisted && unload === controller && (unload = null), { once: true });
-  }
-  return controller;
-}
 
 /** Fetch `url` (an all-channel thumbnail) and paint it; null when the stack has no picture (the server's 204), with the server's reason header. */
 export async function fetchPicture(url: string, size: number): Promise<{ src: string | null; status: number; headers: Headers }> {
