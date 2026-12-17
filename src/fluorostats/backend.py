@@ -117,7 +117,8 @@ def resolve(device: str) -> str:
 @contextlib.contextmanager
 def using(device: str) -> Iterator[str]:
     """Run the block (and the worker processes it starts) on ``device``, resolved by
-    `resolve`; yields the resolved device."""
+    `resolve`; yields the resolved device. The device is the process's (its environment, which
+    the workers inherit): one run per process, as the commands run, not one per thread."""
     resolved = resolve(device)
     # exception CFG-3: worker processes inherit the run's device through the environment
     before = os.environ.get(DEVICE_ENV)

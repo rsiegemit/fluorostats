@@ -7,12 +7,14 @@ import { useQuery } from "@tanstack/react-query";
 import type { Analysis } from "@/api/types";
 import { api } from "@/api/client";
 import { DENSE_NUCLEI } from "@/api/presets";
-import { Button, Notice, NoticeActions, PRESET, type SettingValues } from "@/components";
+import { Button, Notice, NoticeActions, PRESET, choosePreset, type SettingValues } from "@/components";
 import { dirname } from "@/lib/format";
 import { previewBody } from "@/lib/settingsRequest";
 import { safeLocalStorage } from "@/lib/storage";
 
 const KEY = "fluorostats.presetHintDismissed";
+/** The folders a dismissal is remembered for, the latest kept: the list never grows without bound. */
+export const DISMISSED_KEPT = 100;
 
 function dismissedFolders(): string[] {
   try {
@@ -26,7 +28,8 @@ function dismissedFolders(): string[] {
 /** Remember that the suggestion was dismissed for `folder` (blocked storage: it is offered again next launch). */
 function dismissFolder(folder: string): void {
   try {
-    safeLocalStorage()?.setItem(KEY, JSON.stringify([...new Set([...dismissedFolders(), folder])]));
+    const kept = [...dismissedFolders().filter((f) => f !== folder), folder].slice(-DISMISSED_KEPT);
+    safeLocalStorage()?.setItem(KEY, JSON.stringify(kept));
   } catch {
     /* storage blocked or full */
   }
@@ -54,18 +57,18 @@ export function PresetHint({ analysis, values, stackPath, folder, onApply }: Pre
     dismissFolder(where);
     setDismissed((was) => [...was, where]);
   };
-  return <Suggestion analysis={analysis} values={values} stackPath={stackPath} label={preset.label} onApply={() => onApply({ [PRESET]: DENSE_NUCLEI, ...preset.settings })} onDismiss={dismiss} />;
+  return <Suggestion analysis={analysis} values={values} stackPath={stackPath} label={preset.label} onApply={() => onApply(choosePreset(analysis, values, DENSE_NUCLEI))} onDismiss={dismiss} />;
 }
 
 /** The line, once the engine has judged the stack dense; asked only where a suggestion could be shown. */
 function Suggestion({ analysis, values, stackPath, label, onApply, onDismiss }: { analysis: Analysis; values: SettingValues; stackPath: string; label: string; onApply: () => void; onDismiss: () => void }) {
-  // only what the check reads: the channel, the time point and the sizes given; not every setting change asks again
+  // only what the check reads: the channel, the time point and the sizes given; not every setting change asks again.
+  // Asked again when stale (a stack changed on disk is checked anew: the engine remembers by modification time)
   const { channel, time_points, pixel_size_um, z_step_um } = previewBody(analysis, values);
   const reading = { channel, time_points, pixel_size_um, z_step_um };
   const hint = useQuery({
     queryKey: ["preset-hint", stackPath, reading],
     queryFn: () => api.presetHint({ path: stackPath, ...reading }),
-    staleTime: Infinity,
     retry: false,
   });
   if (hint.data?.preset !== DENSE_NUCLEI) return null;
