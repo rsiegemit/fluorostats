@@ -148,6 +148,10 @@ interface MeasureProps {
   order: string[];
 }
 
+/** Why a measure has no chart: a second value still running, or none other that measured it (r43 SW-1). */
+const chartWaitText = (rs: readonly { name: string }[], waiting: readonly string[]) =>
+  waiting.length || !rs.length ? "The chart appears once a second value has finished." : `No chart: only ${rs[0]!.name} measured it.`;
+
 /** One measure: its mean per condition against the setting, the verdict, and the values behind them. */
 function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: MeasureProps) {
   const info = metricInfo(measure, isAnalysisId(sweep.tool) ? sweep.tool : null);
@@ -176,7 +180,7 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
           {v.sentence}
         </p>
       )}
-      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
+      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>{chartWaitText(rs, waitingFor(sweep))}</p>}
       <SweepTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
     </section>
   );

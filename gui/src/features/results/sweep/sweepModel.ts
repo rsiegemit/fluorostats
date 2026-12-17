@@ -228,9 +228,12 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
 
 /** The measures some values did not make, said plainly ("Number of objects was not measured at None; it is compared among
     the other values": `Sweep.unshared`), one sentence each; none when every run made every measure (r41 NL-F, r42). */
-export function unsharedNotes(sw: Pick<Sweep, "names"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
+export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
   return Object.entries(sw.unshared ?? {}).map(([measure, values]) => {
     const at = listNames(values.map((v) => nameOf(sw, v)));
+    // one value left that made it: nothing to compare it among (r43 SW-1)
+    const made = sw.runs.map((r) => r.value).filter((v) => !values.includes(v));
+    if (made.length === 1) return `${label(measure)} was measured only at ${nameOf(sw, made[0]!)}, so there is nothing to compare.`;
     return `${label(measure)} was not measured at ${at}; it is compared among the other values.`;
   });
 }
@@ -309,7 +312,8 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
   const top = conditionText(base.highest!);
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
   const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r, word)));
-  if (rs.length === 1) return `The ${word} mean is ${top} at the one value finished so far.`;
+  // one value read because the others did not measure it, not because they are still running (r43 SW-1)
+  if (rs.length === 1) return waiting.length ? `The ${word} mean is ${top} at the one value finished so far.` : `The ${word} mean is ${top} at ${rs[0]!.name}, the only value that measured it.`;
   if (!other.length) return `The ${word} mean stays ${top} at ${finishedText(rs.length, waiting)}.`;
   return `The ${word} mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;
 }
