@@ -287,7 +287,8 @@ test("stacks move with the keyboard, by dragging and from the bulk bar, and the 
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; control?: boolean }[] } }).manifest.groups;
     return groups.find((g) => g.name === "Treated")?.control === true && !groups.some((g) => g.name === "Control" && g.control);
   });
-  await side(page).getByRole("button", { name: /^Control:/ }).click();
+  // the control menu is over the conditions, under the note that asks for one
+  await page.getByRole("button", { name: /^Control:/ }).click();
   await page.getByRole("menuitemradio", { name: "Treated" }).click();
   await sent;
   await expect(condition(page, "Treated").getByText(/^The control, /)).toBeVisible();
