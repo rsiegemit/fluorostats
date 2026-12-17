@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
-import { Button, Field, Menu, Notice, NoticeActions, PresetPicker, Segmented, SettingsForm, TextInput, withoutPreset } from "@/components";
+import { Button, Field, Menu, Notice, NoticeActions, PresetPicker, Segmented, SettingsForm, TextInput, useSkipTo, withoutPreset } from "@/components";
 import { basename, listed } from "@/lib/format";
 import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { APP_NAME } from "@/lib/appName";
@@ -42,8 +42,15 @@ import s from "./RunPanel.module.css";
 import { dataFolder } from "./naming";
 import { rememberedZSteps } from "./imagingMemory";
 
+/** Where "Skip to Run" goes: Run when it can be pressed, else the status line that says why not. */
+function focusRun() {
+  const run = document.querySelector<HTMLButtonElement>("[data-command='run']");
+  (run && !run.disabled ? run : document.querySelector<HTMLElement>("[data-run-status]"))?.focus();
+}
+
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  useSkipTo("Skip to Run", focusRun);
   useDepthInSlices(ex);
   return (
     <div className={s.panel}>
@@ -269,21 +276,32 @@ const noteCount = (ex: Experiment, lines: readonly string[]) =>
 /** The footer's standing notes: a warning, memory, channel sentences the channel question doesn't already say, and the
     blanks' notes. Two or more fold under one line ("3 notes on the stacks"), so the footer never covers the settings and
     the place results go; the questions about copies and empty conditions always show, as they hold the run back, and
-    so does a sentence with its own remedy (a window reaching past shallow stacks, stacks on other stains). */
+    so does a sentence with its own remedy that Run does not ask about (a window reaching past shallow stacks). Stacks on
+    other stains are the channel question's: its status line names them and the sentence is a note in the fold, since
+    Run asks the same, short, with its answers. */
 function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: readonly string[]; inFold?: boolean }) {
-  const acted = inFold || ex.blocked ? [] : lines.filter((line) => ex.shallow.some((sh) => sh.text === line) || notedStacks(ex.oddChannels ?? [], line).length > 0);
-  const rest = lines.filter((line) => !acted.includes(line));
-  const n = noteCount(ex, rest);
-  const notes = <StandingNotes ex={ex} lines={rest} />;
+  const standing = !inFold && !ex.blocked;
+  const shallow = (line: string) => ex.shallow.some((sh) => sh.text === line);
+  const odd = (line: string) => notedStacks(ex.oddChannels ?? [], line).length > 0;
+  const kept = standing ? lines.filter((line) => shallow(line) || (odd(line) && !ex.manifestKind)) : [];
+  const asked = standing && ex.manifestKind ? lines.filter((line) => !shallow(line) && odd(line)) : [];
+  const rest = lines.filter((line) => !kept.includes(line) && !asked.includes(line));
+  const n = noteCount(ex, rest) + asked.length;
+  const notes = (
+    <>
+      <ChannelNotes ex={ex} lines={asked} />
+      <StandingNotes ex={ex} lines={rest} />
+    </>
+  );
   return (
     <>
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={(paths) => ex.leaveOutPaths(paths, DUPLICATE_WHY)} />}
       {!ex.blocked && <PooledQuestionView question={ex.pooledQuestion} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
-      <ChannelNotes ex={ex} lines={acted} />
-      {n > 1 && !inFold ? (
+      <ChannelNotes ex={ex} lines={kept} />
+      {(n > 1 || asked.length > 0) && !inFold ? (
         <details className={s.noteMore}>
-          <summary>{`${n} notes on the ${ex.noun ?? "stack"}s`}</summary>
+          <summary>{`${n} ${n === 1 ? "note" : "notes"} on the ${ex.noun ?? "stack"}s`}</summary>
           <div className={s.foldedNotes}>{notes}</div>
         </details>
       ) : (
@@ -401,9 +419,8 @@ const UNFITTED = "The depth ranges are fitted to the stacks once they are added.
     "1 question before the run." when Run asks one (r13 aes X6). */
 const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
-/** "Ready to run · 1 question first (stacks above the sample)." */
-const dueText = (topics: readonly string[]) =>
-  `Ready to run · ${topics.length === 1 ? "1 question" : `${topics.length} questions`} first (${listed(topics)}).`;
+/** "Ready to run. 1 question comes first: stacks above the sample." One plain line: what comes first, never the detail. */
+const dueText = (topics: readonly string[]) => `Ready to run. ${topics.length === 1 ? "1 question comes first" : `${topics.length} questions come first`}: ${listed(topics)}.`;
 
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
@@ -467,7 +484,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         {/* the answer to the Run press comes first, in view and focused: never under the standing notes */}
         {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.keepInRuns())} />}
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
-        <div ref={status} tabIndex={-1} aria-live="polite">
+        <div ref={status} tabIndex={-1} data-run-status="" aria-live="polite">
           <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
         {/* the standing notes once the check is final, never one by one under "Checking…" (r13 desktop X6) */}
