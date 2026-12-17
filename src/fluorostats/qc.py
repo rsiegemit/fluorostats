@@ -301,7 +301,7 @@ def read_as_mask(
     if (pair := two_values(channel)) is not None:
         low, high = pair
         notes.note(
-            f"this channel holds only two values ({low:g} and {high:g}): it was read as a mask "
+            f"{_this(which)} holds only two values ({low:g} and {high:g}): it was read as a mask "
             f"({high:g} is foreground) and measured as given, with no smoothing, background "
             "subtraction, threshold, opening or --min-size.",
             "read_as_mask",
@@ -334,7 +334,7 @@ def read_as_mask(
                 f"its values do not look like numbered objects (whole numbers, about one region to each): {ask}"
             )
         notes.note(
-            f"{f'the {which}' if which else 'this'} channel was read as a label image, as asked "
+            f"{_this(which)} was read as a label image, as asked "
             "(each object numbered): "
             + "; ".join(clauses)
             + ("" if clauses[-1].endswith("?") else "."),
@@ -348,17 +348,29 @@ def read_as_mask(
             channel=which,
         )
     else:
-        hint_labels(channel, stacklevel=4, switch=switch)
+        hint_labels(channel, stacklevel=4, switch=switch, which=which)
         return None
     return mask if valid is None else mask & valid
 
 
-def hint_labels(channel: np.ndarray, stacklevel: int = 3, switch: str = LABEL_SWITCH) -> None:
+def _this(which: str | None) -> str:
+    """How a note opens on its channel: "the dead channel" when the caller names it (Live/Dead
+    has two, one note each: r40 synthetic L-1), else "this channel"."""
+    return f"the {which} channel" if which else "this channel"
+
+
+def hint_labels(
+    channel: np.ndarray,
+    stacklevel: int = 3,
+    switch: str = LABEL_SWITCH,
+    which: str | None = None,
+) -> None:
     """Note (``looks_like_labels``) when ``channel``, measured as a picture, looks like a label
-    image (`label_ids`): a hint that names the option (``switch``), never a reading."""
+    image (`label_ids`): a hint that names the option (``switch``) and the channel (``which``),
+    never a reading."""
     if (ids := label_ids(channel)) is not None:
         notes.note(
-            f"this channel looks like a label image (whole numbers from 0 to {ids}, each in "
+            f"{_this(which)} looks like a label image (whole numbers from 0 to {ids}, each in "
             "regions of its own) but was measured as a picture; if it is one, say so "
             f"({switch}).",
             "looks_like_labels",
