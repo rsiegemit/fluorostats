@@ -276,6 +276,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
     help=f"Minimum branch length in µm for spur pruning when --prune is set {report.CHANGES_RESULTS}",
 )
 @cli_measure.object_options
+@cli_measure.refine_options(3)
 @cli_measure.save_labels_option
 @cli_objects.options(3)
 @cli_field.options(3)
@@ -305,6 +306,7 @@ def quant3d(
     opening,
     attenuation_correction,
     local_block_um,
+    noise_guard,
     channel_is_labels,
     downsample_xy,
     no_overlays,
@@ -317,6 +319,11 @@ def quant3d(
     split_seeds,
     seed_sigma_um,
     seed_h,
+    split_flood,
+    extent_local_otsu_um,
+    split_core_fraction,
+    object_opening,
+    z_trim,
     save_labels,
     object_spacing,
     object_homogeneity,
@@ -377,6 +384,7 @@ def quant3d(
         opening=opening,
         attenuation_correction=attenuation_correction,
         local_block_um=local_block_um,
+        noise_guard=noise_guard,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
@@ -388,6 +396,7 @@ def quant3d(
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
         split_seeds=cli_measure.seeds_spec(split_seeds, seed_sigma_um, seed_h),
+        refine=cli_measure.refine_of(config),
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
@@ -462,6 +471,7 @@ def quant3d(
 @cli_options.bg_radius_um_option
 @cli_options.opening_2d_option
 @cli_options.local_block_option
+@cli_options.noise_guard_option
 @cli_options.channel_is_labels_option
 @click.option(
     "--auto-crop/--no-auto-crop",
@@ -474,6 +484,7 @@ def quant3d(
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
 @cli_measure.object_options
+@cli_measure.refine_options(2)
 @cli_measure.save_labels_option
 @cli_objects.options(2)
 @cli_field.options(2)
@@ -501,6 +512,7 @@ def quant2d(
     bg_radius_um,
     opening,
     local_block_um,
+    noise_guard,
     channel_is_labels,
     auto_crop,
     no_overlays,
@@ -510,6 +522,10 @@ def quant2d(
     split_seeds,
     seed_sigma_um,
     seed_h,
+    split_flood,
+    extent_local_otsu_um,
+    split_core_fraction,
+    object_opening,
     save_labels,
     object_shape,
     object_spacing,
@@ -564,6 +580,7 @@ def quant2d(
         min_size_um2=min_size_um2,
         opening=opening,
         local_block_um=local_block_um,
+        noise_guard=noise_guard,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
@@ -572,6 +589,7 @@ def quant2d(
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
         split_seeds=cli_measure.seeds_spec(split_seeds, seed_sigma_um, seed_h),
+        refine=cli_measure.refine_of(config),
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,

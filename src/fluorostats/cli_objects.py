@@ -115,8 +115,9 @@ def splits(split_min_distance_um: float, seeds: str) -> bool:
 
 
 def counts_objects(config: dict) -> bool:
-    """Whether a run counts objects: --count-objects, a watershed split, or any
-    per-object analysis (each implies counting)."""
+    """Whether a run counts objects: --count-objects, a watershed split, a refinement
+    that redraws the objects (`split_refine.Refine.active`), or any per-object analysis
+    (each implies counting)."""
     opts = chosen(config)
     asked = (
         opts.get("object_shape")
@@ -128,7 +129,12 @@ def counts_objects(config: dict) -> bool:
         or opts["associate_channel"] is not None
     )
     split = splits(config["split_min_distance_um"], config["split_seeds"])
-    return bool(config["count_objects"] or split or asked)
+    redrawn = (
+        config.get("split_flood", "distance") != "distance"
+        or config.get("object_opening", "none") != "none"
+        or config.get("z_trim", 0.0) > 0
+    )
+    return bool(config["count_objects"] or split or redrawn or asked)
 
 
 def object_analyses(

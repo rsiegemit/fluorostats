@@ -109,6 +109,47 @@ QUANT_TEXT: dict[str, Text] = {
         needs="split_seeds=hmax",
         range=(0.01, 0.5, 0.01),
     ),
+    "split_flood": Text(
+        "Draw objects by",
+        "How each split object's outline is drawn. Shape keeps the split as it is. Signal "
+        "grows each object from its core along the signal, so the cut between two nuclei "
+        "follows the dark gap between them. Changes the counts, and counts objects.",
+        True,
+        labels={"distance": "Shape", "intensity": "Signal"},
+    ),
+    "split_core_fraction": Text(
+        "Core size",
+        "Each object grows from its core: the part at least this share of its deepest "
+        "distance from its own edge. Lower starts from a larger core. Changes the counts.",
+        True,
+        needs="split_flood=intensity",
+        range=(0.0, 1.0, 0.05),
+    ),
+    "extent_local_otsu_um": Text(
+        "Local threshold margin",
+        "Adds, around each object, the signal above a threshold found in its box widened "
+        "by this much, so dim edges of a nucleus are kept. 0 keeps the mask as it is. "
+        "Without a calibration, in pixels. Changes the counts.",
+        True,
+        unit="µm",
+        needs="split_flood=intensity",
+        range=(0.0, 10.0, 0.5),
+    ),
+    "object_opening": Text(
+        "Smooth object outlines",
+        "Removes one-pixel spurs from each object, within each plane only. Changes the "
+        "counts, and counts objects.",
+        True,
+        labels={"none": "Off", "plane": "In each plane"},
+    ),
+    "z_trim": Text(
+        "Trim object tops and bottoms",
+        "Removes the slices of each object whose area is under this share of its largest "
+        "slice's, where the microscope's blur along z stretches it. 0 is off. Changes the "
+        "counts, and counts objects.",
+        True,
+        range=(0.0, 1.0, 0.05),
+    ),
     "save_labels": Text(
         "Save the objects as label images",
         "Writes each stack's objects as a label image, to score them against a ground "

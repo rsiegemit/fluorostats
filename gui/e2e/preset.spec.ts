@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(here, "..", "..", "src");
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 // the dense_nuclei preset (`presets.PRESETS`), as the catalog serves it
-const DENSE = { threshold: "consensus", threshold_scale: 1, sigma: 0, bg_radius: 0, bg_radius_um: 8, opening: "none", min_size_um3: 50, split_min_distance_um: 1, split_seeds: "distance", attenuation_correction: "none", local_block_um: 0 };
+const DENSE = { threshold: "consensus", threshold_scale: 1, sigma: 0, bg_radius: 0, bg_radius_um: 8, opening: "none", min_size_um3: 50, split_min_distance_um: 1, split_seeds: "distance", attenuation_correction: "none", local_block_um: 0, noise_guard: true, split_flood: "intensity", split_core_fraction: 0.3, extent_local_otsu_um: 3, object_opening: "plane", z_trim: 0.2 };
 
 const sends = (want: Record<string, unknown>) => (r: Request) =>
   r.url().endsWith("/api/preview/quant3d") && Object.entries(want).every(([k, v]) => (r.postDataJSON() as Record<string, unknown>)[k] === v);
@@ -32,7 +32,7 @@ test("Explore's preset fills the settings the preview takes, each stays editable
   const filled = page.waitForRequest(sends(DENSE));
   await preset.selectOption("dense_nuclei");
   await filled;
-  await expect(panel.getByText(/Tuned on CellTouch MaCS spheroids .* It fills 11 settings below; each stays editable\./)).toBeVisible();
+  await expect(panel.getByText(/Tuned on CellTouch MaCS spheroids .* It fills 17 settings below; each stays editable\./)).toBeVisible();
   await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   expect(await violations(page)).toEqual([]);
@@ -63,7 +63,7 @@ test("the Experiment's preset heads its settings and fills them", async ({ page 
   const preset = settings.getByRole("combobox", { name: "Preset" });
   await preset.selectOption("dense_nuclei");
   await expect(settings.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
-  await expect(settings.getByText(/It fills 11 settings below; each stays editable\./)).toBeVisible();
+  await expect(settings.getByText(/It fills 17 settings below; each stays editable\./)).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 
@@ -135,7 +135,7 @@ test("on a stack with no z-step, the Record and Methods say the size limit in th
   await login(page, `/results?job=${job.id}`);
   await resultTab(page, /^Record/).click();
   const panel = resultPanel(page);
-  await expect(panel.getByText("1 file with no z-step: “Ignore specks smaller than (volume)” and “Split touching objects” measured with 1 µm per slice assumed (the 50 µm³ size limit came to 79 voxels)", { exact: false })).toHaveCount(1);
+  await expect(panel.getByText("1 file with no z-step: “Ignore specks smaller than (volume)”, “Split touching objects” and “Local threshold margin” measured with 1 µm per slice assumed (the 50 µm³ size limit came to 79 voxels)", { exact: false })).toHaveCount(1);
   await expect(panel.getByText(/objects smaller than 79 voxels were removed/)).toBeVisible();
   await expect(panel.getByText(/In one file with no z-step, the settings given in µm \(.*\) were applied with 1 µm per slice assumed/)).toBeVisible();
   await expect(panel.getByText(/objects smaller than 50 µm³ were removed|min_size_um3|split_min_distance_um/)).toHaveCount(0);
