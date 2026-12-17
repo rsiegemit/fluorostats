@@ -1,4 +1,6 @@
-/* Settings rows on hairlines: sliders first, then pop-up rows. */
+/* Settings rows on hairlines. One kind of row for a slider, a menu and a field: the label over what it names, 4 px from it
+   (Field and Slider), and the row padded 8 px above and below, so the label is 4 px from its own control and 16 from the
+   one above, never nearer that one. A switch is one line, its label beside it, and needs no padding. */
 .form {
   display: grid;
 }
@@ -8,6 +10,58 @@
 }
 .form > :first-child {
   border-top: 0;
+}
+.form > .stack,
+.foldBody > .stack {
+  padding-block: var(--space-2);
+}
+
+/* A group of advanced settings: a header row to open it (a chevron, its name, and beside it how many of its settings moved),
+   its settings under it on hairlines */
+.fold {
+  min-width: 0;
+}
+.foldHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--row);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-md);
+  text-align: left;
+}
+.foldHead:hover {
+  color: var(--ink);
+}
+.foldHead svg {
+  flex: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.foldOpen {
+  transform: rotate(90deg);
+}
+.foldName {
+  flex: 1;
+  min-width: 0;
+}
+.foldNote {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-sm);
+}
+.foldBody {
+  display: grid;
+}
+.foldBody > * {
+  border-top: 1px solid var(--line-soft);
 }
 .more {
   display: flex;
@@ -30,14 +84,22 @@
 .moreOpen {
   transform: rotate(90deg);
 }
+/* the same flat field as Form's: raised fill, its edge shown on hover and while typing */
 .text {
   width: 100%;
   height: var(--control);
   padding: 0 var(--space-2);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--sunk);
+  background: var(--raise);
   color: var(--ink);
+}
+.text:hover {
+  border-color: var(--line-input);
+  background: var(--press);
+}
+.text:focus-visible {
+  border-color: var(--line-input);
 }
 .checks {
   display: grid;
@@ -66,11 +128,15 @@
   width: 100%;
   height: var(--control-sm);
   padding: 0 var(--space-2);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--sunk);
+  background: var(--raise);
   color: var(--ink);
   font-size: var(--text-md);
+}
+.filterField:hover,
+.filterField:focus-visible {
+  border-color: var(--line-input);
 }
 .filterField::placeholder {
   color: var(--ink-2);

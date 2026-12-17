@@ -53,6 +53,19 @@
   }
 }
 
+/* 150 % to 200 % zoom (a 1280 px window at 150 % is 853 px wide, at 200 % 640): the stage stays above the settings, at the
+   top of the window, and the settings scroll in the room under it, so the image being tuned against is never scrolled away.
+   Below that (300 % and up) there is no room for both, and the column scrolls as one. */
+@media (max-width: 999px) and (min-width: 481px) {
+  .workspace {
+    grid-template-rows: minmax(var(--narrow-stage-peek), 50%) minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .inspector {
+    overflow-y: auto;
+  }
+}
+
 /* Phone-wide (300 % and 400 % zoom): the stage keeps room for an image under its wrapped tools;
    the workspace scrolls to it */
 @media (max-width: 480px) {

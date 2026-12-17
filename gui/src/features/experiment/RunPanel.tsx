@@ -5,6 +5,7 @@ import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, PresetPicker, Segmented, SettingsForm, TextInput, withoutPreset } from "@/components";
 import { basename, listed } from "@/lib/format";
+import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
 import { usePixelUnits } from "@/lib/usePixelUnits";
@@ -37,7 +38,7 @@ import { BlankNoteList } from "./BlankNoteList";
 import { offeredSettings } from "./offeredSettings";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
-import { dataFolder, shownConditionNames } from "./naming";
+import { dataFolder } from "./naming";
 import { rememberedZSteps } from "./imagingMemory";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
@@ -56,10 +57,8 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
-            <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
+            <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} groups={SETTING_GROUPS} />
             <PlanesSaid ex={ex} />
-            {/* one condition is read against nothing: no control to choose */}
-            {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
         )}
         <ResultsLocation ex={ex} />
@@ -114,26 +113,6 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
       {/* first in the column, under what the run measures: never below the fold of a short window (r13 walk-3 L-a) */}
       <RunNameField ex={ex} />
     </section>
-  );
-}
-
-/** Which condition is the control: the others are read against it, and it is drawn in grey. */
-function ControlRow({ ex }: { ex: Experiment }) {
-  const none = "";
-  const { conditions, control } = ex.draft;
-  // closed, the control shows as its header does: cut apart from the others, never two alike
-  const at = conditions.findIndex((c) => c.id === control);
-  const shown = at >= 0 && conditions[at]!.name ? shownConditionNames(conditions.map((c) => c.name))[at] : undefined;
-  return (
-    <Field label="Control condition" help="The condition the others are read against, such as Control, WT, vehicle or 0 nM (not the blank, which is a background image): each result gives its strongest test against it, Compare and Plan open on it, and it is drawn in grey.">
-      <Menu
-        label="Control"
-        value={ex.draft.control ?? none}
-        items={[{ value: none, label: "None" }, ...ex.draft.conditions.map((c) => ({ value: c.id, label: c.name || "Unnamed condition" }))]}
-        onChange={(id) => ex.dispatch({ type: "setControl", id: id || null })}
-        shown={shown}
-      />
-    </Field>
   );
 }
 

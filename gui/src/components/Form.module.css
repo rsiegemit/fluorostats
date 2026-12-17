@@ -2,9 +2,10 @@
 .hintScope {
   min-width: 0;
 }
+/* a control under its label sits 4 px from it: nearer than any row above, so the eye pairs them */
 .field {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 /* An inspector row (Figma's properties, Final Cut's inspector, macOS Settings): the label and
@@ -70,21 +71,25 @@
   justify-content: flex-start;
 }
 
-/* Inputs: a sunk well with a hairline; selects: a pop-up button */
+/* Inputs and selects are one kind of control: the same flat raised fill, height and radius; a field's edge shows when
+   the pointer is on it or it is being typed in (and always under forced colours, which draw no fills) */
 .number,
 .text {
   display: inline-flex;
   align-items: center;
   height: var(--control);
-  border: 1px solid var(--line-input);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--sunk);
+  background: var(--raise);
   font-size: var(--text-md);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .number:hover,
 .text:hover {
-  border-color: var(--ink-2);
+  border-color: var(--line-input);
+  background: var(--press);
 }
 .number:focus-within,
 .text:focus {
@@ -274,12 +279,26 @@
 .sliderLabel {
   min-width: 0;
   overflow-wrap: break-word;
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
-.sliderHead > .number {
+.sliderHead > .number,
+.valueUnit {
   flex: none;
+}
+/* the value and a menu to choose its unit with, side by side as one value and its unit are */
+.valueUnit {
+  display: inline-flex;
+  align-items: center;
+  margin-right: calc(-1 * var(--space-1));
+}
+.valueUnit > .bare {
+  margin-right: 0;
+}
+.unitMenu .shown {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 .range {
   --pct: 50%;
@@ -441,6 +460,13 @@
 }
 
 @media (forced-colors: active) {
+  .number,
+  .text {
+    border-color: CanvasText;
+  }
+  .bare {
+    border-color: transparent;
+  }
   /* forced colours would paint the native choice over .shown's copy: keep it hidden, let .shown take CanvasText */
   .select select {
     forced-color-adjust: none;

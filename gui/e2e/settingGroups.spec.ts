@@ -1,0 +1,130 @@
+// The settings column as one kind of row and a few labelled groups (design review v0.11, H2 and H3): a label is nearer
+// its own control than the one above, the advanced settings fold into groups in a sensible order that keep their values
+// and tab order, a size set in pixels or in µm is one row that can never send both, and "Off" says what 0 does.
+
+import type { Page, Request } from "@playwright/test";
+import path from "node:path";
+import { dataRoot, expect, login, openSettingGroups, openStack, test, violations } from "./fixtures";
+
+const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+const previewBody = (r: Request) => r.postDataJSON() as Record<string, unknown>;
+const isPreview = (r: Request) => r.url().endsWith("/api/preview/quant3d");
+
+async function openDense(page: Page) {
+  await login(page);
+  await openStack(page, ["dense", "Packed"], "p1.tif");
+  const panel = inspector(page);
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  return panel;
+}
+
+test("the advanced settings are in labelled groups, shut at first, in the order a person works down them", async ({ page }) => {
+  test.setTimeout(90_000);
+  const panel = await openDense(page);
+  const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Depth|Measures|Output|Reading and running)/ });
+  await expect(heads).toHaveText([/^Image preparation/, /^Threshold/, /^Splitting touching objects/, /^Depth/, /^Measures/, /^Output/, /^Reading and running/]);
+  for (const head of await heads.all()) await expect(head).toHaveAttribute("aria-expanded", "false");
+  // one group alone opens, and holds what belongs with it
+  await panel.getByRole("button", { name: /^Splitting touching objects/ }).click();
+  await expect(panel.getByRole("combobox", { name: "Split from" })).toBeVisible();
+  await expect(panel.getByLabel("Smoothing value")).toHaveCount(0);
+  // Tab goes from a group's header into the group, then on to the next header: the order on the page
+  await panel.getByRole("button", { name: /^Splitting touching objects/ }).focus();
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("combobox", { name: "Split from" })).toBeFocused();
+  // the groups keep what was set while they are shut
+  await panel.getByRole("combobox", { name: "Split from" }).selectOption("log");
+  await panel.getByRole("button", { name: /^Splitting touching objects/ }).click();
+  await expect(panel.getByRole("combobox", { name: "Split from" })).toHaveCount(0);
+  await panel.getByRole("button", { name: /^Splitting touching objects/ }).click();
+  await expect(panel.getByRole("combobox", { name: "Split from" })).toHaveValue("log");
+  await expect(panel.getByLabel("Blob size value")).toBeVisible();
+});
+
+test("a label is nearer its own control than the row above, in every kind of row", async ({ page }) => {
+  test.setTimeout(90_000);
+  const panel = await openDense(page);
+  await openSettingGroups(panel);
+  // for each menu, field and slider: the gap from its label to its control, against the gap from the row above's control to its label
+  const gaps = await panel.evaluate((root) => {
+    const out: { label: string; own: number; above: number }[] = [];
+    const rows = Array.from(root.querySelectorAll<HTMLElement>("[class*='stack']"));
+    rows.forEach((row, i) => {
+      const label = row.querySelector<HTMLElement>("label");
+      const control = row.querySelector<HTMLElement>("select, input[type=range], input:not([type=range])");
+      const prev = rows[i - 1]?.querySelector<HTMLElement>("select, input[type=range]");
+      if (!label || !control || !prev || rows[i - 1]!.parentElement !== row.parentElement) return;
+      const own = control.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+      const above = label.getBoundingClientRect().top - prev.getBoundingClientRect().bottom;
+      out.push({ label: label.textContent ?? "", own, above });
+    });
+    return out;
+  });
+  expect(gaps.length).toBeGreaterThan(5);
+  // a slider's track box is taller than its line: its own gap is measured to the box, so compare with room to spare
+  for (const g of gaps) expect(g.own, `${g.label}: ${g.own} px to its own control, ${g.above} px to the one above`).toBeLessThan(g.above);
+  // one kind of row for a menu and a field: the same height, the same left edge as their label
+  const edges = await panel.evaluate((root) =>
+    // (a slider's unit menu sits by its value, not under its label)
+    Array.from(root.querySelectorAll<HTMLElement>("[class*='stack'] select, [class*='stack'] input[class*='text']")).filter((el) => !el.closest("[class*='valueUnit']")).map((el) => {
+      const box = (el.closest("[class*='select']") ?? el).getBoundingClientRect();
+      const label = el.closest("[class*='stack']")!.querySelector("label")!.getBoundingClientRect();
+      return { height: Math.round(box.height), left: Math.round(box.left - label.left) };
+    }),
+  );
+  expect(new Set(edges.map((e) => e.height)).size).toBe(1);
+  expect(new Set(edges.map((e) => e.left)).size).toBe(1);
+  expect(await violations(page)).toEqual([]);
+});
+
+test("a radius in pixels set beside the preset's µm one is never an error: one row, one unit at a time", async ({ page }) => {
+  test.setTimeout(120_000);
+  const panel = await openDense(page);
+  await panel.getByRole("combobox", { name: "Preset" }).selectOption("dense_nuclei");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await openSettingGroups(panel, "Image preparation");
+  // one row, in µm, with the unit to choose
+  await expect(panel.getByLabel("Background correction radius value")).toHaveValue("8");
+  await expect(panel.getByRole("slider", { name: "Background correction radius" })).toHaveCount(1);
+  await expect(panel.getByLabel("Uneven background correction value")).toHaveCount(0);
+  const seen: Record<string, unknown>[] = [];
+  page.on("request", (r) => isPreview(r) && seen.push(previewBody(r)));
+  const px = page.waitForRequest((r) => isPreview(r) && previewBody(r).bg_radius === 8);
+  await panel.getByRole("combobox", { name: "Background correction radius unit" }).selectOption("px");
+  const body = previewBody(await px);
+  // pixels in force: the µm radius is cleared, never sent beside it
+  expect(body.bg_radius_um ?? 0).toBe(0);
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByText(/Preview failed/)).toHaveCount(0);
+  expect(seen.filter((b) => Number(b.bg_radius) > 0 && Number(b.bg_radius_um) > 0)).toEqual([]);
+});
+
+test("0 reads Off where it switches a setting off, and a value typed over it is the number", async ({ page }) => {
+  test.setTimeout(90_000);
+  const panel = await openDense(page);
+  await openSettingGroups(panel, "Image preparation", "Threshold");
+  const block = panel.getByLabel("Local threshold value");
+  await expect(block).toHaveValue("Off");
+  // smoothing is on by default: it reads its number
+  await expect(panel.getByLabel("Smoothing value")).toHaveValue("1");
+  await block.focus();
+  await expect(block).toHaveValue("0");
+  await block.fill("12");
+  await block.blur();
+  await expect(block).toHaveValue("12");
+  expect(await violations(page)).toEqual([]);
+});
+
+test("Experiment asks for the control condition where the sentence that asks for it is", async ({ page }) => {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "dense"))}`);
+  const ask = page.getByText(/No control condition\. Choose one under Control condition/);
+  await expect(ask).toBeVisible();
+  const select = page.getByRole("button", { name: /^Control/ }).or(page.getByRole("combobox", { name: /^Control/ })).first();
+  await expect(select).toBeVisible();
+  // under the sentence, beside its label, on the first screen: not far down the settings column
+  const [a, s] = [await ask.boundingBox(), await select.boundingBox()];
+  expect(s!.y - (a!.y + a!.height)).toBeLessThan(80);
+  expect(s!.y).toBeLessThan(400);
+  expect(await violations(page)).toEqual([]);
+});

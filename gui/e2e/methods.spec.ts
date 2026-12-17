@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, showOtherFiles, test } from "./fixtures";
+import { dataRoot, expect, fileRow, libraryList, login, openSettingGroups, openStack, showLibrary, showOtherFiles, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -104,9 +104,9 @@ test("Score against a ground truth runs on the open label image and charts its s
   await expect(summary(page).getByRole("figure").filter({ hasText: "Average precision by overlap" })).toBeVisible();
 });
 
-test("an analysis run takes its process count from More settings", async ({ page }) => {
+test("an analysis run takes its process count from Reading and running", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
-  await page.getByRole("button", { name: /more settings/ }).click();
+  await openSettingGroups(page, "Reading and running");
   await expect(page.getByRole("combobox", { name: "Stacks at once" })).toHaveValue("auto");
 });
 
@@ -132,7 +132,7 @@ test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was
   await expect(page.getByText(/The same image is filed under Control and Treated/)).toHaveCount(0);
   await expect(run).toBeEnabled();
 
-  await page.getByRole("button", { name: /more settings/ }).click();
+  await openSettingGroups(page, "Reading and running");
   // Automatic or a count of 1 or more: never one the command would refuse
   const workers = page.getByRole("combobox", { name: "Stacks at once" });
   await expect(workers.locator("option")).toHaveText(["Automatic", "1", "2", "4", "8"]);

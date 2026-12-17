@@ -26,19 +26,23 @@ function Harness({ seen }: { seen: unknown[] }) {
 }
 
 describe("SettingsForm choices", () => {
-  it("puts a setting with a long choice under its label, whole, and keeps it there whichever choice is made", () => {
+  // design r1 H2: one row type for every menu and field: under its label, whatever the label and the choices (never beside it for a short one
+  // and under it for a long one, which put a label nearer the control above it than its own)
+  it("puts every menu and field under its label, whichever its choice and whatever its length", () => {
     const FROM = { name: "condition_from", label: "Condition comes from", help: "", kind: "choice", default: "parent", choices: ["parent", "name"], choice_labels: { parent: "Folder the file is in", name: "Name" }, advanced: false } as unknown as Param;
-    const { rerender } = render(<SettingsForm params={[FROM]} values={{ condition_from: "parent" }} onChange={() => {}} />);
-    expect(screen.getByLabelText("Condition comes from").closest(".field")).not.toHaveClass("inline");
-    // no jump to another layout when a short choice is made
-    rerender(<SettingsForm params={[FROM]} values={{ condition_from: "name" }} onChange={() => {}} />);
-    expect(screen.getByLabelText("Condition comes from").closest(".field")).not.toHaveClass("inline");
     const AXIS = { name: "axis", label: "Axis", help: "", kind: "choice", default: "z", choices: ["z", "y"], choice_labels: { z: "Depth", y: "Height" }, advanced: false } as unknown as Param;
-    rerender(<SettingsForm params={[AXIS]} values={{ axis: "y" }} onChange={() => {}} />);
-    expect(screen.getByLabelText("Axis").closest(".field")).toHaveClass("inline");
-    // one layout for every menu of a form: a short one goes under its label too when another must (r13 aes N16)
-    rerender(<SettingsForm params={[AXIS, FROM]} values={{ axis: "y", condition_from: "name" }} onChange={() => {}} />);
-    expect(screen.getByLabelText("Axis").closest(".field")).not.toHaveClass("inline");
+    const NAME = { name: "dye", label: "Dye", help: "", kind: "text", default: "", advanced: false } as unknown as Param;
+    const { rerender } = render(<SettingsForm params={[AXIS, FROM, NAME]} values={{ axis: "y", condition_from: "parent", dye: "" }} onChange={() => {}} />);
+    for (const label of ["Axis", "Condition comes from", "Dye"]) expect(screen.getByLabelText(label).closest(".field")).not.toHaveClass("inline");
+    rerender(<SettingsForm params={[AXIS, FROM, NAME]} values={{ axis: "z", condition_from: "name", dye: "GFP" }} onChange={() => {}} />);
+    for (const label of ["Axis", "Condition comes from", "Dye"]) expect(screen.getByLabelText(label).closest(".field")).not.toHaveClass("inline");
+  });
+  it("shows what an empty field takes: its unit, or the form of its answer", () => {
+    const PIXEL = { name: "pixel_size_um", label: "Pixel size, for files without one", help: "", kind: "text", default: null, unit: "µm", advanced: false } as unknown as Param;
+    const GRID = { name: "tile_grid", label: "Tiles for coverage uniformity", help: "", kind: "text", default: "5,5", advanced: false } as unknown as Param;
+    render(<SettingsForm params={[PIXEL, GRID]} values={{ pixel_size_um: "", tile_grid: "" }} onChange={() => {}} />);
+    expect(screen.getByRole("textbox", { name: "Pixel size, for files without one" })).toHaveAttribute("placeholder", "µm");
+    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity" })).toHaveAttribute("placeholder", "rows,columns");
   });
 });
 
@@ -212,6 +216,20 @@ describe("SettingsForm number limits", () => {
     fireEvent.blur(box);
     expect(seen).toEqual([45]);  // -3 clamps to 0, the value already set
   });
+
+  it("shows a long number to four figures, keeps every digit under it, and commits only what is typed", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[SPLIT]} values={{ split: 16.371934 }} onChange={(_, v) => seen.push(v)} />);
+    const box = screen.getByLabelText("Split touching objects value");
+    expect(box).toHaveValue("16.37");
+    expect(screen.getByRole("slider", { name: "Split touching objects" })).toHaveAttribute("aria-valuetext", "16.37");
+    // entered, the box holds the exact value; left without a change, nothing is committed (the rounded text never replaces it)
+    fireEvent.focus(box);
+    expect(box).toHaveValue("16.371934");
+    fireEvent.blur(box);
+    expect(seen).toEqual([]);
+    expect(box).toHaveValue("16.37");
+  });
 });
 
 describe("SettingsForm free-text checks", () => {
@@ -325,20 +343,69 @@ describe("SettingsForm dense-nuclei settings", () => {
   });
 });
 
-// r40 L-a: the voxel size limit looked live beside the µm³ one that replaced it
-describe("a size limit another replaces", () => {
+// r40 L-a: the voxel size limit looked live beside the µm³ one that replaced it; design r1 H3, M2, M3: one row for a size set in
+// two units, in the unit in force, so neither looks live beside the other and no pair can be set to conflict
+describe("a size set in two units", () => {
   const SIZE = { name: "min_size", label: "Ignore specks smaller than", help: "", kind: "integer", default: 64, min: 0, max: 500, unit: "voxels", advanced: false } as unknown as Param;
   const UM3 = { name: "min_size_um3", label: "Ignore specks smaller than (volume)", help: "", kind: "number", default: 0, min: 0, max: 500, unit: "µm³", advanced: false } as unknown as Param;
-  it("is shown disabled, saying why, while the µm³ limit is set, and live without it", () => {
+  const BG = { name: "bg_radius", label: "Uneven background correction", help: "", kind: "integer", default: 0, min: 0, max: 100, unit: "px", advanced: false } as unknown as Param;
+  const BGUM = { name: "bg_radius_um", label: "Background correction radius", help: "", kind: "number", default: 0, min: 0, max: 50, step: 0.5, unit: "µm", advanced: false } as unknown as Param;
+  const menu = (label: string) => screen.getByRole("combobox", { name: `${label} unit` }) as HTMLSelectElement;
+
+  it("is one row, in the unit in force, with the other unit to choose", () => {
     const { rerender } = render(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 50 }} onChange={() => {}} />);
-    // its reason in the track's place, the value box disabled and described by it
-    expect(screen.queryByRole("slider", { name: "Ignore specks smaller than" })).toBeNull();
-    const box = screen.getByLabelText("Ignore specks smaller than value");
-    expect(box).toBeDisabled();
-    expect(box).toHaveAccessibleDescription("Not used: the size limit in µm³ replaces it.");
+    expect(screen.getAllByRole("slider")).toHaveLength(1);
+    expect(screen.getByRole("slider", { name: "Ignore specks smaller than" })).toHaveAttribute("aria-valuetext", "50 µm³");
+    expect(screen.getByLabelText("Ignore specks smaller than value")).toHaveValue("50");
+    expect(menu("Ignore specks smaller than").value).toBe("um");
+    expect([...menu("Ignore specks smaller than").options].map((o) => o.text)).toEqual(["voxels", "µm³"]);
+    expect(screen.queryByText(/replaces it|Not used/)).toBeNull();
+    // without the µm³ limit the voxel count is in force
     rerender(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 0 }} onChange={() => {}} />);
-    expect(screen.getByRole("slider", { name: "Ignore specks smaller than" })).toBeEnabled();
-    expect(screen.queryByText(/replaces it/)).toBeNull();
+    expect(screen.getByLabelText("Ignore specks smaller than value")).toHaveValue("64");
+    expect(menu("Ignore specks smaller than").value).toBe("px");
+  });
+
+  it("changes the unit by keeping the number, setting the one chosen and clearing the µm one where it would still apply", () => {
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 50 }} onChange={(n, v) => seen.push([n, v])} />);
+    fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "px" } });
+    // the voxel count it held stays; the µm³ one is cleared, or it would still replace it
+    expect(seen).toEqual([["min_size", 64], ["min_size_um3", 0]]);
+    seen.length = 0;
+    rerender(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 0 }} onChange={(n, v) => seen.push([n, v])} />);
+    fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "um" } });
+    // µm³ had no value: the number carries over, and the voxel count, which µm³ replaces, is left as it is
+    expect(seen).toEqual([["min_size_um3", 64]]);
+  });
+
+  it("is the background radius in one unit at a time: choosing one clears the other, which the command refuses beside it", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[BG, BGUM]} values={{ bg_radius: 0, bg_radius_um: 8 }} onChange={(n, v) => seen.push([n, v])} />);
+    expect(screen.getAllByRole("slider")).toHaveLength(1);
+    expect(screen.getByRole("slider", { name: "Background correction radius" })).toBeInTheDocument();
+    fireEvent.change(menu("Background correction radius"), { target: { value: "px" } });
+    expect(seen).toEqual([["bg_radius", 8], ["bg_radius_um", 0]]);
+  });
+
+  it("reads Off at 0 where 0 switches the setting off, and the number once typed in", () => {
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[BG, BGUM]} values={{ bg_radius: 0, bg_radius_um: 0 }} onChange={(n, v) => seen.push([n, v])} />);
+    const box = screen.getByLabelText("Background correction radius value");
+    expect(box).toHaveValue("Off");
+    expect(screen.getByRole("slider", { name: "Background correction radius" })).toHaveAttribute("aria-valuetext", "Off");
+    fireEvent.focus(box);
+    expect(box).toHaveValue("0");
+    fireEvent.change(box, { target: { value: "6" } });
+    fireEvent.blur(box);
+    expect(seen).toEqual([["bg_radius_um", 6]]);
+  });
+
+  it("has no unit to choose where both read as pixels (files with no pixel size)", () => {
+    const px = { ...BGUM, unit: "px" } as Param;
+    render(<SettingsForm params={[BG, px]} values={{ bg_radius: 0, bg_radius_um: 5 }} onChange={() => {}} />);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByLabelText("Background correction radius value")).toHaveValue("5");
   });
 
   // r40 L1: a value off the track's step (1 on a 0.036 grid) was read out as the step it snapped to, 1.008
@@ -346,5 +413,75 @@ describe("a size limit another replaces", () => {
     const SCALE = { name: "threshold_scale", label: "Sensitivity", help: "", kind: "number", default: 1, min: 0, max: 3.6, advanced: false } as unknown as Param;
     render(<SettingsForm params={[SCALE]} values={{ threshold_scale: 1 }} onChange={() => {}} />);
     expect(screen.getByRole("slider", { name: "Sensitivity" })).toHaveAttribute("aria-valuetext", "1");
+  });
+});
+
+// design r1 H3: the advanced settings in labelled groups that open and close, instead of one list of thirty
+describe("SettingsForm groups", () => {
+  const p = (name: string, label: string, extra: object = {}) => ({ name, label, help: "", kind: "number", default: 0, min: 0, max: 10, advanced: true, ...extra }) as unknown as Param;
+  const params = [
+    { ...p("threshold_scale", "Sensitivity", { advanced: false, default: 1 }) },
+    p("sigma", "Smoothing", { unit: "px" }),
+    p("local_block_um", "Local threshold", { unit: "µm" }),
+    p("split_seeds", "Split from", { kind: "choice", default: "distance", choices: ["distance", "log"], choice_labels: { distance: "Shape", log: "Blobs" } }),
+    p("seed_sigma_um", "Blob size", { needs: "split_seeds=log", default: 3 }),
+    p("workers", "Stacks at once", { kind: "choice", default: "", choices: ["", "2"], choice_labels: { "": "Automatic", "2": "2" } }),
+  ];
+  const groups = [
+    { id: "image", label: "Image preparation", names: ["sigma"] },
+    { id: "threshold", label: "Threshold", names: ["local_block_um"] },
+    { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "seed_sigma_um"] },
+  ];
+  const values = { threshold_scale: 1, sigma: 0, local_block_um: 0, split_seeds: "distance", seed_sigma_um: 3, workers: "" };
+
+  it("shows the first settings, then a closed header for each group that has a setting shown, in order", () => {
+    render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
+    expect(screen.getByRole("slider", { name: "Sensitivity" })).toBeInTheDocument();
+    const heads = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(heads).toEqual(["Image preparation", "Threshold", "Splitting touching objects", "More settings"]);
+    for (const b of screen.getAllByRole("button")) expect(b).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("slider", { name: "Smoothing" })).toBeNull();
+  });
+
+  it("opens one group alone, and keeps the values of a group once it is closed again", () => {
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={params} values={values} onChange={(n, v) => seen.push([n, v])} groups={groups} />);
+    fireEvent.click(screen.getByRole("button", { name: "Image preparation" }));
+    expect(screen.getByRole("group", { name: "Image preparation" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Smoothing" })).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Local threshold" })).toBeNull();
+    const box = screen.getByLabelText("Smoothing value");
+    fireEvent.change(box, { target: { value: "2" } });
+    fireEvent.blur(box);
+    expect(seen).toEqual([["sigma", 2]]);
+    rerender(<SettingsForm params={params} values={{ ...values, sigma: 2 }} onChange={() => {}} groups={groups} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Image preparation/ }));
+    expect(screen.queryByRole("slider", { name: "Smoothing" })).toBeNull();
+    // closed, it still says one of its settings moved, and the value is the form's, back as it was when opened
+    expect(screen.getByRole("button", { name: "Image preparation 1 changed" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: /^Image preparation/ }));
+    expect(screen.getByLabelText("Smoothing value")).toHaveValue("2");
+  });
+
+  it("shows a setting that needs another's value only with it, inside its group", () => {
+    const { rerender } = render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
+    fireEvent.click(screen.getByRole("button", { name: "Splitting touching objects" }));
+    expect(screen.getByRole("combobox", { name: "Split from" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Blob size value")).toBeNull();
+    rerender(<SettingsForm params={params} values={{ ...values, split_seeds: "log" }} onChange={() => {}} groups={groups} />);
+    expect(screen.getByLabelText("Blob size value")).toBeInTheDocument();
+  });
+
+  it("says by group where the app filled values in, and what the person changed", () => {
+    const given = { values: { local_block_um: 10 }, from: "Explore" };
+    render(<SettingsForm params={params} values={{ ...values, local_block_um: 10, sigma: 3 }} onChange={() => {}} given={given} groups={groups} />);
+    expect(screen.getByRole("button", { name: "Threshold 1 set from Explore" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Image preparation 1 changed" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Splitting touching objects" })).toBeInTheDocument();
+  });
+
+  it("keeps one fold of 'N more settings' where no groups are given", () => {
+    render(<SettingsForm params={params} values={values} onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: /^4 more settings, all at their defaults/ })).toBeInTheDocument();
   });
 });
