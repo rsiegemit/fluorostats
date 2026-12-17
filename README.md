@@ -117,9 +117,14 @@ TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 `desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
 extra, at the versions the desktop app ships, which the test suite runs on before each
 app build. Install it first with `pip install -r desktop/engine-requirements.txt`. The published
-benchmark numbers were made with the v0.9.1 release (tag `v0.9.1`, DOI
+benchmark tables were made with v0.10.2 (Python 3.13, NumPy 2.5, SciPy 1.18, scikit-image 0.26;
+each table's `.run.json` records its commit, parameters and library versions). Four things come
+from earlier runs instead, and their records say so: the wall-clock timing tables, the network
+inference of StarDist, Cellpose and Omnipose (run once on a cluster; the tables score its stored
+predictions with v0.10.2), the VesselExpress volumes that are not on disk, and the Figure 6
+tables from laboratory data. The first three are from the v0.9 releases (tag `v0.9.1`, DOI
 [10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
-`requirements.lock` reproduces them exactly.
+`requirements.lock` reproduces them.
 
 ### Organize Data
 
