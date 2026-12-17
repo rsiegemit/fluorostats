@@ -21,6 +21,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .. import cli_units
 from .. import (
     cli_measure,
     cli_objects,
@@ -96,7 +97,7 @@ class Quant3DIn(Reading):
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
     count_objects: bool = _Q3["count_objects"]
     split_min_distance_um: float = Field(_Q3["split_min_distance_um"], ge=0)
-    split_seeds: Literal[*cli_measure.SPLIT_SEEDS] = _Q3["split_seeds"]  # type: ignore[valid-type]
+    split_seeds: Literal[*cli_objects.SPLIT_SEEDS] = _Q3["split_seeds"]  # type: ignore[valid-type]
     seed_sigma_um: float = bounded(_Q3["seed_sigma_um"], _Q3B["seed_sigma_um"])
     seed_h: float = bounded(_Q3["seed_h"], _Q3B["seed_h"])
     split_flood: Literal[*split_refine.FLOODS] = _Q3["split_flood"]  # type: ignore[valid-type]
@@ -112,12 +113,12 @@ class Quant3DIn(Reading):
 
 def _seeds(body: Quant3DIn | Quant2DIn) -> str:
     """The run's `objects.watershed_split` seeds for the preview's settings."""
-    return cli_measure.seeds_spec(body.split_seeds, body.seed_sigma_um, body.seed_h)
+    return cli_objects.seeds_spec(body.split_seeds, body.seed_sigma_um, body.seed_h)
 
 
 def _refine(body: Quant3DIn | Quant2DIn) -> split_refine.Refine:
     """The run's `split_refine.Refine` for the preview's settings."""
-    return cli_measure.refine_of(body.model_dump())
+    return cli_objects.refine_of(body.model_dump())
 
 
 def _counted(
@@ -142,7 +143,7 @@ def _counted(
         mask,
         meta,
         body.split_min_distance_um,
-        cli_measure.min_size_voxels(body.min_size, size_um, meta["voxel_size_um"]),
+        cli_units.min_size_voxels(body.min_size, size_um, meta["voxel_size_um"]),
         exclude_border,
         seeds=_seeds(body),
         image=image,
@@ -193,7 +194,7 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         tile_grid=run_analysis(cli_options.parse_tile_grid, body.tile_grid),
         tile_reducer=body.tile_reducer,
         densities=body.densities,
-        split_um=cli_measure.um_split_settings(
+        split_um=cli_units.um_split_settings(
             body.split_min_distance_um, _seeds(body), _refine(body)
         ),
         sigma=body.sigma,
@@ -259,7 +260,7 @@ class Quant2DIn(Reading):
     split_min_distance_um: float = bounded(
         _Q2["split_min_distance_um"], _Q2B["split_min_distance_um"]
     )
-    split_seeds: Literal[*cli_measure.SPLIT_SEEDS] = _Q2["split_seeds"]  # type: ignore[valid-type]
+    split_seeds: Literal[*cli_objects.SPLIT_SEEDS] = _Q2["split_seeds"]  # type: ignore[valid-type]
     seed_sigma_um: float = bounded(_Q2["seed_sigma_um"], _Q2B["seed_sigma_um"])
     seed_h: float = bounded(_Q2["seed_h"], _Q2B["seed_h"])
     split_flood: Literal[*split_refine.FLOODS] = _Q2["split_flood"]  # type: ignore[valid-type]

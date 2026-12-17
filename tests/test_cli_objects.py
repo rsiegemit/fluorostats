@@ -273,7 +273,7 @@ def test_the_app_preview_counts_the_dense_nuclei_options_as_the_command_line(tmp
 def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, planes):
     """tifffile would store a (3 | 4, Y, X) stack as one RGB(A) image unless told the
     planes are grey levels (and newer tifffile warns that its default will change)."""
-    from fluorostats.cli_measure import save_labels
+    from fluorostats.cli_labels import save_labels
 
     labels = np.zeros((planes, 8, 8), np.uint16)
     labels[1, 2:4, 2:4] = 1

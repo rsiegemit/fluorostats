@@ -14,7 +14,7 @@ import tifffile
 
 pytest.importorskip("fastapi")
 
-from fluorostats import cli_measure  # noqa: E402
+from fluorostats import cli_labels
 from fluorostats.colors import OBJECT_COLORS, OBJECT_RGB  # noqa: E402
 from fluorostats.gui.preview import Result  # noqa: E402
 from fluorostats.label_colours import distinct_colours, touching_pairs  # noqa: E402
@@ -239,5 +239,5 @@ def test_the_viewers_objects_are_the_dense_nuclei_runs_label_image(env, tmp_path
 def test_label_tiff_writer_is_save_labels(tmp_path):
     labels = _two_touching()
     path = tmp_path / "x.tif"
-    cli_measure.write_label_tiff(path, labels, (2.0, 0.5, 0.5))
+    cli_labels.write_label_tiff(path, labels, (2.0, 0.5, 0.5))
     assert np.array_equal(tifffile.imread(path), labels)
