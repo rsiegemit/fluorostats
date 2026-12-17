@@ -214,9 +214,9 @@ function sessionFoldersNote(conditions: readonly Condition[], noun = "stack"): s
   const placed = new Set(groups.flatMap((g) => g.stacks.map((st) => st.id)));
   const strays = [...new Set(conditions.flatMap((c) => c.stacks.filter((st) => !placed.has(st.id)).map((st) => `“${fileStem(basename(st.path))}”`)))];
   const stray = strays.length ? ` ${listed(strays)} ${strays.length === 1 ? "names" : "name"} no condition.` : "";
-  // plate wells of several rows are grouped by their row letter, as the name rule groups any word before a number (r41 NL-E)
-  const wells = conditions.every((c) => c.stacks.every((st) => /^[A-P]\d{1,2}$/.test(fileStem(basename(st.path))))) && groups.some((g) => /^[A-P]$/.test(g.name));
-  const rows = wells ? " (the plate wells grouped by their row letter)" : "";
+  // plate wells are each a condition, never pooled by row: a layout of one condition per row or column is the user's to make
+  const wells = conditions.every((c) => c.stacks.every((st) => /^[A-P]\d{1,2}$/.test(fileStem(basename(st.path)))));
+  const rows = wells ? " (each plate well a condition of its own; if a row or column of the plate is one condition, put its wells into one condition after the split)" : "";
   return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}${rows}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
 }
 

@@ -159,8 +159,8 @@ def _words_of(path: str) -> list[str]:
 
 
 _WORD_NUMBER = re.compile(r"^([^\W\d_]+)(\d+)$")
-# A plate well: a capital row letter and its column (A1, H12, P24). Never a sample number; the
-# split groups wells of several rows by their row letter, as it groups any word before a number.
+# A plate well: a capital row letter and its column (A1, H12, P24). Never a sample number, and
+# never pooled by its row: each well is a condition of its own (`split_by_name`).
 _WELL = re.compile(r"^[A-P]\d{1,2}$")
 
 
@@ -209,8 +209,11 @@ def split_by_name(samples: Sequence[str], each: int = 2) -> list[tuple[str, list
     split exists, one that leaves a name of fewer files (a stray) a condition of its own beside
     them (r35 real-data N5: a name held by one stack no longer makes the folder one condition). The folders
     of dates or batches (`names_a_session`) read each with ``each=1``: a stack of each name
-    in every folder is one condition across them."""
-    groups = sample_groups(samples)
+    in every folder is one condition across them. Plate wells (A1, B12: `is_well`) are each
+    a condition of their own, never pooled by their row letter."""
+    stems = [stem_of(p) for p in samples]
+    wells = bool(stems) and all(is_well(s) for s in stems)
+    groups = {p: s for p, s in zip(samples, stems)} if wells else sample_groups(samples)
     for strays in (False, True):  # a stray never makes a split that none of the names read as
         by_name = _groups_by(
             samples, lambda p: _word_bag(groups[p]), groups.__getitem__, each, strays
