@@ -94,8 +94,6 @@ def estimate_diameter_um(image: np.ndarray, voxel_size_um: Sequence[float]) -> f
         prev = r
     inner = (at > 0) & (at < n - 1)  # a peak at the end of the range is no peak in scale
     peaks = inner & (best > 0) & (best == ndi.maximum_filter(best, size=3))
-    if np.count_nonzero(peaks) < 2 or np.ptp(best[peaks]) == 0:
-        raise ValueError(NO_BLOBS)
     b, lo, hi = best[peaks], below[peaks], above[peaks]
     curve = lo - 2 * b + hi
     shift = np.clip(
