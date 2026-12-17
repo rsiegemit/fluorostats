@@ -9,7 +9,7 @@
       "vea_592-1-lepleft": "vesselexpress/Figure2C_E/VEA_0.25mm^3/Raw/210426_592-1-lepleft_500x_VEA.tif"
     }
   },
-  "git_commit": "e1dc3a1f",
+  "git_commit": "67ecd5ef",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
