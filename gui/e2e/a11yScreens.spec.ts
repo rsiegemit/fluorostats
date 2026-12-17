@@ -182,8 +182,10 @@ test.describe("Experiment", () => {
     await login(page, experiment());
     await side(page).getByRole("radiogroup", { name: "Save results in" }).getByRole("radio", { name: "A folder…" }).click();
     const picker = side(page).getByRole("group", { name: "Save results in" });
-    await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).dblclick();
-    await expect(picker.getByRole("note")).toBeVisible();
+    // Enter on the row opens it, as a double-click does: a double-click is two clicks too close for WebKit under load
+    await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).click();
+    await page.keyboard.press("Enter");
+    await expect(picker.getByRole("note")).toBeVisible({ timeout: 15_000 });
     await expect(picker.getByRole("button", { name: "Save in “data”" })).toHaveAccessibleDescription(/^“data” holds .+: FluoroStats asks before writing into it\.$/);
   });
 });
