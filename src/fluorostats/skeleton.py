@@ -18,7 +18,7 @@ import skan
 from scipy.ndimage import label, convolve
 from skimage.morphology import skeletonize
 
-from . import notes
+from . import backend, notes
 from ._numpy_compat import quiet_shape_setting
 
 
@@ -47,7 +47,17 @@ def _neighbour_counts(s: np.ndarray) -> np.ndarray:
     """Number of foreground neighbours (full connectivity) of every voxel of ``s``."""
     kernel = np.ones((3,) * s.ndim, dtype=int)
     kernel[(1,) * s.ndim] = 0
+    if (counts := backend.offload(_neighbour_counts_gpu, s, kernel)) is not None:
+        return counts
     return convolve(s.astype(int), kernel, mode="constant")
+
+
+def _neighbour_counts_gpu(g, s: np.ndarray, kernel: np.ndarray) -> np.ndarray:
+    """`_neighbour_counts` on the GPU, in bytes (at most 26 neighbours): the same counts."""
+    xp = g.xp
+    k = xp.asarray(kernel, dtype=xp.uint8)
+    counts = g.ndi.convolve(xp.asarray(s, dtype=xp.uint8), k, mode="constant")
+    return backend.to_host(counts).astype(int)
 
 
 def _has_branches(s: np.ndarray) -> bool:
@@ -72,7 +82,7 @@ def n_junction_nodes(skel: np.ndarray) -> int:
     s = skel > 0
     junction_vox = s & (_neighbour_counts(s) >= 3)
     # merge with the same full connectivity the neighbour count uses
-    return int(label(junction_vox, structure=np.ones((3,) * s.ndim))[1])
+    return int(backend.ndimage("label", junction_vox, structure=np.ones((3,) * s.ndim))[1])
 
 
 def _spurs(skeleton_obj, branch_data, junctions: np.ndarray, min_length: float) -> list:

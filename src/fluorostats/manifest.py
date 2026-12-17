@@ -13,12 +13,14 @@ relative paths relative to the working directory.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
 from . import notes
+from .backend import DEVICES
 from .colors import GROUP_COLOR_FIELDS
 from .io import note_series_as_samples, series_names
 from .io_canonical import PLANES
@@ -400,12 +402,18 @@ STACK_ROLES = (ROLE_PRIMARY, ROLE_AUX)
 # the experiment it saves runs again to the same numbers (r14 ood N2); a command-line
 # option given overrides it. "each" is no manifest's: a stack names its time_point.
 READING_FIELDS = ("time_points", "pixel_size_um", "z_step_um", "planes")
+# The device a run computes on (`backend.DEVICES`), which a manifest may keep; --device,
+# when given, overrides it. With the reading fields: the run's fields every driver takes.
+DEVICE_FIELD = "device"
+RUN_FIELDS = (*READING_FIELDS, DEVICE_FIELD)
 READ_TIME_POINTS = ("first", "max")
 
 
 def reading_problems(m: dict) -> list[str]:
-    """Problems with a manifest's reading fields (`READING_FIELDS`)."""
+    """Problems with a manifest's reading fields and device (`RUN_FIELDS`)."""
     problems = []
+    if DEVICE_FIELD in m and m[DEVICE_FIELD] not in DEVICES:
+        problems.append(f"device must be one of {DEVICES}, got {m[DEVICE_FIELD]!r}")
     if "time_points" in m and m["time_points"] not in READ_TIME_POINTS:
         problems.append(f"time_points must be one of {READ_TIME_POINTS}, got {m['time_points']!r}")
     if "planes" in m and m["planes"] not in PLANES:
@@ -417,11 +425,21 @@ def reading_problems(m: dict) -> list[str]:
 
 
 def reading_of(m: object) -> dict:
-    """The reading fields of a manifest (its parsed JSON) that are valid, by name; the
-    others are left to its driver's check, which names them."""
+    """The reading fields and device of a manifest (its parsed JSON) that are valid, by
+    name; the others are left to its driver's check, which names them."""
     if not isinstance(m, dict):
         return {}
-    return {k: m[k] for k in READING_FIELDS if k in m and not reading_problems({k: m[k]})}
+    return {k: m[k] for k in RUN_FIELDS if k in m and not reading_problems({k: m[k]})}
+
+
+def reading_of_file(path: str | Path) -> dict:
+    """`reading_of` a manifest file; none when it cannot be read as JSON, which its driver
+    then reports."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return reading_of(json.load(fh))
+    except (OSError, ValueError):
+        return {}
 
 
 # Depth manifests (`depth_batch`): every field a manifest, group and stack may have
@@ -442,7 +460,7 @@ DEPTH_FIELDS = (
     "output_dir",
     "groups",
     "sweep",
-    *READING_FIELDS,
+    *RUN_FIELDS,
 )
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", *GROUP_COLOR_FIELDS, "background", "control", "stacks")

@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import notes, stats
+from . import backend, notes, stats
 from .io import OPTIONAL_READERS, reading_record
 from .manifest import READING_FIELDS, names_time_points
 
@@ -169,7 +169,8 @@ def write_run_config(
     data the run raised (`notes.recorded`) are written under ``notes``. From ``params``
     only paths (as strings) and plain scalars are kept, then how the files were read
     when not as they say (`io.reading_record`: a time-lapse's maximum over time, a pixel
-    size given) and a Mann–Whitney p method other than exact (`stats.method_record`).
+    size given), a Mann–Whitney p method other than exact (`stats.method_record`) and the
+    device it computed on (`backend.record`).
     ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
@@ -186,6 +187,7 @@ def write_run_config(
             config[k] = v
     config.update(reading_record())  # how its files were read, when not as they say
     config.update(stats.method_record())  # how its p-values were computed, when not exact
+    config.update(backend.record())  # the device it computed on
     if nested:
         config.update(json.loads(json.dumps(nested, default=str)))
         resolved = config.get("resolved")

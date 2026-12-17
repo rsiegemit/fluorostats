@@ -477,10 +477,10 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert "n_branches" not in by_id["quant3d"].tested_metrics
     # the manifest keys each driver accepts, so the interface can tell manifests apart; how
     # a run reads its files goes as its job options (r14 ood N2)
-    from fluorostats.manifest import READING_FIELDS
+    from fluorostats.manifest import RUN_FIELDS
 
     def form(fields):
-        return [f for f in fields if f not in READING_FIELDS]
+        return [f for f in fields if f not in RUN_FIELDS]
 
     assert by_id["domains"].manifest_fields == form(domains_batch.FIELDS)
     assert by_id["viability"].manifest_fields == form(viability_batch.FIELDS)

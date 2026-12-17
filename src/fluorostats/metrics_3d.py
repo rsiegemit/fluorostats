@@ -15,7 +15,7 @@ from scipy import ndimage as ndi
 from skimage.measure import euler_number
 from skimage.measure._regionprops_utils import EULER_COEFS3D_26
 
-from . import notes
+from . import backend, notes
 from .distance import chunk_slices
 from .metrics_2d import area_fraction
 from .segment import label_compact, label_sizes
@@ -92,7 +92,10 @@ def euler_number_3d(mask: np.ndarray) -> int:
     second int64 volume and counts the 256 configuration indices (24 bytes a voxel).
     The index of a padded slice depends only on that slice and the one before it, so
     the counts are summed here over a few slices at a time (`distance.chunk_slices`),
-    in uint8 (the indices fit in a byte)."""
+    in uint8 (the indices fit in a byte). On the GPU (`backend`), the whole padded volume
+    at once: the same indices, so the same counts."""
+    if (euler := backend.offload(_euler_gpu, mask)) is not None:
+        return euler
     nz, ny, nx = mask.shape
     counts = np.zeros(256, np.int64)
     step = chunk_slices(mask.shape)
@@ -104,6 +107,16 @@ def euler_number_3d(mask: np.ndarray) -> int:
                 block[k, 1:-1, 1:-1] = mask[zp - 1]
         index = ndi.convolve(block, _EULER_CONFIG, mode="constant", cval=0)[1:]
         counts += np.bincount(index.ravel(), minlength=256)
+    return int(0.125 * EULER_COEFS3D_26 @ counts)
+
+
+def _euler_gpu(g, mask: np.ndarray) -> int:
+    xp = g.xp
+    block = xp.pad(xp.asarray(mask, dtype=xp.uint8), 1)
+    index = g.ndi.convolve(
+        block, xp.asarray(_EULER_CONFIG, dtype=xp.uint8), mode="constant", cval=0
+    )
+    counts = backend.to_host(xp.bincount(index.ravel(), minlength=256))
     return int(0.125 * EULER_COEFS3D_26 @ counts)
 
 

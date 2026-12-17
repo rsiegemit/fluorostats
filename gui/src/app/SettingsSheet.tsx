@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useRoots } from "@/api/hooks";
+import type { DeviceChoice } from "@/api/client";
 import { host } from "@/lib/host";
-import { Button, Dialog, PathValue, Switch, useOneSheet } from "@/components";
+import { Button, Dialog, PathValue, Select, Switch, useOneSheet } from "@/components";
 import { checkForUpdates } from "./UpdateSheet";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
@@ -61,6 +64,46 @@ function UpdatesGroup() {
   );
 }
 
+const DEVICES: { value: DeviceChoice; label: string }[] = [
+  { value: "auto", label: "Automatic" },
+  { value: "cpu", label: "CPU" },
+  { value: "gpu", label: "GPU" },
+];
+
+/** Where analyses compute: Automatic (the GPU when there is one), the CPU, or the GPU; and the GPU this computer has. */
+function ComputeGroup() {
+  const queries = useQueryClient();
+  const device = useQuery({ queryKey: ["device"], queryFn: api.device }).data;
+  if (!device) return null;
+  // a refused choice (the GPU gone since) shows the engine's choice again
+  const choose = (choice: DeviceChoice) =>
+    void api.setDevice(choice).then(
+      (d) => queries.setQueryData(["device"], d),
+      () => queries.invalidateQueries({ queryKey: ["device"] }),
+    );
+  return (
+    <Group title="Computing">
+      <Row
+        label="Run analyses on"
+        control={
+          <Select quiet aria-label="Run analyses on" value={device.choice} onChange={(e) => choose(e.target.value as DeviceChoice)}>
+            {DEVICES.map((d) => (
+              <option key={d.value} value={d.value} disabled={d.value === "gpu" && !device.gpu}>
+                {d.label}
+              </option>
+            ))}
+          </Select>
+        }
+        hint={
+          device.gpu
+            ? `GPU: ${device.gpu}. Automatic uses it; counts and masks are the same on either, measurements agree to rounding.`
+            : "No supported GPU found: analyses run on the CPU. A GPU needs an NVIDIA card and the Python package with its gpu extra; the desktop app always computes on the CPU."
+        }
+      />
+    </Group>
+  );
+}
+
 function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
   const roots = useRoots().data;
@@ -107,6 +150,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             )}
           </Group>
         )}
+        <ComputeGroup />
         {host.updates && <UpdatesGroup />}
       </div>
     </Dialog>
