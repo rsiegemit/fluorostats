@@ -2,7 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
-import { asFinite, commonFolder, upperFirst, withoutAside } from "./format";
+import { commonFolder, upperFirst, withoutAside } from "./format";
 import { kindLabel } from "./kindLabel";
 import { omnibusMinGroups } from "./omnibusMin";
 import { isPlaceholderChannel } from "./channelName";
@@ -12,7 +12,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
-import { countsObjects, deviceWords, GPU_FACTS, gpuOf, unreadSeed } from "./recordCompute";
+import { countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { isBlankName } from "./names";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
@@ -475,11 +475,6 @@ const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Arra
 const unusedIn = (source: Obj, key: string) =>
   (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key);
 
-/** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed (r40 L-a). */
-const sizeReplaced = (source: Obj, key: string) => key === "min_size" && ((asFinite(source.min_size_um3) ?? 0) > 0 || (asFinite(source.min_size_um2) ?? 0) > 0);
-
-/** "Split from" of a run that split nothing (no split distance, seeds by shape): it describes no step (r40 NL-D). */
-const splitOff = (source: Obj, key: string) => key === "split_seeds" && (str(source.split_seeds) ?? "distance") === "distance" && !((asFinite(source.split_min_distance_um) ?? 0) > 0);
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
 const TEST_WORDS: Record<string, (groups: number) => string> = {
