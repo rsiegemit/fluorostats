@@ -1,7 +1,7 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { chartWidth, useWidth } from "./hooks";
-import { paddedDomain } from "./chartModel";
+import { paddedDomain, withinShare } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 import { AXIS, FRAME, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS } from "./chartMargins";
@@ -101,7 +101,8 @@ export function labelWidth(labels: readonly string[], w: number): number {
 /** The value axis over the plot's width: fixed, or padded round every value, interval end and reference. */
 function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: number): ScaleLinear<number, number> {
   const all = rows.flatMap((r) => [r.value, r.low, r.high, r.median]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const domain = axis.domain ?? paddedDomain(axis.reference === undefined ? all : [...all, axis.reference]);
+  const padded = paddedDomain(axis.reference === undefined ? all : [...all, axis.reference]);
+  const domain = axis.domain ?? (axis.format === "percent" ? withinShare(padded, all) : padded);
   return scaleLinear().domain(domain).range([x0, x1]);
 }
 
