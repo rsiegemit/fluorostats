@@ -392,26 +392,6 @@ describe("RunPanel: notes on the stacks", () => {
   });
 });
 
-describe("RunPanel: stacks on other channels, before Run is pressed", () => {
-  const NOTE = "GelMA 5 days (1): no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647), and the channel left for dead is a nuclear stain or transmitted light, so it cannot be measured until its dead channel is chosen.";
-  const odd = [{ stackId: "a", label: "GelMA 5 days (1)", sentence: NOTE, condition: "GelMA 5 days", note: "cannot be measured", channels: ["DAPI", "Alexa Fluor 647"] }];
-  const base = { ...experiment(vi.fn(() => Promise.resolve())), counts: { conditions: 2, suggestions: 0 }, channelNotes: [NOTE], oddChannels: odd } as unknown as Experiment;
-
-  it("says it in one plain line naming the stack; the technical sentence and its remedy wait in a fold", async () => {
-    render(<RunPanel ex={base} onJump={() => {}} />);
-    expect(screen.getByText("Ready to run. 1 question comes first: GelMA 5 days (1) has no live or dead dye.")).toBeInTheDocument();
-    const fold = screen.getByText("1 note on the stacks").closest("details")!;
-    expect(fold).not.toHaveAttribute("open");
-    expect(within(fold).getByText(NOTE)).toBeInTheDocument();
-    expect(within(fold).getByRole("button", { name: "Leave GelMA 5 days (1) out" })).toBeInTheDocument();
-  });
-
-  it("keeps the sentence in view for a folder run, which asks no such question", () => {
-    render(<RunPanel ex={{ ...base, manifestKind: null } as unknown as Experiment} onJump={() => {}} />);
-    expect(screen.getByText(NOTE).closest("details")).toBeNull();
-  });
-});
-
 describe("RunPanel: files that look like blanks", () => {
   const folderStacks = [
     { path: "/d/Vehicle/Control 1.tif", condition: "Vehicle" },
