@@ -179,7 +179,7 @@ from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: rea
 from . import notes, parallel, report
 from . import viability as viab
 from . import preprocess, segment
-from .cli_measure import note_um_in_pixels
+from .cli_units import note_um_in_pixels
 from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401

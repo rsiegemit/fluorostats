@@ -167,6 +167,8 @@ def _hmax_seeds(m, image, fraction, sampling, min_distance):
 # `watershed_split`'s seedings by name: ``(mask, image, value, sampling, min_distance)`` to
 # ``(landscape, peaks)``; the watershed floods ``-landscape`` from the peaks.
 SEEDINGS = {"distance": _distance_seeds, "log": _log_seeds, "hmax": _hmax_seeds}
+# the seeding `watershed_split` uses unless told: the distance transform's, a split at necks
+DEFAULT_SEEDS = "distance"
 
 
 def watershed_split(
@@ -175,7 +177,7 @@ def watershed_split(
     min_distance: float = 5,
     *,
     sampling: tuple[float, ...] | None = None,
-    seeds: str = "distance",
+    seeds: str = DEFAULT_SEEDS,
     image: np.ndarray | None = None,
 ) -> tuple[np.ndarray, int]:
     """Split touching convex objects by a seeded watershed.

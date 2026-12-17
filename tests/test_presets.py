@@ -10,6 +10,7 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
+from fluorostats import cli_units
 from fluorostats import presets
 from fluorostats.cli import cli
 
@@ -198,10 +199,10 @@ def test_a_preset_runs_on_a_chosen_device_with_the_same_results(tmp_path):
 
 
 def _um_notes(meta, settings, group=""):
-    from fluorostats import cli_measure, notes
+    from fluorostats import notes
 
     with notes.collecting() as got:
-        cli_measure.note_um_in_pixels(meta, settings, group)
+        cli_units.note_um_in_pixels(meta, settings, group)
     return [w.message for w in got if getattr(w.message, "code", "") == "um_in_pixels"]
 
 
@@ -260,8 +261,8 @@ def test_one_note_per_file_names_the_split_with_the_segmentation(tmp_path):
     from fluorostats import cli_measure, notes
 
     plain = {"voxel_size_um": (1.0, 1.0), "voxel_size_source": "y:default,x:default"}
-    assert cli_measure.um_split_settings(0.0, "distance") == {}
-    assert cli_measure.um_split_settings(1.0, "hmax:0.1") == {
+    assert cli_units.um_split_settings(0.0, "distance") == {}
+    assert cli_units.um_split_settings(1.0, "hmax:0.1") == {
         "split_min_distance_um": 1.0,
         "seed_sigma_um": 0,
     }
