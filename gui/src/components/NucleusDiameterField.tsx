@@ -69,7 +69,8 @@ export function NucleusDiameterField({ analysis, preset, values, onApply, estima
     setBusy(false);
   };
   const at = scaledSettings(preset, diameter);
-  const sets = names.map((n) => {
+  // a step the preset leaves off (0) stays off at any diameter: nothing to say of it
+  const sets = names.filter((n) => at[n] !== 0).map((n) => {
     const p = analysis.params.find((q) => q.name === n);
     return `${inSentence(p?.label ?? n)} ${sig3(at[n] as number)}${p?.unit ? ` ${shownUnits(p.unit)}` : ""}`;
   });

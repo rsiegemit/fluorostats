@@ -45,6 +45,17 @@ def section_area_um2(volume_um3: float) -> float:
     return round(math.pi / 4.0 * diameter**2, 1)
 
 
+# The power of the nucleus diameter a setting measured in the sample goes with, by the unit its
+# name ends in: a length, an area, a volume.
+_UNIT_POWER = {"_um": 1, "_um2": 2, "_um3": 3}
+
+
+def by_unit(settings: dict[str, Any]) -> dict[str, int]:
+    """The `Preset.scales` of ``settings``: each one in µm (µm², µm³) with its unit's power, so
+    a setting in the sample added to a preset scales with the nucleus diameter by its unit."""
+    return {k: p for k in settings for unit, p in _UNIT_POWER.items() if k.endswith(unit)}
+
+
 # dense_nuclei's segmentation, the same in 3D and 2D but for the size limit and what 2D lacks.
 _DENSE = {
     "threshold": "consensus",
@@ -82,12 +93,7 @@ PRESETS: dict[str, Preset] = {
             "(the best split distance, 0.5 µm, raised the mean F1 by 0.02 and won 14 of 24 planes)",
         },
         diameter_um=DENSE_NUCLEUS_DIAMETER_UM,
-        scales={
-            "bg_radius_um": 1,
-            "split_min_distance_um": 1,
-            "min_size_um3": 3,
-            "min_size_um2": 2,
-        },
+        scales=by_unit({**_DENSE, "min_size_um3": 0, "min_size_um2": 0}),
     ),
 }
 
@@ -122,6 +128,7 @@ __all__ = [
     "NO_PRESET",
     "PRESETS",
     "Preset",
+    "by_unit",
     "for_command",
     "scaled",
     "section_area_um2",

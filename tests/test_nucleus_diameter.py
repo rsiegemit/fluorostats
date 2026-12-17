@@ -88,13 +88,30 @@ def test_at_the_reference_diameter_the_preset_is_its_own_values_exactly(command)
     )
 
 
-def test_lengths_scale_with_the_diameter_a_volume_with_its_cube_an_area_with_its_square():
-    three = presets.scaled("dense_nuclei", "quant3d", 2 * D0)
-    assert three["bg_radius_um"] == 16.0 and three["split_min_distance_um"] == 2.0
-    assert three["min_size_um3"] == 400.0 and three["threshold"] == "consensus"
-    two = presets.scaled("dense_nuclei", "quant2d", D0 / 2)
-    assert two["bg_radius_um"] == 4.0 and two["min_size_um2"] == pytest.approx(16.4 / 4)
-    assert two["min_size_um2"] == 16.4 * ((0.5 * 1.0) * 0.5)  # one factor at a time, as the app
+def _at(command, ratio):
+    """The preset's settings of ``command`` at ``ratio`` times its diameter, as presets.py
+    declares them: each scaled one times the ratio to its power (exact for a power of 2)."""
+    preset = presets.PRESETS["dense_nuclei"]
+    own = preset.settings[command]
+    return {k: v * ratio ** preset.scales[k] if k in preset.scales else v for k, v in own.items()}
+
+
+def test_every_um_setting_scales_by_its_dimension():
+    """A length (µm) with the diameter, an area (µm²) with its square, a volume (µm³) with its
+    cube: a µm setting added to the preset is scaled by the rule its unit declares."""
+    preset = presets.PRESETS["dense_nuclei"]
+    power = {"_um": 1, "_um2": 2, "_um3": 3}
+    for settings in preset.settings.values():
+        for k in settings:
+            unit = next((u for u in power if k.endswith(u)), None)
+            assert preset.scales.get(k) == (power[unit] if unit else None), k
+
+
+@pytest.mark.parametrize(("command", "ratio"), [("quant3d", 2.0), ("quant2d", 0.5)])
+def test_lengths_scale_with_the_diameter_a_volume_with_its_cube_an_area_with_its_square(
+    command, ratio
+):
+    assert presets.scaled("dense_nuclei", command, ratio * D0) == _at(command, ratio)
 
 
 def test_a_diameter_needs_a_preset_chosen_at_a_size_and_a_positive_number(monkeypatch):
@@ -173,10 +190,12 @@ def test_a_given_diameter_scales_the_preset_and_an_option_given_as_well_wins(sta
     res = _quant3d(stacks, tmp_path / "d", "--preset", "dense_nuclei", "--nucleus-diameter-um", str(2 * D0), "--split-min-distance-um", "0.5")  # fmt: skip
     assert res.exit_code == 0, res.output
     config = _config(tmp_path / "d")
-    assert config["bg_radius_um"] == 16.0 and config["min_size_um3"] == 400.0
-    assert config["split_min_distance_um"] == 0.5  # given: not the scaled 2 µm
+    scaled = _at("quant3d", 2.0)
+    assert config["bg_radius_um"] == scaled["bg_radius_um"] and config["min_size_um3"] == scaled["min_size_um3"]  # fmt: skip
+    assert config["split_min_distance_um"] == 0.5  # given: not the scaled value
     assert config["nucleus_diameter_um"] == 2 * D0
-    assert config["nucleus_diameter"]["settings"] == {"bg_radius_um": 16.0, "split_min_distance_um": 2.0, "min_size_um3": 400.0}  # fmt: skip
+    sizes = presets.PRESETS["dense_nuclei"].scales
+    assert config["nucleus_diameter"]["settings"] == {k: v for k, v in scaled.items() if k in sizes}
 
 
 def test_auto_estimates_the_diameter_from_the_files(stacks, tmp_path):
@@ -240,7 +259,7 @@ def test_quant2d_scales_areas_with_the_square_and_estimates_in_2d(tmp_path):
         cli, [*base, "--output", str(tmp_path / "g"), "--nucleus-diameter-um", str(2 * D0)]
     )
     assert res.exit_code == 0, res.output
-    assert _config(tmp_path / "g")["min_size_um2"] == pytest.approx(4 * 16.4)
+    assert _config(tmp_path / "g")["min_size_um2"] == _at("quant2d", 2.0)["min_size_um2"]
     res = CliRunner().invoke(
         cli, [*base, "--output", str(tmp_path / "a"), "--nucleus-diameter-um", "auto"]
     )
@@ -344,11 +363,7 @@ def test_a_repeat_at_another_diameter_carries_the_scaled_values():
 
     params = {"preset": "dense_nuclei", **presets.PRESETS["dense_nuclei"].settings["quant3d"]}
     at = with_diameter("quant3d", params, 2 * D0)
-    assert (
-        at["bg_radius_um"] == 16.0
-        and at["min_size_um3"] == 400.0
-        and at["threshold"] == "consensus"
-    )
+    assert at == {"preset": "dense_nuclei", **_at("quant3d", 2.0)}
     assert with_diameter("quant3d", {"preset": "none", "bg_radius_um": 3.0}, 20.0) == {"preset": "none", "bg_radius_um": 3.0}  # fmt: skip
     off = with_preset("quant3d", {**at, "nucleus_diameter_um": 2 * D0}, "none")
     assert off["nucleus_diameter_um"] is None and off["bg_radius_um"] == 0.0

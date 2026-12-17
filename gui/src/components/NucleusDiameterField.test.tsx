@@ -17,12 +17,12 @@ const ANALYSIS = {
   params: [PRESET, DIAMETER, RADIUS, SPECKS, param("channel", "Channel"), param("threshold_scale", "Scale")],
   preview_fields: ["time_points", "pixel_size_um", "channel", "bg_radius_um", "min_size_um3"],
   presets: {
-    dense_nuclei: { label: "Dense nuclei (spheroids)", settings: { threshold_scale: 1, bg_radius_um: 8, min_size_um3: 50 }, evidence: "", summary: "Tuned on spheroids.", diameter_um: 12.3, scales: { bg_radius_um: 1, min_size_um3: 3 } },
+    dense_nuclei: { label: "Dense nuclei (spheroids)", settings: { threshold_scale: 1, bg_radius_um: 8, min_size_um3: 50, local_block_um: 0 }, evidence: "", summary: "Tuned on spheroids.", diameter_um: 12.3, scales: { bg_radius_um: 1, min_size_um3: 3, local_block_um: 1 } },
   },
 } as unknown as Analysis;
 
 function Harness({ seen, estimate, start = "dense_nuclei" }: { seen: unknown[]; estimate?: DiameterEstimate; start?: string }) {
-  const [values, setValues] = useState<Record<string, unknown>>({ preset: start, nucleus_diameter_um: null, threshold_scale: 1, bg_radius_um: 8, min_size_um3: 50 });
+  const [values, setValues] = useState<Record<string, unknown>>({ preset: start, nucleus_diameter_um: null, threshold_scale: 1, bg_radius_um: 8, min_size_um3: 50, local_block_um: 0 });
   return (
     <PresetPicker
       analysis={ANALYSIS}
@@ -53,13 +53,14 @@ describe("the nucleus diameter under a preset chosen at a nucleus size", () => {
     render(<Harness seen={seen} />);
     expect(screen.getByText("Empty keeps the preset's values, chosen on nuclei of 12.3 µm: background correction radius 8 µm and ignore specks smaller than 50 µm³.")).toBeInTheDocument();
     type("24.6");
-    expect(seen.at(-1)).toEqual({ nucleus_diameter_um: 24.6, bg_radius_um: 16, min_size_um3: 400 });
+    // a step left off (local threshold 0) stays off and goes unsaid
+    expect(seen.at(-1)).toEqual({ nucleus_diameter_um: 24.6, bg_radius_um: 16, min_size_um3: 400, local_block_um: 0 });
     expect(screen.getByText("Sets background correction radius 16 µm and ignore specks smaller than 400 µm³.")).toBeInTheDocument();
     // the scaled values are the preset's at this diameter, not changes to it
     expect(screen.queryByText(/Changed since/)).toBeNull();
     type("");
     fireEvent.blur(box());
-    expect(seen.at(-1)).toEqual({ nucleus_diameter_um: null, bg_radius_um: 8, min_size_um3: 50 });
+    expect(seen.at(-1)).toEqual({ nucleus_diameter_um: null, bg_radius_um: 8, min_size_um3: 50, local_block_um: 0 });
     type("0");
     expect(box()).toHaveValue("");  // a diameter is above 0: refused, the box as it was
   });
@@ -99,7 +100,8 @@ describe("estimating the nucleus diameter from the open image", () => {
     expect(url).toBe("/api/preview/nucleus-diameter");
     expect(JSON.parse(String(init.body))).toEqual({ path: "/d/a.tif", kind: "quant3d", in_pixels: false, channel: 1 });
     await act(async () => answer(new Response(JSON.stringify({ diameter_um: 24.63, in_pixels: false }))));
-    expect(seen.at(-1)).toEqual({ nucleus_diameter_um: 24.6, bg_radius_um: 16, min_size_um3: 400 });
+    // a step left off (local threshold 0) stays off and goes unsaid
+    expect(seen.at(-1)).toEqual({ nucleus_diameter_um: 24.6, bg_radius_um: 16, min_size_um3: 400, local_block_um: 0 });
     expect(box()).toHaveValue("24.6");
     expect(screen.getByText("Estimated from this image: 24.6 µm.")).toBeInTheDocument();
     type("20");

@@ -46,9 +46,8 @@ QUANT_TEXT: dict[str, Text] = {
     ),
     "nucleus_diameter_um": Text(
         "Nucleus diameter",
-        "The typical nucleus diameter of your sample. Scales the preset's background "
-        "correction radius and split distance in proportion, and its size limit with the "
-        "nucleus volume (area). Empty keeps the preset's values, chosen on nuclei of "
+        "The typical nucleus diameter of your sample. Scales the preset's settings in µm with "
+        "it: its distances in proportion, its size limit with the nucleus volume (area). Empty keeps the preset's values, chosen on nuclei of "
         f"{presets.DENSE_NUCLEUS_DIAMETER_UM:g} µm. Without a calibration, in pixels.",
         unit="µm",
         kind="number",

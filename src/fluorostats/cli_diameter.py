@@ -53,8 +53,8 @@ option = click.option(
     type=_Diameter(),
     default=None,
     help=f"With --preset {SCALED_PRESET}: the typical nucleus diameter of the sample in µm "
-    "(equivalent-sphere), to which the preset's background radius and split distance are "
-    "scaled in proportion and its size limit as the cube (an area: the square); "
+    "(equivalent-sphere), to which the preset's settings in µm are scaled: its lengths in "
+    "proportion, its volumes as the cube and its areas as the square ; "
     f"{presets.DENSE_NUCLEUS_DIAMETER_UM:g} µm, the nuclei it was chosen on, keeps its values. "
     f"{AUTO!r} estimates it from the files (the median of each file's estimate; files with "
     "no calibration need --pixel-size-um, and --z-step-um for stacks, 1 to work in pixels). "
