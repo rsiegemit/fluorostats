@@ -12,8 +12,8 @@ export interface SettingGroup {
 
 export const SETTING_GROUPS: readonly SettingGroup[] = [
   { id: "image", label: "Image preparation", names: ["sigma", "bg_radius", "bg_radius_um", "background_sigma_um", "smooth_sigma_um", "downsample_xy", "auto_crop"] },
-  { id: "threshold", label: "Threshold", names: ["threshold_scale", "local_block_um", "opening", "n_sigma", "min_signal_fraction"] },
-  { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "split_min_distance_um", "seed_sigma_um", "seed_h"] },
+  { id: "threshold", label: "Threshold", names: ["threshold_scale", "local_block_um", "noise_guard", "opening", "n_sigma", "min_signal_fraction"] },
+  { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "split_min_distance_um", "seed_sigma_um", "seed_h", "split_flood", "split_core_fraction", "extent_local_otsu_um", "object_opening", "z_trim"] },
   { id: "by_depth", label: "Depth", names: ["attenuation_correction", "depth_profile", "n_surface", "reducer", "retention_depths_um", "fit_offset", "fit_r2_threshold"] },
   { id: "sizes", label: "Size limits", names: ["min_size", "min_size_um3", "min_size_um2", "min_diameter_um", "large_diameter_um"] },
   { id: "measures", label: "Measures", names: ["prune", "min_branch_length", "radial_centre", "spheroid_geometry", "exclude_border_objects", "associate_channel", "ring", "tile_grid", "tile_reducer"] },

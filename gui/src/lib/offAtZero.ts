@@ -1,5 +1,5 @@
-/** Settings a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning, no local threshold, no size
-    limit in µm): said "Off", never "0 µm", in the settings form and in the record of a run. */
+/** Settings a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning, no local threshold, no margin
+    grown around objects, no z-trim, no size limit in µm): said "Off", never "0 µm", in the settings form and in the record of a run. */
 export const ZERO_IS_OFF: ReadonlySet<string> = new Set([
   "sigma",
   "bg_radius",
@@ -10,6 +10,8 @@ export const ZERO_IS_OFF: ReadonlySet<string> = new Set([
   "bg_radius_um",
   "min_size_um3",
   "min_size_um2",
+  "extent_local_otsu_um",
+  "z_trim",
 ]);
 
 /** What a zero reads as where it switches the setting off. */

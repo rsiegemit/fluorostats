@@ -28,19 +28,29 @@ export function deviceWords(config: Obj): string {
 const COUNTING = (m: Obj) =>
   m.object_shape === true || m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || m.exclude_border_objects === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null || m.spheroid_geometry === true;
 
-/** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds) or a measure that counts them is. */
+/** Whether a folder run counted objects: Count objects is on, or a split (a distance, or intensity seeds), a refinement of the
+    split's objects (drawn by signal, opened in-plane, trimmed in z) or a measure that counts them is. */
 export function countsObjects(m: Obj): boolean {
   const seeded = (str(m.split_seeds) ?? "distance") !== "distance";
-  return m.count_objects === true || (asFinite(m.split_min_distance_um) ?? 0) > 0 || seeded || COUNTING(m);
+  const refined = str(m.split_flood) === "intensity" || (str(m.object_opening) ?? "none") !== "none" || (asFinite(m.z_trim) ?? 0) > 0;
+  return m.count_objects === true || (asFinite(m.split_min_distance_um) ?? 0) > 0 || seeded || refined || COUNTING(m);
 }
 
-/** The `split_seeds` each splitting option is read under: the split distance by Shape, the blob size by Blobs, the peak height by Bright peaks. */
-const SEEDS_READING: Record<string, string> = { split_min_distance_um: "distance", seed_sigma_um: "log", seed_h: "hmax" };
+/** The setting and value each splitting option is read under: the split distance by seeds from Shape, the blob size by Blobs, the
+    peak height by Bright peaks; the core size and the local threshold margin by objects drawn by Signal. */
+const READ_UNDER: Record<string, readonly [string, string]> = {
+  split_min_distance_um: ["split_seeds", "distance"],
+  seed_sigma_um: ["split_seeds", "log"],
+  seed_h: ["split_seeds", "hmax"],
+  split_core_fraction: ["split_flood", "intensity"],
+  extent_local_otsu_um: ["split_flood", "intensity"],
+};
 
-/** A splitting option the run's seeds did not read: never shown as though it set the split. A record from before seeds split by distance. */
+/** A splitting option that the run's seeds, or its way of drawing objects, did not read: never shown as though it set the split.
+    A record from before these settings split by distance and drew objects by shape (both "distance"). */
 export function unreadSeed(source: Obj, key: string): boolean {
-  const reader = SEEDS_READING[key.split(".").pop()!];
-  return reader !== undefined && (str(source.split_seeds) ?? "distance") !== reader;
+  const reading = READ_UNDER[key.split(".").pop()!];
+  return reading !== undefined && (str(source[reading[0]]) ?? "distance") !== reading[1];
 }
 
 /** The size limit in voxels (pixels) of a run whose limit in µm³ (µm²) replaced it: only the one applied is listed (r40 L-a). */

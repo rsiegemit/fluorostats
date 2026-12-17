@@ -136,6 +136,7 @@
    "opening",
    "attenuation_correction",
    "local_block_um",
+   "noise_guard",
    "bg_radius_um",
    "min_size_um3",
    "channel_is_labels",
@@ -148,6 +149,11 @@
    "split_seeds",
    "seed_sigma_um",
    "seed_h",
+   "split_flood",
+   "extent_local_otsu_um",
+   "split_core_fraction",
+   "object_opening",
+   "z_trim",
    "exclude_border_objects",
    "tile_grid",
    "tile_reducer",
@@ -220,6 +226,11 @@
     "invert": false
    },
    {
+    "name": "noise_guard",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "group": null,
     "invert": false
@@ -276,6 +287,31 @@
    },
    {
     "name": "seed_h",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_flood",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_core_fraction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_trim",
     "group": null,
     "invert": false
    },
@@ -498,6 +534,7 @@
    "sigma",
    "bg_radius",
    "local_block_um",
+   "noise_guard",
    "bg_radius_um",
    "min_size_um2",
    "opening",
@@ -507,7 +544,11 @@
    "split_min_distance_um",
    "split_seeds",
    "seed_sigma_um",
-   "seed_h"
+   "seed_h",
+   "split_flood",
+   "extent_local_otsu_um",
+   "split_core_fraction",
+   "object_opening"
   ],
   "params": [
    {
@@ -571,6 +612,11 @@
     "invert": false
    },
    {
+    "name": "noise_guard",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "channel_is_labels",
     "group": null,
     "invert": false
@@ -612,6 +658,26 @@
    },
    {
     "name": "seed_h",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_flood",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_core_fraction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_opening",
     "group": null,
     "invert": false
    },
