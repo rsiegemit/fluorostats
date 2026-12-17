@@ -1,0 +1,138 @@
+# Segmentation options and presets
+
+This page covers the segmentation settings of `quant3d`, `quant2d`, `render`, `project` and the
+Live/Dead manifest that go beyond threshold, scale and size limit, and the presets that fill
+them. Every option here is off by default, so a run that does not ask for one gives the
+same tables as before. `fluorostats <command> --help` gives each option's default and range;
+the README's [All CLI Options](../README.md#all-cli-options) lists them per command.
+
+## The steps, in order
+
+`segment.segment_channel` runs, for each channel it measures:
+
+1. depth-attenuation correction (3D only, opt-in);
+2. Gaussian smoothing (`--sigma`, pixels, in-plane per slice);
+3. background subtraction, a white top-hat per slice (`--bg-radius` in pixels or
+   `--bg-radius-um` in µm, opt-in);
+4. the threshold (`--threshold`, `--threshold-scale`), and with `--local-block-um` a local
+   threshold as well;
+5. the opening (`--opening`);
+6. the size limit (`--min-size` in voxels or pixels, or `--min-size-um3` / `--min-size-um2`).
+
+Counting (`--count-objects`) and splitting touching objects come after.
+
+## Options
+
+| Option (CLI) | In the app | Manifest (`seg`) | What it does |
+|---|---|---|---|
+| `--bg-radius-um R` | Background correction radius (µm) | `bg_radius_um` | A white top-hat of about R µm on each slice, the radius converted with the pixel size on y and x (an ellipse when pixels are not square). Set it above the radius of the largest object. Replaces `--bg-radius` (pixels); giving both is refused. 0 = off |
+| `--min-size-um3 V` (3D), `--min-size-um2 A` (2D) | Ignore specks smaller than (volume / area) | | Removes objects smaller than V µm³ (A µm²), converted with the voxel (pixel) size and rounded up. Replaces `--min-size` while set; the app then shows the voxel slider disabled, with why. 0 = use `--min-size` |
+| `--opening ball\|disk\|none` (3D), `disk\|none` (2D) | Speck removal | `opening` | The clean-up after thresholding: `ball` (3×3×3, erases structures thinner than 3 slices), `disk` (per slice; in 2D a 1-pixel disk), `none` |
+| `--attenuation-correction none\|max\|first\|mean` (3D) | Correct for dimming with depth | `attenuation_correction` (top level) | Scales every z-slice's mean to the brightest slice's (`max`), the first slice's (`first`) or the mean of all slices (`mean`) before thresholding (`preprocess.attenuation_correct`), so deep nuclei of a thick sample are not lost to the threshold |
+| `--local-block-um B` | Local threshold (µm) | `local_block_um` | A voxel is signal only if it is above the global threshold and also above the weighted local mean over a block about B µm across (`skimage.filters.threshold_local`). For uneven signal such as dense nuclei or a deep spheroid. 0 = off |
+| `--split-seeds distance\|log\|hmax` | Split from: Shape / Blobs / Bright peaks | | Where the watershed that splits touching objects starts each object (`objects.watershed_split`). `distance` (Shape) uses the distance-transform peaks that `--split-min-distance-um` sets, so it splits only at a neck between objects. `log` (Blobs) and `hmax` (Bright peaks) seed from the signal itself and split dense nuclei whose joint outline has no neck; they ignore `--split-min-distance-um` and imply `--count-objects` |
+| `--seed-sigma-um S` | Blob size (µm) | | `log` seeds' scale: about a nucleus radius / √3 (≈ 1.7) in 3D, / √2 (≈ 1.4) in 2D. Default 3 µm, not benchmarked |
+| `--seed-h H` | Peak height | | `hmax` seeds: how far a peak must rise above its saddle to start an object, as a fraction of the 1–99th percentile signal range inside the mask. Higher splits less. Default 0.1, not benchmarked |
+
+Each of these changes the results (the split options change the counts). A run records
+every one in `run_config.json`; the app's Record lists those the run used (the seed
+setting only for the seeds that read it), and Methods describes each one that was on and
+says nothing of those that were off. The numeric ones, and the choices, can be swept with
+"Repeat at other values…" (README, [Graphical interface](../README.md#graphical-interface)).
+
+From Python, the same steps are `segment.segment_channel(..., attenuation_correction=,
+local_block_um=, bg_radius_um=, voxel_size_um=)` and
+`objects.watershed_split(mask, seeds="log:<sigma>" | "hmax:<h>", image=intensity,
+sampling=voxel_size)`.
+
+## Settings in µm on files without a calibration
+
+Lengths, areas and volumes given in µm (`--bg-radius-um`, `--local-block-um`,
+`--min-size-um3`, `--min-size-um2`, `--split-min-distance-um`, `--seed-sigma-um`, and the
+Live/Dead `seg.min_diameter_um`) are converted with each file's own voxel size. On a file
+that has no pixel size (or no z-step), they are measured with 1 µm per pixel (per slice)
+assumed along that axis, and the run says so in one `um_in_pixels` note per file, on the
+console and under `notes` in `run_config.json`:
+
+```
+note: A/s1.tif: the file has no pixel size or z-step, so --bg-radius-um, --min-size-um3,
+--split-min-distance-um were measured with 1 µm per pixel and per slice assumed, not in the
+sample (the 50 µm³ size limit came to 50 voxels); give the pixel size and z-step to measure
+them in the sample.
+```
+
+The note's fields name the settings (`settings`), the axes assumed (`axes`) and, for a size
+limit, the µm³ or µm² given (`size_um3`, `size_um2`) and the voxels or pixels it came to
+(`size_voxels`). The background radius and the Live/Dead size limit are in-plane, so a
+missing z-step alone does not note them. A Live/Dead size limit on a stack with no pixel
+size is not measured so: it is replaced by the default pixel limit, and the note says that
+apart (`diameter_um`, `size_px`). The app's Record and Methods state such settings as
+applied (a size limit in the voxels it came to, and the axes assumed). To measure them in
+the sample, give `--pixel-size-um` and `--z-step-um` (the app asks at Run).
+
+## Presets
+
+`--preset NAME` (`quant3d`, `quant2d`) fills the settings from a named set chosen on data;
+any option given as well wins (`--preset dense_nuclei --sigma 1` smooths). `--preset none`
+(the default) fills nothing. In the app the preset menu is the first setting under the
+analysis, in Explore and Experiment: choosing one fills the form below, every setting
+stays editable, and a short line says where the values were chosen and names any setting
+changed since. None puts the settings the preset filled back to their defaults.
+
+A run records the preset (`preset` in `run_config.json`). The Record lists it; Methods
+names it, its values, where they were chosen and what the run changed. A finished run can
+be repeated at another preset, or at None ("Repeat at other values…", the setting
+Preset): each repeat sets what that preset fills, as the menu does.
+
+The presets are defined in `src/fluorostats/presets.py`.
+
+### dense_nuclei: Dense nuclei (spheroids)
+
+| Setting | 3D (`quant3d`) | 2D (`quant2d`) |
+|---|---|---|
+| `--threshold` | `consensus` | `consensus` |
+| `--threshold-scale` | 1 | 1 |
+| `--sigma` | 0 (no smoothing) | 0 |
+| `--bg-radius-um` | 8 | 8 |
+| `--opening` | `none` | `none` |
+| size limit | `--min-size-um3 50` | `--min-size-um2 16.4` |
+| `--split-min-distance-um` | 1 | 1 |
+| `--split-seeds` | `distance` | `distance` |
+| `--attenuation-correction` | `none` | (3D only) |
+| `--local-block-um` | 0 (off) | 0 (off) |
+
+The split counts objects, so a run with the preset writes `n_objects`, the density and
+`objects.csv` as `--count-objects` does.
+
+**How the values were chosen.** On the CellTouch MaCS training and validation volumes
+(Grexa et al., Zenodo 24563346), as the setting with the highest mean 3D instance F1 at
+IoU 0.5 against the annotated nuclei. The dataset's test volumes were not used to choose
+it. The 2D values are the 3D ones applied to single planes, with the size limit carried
+over as the central cross-section of a sphere of 50 µm³ (16.4 µm²); on 2D planes of the
+same training and validation volumes no 2D value was clearly better. `--help` and the
+run's Methods give this provenance in full.
+
+**Use it** for nuclear stains of densely packed cells in 3D: spheroids, organoids,
+dense tissue, where nuclei touch and a global threshold with the default 64-voxel limit
+merges them. It is a starting point for counting objects; check the overlays, and where
+you have annotations, score the run with `fluorostats validate --batch` (save the labels
+with `--save-labels`).
+
+**Do not use it** for:
+
+- vessel, network or fibre stains (the skeleton and coverage measures): it turns smoothing
+  and the opening off and subtracts structures wider than about 16 µm;
+- nuclei much larger than about 16 µm across, or cells imaged whole: the 8 µm top-hat
+  hollows anything wider than its disk; raise `--bg-radius-um` above the largest radius;
+- sparse, well separated nuclei: the defaults count them without splitting;
+- files without a pixel size: its µm values then count pixels (see above); give the
+  pixel size and z-step first.
+
+## Background subtraction speed and progress
+
+The top-hat is exact (it matches scikit-image's `white_tophat` voxel for voxel) and its cost
+grows with the radius, not the radius squared, so a large radius such as the preset's 8 µm on
+fine pixels takes a fraction of a second per plane, where it took several seconds. On a long
+stack, the run prints
+`<file>: background removed from k of n planes` about every 10 seconds; the app's Running
+view shows these lines. Cancelling a run stops it in the middle of a stack.
