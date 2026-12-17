@@ -2,7 +2,13 @@ name: CI
 
 on:
   push:
+    branches: [main, "release/**"]
   pull_request:
+
+# one run per branch or PR at a time; a newer push cancels the older run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
