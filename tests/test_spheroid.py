@@ -151,12 +151,19 @@ def test_large_nuclei_pool_the_hull_grid():
 def test_only_the_largest_piece_is_the_spheroid():
     shape = (60, 60, 120)
     mask = _ball(shape, (30, 30, 30), 25) | _ball(shape, (30, 30, 100), 8)
-    labels = _cubes(shape, [(30, 30, 30), (30, 30, 100)])
+    # nuclei packed 8 apart in each: the spacing closes the gaps, never the gap between them
+    big = [
+        (30 + 8 * (i - 2), 30 + 8 * (j - 2), 30 + 8 * (k - 2)) for i, j, k in np.ndindex(5, 5, 5)
+    ]
+    big = [p for p in big if np.linalg.norm(np.subtract(p, 30)) <= 20]
+    small = [(30, 30, 96), (30, 30, 104)]
+    labels = _cubes(shape, big + small)
     out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
     assert out["spheroid_volume_um3"] == pytest.approx(4 / 3 * np.pi * 25**3, rel=0.02)
     cols = out[report.OBJECT_COLUMNS]
-    assert cols["shell"][0] == 1 and np.isnan(cols["shell"][1])
-    assert np.isnan(cols["depth_um"][1]) and np.isnan(cols["rim_distance_um"][1])
+    assert not np.isnan(cols["shell"][: len(big)]).any()
+    assert np.isnan(cols["shell"][len(big) :]).all()
+    assert np.isnan(cols["depth_um"][-1]) and np.isnan(cols["rim_distance_um"][-1])
 
 
 def test_a_hull_filling_the_stack_measures_in_from_its_edges(recwarn):
@@ -314,3 +321,39 @@ def test_uncalibrated_labels_carry_no_calibration(tmp_path):
     with tifffile.TiffFile(tmp_path / "l.tif") as tif:
         assert tif.imagej_metadata is None
         np.testing.assert_array_equal(tif.asarray(), labels)
+
+
+def _lattice(shape, centre, reach, step):
+    """3 x 3 x 3 nuclei every ``step`` voxels within ``reach`` of ``centre``: a mask of them
+    and their labels."""
+    k = int(reach // step)
+    points = [
+        tuple(int(c + step * (i - k)) for c, i in zip(centre, idx))
+        for idx in np.ndindex(2 * k + 1, 2 * k + 1, 2 * k + 1)
+    ]
+    points = [p for p in points if np.linalg.norm(np.subtract(p, centre)) <= reach]
+    labels = _cubes(shape, points)
+    return labels > 0, labels
+
+
+def test_sparse_nuclei_are_outlined_by_their_spacing():
+    """Nuclei 3 µm across but 10 µm apart: a closing one diameter wide would leave a sponge;
+    the hull closes by their spacing, so it is the ball they fill."""
+    shape, c = (80, 80, 80), (40, 40, 40)
+    mask, labels = _lattice(shape, c, 30, 10)
+    assert spheroid.closing_radius_um(np.argwhere(labels)[:1].astype(float), np.ones(1)) == 1.0
+    out = spheroid.geometry(labels, mask, _meta(), mask.astype(float))
+    hull_r = (out["spheroid_volume_um3"] * 3 / (4 * np.pi)) ** (1 / 3)
+    assert 24 <= hull_r <= 32  # the lattice reaches 30, its outer nuclei facetted
+    assert out["spheroid_volume_um3"] > 10 * mask.sum()  # filled, not a sponge of nuclei
+    assert not np.isnan(out[report.OBJECT_COLUMNS]["shell"]).any()
+
+
+def test_an_outline_round_part_of_the_nuclei_says_so(recwarn):
+    shape = (40, 40, 160)
+    a, la = _lattice(shape, (20, 20, 30), 12, 6)
+    b, lb = _lattice(shape, (20, 20, 130), 12, 6)
+    labels = np.where(lb > 0, lb + la.max(), la)
+    spheroid.geometry(labels, a | b, _meta(), (a | b).astype(float))
+    texts = [str(w.message) for w in recwarn]
+    assert any("encloses" in t and "too far apart" in t for t in texts)

@@ -96,7 +96,8 @@ def options(dims: int):
                 "--spheroid-geometry",
                 is_flag=True,
                 help="Where the counted nuclei sit in a spheroid: its outline is a smoothed "
-                "hull of the foreground (a closing by the nuclei's median diameter), each "
+                "hull of the foreground (closed by a ball whose radius is the larger of the "
+                "nuclei's median diameter and their median spacing), each "
                 f"nucleus is placed in one of {spheroid.SHELLS} shells by its distance in "
                 f"from the outline (core to rim) and one of {spheroid.DEPTH_BANDS} bands by "
                 "its depth below the top surface. per_file.csv gains the spheroid's volume and "

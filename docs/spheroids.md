@@ -21,10 +21,13 @@ fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei -
 ```
 
 1. **The outline.** The spheroid is outlined from the foreground (the segmented nuclei),
-   not drawn by hand: the mask is closed by a ball as wide as the nuclei's median
-   equivalent diameter, so the gaps between nuclei close while the outline keeps the
-   spheroid's shape; holes are filled and the largest piece is the spheroid. The hull is
-   built on a grid about a quarter of that width per voxel, so large stacks stay quick.
+   not drawn by hand: the mask is closed by a ball whose radius is the larger of the
+   nuclei's median equivalent diameter and the median distance between neighbouring
+   nuclei's centres, so the gaps between nuclei close, also where they lie apart, while
+   the outline keeps the spheroid's shape; holes are filled and the largest piece is the
+   spheroid. The hull is built on a grid about a quarter of a nucleus diameter per voxel,
+   so large stacks stay quick. When that piece holds fewer than 90% of the nuclei (nuclei
+   too sparse to outline, or several spheroids in the stack), the run says so.
 2. **Shells, core to rim.** Every point of the spheroid has a distance in from the
    outline; divided by the deepest point's distance, it runs from 0 at the rim to 1 at the
    core. Five equal-width shells of it are numbered 1 (core) to 5 (rim). Each nucleus is
@@ -58,7 +61,7 @@ shell's count.
   so its distances in from the outline (the shells) are biased there. Image the whole
   spheroid where you can.
 - **One spheroid per stack.** The largest piece of foreground is the spheroid.
-- The closing width (one median nucleus diameter), the equal-width shells and the five bins
+- The closing radius (the larger of the median nucleus diameter and spacing), the equal-width shells and the five bins
   are a documented choice, not benchmarked.
 
 ## Save the objects and score them

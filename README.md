@@ -783,8 +783,10 @@ fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei -
 ```
 
 `--spheroid-geometry` places every counted nucleus in its spheroid. The spheroid's outline
-is a smoothed hull of the segmented foreground: a closing by a ball as wide as the nuclei's
-median equivalent diameter, holes filled, the largest piece kept. Each nucleus then falls
+is a smoothed hull of the segmented foreground: a closing by a ball whose radius is the
+larger of the nuclei's median equivalent diameter and their median nearest-neighbour
+spacing, holes filled, the largest piece kept (the run says so when it holds fewer than
+90% of the nuclei). Each nucleus then falls
 in one of 5 shells by its distance in from that outline, normalised by the deepest point
 (equal-width shells: 1 is the core, 5 the rim), and in one of 5 bands by its depth below
 the hull's top surface in its own (y, x) column (slice 0 is the top; equal bands down to
