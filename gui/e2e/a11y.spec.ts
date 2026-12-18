@@ -113,14 +113,14 @@ test.describe("the keyboard", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Library" })).toHaveCount(0);
     const image = page.locator("[aria-roledescription='image']");
-    await expect(image).toHaveAccessibleName(/^b1\.tif\./);
+    await expect(image).toHaveAccessibleName("b1.tif");
     await expect(image).toBeFocused();
     // the palette's stacks do the same
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill("b2");
     await palette.getByRole("option", { name: /b2\.tif/ }).first().click();
-    await expect(image).toHaveAccessibleName(/^b2\.tif\./);
+    await expect(image).toHaveAccessibleName("b2.tif");
     await expect(image).toBeFocused();
   });
 

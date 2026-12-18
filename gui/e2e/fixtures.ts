@@ -105,7 +105,7 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
 });
 
 /** Explore's image: the viewer's keys act while it (or the viewer's toolbar) has focus, so press them here. */
-export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("group", { name: /Arrow keys step a slice/ });
+export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).locator('[role="group"][aria-roledescription="image"]');
 
 /** Choose `item` (e.g. "Make a figure…") from a result panel's "⋯" menu, as a click on it would. */
 export async function panelAction(panel: Locator, item: string): Promise<void> {

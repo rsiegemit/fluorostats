@@ -2,14 +2,15 @@
 // under a strip of it or behind a scroll: the docks stay on either side down to 640 px wide, so the settings have the window's height.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, openStack, test, violations } from "./fixtures";
+import { expect, image, login, openStack, test, violations } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 
-// the rows each size must show whole without scrolling (the first settings of 3D network and coverage, in order)
+// the rows each size must show whole without scrolling (the first settings of 3D network and coverage, in order), and the least width
+// the image is drawn at: it was 104 px at 200 %, a stage of a rail, an inspector, margins and a depth column with a sliver left over
 const ZOOMS = [
-  { name: "150 %", width: 960, height: 600, rows: ["Preset", "Channel to measure", "Signal threshold", "Sensitivity"] },
-  { name: "200 %", width: 720, height: 450, rows: ["Preset", "Channel to measure"] },
+  { name: "150 %", width: 960, height: 600, rows: ["Preset", "Channel to measure", "Signal threshold", "Sensitivity"], imageWidth: 300 },
+  { name: "200 %", width: 720, height: 450, rows: ["Preset", "Channel to measure"], imageWidth: 200 },
 ];
 
 for (const zoom of ZOOMS) {
@@ -35,6 +36,9 @@ for (const zoom of ZOOMS) {
     const dock = (await panel.boundingBox())!;
     expect(dock.x).toBeGreaterThan(zoom.width / 3);
     expect(dock.height).toBeGreaterThan(zoom.height * 0.8);
+    const picture = (await image(page).boundingBox())!;
+    expect(picture.width).toBeGreaterThanOrEqual(zoom.imageWidth);
+    expect(picture.x + picture.width).toBeLessThanOrEqual(dock.x);
     expect(await violations(page)).toEqual([]);
   });
 }

@@ -212,7 +212,9 @@
   --dock-left-w: 320px; /* the library */
   --home-card-min: 340px; /* a Home folder row's narrowest: two side by side from about 1000 px, three on a wide window */
   --dock-right-w: 320px; /* the inspector */
+  --dock-right-min: 272px; /* the inspector at its narrowest, beside the stage under 1000 px, where the stage is what is scarce */
   --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */
+  --rail-w-narrow: 72px; /* the rail under 1000 px: its stack picture (--thumb-sm) with a space-2 margin each side */
   --index-w: 264px; /* the run index beside a Results board */
   --panel-head-h: 40px; /* a docked panel's title bar */
   --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
@@ -325,6 +327,14 @@
   --z-toast: 60; /* toasts */
   --z-popover: 900; /* portalled popovers and menus */
   --z-tooltip: 1000; /* tooltips, above everything */
+}
+
+/* Under 1000 px (a 1440 px window at 150 % zoom and more) the stage is what is scarce: the found-per-depth column gives up its
+   width (Viewer.tsx reads it, so the image is fitted to what is left) */
+@media (max-width: 999px) {
+  :root {
+    --depth-col-w: 112px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

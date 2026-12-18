@@ -76,6 +76,9 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
   // The rail lists the folder's stacks with this one current.
   await expect(rail(page, "B").getByRole("button", { name: "b1" })).toHaveAttribute("aria-current", "true");
+  // The image is named for its file alone: its keys are read after the name, as its description, not as part of it.
+  await expect(image(page)).toHaveAccessibleName("b1.tif");
+  await expect(image(page)).toHaveAccessibleDescription(/^Arrow keys step a slice, .* 1 to 9 channels\.$/);
 });
 
 test("↑ and ↓ step one plane and a click on the depth column jumps to a depth", async ({ page }) => {

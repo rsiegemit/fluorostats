@@ -1,4 +1,4 @@
-/* The depth column: 140 px beside the image, a two-line heading over the plot. */
+/* The depth column: 140 px beside the image (112 under 1000 px), a two-line heading over the plot. */
 .column {
   --area-w: var(--space-16); /* the found-per-depth area; DepthColumn.tsx draws it AREA_W wide */
   --label-x: calc(var(--area-w) + var(--space-3)); /* where tick and marker words start */
@@ -8,6 +8,11 @@
   width: var(--depth-col-w);
   height: 100%;
   min-height: 0;
+}
+@media (max-width: 999px) {
+  .column {
+    --area-w: var(--space-12);
+  }
 }
 .head {
   flex: none;
