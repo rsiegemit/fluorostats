@@ -208,3 +208,14 @@ describe("a rail tile's name", () => {
     expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([".tif", "plain"]);
   });
 });
+
+// a screen reader reads a group's description: the folder's name and its place, never the home folder's path
+describe("the rail's folder name", () => {
+  it("carries the folder cut in the middle as its description, not the whole path", async () => {
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
+    const folder = list.parentElement!.querySelector("p[title]") as HTMLElement;
+    expect(folder.getAttribute("title")).toBe("/data/…/Agar 1.5%");
+    expect(folder.getAttribute("title")).not.toContain("/Exp/");
+  });
+});

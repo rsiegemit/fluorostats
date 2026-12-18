@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useMemo, useRef, type MutableRefObject, type RefObject } from "react";
 import { api } from "@/api/client";
+import { elidedPath } from "@/components/PathValue";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -43,7 +44,7 @@ export function ComparePane({ path, name, view, onView, space, frame, open, scal
   return (
     <section className={c.cell} aria-label={name}>
       <header className={c.label}>
-        <h2 className={clsx(c.name, open && c.open)} title={path}>
+        <h2 className={clsx(c.name, open && c.open)} title={elidedPath(path, true)}>
           {name}
         </h2>
         {clamped && <span className={c.note}>Ends at slice {nz}</span>}

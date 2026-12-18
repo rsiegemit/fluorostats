@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import { useFiles, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Tooltip } from "@/components";
+import { elidedPath } from "@/components/PathValue";
 import { tileAfter } from "@/lib/tileNav";
 import { inSingleKeyScope } from "@/lib/shortcuts";
 import { toggleCompared, useApp } from "@/app/store";
@@ -191,7 +192,7 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
         </button>
       </Tooltip>
       <div className={s.scroll} onKeyDown={roving.onKeyDown}>
-        <p className={s.folder} title={folder}>
+        <p className={s.folder} title={elidedPath(folder, true)}>
           {breakable(basename(folder))}
         </p>
         <ul className={s.stacks} aria-label={`Stacks in ${basename(folder)}`}>
