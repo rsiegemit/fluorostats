@@ -19,6 +19,12 @@ describe("the object under the pointer", () => {
     expect(objectText(o, [1, 0.5, 0.5], "y:file,x:file")).toMatch(/^Object 12: 13 µm², 3.99 µm across, centre at 5, 4 µm/);
     expect(objectText(o, [1, 1, 1], "y:default,x:default")).toMatch(/^Object 12: 13 pixels, centre at 5, 4 px/);
   });
+
+  it("sizes a single plane's object by x and y alone: its z has no size to calibrate, and there is no slice to name", () => {
+    const o = { ...ONE, volume_um3: null, area_um2: 108, eq_diameter_um: 11.7, centroid_um: [0, 12.2, 12] as [number, number, number] };
+    expect(objectText(o, [1, 0.5, 0.5], "z:default,y:file,x:file")).toBe("Object 12: 108 µm², 11.7 µm across, centre at 12, 12.2 µm");
+    expect(objectText(o, [1, 1, 1], "z:default,y:default,x:default")).toBe("Object 12: 108 pixels, centre at 12, 12 px");
+  });
 });
 
 describe("what the outlines show", () => {

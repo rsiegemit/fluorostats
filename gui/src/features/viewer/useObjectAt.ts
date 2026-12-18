@@ -22,13 +22,14 @@ const um = (v: number) => fmtNumber(v, v < 10 ? 2 : 1);
 export function objectText(o: PreviewObject, voxel: StackMeta["voxel_size_um"], source = ""): string {
   const [vz, vy, vx] = voxel;
   const [cz, cy, cx] = o.centroid_um;
-  const unknown = uncalibratedAxes(source);
-  // a 2D image's object has an area, a stack's a volume
-  const [value, cell, units] = o.area_um2 !== null ? [o.area_um2, vy * vx, ["pixels", "µm²"]] : [o.volume_um3 ?? 0, vz * vy * vx, ["voxels", "µm³"]];
+  const flat = o.area_um2 !== null;
+  // a 2D image's object has an area and no depth, so its z (a single plane has none to calibrate) never counts; a stack's has a volume
+  const unknown = new Set([...uncalibratedAxes(source)].filter((axis) => !(flat && axis === "z")));
+  const [value, cell, units] = flat ? [o.area_um2!, vy * vx, ["pixels", "µm²"]] : [o.volume_um3 ?? 0, vz * vy * vx, ["voxels", "µm³"]];
   const size = unknown.size ? `${fmtNumber(value / cell, 0)} ${units[0]}` : `${fmtNumber(value, 0)} ${units[1]}, ${um(o.eq_diameter_um)} µm across`;
   const at = unknown.has("x") || unknown.has("y") ? `${fmtNumber(cx / vx, 0)}, ${fmtNumber(cy / vy, 0)} px` : `${um(cx)}, ${um(cy)} µm`;
   const depth = unknown.has("z") ? `slice ${fmtNumber(cz / vz + 1, 1)}` : `${um(cz)} µm deep`;
-  return `Object ${o.id}: ${size}, centre at ${at}, ${depth}`;
+  return `Object ${o.id}: ${size}, centre at ${at}${flat ? "" : `, ${depth}`}`;
 }
 
 /** The cursor once it has rested `SETTLE_MS`, or null. */
