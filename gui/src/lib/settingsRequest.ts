@@ -6,6 +6,7 @@
 
 import type { Analysis } from "@/api/types";
 import { isObj } from "./record";
+import { withoutReplaced } from "./unitPairs";
 
 type Settings = Record<string, unknown>;
 
@@ -18,9 +19,11 @@ const ABSENT: Readonly<Record<string, unknown>> = { attenuation_correction: "off
 
 const isSet = (v: unknown) => (typeof v === "number" && Number.isFinite(v)) || typeof v === "boolean" || (typeof v === "string" && v !== "") || Array.isArray(v);
 
-/** The settings with a value to send, as [form name, value]. */
-const sendable = (a: Analysis, s: Settings) =>
-  a.params.filter((p) => isSet(s[p.name]) && s[p.name] !== ABSENT[p.name]).map((p) => ({ p, value: s[p.name] }));
+/** The settings with a value to send, as [form name, value]; one another replaces (a radius in pixels beside one in µm) is not sent. */
+const sendable = (a: Analysis, all: Settings) => {
+  const s = withoutReplaced(all);
+  return a.params.filter((p) => isSet(s[p.name]) && s[p.name] !== ABSENT[p.name]).map((p) => ({ p, value: s[p.name] }));
+};
 
 /** The settings that `fields` takes, each at the top level or inside the object of its group. */
 function build(a: Analysis, s: Settings, fields: readonly string[], rename: Readonly<Record<string, string>>): Settings {

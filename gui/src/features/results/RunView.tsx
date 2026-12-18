@@ -12,7 +12,7 @@ import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run, RunFile } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, NoticeActions, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, stopped } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
@@ -156,7 +156,7 @@ function RunError({ error, job = null, path }: { error: Error; job?: Job | null;
         />
       ) : (
         <Notice tone="error" title="These results could not be read">
-          {error.message}. If the folder was moved or deleted, open it again from its new place.
+          {stopped(error.message)} If the folder was moved or deleted, open it again from its new place.
         </Notice>
       )}
     </div>
@@ -178,7 +178,7 @@ export function MovedRun({ job }: { job: Job }) {
   const [picking, setPicking] = useState(false);
   const { attempt, asking } = useDataAsk((e) => {
     if (e instanceof ApiError && e.reason === "inputs_moved" && e.folder) setMoved(e.folder);
-    else setError(`The run did not start again: ${runErrorWords((e as Error).message)}`.replace(/([^.!?])$/, "$1."));
+    else setError(`The run did not start again: ${runErrorWords(e instanceof Error ? e.message : String(e))}`.replace(/([^.!?])$/, "$1."));
   });
   const again = async (inputDir?: string) => {
     setBusy(true);
@@ -269,7 +269,7 @@ function Finished(own: FinishedProps) {
     ) : state.status === "error" ? (
       <div className={s.pad}>
         <Notice tone="error" title={`${state.file} could not be read`}>
-          {state.message}. Open it from the Tables tab or in a spreadsheet to check it.
+          {stopped(state.message)} Open it from the Tables tab or in a spreadsheet to check it.
         </Notice>
       </div>
     ) : props.command ? (
@@ -336,15 +336,14 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
-      {/* named as the tab it opens, so Export, Record and Repeat… share the index's one row (r12 aes N19) */}
-      <Button variant="quiet" onClick={() => setTab("record")}>
-        Record
-      </Button>
-      <RepeatButton job={job} run={run} footer autoOpen />
+      {/* the Record is a tab, never a second button; Export and Repeat share the index's one row */}
+      <RepeatButton job={job} run={run} footer />
     </>
   );
   return (
     <RunLayout runs={runs} header={header} list={list?.(() => setTab("summary"))} footer={footer}>
+      {/* drawn here, not by the footer's button: the index (and its footer) folds away in a narrow window */}
+      <RepeatButton job={job} run={run} autoOpen bare />
       <RunNotices run={run} />
       <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />

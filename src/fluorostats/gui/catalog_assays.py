@@ -19,6 +19,7 @@ from ..manifest import (
 )
 from .budget import MAX_DOWNSAMPLE
 from .catalog_model import Analysis, form_fields, workers_param
+from . import forms
 from .forms import (
     MANN_WHITNEY,
     OPENING_LABELS,
@@ -303,7 +304,7 @@ def _depth_profile_params() -> list[Param]:
             kind="choice",
             default=_DEPTH["reducer"],
             choices=list(depth.REDUCERS),
-            # in words as the Record says them, never "mean"/"median" (r13 walk-6 L10)
+            # in words as the Record says them, never "mean"/"median"
             choice_labels={"mean": "Mean", "median": "Median"},
             advanced=True,
         ),
@@ -396,12 +397,7 @@ COUNT_LABELS = {
 
 
 # "off" stands for the manifest's null (no correction): a choice needs a name.
-ATTENUATION_LABELS = {
-    "off": "Off",
-    "max": "To the brightest slice",
-    "first": "To the first slice",
-    "mean": "To the average slice",
-}
+ATTENUATION_LABELS = {"off" if k == "none" else k: v for k, v in forms.ATTENUATION_LABELS.items()}
 
 
 def _viability_depth_params() -> list[Param]:
@@ -436,6 +432,7 @@ def _viability_depth_params() -> list[Param]:
             "flattened (MIP) and the true 3D values.",
             kind="boolean",
             default=False,
+            advanced=True,
         ),
         Param(
             name="figures",
@@ -445,6 +442,7 @@ def _viability_depth_params() -> list[Param]:
             kind="boolean",
             # on in the app, so that a run has figures to look at (the manifest's default is off)
             default=GUI_VIABILITY_FIGURES,
+            advanced=True,
         ),
     ]
 
@@ -488,7 +486,6 @@ def _cell_finding_params() -> list[Param]:
             max=50.0,
             step=0.1,
             unit="µm",
-            advanced=True,
         ),
         Param(
             name="threshold_scale",
@@ -500,7 +497,10 @@ def _cell_finding_params() -> list[Param]:
             **viability_batch.BOUNDS["threshold_scale"].param(),
             max=3.0,
             step=0.05,
-            advanced=True,
+        ),
+        *(
+            _um_param(name, top)
+            for name, top in (("bg_radius_um", 50.0), ("local_block_um", 100.0))
         ),
         *_viability_label_params(),
         Param(
@@ -516,6 +516,32 @@ def _cell_finding_params() -> list[Param]:
             advanced=True,
         ),
     ]
+
+
+# Live/Dead has no pixel radius, so no unit menu for the quant help to name.
+_VIABILITY_HELP = {
+    "bg_radius_um": "Removes the haze around each cell, slice by slice, before thresholding; "
+    "set it above the radius of the largest cell. Without a calibration, in pixels. 0 turns it "
+    "off. Changes the results.",
+}
+
+
+def _um_param(name: str, top: float) -> Param:
+    """A ``seg`` length in µm the quant commands also take (`SEGMENTATION_TEXT`), off at 0, its
+    slider stopping at ``top``."""
+    text = SEGMENTATION_TEXT[name]
+    return Param(
+        name=name,
+        label=text.label,
+        help=_VIABILITY_HELP.get(name, text.help),
+        kind="number",
+        default=0.0,
+        **viability_batch.BOUNDS[name].param(),
+        max=top,
+        step=0.5,
+        unit="µm",
+        advanced=True,
+    )
 
 
 def _labels_param(effect: str) -> Param:

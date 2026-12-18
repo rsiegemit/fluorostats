@@ -9,6 +9,7 @@ import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";
 import { splitItems } from "./listItems";
+import { be } from "./methodsUntested";
 import { columnLabel } from "./columnLabel";
 import { chi2MinSize, exactMaxN, omnibusMinGroups } from "./omnibusMin";
 
@@ -121,7 +122,7 @@ export function refusedSentence(refused: readonly Refused[]): string {
     const [{ metric, reason }] = refused as [Refused];
     const said = name(metric);
     // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it (r13 corr L15)
-    return `${upperFirst(said)} was not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
+    return `${upperFirst(said)} ${be(said)} not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
   }
   return `Not tested: ${listed(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }
@@ -190,7 +191,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
     case "validate": {
       const iou = asFinite(c.iou);
       return [
-        `The segmentation ${fileWord(c.pred)} was scored against the ground truth ${fileWord(c.truth)} with ${v}: the overlap of the foreground (Dice) and, with objects matched${iou !== null ? ` at an intersection over union of at least ${pyG(iou)}` : ""}, precision, recall and F1, and the mean average precision over intersection-over-union thresholds from 0.5 to 0.9.`,
+        `The segmentation ${fileWord(c.pred)} was scored against the ground truth ${fileWord(c.truth)} with ${v}: the overlap of the foreground (Dice) and, with objects matched${iou !== null ? ` at an intersection over union of at least ${pyG(iou)}` : ""}, precision, recall and F1, and the mean average precision over intersection-over-union thresholds from 0.5 to 0.9.${c.strict_f1 === true ? " The strict mean F1 is the F1 at each intersection-over-union threshold from 0.5 to 0.9 in steps of 0.05, averaged, with objects matched once at 0.5." : ""}`,
       ];
     }
     case "power": {

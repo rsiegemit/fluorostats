@@ -1,0 +1,93 @@
+{
+  "table": "b_spheroid_tuning_features.csv",
+  "producer": "benchmarks/producers/b_spheroid_tuning_features.py",
+  "params": {
+    "base_setting_from_stage_1": {
+      "method": "consensus",
+      "sigma_um": 0.0,
+      "min_size_um3": 50.0,
+      "min_distance_um": 1.0
+    },
+    "features": {
+      "seeds": [
+        "edt",
+        "edt-voxel",
+        "log:2",
+        "log:3",
+        "log:4",
+        "hmax:0.05",
+        "hmax:0.15"
+      ],
+      "depth": [
+        "none",
+        "attenuation"
+      ],
+      "local": [
+        "none",
+        "tophat:8",
+        "tophat:15",
+        "adaptive:15"
+      ]
+    },
+    "n_combinations": 56,
+    "tuning_set": "CellTouch MaCS train + val tiles, as b_spheroid_tuning",
+    "selection": "highest mean F1 over the tiles, first in grid order on ties",
+    "iou_threshold": 0.5,
+    "mean_F1_one_candidate_at_a_time": {
+      "seeds": {
+        "edt": 0.07626980924574805,
+        "edt-voxel": 0.02554739785317508,
+        "log:2": 0.08410025112641278,
+        "log:3": 0.0868487539932829,
+        "log:4": 0.06011512330220731,
+        "hmax:0.05": 0.06914066909173704,
+        "hmax:0.15": 0.09409263790556827
+      },
+      "depth": {
+        "none": 0.07626980924574805,
+        "attenuation": 0.3765449093974682
+      },
+      "local": {
+        "none": 0.07626980924574805,
+        "tophat:8": 0.5593323223916398,
+        "tophat:15": 0.5015065120970248,
+        "adaptive:15": 0.5279796850478611
+      }
+    },
+    "mean_F1_best_combination_with": {
+      "seeds": {
+        "edt": 0.5593323223916398,
+        "edt-voxel": 0.2681990876422029,
+        "log:2": 0.40878813424260024,
+        "log:3": 0.47181207845758355,
+        "log:4": 0.3517142759675639,
+        "hmax:0.05": 0.3543665714261442,
+        "hmax:0.15": 0.417026482563701
+      },
+      "depth": {
+        "none": 0.5593323223916398,
+        "attenuation": 0.44898824997586007
+      },
+      "local": {
+        "none": 0.3765449093974682,
+        "tophat:8": 0.5593323223916398,
+        "tophat:15": 0.5015065120970248,
+        "adaptive:15": 0.5279796850478611
+      }
+    },
+    "chosen": {
+      "seeds": "edt",
+      "depth": "none",
+      "local": "tophat:8",
+      "mean_F1": 0.5593323223916398
+    }
+  },
+  "git_commit": "1939ea35",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.11.0"
+  }
+}

@@ -47,12 +47,13 @@ function truthOf(score: Run | undefined): string | null {
  * an experiment whose conditions are the folder's subfolders), the folders beside the one it read;
  * a run scored against a ground truth can have each repeat scored too. Then its Sweep tab. Whether it is
  * open is kept in the URL (`?sweep=1`, also the palette's request), not in this component: the run's views
- * remount it when its tables reload. Every button opens it; the one with `autoOpen` (the footer's, on every
- * tab) draws it, so it is drawn once. A run no job ran (a results folder opened from disk) is repeated from its record
+ * remount it when its tables reload. Every button opens it; the one with `autoOpen` draws it, so it is drawn once: the
+ * run's own view draws it with `bare` (no button), where the run index folding away (a narrow window, 200 % zoom) takes no
+ * dialog with it. A run no job ran (a results folder opened from disk) is repeated from its record
  * (`api.recordRepeat`): the dialog says why when an input it read is gone, and its repeats are written among
  * FluoroStats's runs, never beside the folder.
  */
-export function RepeatButton({ job, run, autoOpen = false, footer = false }: { job?: Job; run: Run; autoOpen?: boolean; footer?: boolean }) {
+export function RepeatButton({ job, run, autoOpen = false, footer = false, bare = false }: { job?: Job; run: Run; autoOpen?: boolean; footer?: boolean; bare?: boolean }) {
   const [params, setParams] = useSearchParams();
   const open = autoOpen && params.get("sweep") === "1";
   // once the repeats have started, closing the dialog opens the Sweep tab (one change of the URL, never two)
@@ -95,9 +96,7 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   };
   return (
     <>
-      <Button size={footer ? "md" : "sm"} variant={footer ? "quiet" : "secondary"} aria-label={footer ? SWEEP_TITLE : undefined} title={footer ? SWEEP_TITLE : undefined} onClick={() => setOpen(true)}>
-        {footer ? "Repeat…" : SWEEP_TITLE}
-      </Button>
+      {!bare && <Button size={footer ? "md" : "sm"} variant={footer ? "quiet" : "secondary"} onClick={() => setOpen(true)}>{SWEEP_TITLE}</Button>}
       {open && (
         <SweepDialog
           analysis={analysis}

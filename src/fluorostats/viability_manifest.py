@@ -13,7 +13,7 @@ from .manifest import (
     CHANNEL_BOUND,
     NON_NEGATIVE,
     POSITIVE,
-    READING_FIELDS,
+    RUN_FIELDS,
     STACK_ROLES,
     check_groups,
     expand_series,
@@ -41,7 +41,7 @@ DEFAULT_COUNT_METHOD = "all"
 FIELDS = (
     "title", "data_folder", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
     "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups", "sweep",
-    *READING_FIELDS,
+    *RUN_FIELDS,
 )  # fmt: skip
 
 
@@ -56,7 +56,8 @@ _STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 
 
 SEG_FIELDS = (
-    "method", "min_size", "min_diameter_um", "threshold_scale", "opening", *viab.LABEL_SWITCHES.values()
+    "method", "min_size", "min_diameter_um", "threshold_scale", "opening", "local_block_um",
+    "bg_radius_um", *viab.LABEL_SWITCHES.values(),
 )  # fmt: skip
 
 
@@ -67,6 +68,8 @@ BOUNDS = {
     "min_size": NON_NEGATIVE,
     "min_diameter_um": NON_NEGATIVE,
     "threshold_scale": POSITIVE,
+    "local_block_um": NON_NEGATIVE,
+    "bg_radius_um": NON_NEGATIVE,
 }
 
 
@@ -151,6 +154,9 @@ def _check_seg(seg) -> list[str]:
     d = seg.get("min_diameter_um", 0)
     if not BOUNDS["min_diameter_um"].accepts(d):
         problems.append(f"seg.min_diameter_um must be a non-negative number, got {d!r}")
+    for key in ("local_block_um", "bg_radius_um"):
+        if not BOUNDS[key].accepts(b := seg.get(key, 0)):
+            problems.append(f"seg.{key} must be a non-negative number, got {b!r}")
     if "min_size" in seg and "min_diameter_um" in seg:
         problems.append("give seg.min_size or seg.min_diameter_um, not both")
     if seg.get("opening", "ball") not in segment.OPENINGS:

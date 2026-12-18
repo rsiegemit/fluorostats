@@ -287,6 +287,17 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
     assert stack.status_code == 422 and "2D images" in stack.json()["detail"]
 
 
+def test_a_preview_says_when_the_size_limit_removed_what_the_threshold_found(env):
+    # review r1b M1: Explore read 0 % and 0 pieces with no word of the size limit that removed them
+    c, p = env["client"], env["paths"]
+    for kind, path, size in (("quant2d", p["image"], 4000), ("quant3d", p["b1"], 50000)):
+        big = c.post(f"/api/preview/{kind}", json={"path": path, "min_size": size}).json()
+        assert big["size_limit"]["min_size_px"] == size
+        assert big["size_limit"]["removed"] > 0.5
+        none = c.post(f"/api/preview/{kind}", json={"path": path, "min_size": 0}).json()
+        assert none["size_limit"] is None
+
+
 def test_a_depth_check_says_before_the_run_why_a_stack_would_be_skipped(env):
     """With its blank, a stack whose surface holds no signal cannot be normalised: said
     as a problem (HTTP 200), never as a refused request; a measurable stack has none."""
@@ -349,6 +360,45 @@ def test_the_viability_preview_reads_a_channel_that_is_a_mask_as_the_run_does(en
     # cells are counted as connected pieces (a huge ratio once chose peak counting on a mask)
     assert r.json()["summary"].get("regime_snr") is None
     assert np.isnan(direct["regime_snr"])
+
+
+def test_a_live_dead_preview_with_a_background_radius_is_the_runs(env, tmp_path):
+    # a radius above 0 reached segment.binarize, which takes none: the preview failed with a 500
+    import json
+
+    import pandas as pd
+    from click.testing import CliRunner
+
+    from fluorostats.cli import cli
+
+    c, b2 = env["client"], env["paths"]["b2"]
+    body = {"path": b2, "live_channel": 0, "dead_channel": 1, "bg_radius_um": 8.0}
+    r = c.post("/api/preview/viability", json=body)
+    assert r.status_code == 200, r.text
+    summary = r.json()["summary"]
+    # the overlay's masks are the run's coverage masks
+    over = png_array(c.get(f"/api/preview/{r.json()['id']}/overlay", params={"index": 0}))
+    assert over.shape[:2] == SHAPE[1:]
+    # the command line, from a manifest of the same stack and settings, measures the same
+    seg = ViabilityIn(path=b2, bg_radius_um=8.0).model_dump(
+        include={"method", "threshold_scale", "opening", "min_diameter_um", "bg_radius_um"}
+    )
+    man = {
+        "live_channel": 0,
+        "dead_channel": 1,
+        "count_method": ViabilityIn(path=b2).count_method,
+        "seg": seg,
+        "output_dir": str(tmp_path / "o"),
+        "groups": [{"name": "g", "stacks": [{"label": "s", "path": b2}]}],
+    }
+    (tmp_path / "m.json").write_text(json.dumps(man))
+    res = CliRunner().invoke(cli, ["viability", str(tmp_path / "m.json")])
+    assert res.exit_code == 0, res.output
+    row = pd.read_csv(tmp_path / "o" / "viability_per_stack.csv").iloc[0]
+    for col in ("live_cov_frac", "dead_cov_frac"):
+        assert summary[col] == pytest.approx(row[col]), col
+    plain = c.post("/api/preview/viability", json={**body, "bg_radius_um": 0.0}).json()
+    assert plain["summary"]["live_cov_frac"] != pytest.approx(summary["live_cov_frac"])
 
 
 def test_viability_preview_runs_the_driver_per_stack_function(env):

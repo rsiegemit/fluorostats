@@ -28,4 +28,12 @@ describe("PreviewStatus", () => {
     render(<PreviewStatus {...props} expected={2} timed={false} startedAt={Date.now() - 9500} seconds={null} hasResult={false} />);
     expect(screen.getByText(/^Computing… 9 s$/)).toBeInTheDocument();
   });
+
+  // HT-29 with the Dense nuclei preset: 3 min, said as "about 10 s left" from the default settings' preview
+  it("says a preview of settings never timed here may take a few minutes once it has run a while, never a time left it has no grounds for", () => {
+    const { rerender } = render(<PreviewStatus {...props} expected={null} startedAt={Date.now() - 5000} seconds={null} hasResult />);
+    expect(screen.getByText(/^Computing… 5 s$/)).toBeInTheDocument();
+    rerender(<PreviewStatus {...props} expected={null} startedAt={Date.now() - 20_500} seconds={null} hasResult />);
+    expect(screen.getByText(/^Computing… 20 s, this may take a few minutes$/)).toBeInTheDocument();
+  });
 });

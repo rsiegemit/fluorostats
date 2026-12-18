@@ -477,10 +477,10 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert "n_branches" not in by_id["quant3d"].tested_metrics
     # the manifest keys each driver accepts, so the interface can tell manifests apart; how
     # a run reads its files goes as its job options (r14 ood N2)
-    from fluorostats.manifest import READING_FIELDS
+    from fluorostats.manifest import RUN_FIELDS
 
     def form(fields):
-        return [f for f in fields if f not in READING_FIELDS]
+        return [f for f in fields if f not in RUN_FIELDS]
 
     assert by_id["domains"].manifest_fields == form(domains_batch.FIELDS)
     assert by_id["viability"].manifest_fields == form(viability_batch.FIELDS)
@@ -554,7 +554,13 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     # the seg defaults the driver uses when a manifest leaves them out (viability._mask's)
     used = inspect.signature(viability._mask).parameters
     for name in ("threshold_scale", "opening"):
-        assert via[name].default == used[name].default and via[name].advanced
+        assert via[name].default == used[name].default
+    # one place per setting: Sensitivity and the size limit are first settings here as in the quant analyses
+    assert (
+        via["opening"].advanced
+        and not via["threshold_scale"].advanced
+        and not via["min_diameter_um"].advanced
+    )
     assert set(viability_batch.SEG_FIELDS) - {"min_size"} <= set(via)
     assert via["min_diameter_um"].default == viability.AREA_MIN_DIAMETER_UM
     # the depth settings: off when a manifest leaves them out, "off" standing for null
@@ -692,7 +698,9 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     assert r.exit_code == 2
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
     r = CliRunner().invoke(cli, ["gui", "--no-browser"])
-    assert r.exit_code == 1 and 'pip install "fluorostats[gui]"' in r.output
+    from fluorostats.backend import install_extra
+
+    assert r.exit_code == 1 and install_extra("gui") in r.output
 
 
 def test_gui_help_names_the_default_workdir_the_interface_uses():
@@ -798,7 +806,15 @@ def _catalog_labels() -> list[dict]:
             "id": a.id,
             "title": a.title,
             "params": [
-                {"name": p.name, "label": p.label, "kind": p.kind, "invert": p.invert}
+                {
+                    "name": p.name,
+                    "label": p.label,
+                    "kind": p.kind,
+                    "invert": p.invert,
+                    "flag": p.flag,
+                    "advanced": p.advanced,
+                    **({"needs": p.needs} if p.needs else {}),
+                }
                 for p in a.params
             ],
         }

@@ -1,0 +1,14 @@
+/* The help of the setting the keyboard is on, under its name, over the panel's foot: nothing until a setting has the focus, then
+   the whole sentence, as many lines as it takes: a sentence cut short is one a person on the keyboard cannot read (the pointer's
+   tooltip shows all of it), and no line of it is ever hidden. A panel too short for that has the tooltip instead (its stylesheet). */
+.line {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+/* the setting's name, in the ink of a label */
+.name {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -84,6 +85,7 @@ def test_a_file_that_appears_in_a_watched_folder_is_reported(smoke, tmp_path):
     folder = tmp_path / "data"
     (folder / "sub").mkdir(parents=True)
     (folder / "sub" / "stack.tif").write_bytes(b"1")
+    os.utime(folder / "sub", ns=(0, 0))  # a directory's mtime ticks coarsely: not the same tick
     before = smoke.snapshot(folder)
     (folder / "sub" / "results").mkdir()
     (folder / "sub" / "results" / "out.csv").write_text("x", encoding="utf-8")

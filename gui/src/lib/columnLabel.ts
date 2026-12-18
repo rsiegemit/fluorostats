@@ -161,6 +161,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   n_pred: "Objects found",
   n_gt: "True objects",
   mAP: "Mean average precision",
+  f1_iou50_90: "Strict mean F1 (IoU 0.5–0.9)",
   ap: "Average precision",
   n_images: "Images",
   mean_other: "Mean, other segmentation",

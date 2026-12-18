@@ -184,7 +184,7 @@ def holdings(folder: Path, tables: bool = True, headers: bool = True) -> str | N
     the image stacks, images (a TIFF of one plane, and every other file the app reads: PNG, JPEG,
     BMP), microscope files it cannot read and tables directly in it (no tables, unless
     ``tables``); a run's tables and figures (beside its run record) are its results, not data,
-    and an empty file (0 bytes) holds nothing (r15 ood N22). Without ``headers`` every TIFF counts
+    and an empty file (0 bytes) holds nothing. Without ``headers`` every TIFF counts
     as a stack (no file is opened: whether a folder holds data at all). None when it holds none of
     them, or cannot be listed."""
     try:
@@ -246,7 +246,7 @@ def _holds_data_below(
     kids = _data_kids(folder)
     if not kids:
         return None
-    if len(kids) > 1 and all(sub in read for sub in kids.values()):  # r15 depth walk L-b
+    if len(kids) > 1 and all(sub in read for sub in kids.values()):
         return _named("condition", [top.name for top in sorted(kids)])
     dataset = _dataset_of(next(iter(kids.items())), tops, home)
     if not inside(folder, dataset) and folder not in (out, out.parent):
@@ -256,16 +256,16 @@ def _holds_data_below(
         return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
 
     # two or more sub-folders that each hold stacks directly are what a fill reads as the folder's
-    # conditions, a sample sheet beside each or not (r29 real-data L-b)
+    # conditions, a sample sheet beside each or not
     if len(kids) > 1 and all(
         top == sub and holdings(sub, tables=False, headers=False) for top, sub in kids.items()
     ):
         return _named("condition", [top.name for top in sorted(kids)])
 
     # a library of datasets: each sub-folder a dataset, or a library holding datasets of its own;
-    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7);
+    # a sub-folder of tables alone (another run's results) is a folder, never a dataset;
     # so is one holding nothing but a chain of single folders down to its stacks, when nothing
-    # beside them tells a dataset from a condition (r15 depth walk L-b)
+    # beside them tells a dataset from a condition
     def noun(top: Path, sub: Path) -> str:
         if _library(top, sub, tops, home):
             return "library"
@@ -290,7 +290,7 @@ def _library(top: Path, sub: Path, tops: tuple[Path, ...], home: Path) -> bool:
 
 def _unit(top: Path, sub: Path) -> Path:
     """The highest folder from ``sub`` up to ``top`` that holds ``sub``'s data alone: a folder
-    holding nothing but one folder of stacks ("Cond 1/rep") is that folder (r14 walk-2 L-b)."""
+    holding nothing but one folder of stacks ("Cond 1/rep") is that folder."""
     unit = sub
     while (
         unit != top
@@ -304,7 +304,7 @@ def _unit(top: Path, sub: Path) -> Path:
 def _dataset_of(kid: tuple[Path, Path], tops: tuple[Path, ...], home: Path) -> Path:
     """The dataset folder of a sub-folder ``top`` whose nearest folder holding data is ``sub``,
     found from `_unit`: a condition kept in one folder of its own is a condition of the dataset
-    above it, never a library or dataset of its own (r14 walk-2 L-b)."""
+    above it, never a library or dataset of its own."""
     return dataset_folder(_unit(*kid) / "_", tops, home=home)
 
 
@@ -315,7 +315,7 @@ def _held(
     the data in its sub-folders (`_holds_data_below`). A system place directly in the home folder
     (Desktop, Downloads) holds datasets rather than being one: only stacks loose in it make it
     data, never a stray table or the datasets in its sub-folders. Another run's results folder
-    (its run record) is asked about too: a run never lands among them unasked (r13 walk-2 L8)."""
+    (its run record) is asked about too: a run never lands among them unasked."""
     if (folder / RUN_RECORD).is_file():
         return OTHER_RUN
     if is_home_or_system_place(folder, home):

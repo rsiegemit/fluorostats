@@ -144,6 +144,12 @@
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line-soft);
 }
+/* "Control condition" over the conditions, one row on a hairline, beside the note that asks for one */
+.controlRow {
+  display: flex;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
 .choiceRow {
   display: flex;
   flex-wrap: wrap;
@@ -192,6 +198,8 @@
     grid-auto-rows: max-content;
     height: 100%;
     overflow-y: auto;
+    /* the Run foot sticks to the window's edge (RunPanel.module.css): a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
+    scroll-padding-bottom: calc(var(--sticky-foot-h) + 2 * var(--control));
   }
   /* each part at its content's height, so the column scrolls rather than squeezing them */
   .sheet,

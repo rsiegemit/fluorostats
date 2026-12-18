@@ -10,6 +10,7 @@ import { pyG } from "@/lib/windows";
 import { signalChannel } from "./channelAsk";
 import { stackName } from "./model";
 import { useHeaders } from "./headers";
+import { rememberedZSteps } from "./imagingMemory";
 import { inCondition } from "./naming";
 import { informativeNames } from "./useChannelCheck";
 import type { Draft } from "./draft";
@@ -54,12 +55,20 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const byPixels = stacks.filter((s) => headers.get(s.path)?.state === "unknown");
   const metas = useQueries({ queries: byPixels.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
   // each stack's shape and voxel size: undefined while unknown, null for a stack that cannot be read
+  // a z-step given for the run (typed, the answer to Run's question, or that answer remembered for the file) is the one a
+  // stack without its own is measured at: the windows are fitted to that depth, never to 1 µm per slice (0–5 µm
+  // offered at 2.5 µm per slice)
+  const remembered = rememberedZSteps();
+  const withZ = (path: string, layout: StackLayout, missing: readonly string[] | undefined): StackLayout => {
+    const z = Number(settings.z_step_um) || remembered.get(path) || 0;
+    return z > 0 && missing?.includes("z") ? { ...layout, voxel_size_um: [z, layout.voxel_size_um[1], layout.voxel_size_um[2]] } : layout;
+  };
   const sizeOf = (path: string): StackLayout | null | undefined => {
     const h = headers.get(path);
-    if (h?.state === "read" && h.imaging) return { shape: h.imaging.shape, voxel_size_um: h.imaging.voxel_um };
+    if (h?.state === "read" && h.imaging) return withZ(path, { shape: h.imaging.shape, voxel_size_um: h.imaging.voxel_um }, h.imaging.missing_axes);
     if (h?.state !== "unknown") return h ? null : undefined;
     const m = metas[byPixels.findIndex((s) => s.path === path)];
-    return m?.data ? { shape: m.data.shape, voxel_size_um: m.data.voxel_size_um } : m?.isError ? null : undefined;
+    return m?.data ? withZ(path, { shape: m.data.shape, voxel_size_um: m.data.voxel_size_um }, m.data.missing_axes) : m?.isError ? null : undefined;
   };
   const sizes = stacks.map((s) => sizeOf(s.path));
   const known = stacks.map((s, i) => ({ name: s.name, depthUm: sizes[i] ? stackDepthUm(sizes[i]) : sizes[i] }));

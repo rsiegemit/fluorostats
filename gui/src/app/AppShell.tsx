@@ -7,7 +7,7 @@ import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
-import { ActionMenu, Announcer, BrandMark, Tooltip } from "@/components";
+import { ActionMenu, Announcer, BrandMark, SkipLink, Tooltip } from "@/components";
 import { ariaKeys, SHORTCUTS, WORKSPACES as WORKSPACE_NAMES } from "@/lib/shortcuts";
 import { Menu as MenuIcon, Search, Settings } from "lucide-react";
 import { host } from "@/lib/host";
@@ -28,6 +28,7 @@ import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { recordTitle, resultsDataFolder, resultsDocumentName, recordDataFolder } from "./resultsDocument";
 import { useApp } from "./store";
+import { useCommittedPath } from "@/lib/committedPath";
 import s from "./AppShell.module.css";
 
 const WORKSPACES = [
@@ -165,8 +166,10 @@ export function AppShell() {
   useHostShell(useDocumentName(stack, folder).name);
   useKnownDataFolders(stack, folder);
   const { pathname } = useLocation();
+  useCommittedPath(pathname);
   return (
     <div className={s.shell}>
+      <SkipLink />
       {/* the desktop app's window is dragged, and zoomed by a double-click, from anywhere in its top bar but
           its controls ("deep": the document's name and the empty bar around it too; macOS: its buttons sit in it) */}
       <header className={s.topbar} data-tauri-drag-region="deep">
@@ -199,7 +202,7 @@ export function AppShell() {
           <NarrowMenu />
         </div>
       </header>
-      <main className={s.main}>
+      <main id="main" className={s.main}>
         <Outlet />
       </main>
       <CommandPalette />

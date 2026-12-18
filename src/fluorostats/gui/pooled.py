@@ -1,7 +1,7 @@
 """Conditions an experiment would pool from same-named folders of different parents.
 
 "day 1" holding the stacks of Ctrl/day 1 and Drug A/day 1 is one condition compared as one:
-the CLI says so in a note (`cli_paths.pooled_folders`), Experiment asks before it runs.
+the CLI says so in a note (`cli_conditions.pooled_folders`), Experiment asks before it runs.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from ..cli_paths import pooled_folders
+from ..cli_conditions import pooled_folders
 from .duplicates import MAX_PATHS
 from .security import confine
 

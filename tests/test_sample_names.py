@@ -11,7 +11,8 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import cli_paths, sample_names
+from fluorostats import cli_conditions
+from fluorostats import sample_names
 from fluorostats.cli import cli
 
 CASES = json.loads((Path(__file__).parent / "sample_names_cases.json").read_text("utf-8"))
@@ -33,10 +34,10 @@ def test_a_name_keeps_its_condition_words():
 def test_each_folder_is_split_by_its_own_names(tmp_path):
     a = [tmp_path / "x" / n for n in ("GelA_1.tif", "GelA_2.tif", "GelB_1.tif", "GelB_2.tif")]
     b = [tmp_path / "y" / n for n in ("a1.tif", "b7.tif")]
-    of = cli_paths.name_conditions([*a, *b])
-    assert [cli_paths.get_condition(f, of) for f in a] == ["GelA", "GelA", "GelB", "GelB"]
+    of = cli_conditions.name_conditions([*a, *b])
+    assert [cli_conditions.get_condition(f, of) for f in a] == ["GelA", "GelA", "GelB", "GelB"]
     # names that make no two conditions of two files: each file its own, as before
-    assert [cli_paths.get_condition(f, of) for f in b] == ["a1", "b7"]
+    assert [cli_conditions.get_condition(f, of) for f in b] == ["a1", "b7"]
 
 
 def test_a_name_held_by_one_file_is_a_stray_said_and_never_one_condition_for_the_folder(tmp_path):
@@ -44,8 +45,10 @@ def test_a_name_held_by_one_file_is_a_stray_said_and_never_one_condition_for_the
     names = ("4h_1", "4h_2", "72 h (1)", "72 h (2)", "12 h (2)")
     files = [tmp_path / f"{n}.tif" for n in names]
     with pytest.warns(RuntimeWarning, match=r"12 h \(2\)\.tif: no other file is named '12 h'"):
-        of = cli_paths.name_conditions(files)
-    assert [cli_paths.get_condition(f, of) for f in files] == ["4h"] * 2 + ["72 h"] * 2 + ["12 h"]
+        of = cli_conditions.name_conditions(files)
+    assert [cli_conditions.get_condition(f, of) for f in files] == ["4h"] * 2 + ["72 h"] * 2 + [
+        "12 h"
+    ]
     # still no split when only one name holds two files
     assert sample_names.split_by_name(["A_1.tif", "A_2.tif", "B_1.tif", "C_1.tif"]) is None
 
@@ -54,8 +57,8 @@ def test_a_file_named_like_a_blank_is_no_replicate_and_stands_alone(tmp_path):
     # one name that is no replicate of another made every file a condition of its own
     names = ("Ctrl_1", "Ctrl_2", "Drug_1", "Drug_2", "no fluo 1")
     files = [tmp_path / f"{n}.tif" for n in names]
-    of = cli_paths.name_conditions(files)
-    assert [cli_paths.get_condition(f, of) for f in files] == [
+    of = cli_conditions.name_conditions(files)
+    assert [cli_conditions.get_condition(f, of) for f in files] == [
         *["Ctrl"] * 2,
         *["Drug"] * 2,
         "no fluo 1",
@@ -182,12 +185,40 @@ def test_session_folders_hint_at_the_split_the_file_names_make(tmp_path, folders
     assert "--condition-from filename" in res.output
 
 
-@pytest.mark.parametrize("names", [("s1", "s2", "s3"), ("1", "2", "3"), ("rep1", "rep2", "rep3")])
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("s1", "s2", "s3"),
+        ("1", "2", "3"),
+        ("rep1", "rep2", "rep3"),
+        ("sample1", "sample2", "sample3"),
+        ("a1", "a2", "a3"),
+    ],
+)
 def test_no_hint_when_the_names_only_say_which_sample_each_is(tmp_path, names):
-    # r39 app-real N2: s1, s2, s3 in each batch folder were offered as three conditions
+    # s1, s2, s3 (sample1, a1 ...) in each batch folder were offered as three conditions
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("Session 1", "Session 2"), names))
     assert res.exit_code == 0, res.output
     assert "their names read as" not in res.output
+
+
+def test_plate_wells_on_each_plate_are_offered_as_conditions(tmp_path):
+    # a capital row letter and column (A1, A2) is a well, the same treatment on every plate
+    res = _quant2d(tmp_path, _session_folders(tmp_path, ("Plate 1", "Plate 2"), ("A1", "A2", "A3")))
+    assert res.exit_code == 0, res.output
+    assert "their names read as A1 (2 files), A2 (2 files), A3 (2 files) (each plate" in res.output
+
+
+def test_plate_wells_of_several_rows_are_each_a_condition(tmp_path):
+    # owner's decision: A1, A2 and B1 were pooled by row (A, B), as in v0.10.2;
+    # each well is a condition of its own, and the hint says how to group a row or column
+    res = _quant2d(tmp_path, _session_folders(tmp_path, ("batch 1", "batch 2"), ("A1", "A2", "B1")))
+    assert res.exit_code == 0, res.output
+    assert (
+        "their names read as A1 (2 files), A2 (2 files), B1 (2 files) (each plate well a condition "
+        "of its own; if a row or column of the plate is one condition, name the conditions with "
+        "--conditions)." in res.output
+    )
 
 
 def test_no_hint_when_the_folders_name_what_was_done(tmp_path):

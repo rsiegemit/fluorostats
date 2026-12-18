@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { differentSamples, eachSampleACondition } from "./fill";
 import { makeStack as stackAt } from "./model";
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders, noteHolds } from "./fill";
+import { conditionsFromFolders, noteHolds, withoutBlankOffer } from "./fill";
 import { editStacks } from "./stackEdits";
 import type { Draft as SampleDraft } from "./draft";
 
@@ -93,6 +93,10 @@ describe("blanks in a fill", () => {
     expect(conditionsFromFolders(flatRoot, [], "auto", false, false, ["Dye penetration with depth"]).notes).toContain(
       "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks (Dye penetration with depth) to use it as one.",
     );
+    // with an analysis that takes blanks chosen since (the conditions edited, so not filled again), the offer goes
+    const offered = conditionsFromFolders(flatRoot, [], "auto", false, false, ["Dye penetration with depth"]).notes.find((n) => n.includes("no dye.tif"))!;
+    expect(withoutBlankOffer(offered, true)).toBe("no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample.");
+    expect(withoutBlankOffer(offered, false)).toBe(offered);
     // with blanks taken, it is every condition's blank, never left out
     expect(conditionsFromFolders(flatRoot, []).draft.leftOut).toBeUndefined();
     const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder")] };

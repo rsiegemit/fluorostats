@@ -134,11 +134,22 @@ export const isNotCondition = (word: string) => notCondition().test(word);
  * "Lab Gel Dextran deep (1)": its material), unless every name has a date or number there
  * ("2024-03-01_WT_rep1": the second word, WT). Null when no place makes two or more groups of two.
  */
+/** Whether `words` are one word, each with a number of its own ("sample1", "sample2"; "a1", "a2"): samples numbered under
+    one name, not conditions; a number two names share ("Day1 a", "Day1 b") may be a condition's. The package's
+    `sample_names._numbered`. */
+function numbered(words: readonly string[]): boolean {
+  const found = words.map((w) => /^(\p{L}+)(\d+)$/u.exec(w));
+  const unique = new Set(words.map((w) => w.toLowerCase())).size === words.length;
+  // a plate well (A1, H12) is never a sample number (`sample_names._WELL`)
+  const wells = words.every((w) => /^[A-P]\d{1,2}$/.test(w));
+  return unique && found.every(Boolean) && new Set(found.map((m) => m![1]!.toLowerCase())).size === 1 && !wells;
+}
+
 function byWordPlace(samples: readonly string[], each = 2, strays = false): [string, string[]][] | null {
   const longest = Math.max(0, ...samples.map((p) => wordsOf(p).length));
   for (let i = 0; i < longest; i += 1) {
     const word = (p: string) => wordsOf(p)[i] ?? "";
-    if (samples.every((p) => isNotCondition(word(p)))) continue;
+    if (samples.every((p) => isNotCondition(word(p))) || numbered(samples.map(word))) continue;
     const split = groupsBy(samples, (p) => word(p).toLowerCase(), word, each, strays);
     if (split) return split;
   }
@@ -153,7 +164,10 @@ function byWordPlace(samples: readonly string[], each = 2, strays = false): [str
  * read each with `each` 1 (`names_a_session`): a stack of each name in every folder is one condition across them.
  */
 export function splitByName(samples: string[], each = 2): [string, string[]][] | null {
-  const groups = sampleGroups(samples);
+  // plate wells (A1, B12) are each a condition of their own, never pooled by their row letter (`sample_names.split_by_name`)
+  const stems = samples.map((p) => fileStem(basename(p)));
+  const wells = stems.length > 0 && stems.every((s) => /^[A-P]\d{1,2}$/.test(s));
+  const groups = wells ? new Map(samples.map((p, i) => [p, stems[i]!])) : sampleGroups(samples);
   const group = (p: string) => groups.get(p)!;
   // a stray never makes a split that none of the names read as
   return [false, true].reduce<[string, string[]][] | null>((found, strays) => found ?? groupsBy(samples, (p) => wordBag(group(p)), group, each, strays) ?? byWordPlace(samples, each, strays), null);

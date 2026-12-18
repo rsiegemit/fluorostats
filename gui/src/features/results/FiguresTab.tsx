@@ -7,6 +7,7 @@ import { host } from "@/lib/host";
 import { SAVE_VERB, downloadUrl } from "@/lib/download";
 import type { RunFile } from "@/api/types";
 import { IconButton } from "@/components";
+import { FigureThumb } from "./FigureThumb";
 import { inRun, useRunSaveName } from "./runSaveName";
 import { groupFigures, neighbour, savedName, sheetCaption, type Figure, type FigureGroup, type FigureOrder } from "./figures";
 import s from "./FiguresTab.module.css";
@@ -113,9 +114,13 @@ function byCondition(figures: readonly Figure[]): { condition: string | null; fi
 function FigureRow({ figure, name, bare, current, onPick }: { figure: Figure; name?: string; bare: boolean; current: boolean; onPick: () => void }) {
   return (
     <button type="button" data-figure className={s.row} aria-current={current || undefined} tabIndex={current ? 0 : -1} title={figure.title} aria-label={figure.title} onClick={onPick}>
-      <span className={s.rowThumb} aria-hidden="true">
-        {figure.image ? <img className={clsx(bare && s.bare)} src={api.rawUrl(figure.image.path)} alt="" loading="lazy" decoding="async" /> : <FileText {...ICON_LG} />}
-      </span>
+      {figure.image ? (
+        <FigureThumb path={figure.image.path} bare={bare} />
+      ) : (
+        <span className={s.rowThumb} aria-hidden="true">
+          <FileText {...ICON_LG} />
+        </span>
+      )}
       <span className={s.rowName}>{name || sheetCaption(figure.title)}</span>
     </button>
   );

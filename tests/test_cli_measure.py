@@ -41,7 +41,7 @@ def test_quant3d_densities_are_the_library_densities(tmp_path):
     assert list(df.columns) == [*base.columns[:-1], *added, "path"]  # appended last, `path` after
     pd.testing.assert_frame_equal(df[base.columns], base)
     arr, meta = iq_io.load_volume(tmp_path / "in" / "Glass" / "s0.tif")
-    metrics, _, mask, _ = cli_measure.measure_loaded_volume(
+    metrics, _, mask, _, _ = cli_measure.measure_loaded_volume(
         arr, meta, ch_override=None, no_skeleton=False, prune=False, min_branch_length=5.0, **SEG3D
     )
     ref = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, meta["voxel_size_um"])
@@ -115,6 +115,20 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
     ]
     # a read error is said in its own words, without its class or the file it repeats
     assert failures == [{"file": "bad.lif", "condition": "A", "error": "cannot read this LIF"}]
+
+
+# the GUI's log (a pipe) counts a stack measured by its line: it comes when the stack is done, after what the stack itself said
+# (a one-stack run read "1 of 1 stacks measured" from its start, with "background removed from 139 of 180 planes" after it)
+def test_a_stack_line_on_a_pipe_comes_after_what_the_stack_said_as_it_was_measured(capsys):
+    def measure(path):
+        print("note: background removed from 139 of 180 planes")
+        return {"m": 1}
+
+    cli_measure.quantify_files([Path("A/s1.tif")], "parent", "x", measure)
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert lines.index("note: background removed from 139 of 180 planes") < lines.index(
+        "  [A] s1.tif"
+    )
 
 
 def test_a_failure_that_is_no_read_error_is_named_by_its_type():
@@ -281,6 +295,16 @@ def test_a_pixel_size_limit_that_removes_most_of_the_signal_is_noted():
     said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
     assert not mask.any() and len(said) == 1
     assert said[0].fields["min_size_px"] == 64 and "removed 100% of the signal" in str(said[0])
+    assert "--min-size counts pixels" in str(said[0]) and "size_um2" not in said[0].fields
+    # a limit given in µm² is said as given, never as "counted in pixels"
+    with notes.collecting() as got:
+        cli_measure.segment_with_options(
+            _spots(4), **{**seg, "min_size_um2": 40.0, "voxel_size_um": (1.0, 1.0)}
+        )
+    (in_um,) = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
+    assert in_um.fields == {"min_size_px": 40, "removed": 1.0, "size_um2": 40.0}
+    assert "objects under 40 px (40 µm²) were dropped" in str(in_um)
+    assert "counts pixels" not in str(in_um) and "--min-size-um2" in str(in_um)
     for img, size in ((_spots(4), 0), (_spots(10), 64)):  # nothing removed, or little
         with notes.collecting() as got:
             cli_measure.segment_with_options(img, **{**seg, "min_size": size})

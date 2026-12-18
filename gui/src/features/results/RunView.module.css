@@ -24,13 +24,13 @@
 }
 .indexFoot {
   display: flex;
-  flex-wrap: wrap; /* Export, Record and Repeat… in one row; on a narrower index a second line, never cut */
+  flex-wrap: wrap; /* Export and Repeat at other values… in one row; on a narrower index a second line, never cut */
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-3);
   border-top: 1px solid var(--line-soft);
 }
-/* the footer's buttons a step tighter than elsewhere, so the three fit the index's width (r12 aes N19) */
+/* the footer's buttons a step tighter than elsewhere, so both fit the index's width */
 .indexFoot button {
   padding-inline: var(--space-2);
 }
@@ -132,7 +132,7 @@
   left: 0;
   z-index: var(--z-sheet);
   display: grid;
-  min-width: 220px;
+  min-width: var(--run-menu-min);
   padding: var(--space-1);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -177,6 +177,10 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) 0;
+}
+/* the run's last notice and the tab bar under it: a step of the 8-pt rhythm apart, never the 4 px of the tabs' own inset (design r3 R3-24) */
+.pad + [role="tablist"] {
+  margin-top: var(--space-2);
 }
 .oneLine {
   padding: var(--space-4);
@@ -230,7 +234,7 @@
 @media (max-width: 1279px) {
   .view {
     position: relative;
-    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-columns: var(--index-fold-w) minmax(0, 1fr);
   }
   .main {
     grid-column: 2;

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { ApiError } from "@/api/client";
 import type { Analysis, Listing, PreviewOut, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { AnalyzePanel } from "./AnalyzePanel";
@@ -81,6 +82,60 @@ describe("AnalyzePanel", () => {
     expect(screen.getByText("Open a stack from the library to analyse it here.")).toBeInTheDocument();
   });
 
+  // a slow stack leaves the panel waiting for seconds: it says what for, in words anyone can read, not only to a screen reader
+  it("says in visible words what it waits for", () => {
+    api.analyses.mockReturnValue(new Promise(() => undefined));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const waiting = screen.getByRole("status");
+    expect(waiting).toHaveTextContent("Loading analyses");
+    expect(within(waiting).getByText("Loading analyses")).not.toHaveClass("visually-hidden");
+  });
+
+  // the engine could not say the dataset (busy, or a request dropped while macOS asked for the folder), and no opened
+  // folder holds the stack: the stack's own folder stands for it, never the skeleton for good
+  it("opens on an analysis when the stack's dataset could not be read", async () => {
+    api.dataset.mockRejectedValue(new ApiError(403, "FluoroStats may not read this folder."));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ }, { timeout: 3000 })).toHaveValue("domains");
+    // the failure is kept: the views the panel mounts do not ask again, each ask hiding the panel until it fails
+    const asked = api.dataset.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 300));
+    expect(api.dataset).toHaveBeenCalledTimes(asked);
+    expect(screen.getByRole("combobox", { name: /^Change analysis/ })).toBeInTheDocument();
+  });
+
+  // the stack's folder stood in for the dataset: said in a line, with a way to ask the engine again
+  it("says when it shows the stack's folder for want of its dataset, and asks again on Retry", async () => {
+    const answer = api.dataset.getMockImplementation()!;
+    api.dataset.mockRejectedValue(new ApiError(403, "FluoroStats may not read this folder."));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const note = await screen.findByText(/Couldn’t read the whole dataset; showing this folder only/, {}, { timeout: 3000 });
+    const asked = api.dataset.mock.calls.length;
+    api.dataset.mockImplementation(answer);
+    fireEvent.click(within(note).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(/Couldn’t read the whole dataset/)).not.toBeInTheDocument());
+    expect(api.dataset.mock.calls.length).toBeGreaterThan(asked);
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
+  });
+
+  // Retry found the stack's real dataset (a folder above its own): the same stack, so what was tuned on it is kept
+  it("keeps the settings tuned on the stack's folder when Retry finds its dataset", async () => {
+    api.dataset.mockRejectedValue(new ApiError(403, "FluoroStats may not read this folder."));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const note = await screen.findByText(/Couldn’t read the whole dataset/, {}, { timeout: 3000 });
+    await screen.findByRole("combobox", { name: /^Change analysis/ });
+    act(() => useAnalyze.getState().setValues("domains", { channel: 0, enrich: 2 }));
+    api.dataset.mockResolvedValue({ path: "/data" });
+    fireEvent.click(within(note).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data"));
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
+    expect(useAnalyze.getState().values.domains).toEqual({ channel: 0, enrich: 2 });
+  });
+
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
@@ -118,7 +173,7 @@ describe("AnalyzePanel", () => {
     expect(api.preview.mock.calls.at(-1)![1]).toMatchObject({ params: { enrich: 1.6 } });
     expect(useApp.getState().overlay?.label).toBe("Bright regions (1.6×)");
     // and says, in one sentence, what the change did
-    expect(screen.getByText("With enrich at 1.6 instead of 1.3, 5 more structures found.")).toBeInTheDocument();
+    expect(screen.getByText("With enrich at 1.6 instead of 1.3, structures found rose by 5.")).toBeInTheDocument();
   });
 
   it("hands the counts of each slice to the depth column beside the image", async () => {

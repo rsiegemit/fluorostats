@@ -148,6 +148,17 @@ def test_the_score_figure_draws_every_condition_in_order_with_its_interval():
     assert "F1" in ax.get_xlabel()
     # A has 5 images: an interval is drawn; B has 2: its mean alone
     assert len(ax.collections) >= 2
+    assert "line: 95% CI" in ax.get_xlabel()
+    plt.close(fig)
+    # too few images anywhere for an interval: the axis names no line it does not draw (design r5 R5-3)
+    few = table[table.condition == "B"]
+    fig = cli_methods.score_figure(
+        few,
+        validate_batch.summary(
+            few.assign(dice=few.f1, precision=few.f1, recall=few.f1, mAP=few.f1)
+        ),
+    )
+    assert fig.axes[0].get_xlabel() == "F1 (objects found), per image; bar: mean"
     plt.close(fig)
 
 
@@ -326,3 +337,61 @@ def test_a_one_folder_run_scored_against_the_folder_above_reads_its_own_conditio
     _labels(other / "image-labels_1.tif")
     pairs, _, _ = validate_batch.match_pairs(run / "labels", other, by="stem")
     assert [t.parent.name for _, _, t, _ in pairs] == ["flat"]
+
+
+def _strict_pair():
+    """Two true strips; one found exactly, one at IoU 0.6 (6 of its 10 pixels), and a
+    third object found that is not there."""
+    gt, pred = np.zeros((6, 10), np.uint16), np.zeros((6, 10), np.uint16)
+    gt[0], gt[2] = 1, 2
+    pred[0], pred[2, :6], pred[4] = 1, 2, 3
+    return pred, gt
+
+
+def test_the_strict_mean_f1_averages_the_f1_over_iou_0_5_to_0_9():
+    pred, gt = _strict_pair()
+    # 5 objects in all: 2 matches up to IoU 0.6 (3 thresholds), then 1 (6 thresholds)
+    assert validate.mean_f1_over_iou(pred, gt) == pytest.approx((3 * 4 / 5 + 6 * 2 / 5) / 9)
+    empty = np.zeros((3, 3), int)
+    assert validate.mean_f1_over_iou(empty, empty) == 1.0
+    assert validate.mean_f1_over_iou(gt, gt) == 1.0
+
+
+def test_validate_strict_f1_adds_its_column_and_summary_row_only_when_asked(tmp_path):
+    pred, gt = _strict_pair()
+    tifffile.imwrite(tmp_path / "p.tif", pred)
+    tifffile.imwrite(tmp_path / "t.tif", gt)
+    plain, strict = tmp_path / "plain", tmp_path / "strict"
+    assert (
+        _run("validate", tmp_path / "p.tif", tmp_path / "t.tif", "--output", plain).exit_code == 0
+    )
+    res = _run(
+        "validate", tmp_path / "p.tif", tmp_path / "t.tif", "--strict-f1", "--output", strict
+    )
+    assert res.exit_code == 0, res.output
+    a, b = pd.read_csv(plain / "validation.csv"), pd.read_csv(strict / "validation.csv")
+    assert validate_batch.STRICT_F1 not in a and b.columns[-1] == validate_batch.STRICT_F1
+    assert b[a.columns].equals(a)
+    assert b.loc[0, validate_batch.STRICT_F1] == pytest.approx(validate.mean_f1_over_iou(pred, gt))
+    assert "strict_f1" not in json.loads((plain / "run_config.json").read_text())
+    assert json.loads((strict / "run_config.json").read_text())["strict_f1"] is True
+
+
+def test_batch_strict_f1_is_summarised_and_compared(tmp_path):
+    truth, good, worse = _dataset(tmp_path)
+    out = tmp_path / "out"
+    res = _run(
+        "validate", good, truth, "--batch", "--against", worse, "--strict-f1", "--output", out
+    )
+    assert res.exit_code == 0, res.output
+    table = pd.read_csv(out / "validation.csv")
+    assert (table[validate_batch.STRICT_F1] == 1.0).all()
+    summary = pd.read_csv(out / "validation_summary.csv")
+    assert validate_batch.STRICT_F1 in set(summary["measure"])
+    paired = pd.read_csv(out / "validation_paired.csv")
+    assert paired.loc[paired["measure"] == validate_batch.STRICT_F1, "mean_difference"].item() > 0
+    plain = tmp_path / "plain"
+    assert _run("validate", good, truth, "--batch", "--output", plain).exit_code == 0
+    assert validate_batch.STRICT_F1 not in set(
+        pd.read_csv(plain / "validation_summary.csv")["measure"]
+    )

@@ -1,7 +1,7 @@
 .track {
   position: relative;
   display: block;
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: var(--press);
   overflow: hidden;

@@ -1,7 +1,7 @@
 // Analyze: live previews on the open stack, the overlay, and the methods sentence.
 
 import type { Locator, Page } from "@playwright/test";
-import { expect, login, openStack, test, waitForApi, image } from "./fixtures";
+import { expect, login, openSettingGroups, openStack, test, waitForApi, image } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const toolbar = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("toolbar", { name: "View" });
@@ -43,6 +43,14 @@ test("Bright regions in a material previews on b1: 2 structures, their share of 
   await expect(outlines).toHaveAttribute("aria-checked", "true");
   // The depth column beside the image counts what each slice cuts through.
   await expect(page.getByRole("region", { name: "Viewer" }).getByText("Found per depth", { exact: true })).toBeVisible();
+  // a six-digit count still fits beside the column's axis, never cut by the inspector ("12072 in this slic…")
+  const found = page.getByRole("region", { name: "Viewer" }).getByText(/^\d+ found$/);
+  const overflow = await found.evaluate((el) => {
+    el.textContent = "120720 found";
+    const column = el.closest("[class*='column']")!.getBoundingClientRect();
+    return el.getBoundingClientRect().right - column.right;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
 
   // The methods sentence states the settings and the version.
   const methods = panel.getByText(/^Regions brighter than the material around them were segmented with fluorostats \S+ using its bright-region analysis\./);
@@ -126,8 +134,7 @@ test("every setting of every analysis shows its whole label in a 1280 px window,
   expect(ids.length).toBeGreaterThan(1);
   for (const id of ids) {
     await picker.selectOption(id);
-    const more = panel.getByRole("button", { name: /more settings?,/ });
-    if (await more.count()) await more.click();
+    await openSettingGroups(panel);
     // no label of a row or a slider is cut: a long one wraps under itself, inside its box
     // (an inline label has no scroll box of its own in Firefox: its text must lie inside its parent's)
     const cut = await panel.evaluate((root) =>

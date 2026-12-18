@@ -142,6 +142,9 @@ class Sweep(BaseModel):
     # a value's exact trend count is still being made: its trend is read from random
     # arrangements meanwhile, labelled so, and the sweep is to be read again
     pending: bool = False
+    # the measures some runs did not make, each with the values (`SweepRun.value`) that lack
+    # it: compared among the values that made it (a repeat at Preset None counts no objects)
+    unshared: dict[str, list[float]] = {}
 
 
 class SummaryIn(BaseModel):
@@ -250,6 +253,28 @@ def _scores(jobs: list[Job], runs: list[SweepRun]) -> list[Score]:
     ]
 
 
+def _measures(
+    tool: str, per_sample: pd.DataFrame, read: list[SweepRun], tables: dict[str, pd.DataFrame]
+) -> tuple[list[str], list[str], dict[str, list[float]]]:
+    """The measures any of the ``read`` runs made (their per-sample ``tables``), the parent's
+    (``per_sample``) first, each compared among the values that made it: a repeat at Preset
+    None counts no objects, one at Dense nuclei from a run at None does. Returns the measures,
+    those of them kept in their own tables (`separate_of`), and per measure some value did not
+    make, those values (the Sweep tab says so, never dropping the measure from every value)."""
+    columns = list(dict.fromkeys([*per_sample.columns, *(c for t in tables.values() for c in t.columns)]))  # fmt: skip
+    main = measures_of(tool, columns)
+    separate = list(
+        dict.fromkeys(m for r in read for m in separate_of(Path(r.path), tool, columns, main))
+    )
+    measures = main + separate
+    unshared = {
+        m: [r.value for r in read if m not in tables[r.path].columns]
+        for m in measures
+        if any(m not in t.columns for t in tables.values())
+    }
+    return measures, separate, unshared
+
+
 def sweep_summary(
     folder: Path,
     jobs: list[Job],
@@ -292,17 +317,19 @@ def sweep_summary(
         return float(places.index(str(v))) if places else float(v)
 
     runs = _sweep_runs(jobs, parent, mine, children, place)
-    measures = measures_of(tool, list(per_sample.columns))
-    separate = separate_of(Path(parent), tool, list(per_sample.columns), measures)
-    measures += separate
     read = [r for r in runs if _has_tables(r)]
     col = group_column(tool)
+    tables = {r.path: read_per_sample(Path(r.path))[1] for r in read}
+    measures, separate, unshared = _measures(tool, per_sample, read, tables)
     own_conditions = {
-        r.path: list(dict.fromkeys(read_per_sample(Path(r.path))[1][col].dropna().astype(str)))
-        for r in read
+        path: list(dict.fromkeys(t[col].dropna().astype(str))) for path, t in tables.items()
     }
     conditions, rename = _series(kind, own_conditions, groups, order)
-    parts = [read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache, background, tuple(separate)) for r in read]  # fmt: skip
+
+    def made(r: SweepRun, of: list[str]) -> list[str]:
+        return [m for m in of if m in tables[r.path].columns]
+
+    parts = [read_run(Path(r.path), r.value, conditions, made(r, measures), rename.get(r.path), cache, background, tuple(made(r, separate))) for r in read]  # fmt: skip
     files: dict[str, int] = next((p["files"] for p in parts if p["files"]), {})
     return Sweep(
         tool=tool, setting=param.name, label=param.label, unit=param.unit, parent=parent,
@@ -316,6 +343,7 @@ def sweep_summary(
         untested=PSEUDO_REPLICATED if files else None,
         files=files,
         pending=any(t.method and t.method.endswith(PENDING) for p in parts for t in p["trends"]),
+        unshared=unshared,
     )  # fmt: skip
 
 

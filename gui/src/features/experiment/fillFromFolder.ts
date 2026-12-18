@@ -16,15 +16,16 @@ const open = (f: Entry): Promise<Listing> =>
   (f.stacks ?? 1) > 1 ? Promise.resolve({ path: f.path, parent: dirname(f.path), entries: [{ ...f, kind: "volume", stacks: 1 }] }) : api.files(f.path).then(asFolders);
 
 /** A folder and the folders under it, `NEST_LEVELS` deep, never a network volume (it is read only when opened);
-    `truncated` when a level deeper, or a folder past `MAX_LISTINGS`, was not read. */
-export async function listTree(path: string): Promise<{ root: Listing; subs: Listing[]; truncated: boolean }> {
+    `truncated` when a level deeper, or a folder past `MAX_LISTINGS`, was not read. `stopWhen`, asked before each level is
+    read: whether what is read already answers the question asked of the tree (the levels below are then not read). */
+export async function listTree(path: string, stopWhen?: (tree: { root: Listing; subs: readonly Listing[] }) => boolean): Promise<{ root: Listing; subs: Listing[]; truncated: boolean }> {
   const root = asFolders(await api.files(path));
   const subs: Listing[] = [];
   let truncated = false;
   let level = [root];
   for (let depth = 1; depth <= NEST_LEVELS + 1 && level.length; depth += 1) {
     const folders = level.flatMap((l) => l.entries.filter((e) => e.kind === "folder" && !e.network));
-    if (depth > NEST_LEVELS || subs.length + folders.length > MAX_LISTINGS) {
+    if (depth > NEST_LEVELS || subs.length + folders.length > MAX_LISTINGS || stopWhen?.({ root, subs })) {
       truncated = folders.length > 0;
       break;
     }

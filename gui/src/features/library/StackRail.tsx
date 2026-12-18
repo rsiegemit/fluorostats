@@ -1,11 +1,13 @@
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyEvent, type MouseEvent } from "react";
 import { FileX, LayoutGrid } from "lucide-react";
 import { ICON, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Tooltip } from "@/components";
+import { elidedPath } from "@/components/PathValue";
+import { tileAfter } from "@/lib/tileNav";
 import { inSingleKeyScope } from "@/lib/shortcuts";
 import { toggleCompared, useApp } from "@/app/store";
 import { basename, dirname, fileStem, rootOf } from "@/lib/format";
@@ -38,6 +40,26 @@ function useStepKeys(paths: string[], current: string | null, open: (p: string) 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [paths, current, open]);
+}
+
+/**
+ * The rail is one Tab stop (roving): the tile last focused, else the open stack's, else the first, takes Tab, and ↑ ↓ Home and
+ * End move among the tiles, so passing a folder of fifty stacks costs one stop, not fifty. The open stack's tile takes it back
+ * when another stack opens.
+ */
+function useRailStop(paths: readonly string[], current: string) {
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => setLast(null), [current]);
+  const stop = paths.find((p) => p === last) ?? (paths.includes(current) ? current : paths[0]);
+  const onKeyDown = (ev: ReactKeyEvent<HTMLElement>) => {
+    const here = ev.target instanceof HTMLElement && ev.target.matches("[data-rail-tile]") ? ev.target : null;
+    if (!here || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey || !["ArrowUp", "ArrowDown", "Home", "End"].includes(ev.key)) return;
+    ev.preventDefault();
+    const all = [...ev.currentTarget.querySelectorAll<HTMLElement>("[data-rail-tile]")];
+    const boxes = all.map((el) => ({ left: 0, top: Math.round(el.getBoundingClientRect().top + ev.currentTarget.scrollTop) }));
+    all[tileAfter(boxes, all.indexOf(here), ev.key)]?.focus();
+  };
+  return { stop, onFocus: setLast, onKeyDown };
 }
 
 /** The folder the rail shows (the open stack's, until another condition is chosen), its stacks and the folders beside it. */
@@ -81,9 +103,12 @@ interface TileProps {
   compared: boolean;
   thumb?: string;
   onOpen: (ev: MouseEvent) => void;
+  /** The tile Tab takes (the rail is one Tab stop: its tiles are reached by ↑ and ↓). */
+  tabStop: boolean;
+  onFocus: () => void;
 }
 
-function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: TileProps) {
+function StackTile({ entry, label, shown, current, compared, thumb, onOpen, tabStop, onFocus }: TileProps) {
   const tile = useThumbWhenSeen(entry, !!thumb);
   const pending = useThumbPending(entry.path);
   // a stack the server could not read: marked as Experiment marks it, never an empty square
@@ -99,7 +124,10 @@ function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: Ti
         aria-current={current || undefined}
         data-compared={compared || undefined}
         title={entry.name}
-        aria-label={label}
+        aria-label={label || entry.name}
+        data-rail-tile=""
+        tabIndex={tabStop ? 0 : -1}
+        onFocus={onFocus}
         onClick={onOpen}
       >
         <span className={clsx(s.thumb, loading && s.loading, unreadable && s.unreadable)} data-loading={loading || undefined}>
@@ -137,10 +165,22 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
   const blanks = useMemo(() => stacks.filter((e) => looksLikeBlank(e.path)), [stacks]);
   const paths = useMemo(() => [...samples, ...blanks].map((e) => e.path), [samples, blanks]);
   useStepKeys(paths, stackPath, openStack);
+  const roving = useRailStop(paths, stackPath);
 
   const tiles = (list: Entry[], short: string[]) =>
     list.map((e, i) => (
-      <StackTile key={e.path} entry={e} label={fileStem(e.name)} shown={short[i] ?? e.name} current={e.path === stackPath} compared={compare.length > 1 && compare.includes(e.path)} thumb={thumbs[e.path]} onOpen={open(e.path)} />
+      <StackTile
+        key={e.path}
+        entry={e}
+        label={fileStem(e.name)}
+        shown={short[i] ?? e.name}
+        current={e.path === stackPath}
+        compared={compare.length > 1 && compare.includes(e.path)}
+        thumb={thumbs[e.path]}
+        onOpen={open(e.path)}
+        tabStop={e.path === roving.stop}
+        onFocus={() => roving.onFocus(e.path)}
+      />
     ));
 
   return (
@@ -151,8 +191,8 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
           <span>Library</span>
         </button>
       </Tooltip>
-      <div className={s.scroll}>
-        <p className={s.folder} title={folder}>
+      <div className={s.scroll} onKeyDown={roving.onKeyDown}>
+        <p className={s.folder} title={elidedPath(folder, true)}>
           {breakable(basename(folder))}
         </p>
         <ul className={s.stacks} aria-label={`Stacks in ${basename(folder)}`}>

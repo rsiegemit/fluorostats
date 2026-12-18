@@ -23,8 +23,8 @@ async function pressRun(page: Page, label: string) {
   // and say what the run will do: refuse it, never take its channels by position
   const note = side(page).getByText(/b3: no channel name shows a live or dead dye/).first();
   await expect(note).toBeAttached({ timeout: 15_000 });
-  // two or more standing notes fold under one line: open it to read them
-  const fold = side(page).getByText(/^\d+ notes on the stacks$/);
+  // the channel note, and any other, fold under one line: open it to read them
+  const fold = side(page).getByText(/^\d+ notes? on the stacks$/);
   if (await fold.isVisible()) await fold.click();
   await expect(note).toBeVisible();
   await expect(note).toContainText("so it cannot be measured until its dead channel is chosen");
@@ -96,7 +96,8 @@ test.describe("a Live/Dead run with a stack on other stains", () => {
       if (r.url().includes("/api/stack/thumb") && r.ok() && asked.startsWith(stains())) pictured.add(asked);
     });
     await login(page, `/experiment?folder=${encodeURIComponent(stains())}`);
-    await page.getByRole("button", { name: /^Analysis: / }).click();
+    // the analysis the stacks open on waits for their headers, held here: the menu names none until one is chosen
+    await page.getByRole("button", { name: "Analysis, Change" }).click();
     await page.getByRole("menuitemradio", { name: "Live/Dead viability" }).click();
     const day5 = page.getByRole("region", { name: /^Condition Day5/ });
     await expect(day5.getByRole("button", { name: /^b3(, extra field)?$/ })).toBeVisible();

@@ -108,8 +108,8 @@ test.describe("a scored 2D run", () => {
 
     await expect(tab(page, "Sweep")).toHaveAttribute("aria-selected", "true");
     const runs = panel(page).getByRole("list", { name: "The runs of this sweep" });
-    // Regression (supp 7): a named value and "the original run" never in two pairs of parentheses
-    await expect(runs.getByRole("listitem").filter({ hasText: "the original run" })).toHaveText(/^Otsu \(.*\), the original run$/);
+    // Regression (supp 7): the run repeated is tagged "original" in a row of its own, never run into its value
+    await expect(runs.getByRole("listitem").filter({ hasText: "original" })).toHaveText(/^Otsu \(.*\) original$/);
     await expect(runs.getByRole("listitem").filter({ hasText: /^Li/ })).toHaveCount(1);
     // waits on the repeat's own job ending (never a fixed time: WebKit's slower polling once raced it), then on the
     // Sweep tab reading it back

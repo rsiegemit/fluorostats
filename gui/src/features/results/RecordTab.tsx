@@ -17,6 +17,7 @@ import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { imagedAtPhrase, pixelSizePhrase } from "@/lib/methodsScales";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
+import { methodsParts, methodsText } from "@/lib/methodsParts";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
 import { planar, readRecord, withChosenChannels, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
@@ -26,6 +27,7 @@ import { filesPerCondition } from "./board/findings";
 import { countsTimePoints } from "./board/useBoard";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
+import { copyFailedByHand } from "@/lib/hostCopy";
 import { exportName, useRunSaveName } from "./runSaveName";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
@@ -173,7 +175,7 @@ export function RecordTab({ run }: { run: Run }) {
           ))}
         </section>
       )}
-      <MethodsSection methods={methods} imaging={!TABLE_TOOLS.has(run.tool ?? "")} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
+      <MethodsSection methods={methods} imaging={!TABLE_TOOLS.has(run.tool ?? "")} copied={copied} failed={failed} onCopy={() => void copy(methodsText(methods))} />
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
         <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
@@ -205,10 +207,14 @@ function MethodsSection({ methods, imaging, copied, failed, onCopy }: { methods:
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
-      <p className={s.paragraph}>{methods}</p>
+      {methodsParts(methods).map((part) => (
+        <p key={part} className={s.paragraph}>
+          {part}
+        </p>
+      ))}
       <p className={s.small}>
         {failed
-          ? "Copying was blocked by the browser: select the paragraph and copy it by hand."
+          ? copyFailedByHand()
           : `Written only from this run's record. Read it through${imaging ? ", and add your imaging details (microscope, objective, dyes)" : ""} before using it.`}
       </p>
     </section>
@@ -267,8 +273,9 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         )}
         {/* Where these results are: the record's own output_dir can name the folder the
             manifest asked for rather than the one the run was told to write into. */}
+        {/* the folder as a place (its path cut in the middle), never its bare name: "output" alone says nowhere */}
         <Fact label="Output folder">
-          <PathValue path={run.path || record.outputDir || ""} />
+          <PathValue path={run.path || record.outputDir || ""} show="path" />
         </Fact>
       </dl>
       {recordFile && (

@@ -71,10 +71,24 @@ def instance_f1(pred: np.ndarray, gt: np.ndarray, iou_threshold: float = 0.5) ->
     }
 
 
+IOU_GRID = (0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9)
+
+
+def mean_f1_over_iou(pred: np.ndarray, gt: np.ndarray, thresholds=IOU_GRID) -> float:
+    """The strict mean F1: the F1 at each IoU threshold (all at least 0.5), 2 TP /
+    (n_pred + n_gt), averaged. Objects are matched once, at the lowest threshold: above
+    IoU 0.5 a match is unique, so a stricter threshold only drops matches. 1.0 when both
+    images are empty."""
+    m = match_instances(pred, gt, min(thresholds))
+    ious = np.asarray(m["matched_ious"])
+    n = m["n_pred"] + m["n_gt"]
+    return float(np.mean([2 * (ious >= t).sum() / n for t in thresholds])) if n else 1.0
+
+
 def average_precision(
     pred: np.ndarray,
     gt: np.ndarray,
-    thresholds: tuple[float, ...] = (0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9),
+    thresholds: tuple[float, ...] = IOU_GRID,
 ) -> dict:
     """Mean AP over IoU thresholds (Kaggle DSB2018 AP = TP / (TP+FP+FN)).
 

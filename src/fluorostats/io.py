@@ -70,7 +70,7 @@ READ_ERRORS: tuple[type[Exception], ...] = (
 
 def _empty_is_said(path: Path, read: Callable[[Path], T]) -> T:
     """``read(path)``, a file of 0 bytes that fails to read said to be empty, as the TIFF reader
-    says it, not in its vendor library's words (r31 real-data G2)."""
+    says it, not in its vendor library's words."""
     try:
         return read(path)
     except READ_ERRORS as e:
@@ -132,7 +132,7 @@ def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = 
             "axes": list(missing),
             "read_um": {a: float(size[a]) for a in axes if a in read},
         }
-        if given:  # the in-plane size the user gave is no size the file read (r35 real-data N1)
+        if given:  # the in-plane size the user gave is no size the file read
             fields["given_um"] = {a: float(size[a]) for a in axes if a in given}
         if inches and {"y", "x"} & set(missing):
             why = " (its resolution is in inches, a print setting that is not read as a pixel size)"
@@ -184,7 +184,7 @@ def given_voxel_size() -> dict[str, float | None]:
 def reading_record() -> dict:
     """How this run reads its files, as its record keeps it (`report.write_run_config`):
     a time-lapse read other than at its first time point, what unlabelled planes were
-    said to be, and a pixel size or z-step given for files without one; nothing for a run read as the files say (r14 ood N2)."""
+    said to be, and a pixel size or z-step given for files without one; nothing for a run read as the files say."""
     # exception CFG-3: worker processes inherit the run's reading choices through the environment
     mode = os.environ.get(TIME_POINTS_ENV, "first")
     given = given_voxel_size()

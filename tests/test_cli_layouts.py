@@ -242,6 +242,19 @@ def test_files_in_um_and_files_in_pixels_in_one_run_say_the_unit_mix(tmp_path):
     (mix,) = [n for n in _notes(out) if n["code"] == "mixed_units"]
     assert mix["files_in_um"] == 4 and mix["files_in_pixels"] == 2
     assert "cannot be compared" in mix["text"] and "--pixel-size-um" in mix["text"]
+    assert (
+        "4 have a pixel size and z-step (their lengths" in mix["text"]
+        and "2 do not (" in mix["text"]
+    )
+
+
+def test_one_file_of_each_unit_is_said_in_the_singular():
+    # as v0.10.2 also said it: "1 have a pixel size ... and 1 do not"
+    from fluorostats import report
+
+    said = report._mixed_units((1, 1), [{"y", "x"}])
+    assert "1 has a pixel size (its lengths" in said and "1 does not (" in said
+    assert "so its lengths, areas and densities are in pixels" in said
 
 
 @pytest.mark.parametrize(

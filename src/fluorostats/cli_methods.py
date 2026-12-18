@@ -279,22 +279,30 @@ def load_labels(path: Path) -> np.ndarray:
     "with image-labels_7), else their order in the folder, with only TRUTH's label images "
     "as truths, so TRUTH may be the data folder itself",
 )
+@click.option(
+    "--strict-f1",
+    is_flag=True,
+    help="Add the strict mean F1, f1_iou50_90: the F1 at each IoU from 0.5 to 0.9 in steps "
+    "of 0.05, averaged (objects matched once, at IoU 0.5), which rewards outlines that fit "
+    f"closely; a column of validation.csv and, with --batch, a row of each summary {report.ADDS_COLUMNS}",
+)
 @cli_options.overwrite_option
-def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, overwrite):
+def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, strict_f1, overwrite):
     """Segmentation accuracy against a ground truth: PRED and TRUTH are label images
     or stacks of the same shape (0 = background, each object its own number; a
     binary mask has its connected objects numbered), or with --batch two folders of
     them.
 
     Writes validation.csv (foreground Dice; instance F1, precision, recall and mean
-    matched IoU at --iou; mean average precision over IoU 0.5-0.9; object counts),
+    matched IoU at --iou; mean average precision over IoU 0.5-0.9; object counts;
+    with --strict-f1, the F1 averaged over IoU 0.5-0.9),
     validation_ap.csv (average precision at each IoU) and run_config.json. With
     --batch, both have a row per image, and validation_summary.csv (each score's
     mean and interval) is added; with --against, validation_against.csv (the second
     segmentation's rows) and validation_paired.csv (the paired differences).
     """
     if batch:
-        _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by)
+        _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by, strict_f1)
         return
     if against is not None:
         raise click.UsageError("--against compares two folders of segmentations: add --batch")
@@ -305,7 +313,7 @@ def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, overwrit
     except ValueError as e:
         raise click.ClickException(str(e)) from e
     report.mark_output_dir(output_dir, "validate")
-    scores, per_threshold = validate_batch.score(p, t, iou)
+    scores, per_threshold = validate_batch.score(p, t, iou, strict_f1)
     row = {"pred": pred.name, "truth": truth.name, "iou_threshold": iou, **scores}
     pd.DataFrame([row]).to_csv(output_dir / VALIDATE_TABLES[0], index=False)
     curve = pd.DataFrame({"iou_threshold": list(per_threshold), "ap": [*per_threshold.values()]})
@@ -313,7 +321,9 @@ def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, overwrit
     report.print_stack_line(pred.name, f"vs {truth.name}: {_numbers(row)}")
     files_read = {"pred": str(pred.resolve()), "truth": str(truth.resolve())}
     nested = {"files_read": {**files_read, "output_dir": str(output_dir.resolve())}}
-    finish_run(output_dir, "validate", {"pred": pred, "truth": truth, "iou": iou}, nested, previous)
+    params = {"pred": pred, "truth": truth, "iou": iou}
+    params |= {"strict_f1": True} if strict_f1 else {}  # the default's record as before
+    finish_run(output_dir, "validate", params, nested, previous)
 
 
 def _numbers(row: dict) -> str:
@@ -328,7 +338,14 @@ def _pair(pred: Path, truth: Path) -> tuple[np.ndarray, np.ndarray]:
     return p, t
 
 
-def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name", echo: bool = True):
+def _score_folder(
+    pred: Path,
+    truth: Path,
+    iou: float,
+    pair_by: str = "name",
+    echo: bool = True,
+    strict: bool = False,
+):
     """Every matched image of the prediction folder ``pred`` scored against ``truth``:
     ``(per-image table, AP per threshold table, predictions unmatched, truths unmatched)``.
     With ``echo`` each image's scores are printed as it is scored (the GUI's progress)."""
@@ -346,7 +363,7 @@ def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name", ec
                 "labels; when the truths are named apart from their images "
                 "(sample 7 labels for sample 7 raw), pair them with --pair-by stem"
             )
-        scores, per_threshold = validate_batch.score(p_labels, t_labels, iou)
+        scores, per_threshold = validate_batch.score(p_labels, t_labels, iou, strict)
         names = {"condition": condition, "pred": p_path.name, "truth": t_path.name}
         rows.append(
             {
@@ -375,27 +392,34 @@ def score_figure(table: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
     f1 = summary[summary["measure"] == "f1"].set_index("condition")
     size = (_SCORES_WIDTH_IN, _SCORES_FRAME_IN + _SCORES_ROW_IN * len(conditions))
     fig, ax = plt.subplots(figsize=size)
+    drawn = False  # whether any condition has an interval: the axis names the line only then
     for i, c in enumerate(conditions):
         values = table.loc[table["condition"] == c, "f1"].to_numpy(float)
         ax.scatter(values, np.full(len(values), i), s=12, color=colours[c], alpha=0.6, lw=0)
         row = f1.loc[c] if c in f1.index else f1.loc[validate_batch.ALL_IMAGES]
         if np.isfinite(row["ci_low"]) and np.isfinite(row["ci_high"]):
             ax.hlines(i, row["ci_low"], row["ci_high"], color=colours[c], lw=1.5)
+            drawn = True
         ax.scatter([row["mean"]], [i], s=40, marker="|", color=colors.INK, lw=1.5, zorder=3)
     ax.set_yticks(range(len(conditions)), conditions)
     ax.invert_yaxis()
     ax.set_xlim(-0.02, 1.02)
-    ax.set_xlabel(f"F1 (objects found), per image; bar: mean, line: {table_stats.CI:.0%} CI")
+    line = f", line: {table_stats.CI:.0%} CI" if drawn else ""
+    ax.set_xlabel(f"F1 (objects found), per image; bar: mean{line}")
     return fig
 
 
-def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="name"):
+def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="name", strict=False):
     """`validate_cmd` --batch: score two folders image by image (`validate_batch`)."""
     owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, report.RUN_RECORD)]
     owned += figure_paths(output_dir, VALIDATE_FIGURE)
     try:
-        table, curves, lone_p, lone_t = _score_folder(pred, truth, iou, pair_by)
-        other = None if against is None else _score_folder(against, truth, iou, pair_by, False)[0]
+        table, curves, lone_p, lone_t = _score_folder(pred, truth, iou, pair_by, strict=strict)
+        other = (
+            None
+            if against is None
+            else _score_folder(against, truth, iou, pair_by, False, strict)[0]
+        )
         compared = None if other is None else validate_batch.paired(table, other)
         previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
     except ValueError as e:
@@ -437,4 +461,5 @@ def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="n
     }
     params = {"pred": pred, "truth": truth, "iou": iou, "batch": True, "against": against}
     params |= {"pair_by": pair_by} if pair_by != "name" else {}  # the default's record as before
+    params |= {"strict_f1": True} if strict else {}
     finish_run(output_dir, "validate", params, nested, previous)

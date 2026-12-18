@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any
 
@@ -9,6 +10,7 @@ import numpy as np
 from skimage.filters import (
     threshold_isodata,
     threshold_li,
+    threshold_local,
     threshold_mean,
     threshold_otsu,
     threshold_triangle,
@@ -23,8 +25,14 @@ from skimage.morphology import (
 )
 from skimage.morphology import opening as binary_opening
 
-from . import notes
-from .preprocess import background_subtract, denoise
+from . import backend, notes
+from .preprocess import attenuation_correct, background_radii, background_subtract, denoise
+
+# quant3d's default threshold scale (--threshold-scale) and in-plane Gaussian sigma (--sigma, px):
+# named here, the measurement layer, for the options and for `dense_hint`, which checks a stack as
+# the default segmentation would see it
+DEFAULT_THRESHOLD_SCALE = 0.9
+DEFAULT_SIGMA = 1.0
 
 # A size limit (``min_size``) that leaves less than this share of a channel's segmented
 # signal is noted (``size_limit``): at a low magnification a cell is fewer pixels than it.
@@ -62,6 +70,19 @@ OPENINGS: dict[str, Callable[[int], np.ndarray | None]] = {
 }
 
 
+def size_in_voxels(size_um: float, voxel_size_um: tuple[float, ...]) -> int:
+    """A size limit of ``size_um`` µm³ (µm² for a 2D ``voxel_size_um`` of two entries) as
+    the voxels (pixels) it covers, rounded up: objects that small or larger are kept."""
+    return max(1, math.ceil(size_um / float(np.prod(voxel_size_um))))
+
+
+def local_block(block_um: float, voxel_size_um: tuple[float, ...]) -> tuple[int, ...]:
+    """A `binarize` ``local_block`` of about ``block_um`` µm on each axis of
+    ``voxel_size_um``: per axis the odd voxel count ``2 round(block / size / 2) + 1``,
+    at least 3."""
+    return tuple(2 * max(1, round(block_um / float(s) / 2)) + 1 for s in voxel_size_um)
+
+
 def segment_channel(
     img: np.ndarray,
     *,
@@ -72,15 +93,40 @@ def segment_channel(
     bg_radius: int = 0,
     opening: str = "ball",
     valid: np.ndarray | None = None,
+    attenuation_correction: str | None = None,
+    local_block_um: float = 0.0,
+    voxel_size_um: tuple[float, ...] | None = None,
+    bg_radius_um: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The full single-channel segmentation the CLI runs: Gaussian denoise,
-    optional white-top-hat background subtraction (``bg_radius > 0``), then
-    `binarize` (``opening`` and ``valid`` as there: the default 3D opening erases
-    structures thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
+    """The full single-channel segmentation the CLI runs: optional depth-attenuation
+    correction of a (Z, Y, X) stack (``attenuation_correction``, a
+    `preprocess.ATTENUATION_REFERENCES` name: every z-slice scaled to that reference's
+    mean, `preprocess.attenuation_correct`), Gaussian denoise, optional white-top-hat
+    background subtraction (``bg_radius > 0``), then `binarize` (``opening`` and
+    ``valid`` as there: the default 3D opening erases structures thinner than 3
+    z-slices), with ``local_block_um > 0`` a local threshold over blocks of about that
+    many µm (`local_block` of ``voxel_size_um``, the image's per-axis voxel size, its
+    last ``img.ndim`` entries) as well. The background radius is ``bg_radius`` pixels, or
+    with ``bg_radius_um > 0`` about that many µm on y and x (`preprocess.background_radii`
+    of ``voxel_size_um``); not both. Returns ``(preprocessed_image, mask)``.
     """
+    if attenuation_correction is not None:
+        if img.ndim != 3:
+            raise ValueError("attenuation correction scales z-slices: it needs a (Z, Y, X) stack")
+        img = attenuation_correct(img, reference=attenuation_correction)
+    if bg_radius_um > 0 and bg_radius > 0:
+        raise ValueError("give the background radius in pixels or in µm, not both")
+    block = None
+    radius: int | tuple[int, int] = bg_radius
+    if local_block_um > 0 or bg_radius_um > 0:
+        if voxel_size_um is None:
+            raise ValueError("a local threshold or background radius in µm needs the voxel size")
+        vs = tuple(voxel_size_um)
+        block = local_block(local_block_um, vs[-img.ndim :]) if local_block_um > 0 else None
+        radius = background_radii(bg_radius_um, vs) if bg_radius_um > 0 else bg_radius
     img = denoise(img, sigma=sigma, valid=valid)
-    if bg_radius > 0:
-        img = background_subtract(img, radius=bg_radius, valid=valid)
+    if radius:
+        img = background_subtract(img, radius=radius, valid=valid)
     return img, binarize(
         img,
         method=method,
@@ -88,7 +134,75 @@ def segment_channel(
         threshold_scale=threshold_scale,
         opening=opening,
         valid=valid,
+        local_block=block,
     )
+
+
+# The noise guard (`noise_guarded`). The pixel noise is estimated from neighbouring pixels'
+# differences, which cancel smooth signal: sigma = 1.4826 x the median absolute deviation of
+# the in-plane differences / sqrt(2). A threshold lies in the noise when it is under the median
+# plus NOISE_CLOSE_SIGMA noise sigmas and the mask is in more pieces than objects of the size
+# limit could fill the field with (`pieces_per_room` > NOISE_PIECES_CLOSE), or under the median
+# plus NOISE_DETECT_SIGMA sigmas with more than NOISE_PIECES times that. It is then raised, in
+# steps of NOISE_STEP_SIGMA from the median plus NOISE_DETECT_SIGMA, to the first at which the
+# pieces could all be objects (at most NOISE_MAX_SIGMA). On the development data (MaCS train/val
+# tiles, synthetic sparse and dense fields) thresholds that held sat 2.47 noise sigmas up or more
+# with at most 0.47 pieces per room, thresholds in the noise of sparse fields within 0.17 sigmas
+# with 1.6 or more. A first rule (one sigma, one room) also acted on a held-out HT-29 patch
+# (0.95 sigmas, 1.4 rooms) and on sparse BlastoSPIM stacks the preset failed on (0.3-0.95
+# sigmas, 7.6 rooms or more); the second branch's limits were set after seeing both.
+NOISE_DETECT_SIGMA = 1.0
+NOISE_CLOSE_SIGMA = 0.5
+NOISE_PIECES = 2.0
+NOISE_PIECES_CLOSE = 1.0
+NOISE_STEP_SIGMA = 0.5
+NOISE_MAX_SIGMA = 10.0
+# The median and the noise are taken over every n-th voxel, so that at most this many are read.
+NOISE_SAMPLE = 4_000_000
+
+
+def pixel_noise(img: np.ndarray, valid: np.ndarray | None = None) -> tuple[float, float]:
+    """``(median, sigma)``: the median of the measured voxels of ``img`` and the pixel noise's
+    standard deviation, from the differences between neighbours along the last axis (each over
+    every n-th value, at most `NOISE_SAMPLE`)."""
+    seen = (img if valid is None else img[valid]).ravel()
+    seen = seen[:: max(1, seen.size // NOISE_SAMPLE)].astype(np.float64)
+    step = np.diff(np.asarray(img, dtype=np.float64), axis=-1).ravel()
+    step = step[:: max(1, step.size // NOISE_SAMPLE)].astype(np.float64)
+    mad = float(np.median(np.abs(step - np.median(step))))
+    return float(np.median(seen)), 1.4826 * mad / float(np.sqrt(2.0))
+
+
+def pieces_per_room(mask: np.ndarray, min_size: int) -> float:
+    """The connected pieces of ``mask`` (face-connected, as `objects.label_3d`) over the most
+    objects of ``min_size`` voxels its field could hold: above 1, they cannot all be objects."""
+    return float(ndi.label(mask)[1]) * min_size / mask.size
+
+
+def noise_guarded(
+    img: np.ndarray, mask: np.ndarray, min_size: int, valid: np.ndarray | None = None
+) -> tuple[np.ndarray, dict[str, float] | None]:
+    """``(mask, None)``, or, when ``mask``'s threshold (its dimmest voxel of ``img``) lies in
+    the noise (see `NOISE_DETECT_SIGMA`), ``mask`` above the lowest floor of the median plus
+    ``k`` noise sigmas at which `pieces_per_room` is at most 1, and what was found."""
+    if min_size <= 0 or not mask.any():
+        return mask, None
+    median, sigma = pixel_noise(img, valid)
+    threshold = float(img[mask].min())
+    if sigma <= 0 or threshold >= median + NOISE_DETECT_SIGMA * sigma:
+        return mask, None
+    close = threshold < median + NOISE_CLOSE_SIGMA * sigma
+    pieces = pieces_per_room(mask, min_size)
+    if pieces <= (NOISE_PIECES_CLOSE if close else NOISE_PIECES):
+        return mask, None
+    k = NOISE_DETECT_SIGMA
+    while True:
+        guarded = mask & (img > median + k * sigma)
+        if k >= NOISE_MAX_SIGMA or pieces_per_room(guarded, min_size) <= 1:
+            break
+        k += NOISE_STEP_SIGMA
+    found = {"threshold": threshold, "median": median, "noise_sigma": sigma, "pieces": pieces}
+    return guarded, {**found, "floor_sigmas": k, "floor": float(median + k * sigma)}
 
 
 def finite_region(channel: np.ndarray) -> np.ndarray | None:
@@ -153,7 +267,7 @@ def _scaled(thresh: float, threshold_scale: float) -> float:
     """``thresh * threshold_scale``, with a RuntimeWarning when the scale flips
     direction: for a threshold <= 0 a scale > 1 keeps more pixels, not fewer."""
     if thresh <= 0 and threshold_scale != 1.0:
-        # in words, as the interface shows it beside the Sensitivity setting (r14 ood L25)
+        # in words, as the interface shows it beside the Sensitivity setting
         notes.warn(
             f"the automatic threshold ({thresh:g}) is not positive (the data go below "
             f"zero), so multiplying it by {threshold_scale:g} moves it the opposite way: a "
@@ -204,6 +318,7 @@ def binarize(
     threshold_scale: float = 1.0,
     opening: str = "ball",
     valid: np.ndarray | None = None,
+    local_block: tuple[int, ...] | None = None,
 ) -> np.ndarray:
     """Segment fluorescence signal into a binary mask.
 
@@ -233,6 +348,11 @@ def binarize(
         The measured region (`finite_region`): the threshold is found from its
         voxels alone, and the mask is False outside it. ``arr`` must still be finite
         everywhere (the caller fills what lies outside).
+    local_block : tuple of odd ints, optional
+        Adaptive thresholding for uneven signal (deep or dense tissue): a voxel is
+        foreground only if it is also above ``skimage.filters.threshold_local`` over a
+        block of these many voxels per axis (its last ``arr.ndim`` entries; `local_block`
+        makes one from µm), i.e. the global threshold AND the local one.
 
     Returns
     -------
@@ -272,6 +392,8 @@ def binarize(
             raise ValueError(f"Unknown threshold method: {method!r}")
         thresh = _scaled(_threshold(method, seen), threshold_scale)
         mask = arr_float > thresh
+    if local_block is not None:
+        mask &= arr_float > threshold_local(arr_float, block_size=local_block[-arr_float.ndim :])
     if valid is not None:
         mask &= valid
 
@@ -288,10 +410,21 @@ def _open(mask: np.ndarray, footprint: np.ndarray, valid: np.ndarray | None) -> 
     """The binary opening of ``mask``; with ``valid``, the voxels outside the measured region
     are foreground to the erosion, as the image border is, so a structure the region's edge
     cuts is not eroded there, and the dilation sets nothing outside."""
+    if (out := backend.offload(_open_gpu, mask, footprint, valid)) is not None:
+        return out
     if valid is None:
         return binary_opening(mask, footprint=footprint)
     eroded = erosion(mask | ~valid, footprint=footprint) & valid
     return dilation(eroded, footprint=footprint) & valid
+
+
+def _open_gpu(g, mask: np.ndarray, footprint: np.ndarray, valid) -> np.ndarray:
+    morph, m, fp = g.ski.morphology, g.xp.asarray(mask), g.xp.asarray(footprint)
+    if valid is None:
+        return backend.to_host(morph.opening(m, footprint=fp))
+    v = g.xp.asarray(valid)
+    eroded = morph.erosion(m | ~v, footprint=fp) & v
+    return backend.to_host(morph.dilation(eroded, footprint=fp) & v)
 
 
 def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
@@ -305,10 +438,19 @@ def remove_small(mask: np.ndarray, min_size: int) -> np.ndarray:
     """
     if min_size <= 0:
         return mask
+    if (kept := backend.offload(_remove_small_gpu, mask, min_size)) is not None:
+        return kept
     labels, n = label_compact(mask)
     keep = label_sizes(labels, n) >= min_size
     keep[0] = False  # background
     return keep[labels]  # the survivors' voxels, without a relabelled copy
+
+
+def _remove_small_gpu(g, mask: np.ndarray, min_size: int) -> np.ndarray:
+    labels, n = g.ndi.label(g.xp.asarray(mask))
+    keep = g.xp.bincount(labels.ravel(), minlength=n + 1) >= min_size
+    keep[0] = False  # background
+    return backend.to_host(keep[labels])
 
 
 # The label image dtypes `label_compact` tries, smallest first.
@@ -319,6 +461,8 @@ def label_compact(mask: np.ndarray) -> tuple[np.ndarray, int]:
     """``scipy.ndimage.label(mask)`` (face-connected) in the smallest of `_LABEL_DTYPES`
     that holds its count: the same labels and count, at half the memory of int32 for up
     to 65,535 objects (a larger count is labelled again in int32)."""
+    if (found := backend.offload(_label_compact_gpu, mask)) is not None:
+        return found
     for dtype in _LABEL_DTYPES[:-1]:
         try:
             return ndi.label(mask, output=dtype)
@@ -327,15 +471,28 @@ def label_compact(mask: np.ndarray) -> tuple[np.ndarray, int]:
     return ndi.label(mask, output=_LABEL_DTYPES[-1])
 
 
+def _label_compact_gpu(g, mask: np.ndarray) -> tuple[np.ndarray, int]:
+    labels, n = g.ndi.label(g.xp.asarray(mask))
+    small = n <= np.iinfo(_LABEL_DTYPES[0]).max
+    return backend.to_host(labels.astype(_LABEL_DTYPES[0] if small else _LABEL_DTYPES[-1])), int(n)
+
+
 def label_sizes(labels: np.ndarray, n: int) -> np.ndarray:
     """Voxels of each label 0..``n`` of ``labels`` (``np.bincount(labels.ravel())`` with
     ``n + 1`` bins), counted a z-slice at a time: bincount's int64 copy of a whole
     volume is never made."""
+    if (sizes := backend.offload(_label_sizes_gpu, labels, n)) is not None:
+        return sizes
     planes = labels if labels.ndim == 3 else (labels,)
     sizes = np.zeros(n + 1, np.int64)
     for plane in planes:
         sizes += np.bincount(plane.ravel(), minlength=n + 1)
     return sizes
+
+
+def _label_sizes_gpu(g, labels: np.ndarray, n: int) -> np.ndarray:
+    sizes = g.xp.bincount(g.xp.asarray(labels).ravel(), minlength=n + 1)
+    return backend.to_host(sizes).astype(np.int64)
 
 
 def remove_small_labels(labels: np.ndarray, min_size: int) -> tuple[np.ndarray, int]:

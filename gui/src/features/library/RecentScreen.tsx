@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChartColumn, Folder, FolderOpen } from "lucide-react";
 import { ICON_LG, ICON_XL } from "@/components/icon";
+import { elidedPath } from "@/components/PathValue";
 import { api } from "@/api/client";
 import { useQueries } from "@tanstack/react-query";
 import { keys, useDataset, useFiles, useJobs, useRoots } from "@/api/hooks";
@@ -40,7 +41,7 @@ function RecentStack({ path, thumb, onOpen }: { path: string; thumb: string | un
   const dataset = useDataset(path).data?.path ?? dirname(dirname(path));
   const where = dataset === dirname(path) ? datasetName(dataset) : `${datasetName(dataset)} › ${basename(dirname(path))}`;
   return (
-    <button type="button" className={s.stack} title={path} onClick={onOpen}>
+    <button type="button" className={s.stack} title={elidedPath(path, true)} onClick={onOpen}>
       <span className={s.stackThumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>
       <span className={s.stackName}>{fileStem(basename(path))}</span>
       <span className={s.stackFolder}>{unreadable ? "Could not be read" : where}</span>
@@ -87,7 +88,7 @@ function useAnyPending(paths: readonly string[]): boolean {
 
 /** One folder: its pictures, its name and what it holds. Opens its last stack, or the library there.
     Without `peek` (a place the desktop app has not been given yet) nothing in it is read. */
-function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrowse: (path: string) => void; peek?: boolean }) {
+function FolderCard({ card, onBrowse, peek = true, location = false }: { card: RecentCard; onBrowse: (path: string) => void; peek?: boolean; location?: boolean }) {
   const openStack = useApp((st) => st.openStack);
   const thumbs = useThumbs();
   const { data, isError: gone } = useFiles(peek ? card.path : null);
@@ -95,7 +96,8 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   // a dataset holds condition folders, not stacks: its pictures come from its first condition, and a
   // folder of datasets (analyses side by side, each with its conditions) from the first one's first condition
   const firstFolder = (entries: Entry[] | undefined) => entries?.find((e) => e.kind === "folder")?.path ?? null;
-  const sub = data && !own.length ? firstFolder(data.entries) : null;
+  // a location shows the folder's own mark: a stack picked from deep inside it would pass for a dataset of its own
+  const sub = !location && data && !own.length ? firstFolder(data.entries) : null;
   const inSub = useFiles(sub).data;
   const subStacks = inSub ? folderStacks(inSub.entries) : [];
   const deeper = inSub && !subStacks.length ? firstFolder(inSub.entries) : null;
@@ -107,13 +109,14 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   const found = own.length ? own : subStacks.length ? subStacks : deeperStacks.length ? deeperStacks : inDeepest ? folderStacks(inDeepest.entries) : [];
   const stacks = own.length ? own : found.filter((e) => !looksLikeBlank(e.path));
   // a dataset folder holds condition folders: its pictures are those of any stack inside it
-  const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
-  const first = stacks.slice(0, 4).map((e) => e.path);
+  const inside = location ? [] : Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
+  const first = location ? [] : stacks.slice(0, 4).map((e) => e.path);
   useThumbsOf(first);
   // a folder since moved has no pictures to ask for: never a request for a stack that is gone (r14 walk-3 L-q)
-  const shown = gone ? [] : [...card.opened, ...first, ...inside];
+  const shown = gone || location ? [] : [...card.opened, ...first, ...inside];
   // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
-  const waiting = useAnyPending(shown) || (peek && !data && !gone) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
+  const pending = useAnyPending(shown);
+  const waiting = !location && (pending || (peek && !data && !gone) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest));
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   const open = () => {
     const last = card.opened[0];
@@ -123,7 +126,7 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   };
   return (
     <li>
-      <button type="button" className={s.card} title={card.path} onClick={open}>
+      <button type="button" className={s.card} title={elidedPath(card.path, true)} onClick={open}>
         <Mosaic paths={shown} waiting={waiting} results={!!data && isResultsFolder(data.entries)} />
         <span className={s.cardText}>
           <span className={s.cardName}>{middleTruncate(card.name, CARD_NAME_CHARS)}</span>
@@ -147,7 +150,7 @@ function RootCards({ onBrowse, shown }: { onBrowse: (path: string) => void; show
       <h2 className={s.subtitle}>Locations</h2>
       <ul className={s.cards} aria-label={READABLE_FOLDERS}>
         {roots.map((path) => (
-          <FolderCard key={path} card={{ path, name: basename(path) || path, context: null, opened: [] }} onBrowse={onBrowse} peek={!host.desktop} />
+          <FolderCard key={path} card={{ path, name: basename(path) || path, context: null, opened: [] }} onBrowse={onBrowse} peek={!host.desktop} location />
         ))}
       </ul>
     </>

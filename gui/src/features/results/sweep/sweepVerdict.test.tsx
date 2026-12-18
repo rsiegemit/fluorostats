@@ -86,6 +86,28 @@ describe("D8: the Sweep verdict claims nothing over time points counted as sampl
   });
 });
 
+// one sentence, said once for each of 13 measures
+describe("a verdict every measure shares is said once, above them", () => {
+  const second = SWEEP.means.map((m) => ({ ...m, measure: "n_domains" }));
+  const twoMeasures: Sweep = { ...SWEEP, measures: ["volume_fraction", "n_domains"], means: [...SWEEP.means, ...second], contrasts: [...SWEEP.contrasts, ...SWEEP.contrasts.map((c) => ({ ...c, measure: "n_domains" }))] };
+
+  it("says the same conclusion once over the measures, and not under each", async () => {
+    api.sweep.mockResolvedValue(twoMeasures);
+    wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
+    expect(await screen.findByText("The same for each of the 2 measures below:")).toBeInTheDocument();
+    expect(screen.getAllByText(/^The conclusion \(High 1\.5% highest\) holds at all 3 values/)).toHaveLength(1);
+  });
+
+  it("keeps each measure's own sentence when they differ", async () => {
+    const unclear = twoMeasures.contrasts.map((c) => (c.measure === "n_domains" ? { ...c, p: 0.2, q: 0.2 } : c));
+    api.sweep.mockResolvedValue({ ...twoMeasures, contrasts: unclear });
+    wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
+    await screen.findAllByText(/^The conclusion|^No pair of conditions/);
+    expect(screen.queryByText(/^The same for each/)).toBeNull();
+    expect(screen.getAllByText(/^The conclusion|^No pair of conditions/)).toHaveLength(2);
+  });
+});
+
 describe("D9: the Sweep verdict reads a repeat that failed as untested, never as 'the conditions do not differ'", () => {
   // no pair is clear (q 0.2), the conditions differ overall at the values that finished; the repeat at 2 crashed and wrote no such test
   const unclear = SWEEP.contrasts.map((c) => ({ ...c, p: 0.2, q: 0.2 }));
@@ -95,14 +117,18 @@ describe("D9: the Sweep verdict reads a repeat that failed as untested, never as
   it("says the value was not tested because its run did not finish", async () => {
     api.sweep.mockResolvedValue(crashed);
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText("The conclusion (the conditions differ overall) holds at 1.3 and 1.5. Not tested at 2: the run at 2 did not finish.")).toBeInTheDocument();
+    // the verdict in its line, what was not tested under it in another
+    const line = await screen.findByText("The conclusion (the conditions differ overall) holds at 1.3 and 1.5.");
+    expect(within(line.closest("[data-broken]") as HTMLElement).getByText("Not tested at 2: the run at 2 did not finish.")).toBeInTheDocument();
     expect(screen.queryByText(/do not differ clearly overall/)).toBeNull();
   });
 
   it("still says the conditions do not differ clearly at a value whose run finished and tested them", async () => {
     api.sweep.mockResolvedValue({ ...crashed, runs: SWEEP.runs, omnibus: [...kruskal, { value: 2, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] });
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q = 0\.4\)/)).toBeInTheDocument();
+    // the verdict in its line, the reason for the value it fails at in the list under it
+    expect(await screen.findByText(/holds at 1\.3 and 1\.5 but not at 2\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Where it fails, and why" })).toHaveTextContent("the conditions do not differ clearly overall at 2 (Kruskal–Wallis q = 0.4)");
   });
 });
 

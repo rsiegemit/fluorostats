@@ -1,7 +1,7 @@
 // Release regressions of Experiment, found in review rounds 9-11, that only a real window shows:
 // the experiment follows the dataset open now without changing under its user (the desktop app's File > Open), a
 // stack left out is put back where it came from after a relaunch, and the keyboard reaches every control of a tile
-// (Tab from Leave out to Extra field to the label, never to the page) in the full and the compact layout.
+// (its menu, F2 and Delete, never a Tab stop each) in the full and the compact layout.
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -85,7 +85,7 @@ test("a stack left out is put back in the condition it came from, after the app 
   await expect(condition(page, "Control")).toBeVisible();
   await expect(left().getByText("from Treated")).toBeVisible();
   await expect(left().getByText("from Control")).toHaveCount(0);
-  await left().getByRole("button", { name: "Put t1 back in Treated" }).click();
+  await left().getByRole("button", { name: "Put back t1 in Treated" }).click();
   await expect(tile(page, "Treated", "t1")).toBeVisible();
   await expect(tile(page, "Control", "t1")).toHaveCount(0);
   await expect(left()).toHaveCount(0);
@@ -95,22 +95,21 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
 ]) {
-  test(`Tab reaches a tile's Extra field and its label after Leave out, never the page, at ${viewport.width}×${viewport.height}`, async ({ page }) => {
-    // Regression (r8 A1, held in r9): in the compact layout Extra field was taken out of the layout until focused, so Chromium dropped the focus to the page
+  test(`a tile's Leave out, Extra field and label are reached by its menu, F2 and Delete, never by a stop of their own, at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    // the strip is one Tab stop; the keyboard still reaches every control of a tile (Regression r8 A1: in the compact layout Extra field was taken out of the layout until focused, so Chromium dropped the focus to the page)
     await page.setViewportSize(viewport);
     await login(page, experimentFolder());
     await expect(tile(page, "Control", "c1")).toBeVisible();
-    const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
     await tile(page, "Control", "c1").focus();
-    for (let i = 0; i < 6 && (await focused()) !== "Leave out c1"; i += 1) await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Leave out c1" })).toBeFocused();
-    await page.keyboard.press("Tab");
-    const extra = page.getByRole("button", { name: "Extra field: c1" });
-    await expect(extra).toBeFocused();
-    // a control the keyboard user sees: drawn, with a box
-    await expect(extra).toHaveCSS("opacity", "1");
-    await expect(extra).toBeVisible();
-    await page.keyboard.press("Tab");
+    for (const name of ["Leave out c1", "Extra field: c1"]) await expect(page.getByRole("button", { name })).toHaveAttribute("tabindex", "-1");
+    await expect(page.getByRole("textbox", { name: "Label for c1.tif" })).toHaveAttribute("tabindex", "-1");
+    // the tile's menu has them; choosing Extra field marks the stack, and the focus is back on its tile
+    await page.keyboard.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Mark as an extra field" }).click();
+    await expect(page.getByRole("button", { name: "Extra field: c1" })).toHaveAttribute("aria-pressed", "true");
+    await expect(tile(page, "Control", "c1")).toBeFocused();
+    // F2 renames: the label is a field the keyboard is in
+    await page.keyboard.press("F2");
     await expect(page.getByRole("textbox", { name: "Label for c1.tif" })).toBeFocused();
   });
 }

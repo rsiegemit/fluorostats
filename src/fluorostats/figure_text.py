@@ -27,18 +27,20 @@ from matplotlib.ticker import Formatter
 
 # Fonts tried, in order, for glyphs a text's own font lacks: CJK and full-width forms
 # (macOS Hiragino and PingFang, Linux Noto CJK and Source Han, Windows Microsoft
-# YaHei), wide-coverage Unicode fonts, then emoji and symbol fonts with outlines.
+# YaHei), wide-coverage Unicode fonts, then emoji and symbol fonts with outlines. Hiragino
+# Sans GB has no Regular weight (matplotlib draws the Light one, with a warning), so the
+# faces that have one come before it: a Chinese name is then as heavy as the Latin beside it.
 # Fonts that are not installed, or that matplotlib cannot draw (colour-bitmap emoji),
 # are skipped.
 FALLBACK_FONTS = (
     "Hiragino Sans",
-    "Hiragino Sans GB",
     "PingFang SC",
+    "Arial Unicode MS",
+    "Hiragino Sans GB",
     "Noto Sans CJK SC",
     "Noto Sans CJK JP",
     "Source Han Sans SC",
     "Microsoft YaHei",
-    "Arial Unicode MS",
     "Apple Color Emoji",
     "Noto Emoji",
     "Segoe UI Emoji",

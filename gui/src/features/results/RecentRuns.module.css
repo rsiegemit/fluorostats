@@ -40,7 +40,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the run's name gives way before what sets it apart (a sweep's value), which stays whole */
 .name {
+  display: flex;
+  min-width: 0;
   color: var(--ink);
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -49,4 +52,18 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+.head,
+.tail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.head {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tail {
+  flex: 0 0 auto;
+  max-width: 100%;
 }

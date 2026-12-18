@@ -13,7 +13,8 @@
    "comparisons": "plots/pvalues.csv",
    "omnibus": "plots/omnibus.csv",
    "failures": "failures.csv",
-   "objects": "objects.csv"
+   "objects": "objects.csv",
+   "spheroid_profile": "spheroid_profile.csv"
   },
   "output_labels": {
    "per_sample": "Per stack",
@@ -21,7 +22,8 @@
    "comparisons": "Comparisons",
    "omnibus": "Across all conditions",
    "failures": "Stacks not measured",
-   "objects": "Per object"
+   "objects": "Per object",
+   "spheroid_profile": "Spheroid shells and depth"
   },
   "blank_is_dye": false,
   "several_blanks": false,
@@ -90,6 +92,10 @@
    "radial_fraction_shell_8",
    "angular_gini",
    "angular_resultant_length",
+   "spheroid_volume_um3",
+   "spheroid_eq_diameter_um",
+   "spheroid_core_density_per_mm3",
+   "spheroid_rim_density_per_mm3",
    "assoc_median_distance_um",
    "assoc_mean_distance_um",
    "assoc_fraction_within_voxel",
@@ -128,6 +134,11 @@
    "sigma",
    "bg_radius",
    "opening",
+   "attenuation_correction",
+   "local_block_um",
+   "noise_guard",
+   "bg_radius_um",
+   "min_size_um3",
    "channel_is_labels",
    "measure_skeleton",
    "prune",
@@ -135,6 +146,14 @@
    "downsample_xy",
    "count_objects",
    "split_min_distance_um",
+   "split_seeds",
+   "seed_sigma_um",
+   "seed_h",
+   "split_flood",
+   "extent_local_otsu_um",
+   "split_core_fraction",
+   "object_opening",
+   "z_trim",
    "exclude_border_objects",
    "tile_grid",
    "tile_reducer",
@@ -143,6 +162,11 @@
   "params": [
    {
     "name": "condition_from",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "preset",
     "group": null,
     "invert": false
    },
@@ -167,6 +191,11 @@
     "invert": false
    },
    {
+    "name": "min_size_um3",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "sigma",
     "group": null,
     "invert": false
@@ -177,7 +206,27 @@
     "invert": false
    },
    {
+    "name": "bg_radius_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "attenuation_correction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "noise_guard",
     "group": null,
     "invert": false
    },
@@ -227,7 +276,52 @@
     "invert": false
    },
    {
+    "name": "split_seeds",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_sigma_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_h",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_flood",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_core_fraction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_trim",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "save_labels",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "spheroid_geometry",
     "group": null,
     "invert": false
    },
@@ -322,7 +416,8 @@
    "comparisons": "plots/pvalues.csv",
    "omnibus": "plots/omnibus.csv",
    "failures": "failures.csv",
-   "objects": "objects.csv"
+   "objects": "objects.csv",
+   "spheroid_profile": "spheroid_profile.csv"
   },
   "output_labels": {
    "per_sample": "Per image",
@@ -330,7 +425,8 @@
    "comparisons": "Comparisons",
    "omnibus": "Across all conditions",
    "failures": "Images not measured",
-   "objects": "Per object"
+   "objects": "Per object",
+   "spheroid_profile": "Spheroid shells and depth"
   },
   "blank_is_dye": false,
   "several_blanks": false,
@@ -396,6 +492,10 @@
    "radial_fraction_shell_8",
    "angular_gini",
    "angular_resultant_length",
+   "spheroid_volume_um3",
+   "spheroid_eq_diameter_um",
+   "spheroid_core_density_per_mm3",
+   "spheroid_rim_density_per_mm3",
    "assoc_median_distance_um",
    "assoc_mean_distance_um",
    "assoc_fraction_within_voxel",
@@ -433,14 +533,31 @@
    "min_size",
    "sigma",
    "bg_radius",
+   "local_block_um",
+   "noise_guard",
+   "bg_radius_um",
+   "min_size_um2",
+   "opening",
    "channel_is_labels",
    "auto_crop",
    "count_objects",
-   "split_min_distance_um"
+   "split_min_distance_um",
+   "split_seeds",
+   "seed_sigma_um",
+   "seed_h",
+   "split_flood",
+   "extent_local_otsu_um",
+   "split_core_fraction",
+   "object_opening"
   ],
   "params": [
    {
     "name": "condition_from",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "preset",
     "group": null,
     "invert": false
    },
@@ -465,12 +582,37 @@
     "invert": false
    },
    {
+    "name": "min_size_um2",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "sigma",
     "group": null,
     "invert": false
    },
    {
     "name": "bg_radius",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "bg_radius_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "noise_guard",
     "group": null,
     "invert": false
    },
@@ -501,6 +643,41 @@
    },
    {
     "name": "split_min_distance_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_seeds",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_sigma_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "seed_h",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_flood",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "split_core_fraction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "object_opening",
     "group": null,
     "invert": false
    },
@@ -673,6 +850,8 @@
    "min_diameter_um",
    "threshold_scale",
    "opening",
+   "local_block_um",
+   "bg_radius_um",
    "live_is_labels",
    "dead_is_labels",
    "attenuation_correction"
@@ -705,6 +884,16 @@
    },
    {
     "name": "threshold_scale",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "bg_radius_um",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "local_block_um",
     "group": "seg",
     "invert": false
    },

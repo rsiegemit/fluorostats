@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
@@ -6,7 +7,7 @@ import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename } from "@/lib/format";
 import { takeStageFocus } from "@/lib/stageFocus";
 import { DepthColumn } from "./DepthColumn";
-import { fittedBox, orthoLayout, sliceLayout } from "./layout";
+import { orthoLayout, sliceLayout } from "./layout";
 import { axisLength, missingAxesOf, uncalibratedAxes } from "./maths";
 import { depthUnitsOf } from "@/lib/metrics";
 import type { PlanesState } from "./planes";
@@ -24,31 +25,25 @@ import { useViewerKeys } from "./useViewerKeys";
 import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
 import { StackError } from "./StackError";
-
-/** The depth column's gap from the image, and its width with that gap. */
-const DEPTH_GAP = 20;
-const DEPTH_ROOM = 140 + DEPTH_GAP;
-
-/**
- * The image's box in the row's `room`, and the depth column's height when it does not simply
- * match the image: at 300 % and 400 % zoom the row stacks (Viewer.module.css), and the column
- * goes under the image, the two sharing the height, rather than beside it.
- */
-function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, stacked: boolean) {
-  if (stacked && depth) {
-    const height = (room.height - DEPTH_GAP) / 2;
-    return { box: fittedBox(layout, room.width, height), depthHeight: height };
-  }
-  return { box: fittedBox(layout, room.width - (depth ? DEPTH_ROOM : 0), room.height), depthHeight: null };
-}
+import { rowShape, stageBox } from "./stageFit";
 
 /** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
-/** The 2D image as a focus stop for the viewer's keys, named with what they do. */
+const KEYS_ID = "stage-keys";
+
+/** What the viewer's keys do: the stage's description, so its name is the stack's name alone and the keys are read after it. */
+const StageKeys = () => (
+  <span id={KEYS_ID} hidden>
+    Arrow keys step a slice, + and − zoom, F fits, O shows outlines, 1 to 9 channels.
+  </span>
+);
+
+/** The 2D image as a focus stop for the viewer's keys, named for its stack, the keys its description. */
 const imageFocus = (path: string) => ({
   tabIndex: 0,
   role: "group",
   "aria-roledescription": "image",
-  "aria-label": `${basename(path)}. Arrow keys step a slice, + and − zoom, F fits, O shows outlines, 1 to 9 channels.`,
+  "aria-label": basename(path),
+  "aria-describedby": KEYS_ID,
 });
 
 export function Viewer() {
@@ -104,8 +99,8 @@ function StackView({ meta }: { meta: StackMeta }) {
   const depth = mode !== "3d" && !mip && step.length > 1;
   const row = useRef<HTMLDivElement>(null);
   const room = useElementSize(row);
-  const stacked = !!row.current && getComputedStyle(row.current).flexDirection === "column";
-  const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, stacked);
+  const shape = rowShape(row.current);
+  const { box, depthHeight, compact } = mode === "3d" || !room ? { box: null, depthHeight: null, compact: false } : stageBox(layout, room, depth, shape);
   const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`, 0);
 
   const column = useFocusWhenOpened(meta.path, root);
@@ -124,13 +119,14 @@ function StackView({ meta }: { meta: StackMeta }) {
   return (
     <div ref={column} className={s.viewer} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
       <StageBar meta={meta} flat={flat} mode={mode} onMode={setMode} axis={axis} onAxis={setAxis} mip={mip} onMip={setMip} onOutlines={toggleOutlines} onZoom={zoomBy} onFit={fit} onSave={save} saving={saving} />
-      <div ref={row} className={s.row}>
+      <div ref={row} className={clsx(s.row, compact && s.compact)}>
         <div
           ref={root}
           className={s.box}
           style={box ?? undefined}
           {...(mode === "3d" ? {} : imageFocus(meta.path))}
         >
+          <StageKeys />
           {mode === "3d" ? (
             <Volume3D />
           ) : (
@@ -139,10 +135,10 @@ function StackView({ meta }: { meta: StackMeta }) {
           {mode !== "3d" && <ImageMarks layout={layout} view={view} ortho={ortho} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} />}
           {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
         </div>
-        {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} />}
+        {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} strip={compact} />}
       </div>
       {/* in every view, so the layout does not jump when 3D opens */}
-      <PointerLine meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />
+      <PointerLine strip={compact ? step : null} meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />
     </div>
   );
 }

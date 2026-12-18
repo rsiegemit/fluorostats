@@ -105,6 +105,9 @@ test("Stop the run from the keyboard keeps focus on the screen, on a heading", a
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
+  // Run lands focus on the running view's title once it shows (unless a key is pressed meanwhile): a scripted focus
+  // on Stop before that landing would be taken back off it
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
   const stop = page.getByRole("button", { name: "Stop the run" });
   await stop.focus();
   await page.keyboard.press("Enter");
@@ -287,7 +290,8 @@ test("stacks move with the keyboard, by dragging and from the bulk bar, and the 
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; control?: boolean }[] } }).manifest.groups;
     return groups.find((g) => g.name === "Treated")?.control === true && !groups.some((g) => g.name === "Control" && g.control);
   });
-  await side(page).getByRole("button", { name: /^Control:/ }).click();
+  // the control menu is over the conditions, under the note that asks for one
+  await page.getByRole("button", { name: /^Control:/ }).click();
   await page.getByRole("menuitemradio", { name: "Treated" }).click();
   await sent;
   await expect(condition(page, "Treated").getByText(/^The control, /)).toBeVisible();
@@ -364,7 +368,7 @@ test("a folder analysis chosen in Experiment runs on its conditions: its control
   // a stack left out stays listed, and can be put back however long ago it went
   const leftOut = page.getByRole("region", { name: /^Left out of the run/ });
   await expect(leftOut.getByRole("listitem")).toHaveText(/t2\s*from Treated/);
-  await leftOut.getByRole("button", { name: "Put t2 back in Treated" }).click();
+  await leftOut.getByRole("button", { name: "Put back t2 in Treated" }).click();
   await expect(tile(page, "Treated", "t2")).toBeVisible();
   await expect(leftOut).toHaveCount(0);
   await tile(page, "Treated", "t2").hover();

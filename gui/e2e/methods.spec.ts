@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, showOtherFiles, test } from "./fixtures";
+import { dataRoot, expect, fileRow, libraryList, login, openSettingGroups, openStack, showLibrary, showOtherFiles, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
@@ -39,7 +39,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   await dialog.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
   await dialog.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
   await dialog.getByRole("combobox", { name: "Also within each" }).selectOption("day");
-  await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
+  await expect(dialog.getByRole("radio", { name: "FluoroStats runs" })).toBeChecked();
   const body = await runAndWait(page, dialog);
   expect(body).toMatchObject({ kind: "agreement", params: { method_a: "auto_count", method_b: "manual_count", by: "day" } });
 
@@ -88,8 +88,8 @@ test("Score against a ground truth runs on the open label image and charts its s
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Score against a ground truth…" }).click();
   const dialog = page.getByRole("dialog", { name: "Score against ground truth" });
   await expect(dialog.getByText("None chosen")).toBeVisible();
-  // the dialog's output folder has a "Choose…" of its own: each is named for what it chooses
-  await expect(dialog.getByRole("button", { name: "Choose… Save in" })).toBeVisible();
+  // where it is saved, chosen as Experiment chooses it: the runs folder, or a folder (design r3 R3-15)
+  await expect(dialog.getByRole("radiogroup", { name: "Save this run in" }).getByRole("radio", { name: "A folder…" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
   const picker = dialog.getByRole("group", { name: "Ground truth" });
   await fileRow(picker.getByRole("listbox"), "truth.tif").click();
@@ -104,9 +104,9 @@ test("Score against a ground truth runs on the open label image and charts its s
   await expect(summary(page).getByRole("figure").filter({ hasText: "Average precision by overlap" })).toBeVisible();
 });
 
-test("an analysis run takes its process count from More settings", async ({ page }) => {
+test("an analysis run takes its process count from Reading and running", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
-  await page.getByRole("button", { name: /more settings/ }).click();
+  await openSettingGroups(page, "Reading and running");
   await expect(page.getByRole("combobox", { name: "Stacks at once" })).toHaveValue("auto");
 });
 
@@ -132,7 +132,7 @@ test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was
   await expect(page.getByText(/The same image is filed under Control and Treated/)).toHaveCount(0);
   await expect(run).toBeEnabled();
 
-  await page.getByRole("button", { name: /more settings/ }).click();
+  await openSettingGroups(page, "Reading and running");
   // Automatic or a count of 1 or more: never one the command would refuse
   const workers = page.getByRole("combobox", { name: "Stacks at once" });
   await expect(workers.locator("option")).toHaveText(["Automatic", "1", "2", "4", "8"]);

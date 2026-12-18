@@ -90,6 +90,16 @@ test.describe("a finished domains run", () => {
     // one action as a word, the rest in the "⋯" menu, both on the head's line
     const actions = share.getByRole("group", { name: "What to do with Share of material volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
+    // closing Compare, by Esc or by Close, hands focus back to its button (design r5 R5-4)
+    const compare = actions.getByRole("button", { name: /^Compare conditions on / });
+    await compare.press("Enter");
+    const tool = page.getByRole("region", { name: "Compare conditions" }).or(page.locator("section[aria-label^='Compare']")).first();
+    await expect(tool).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(compare).toBeFocused();
+    await compare.press("Enter");
+    await tool.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(compare).toBeFocused();
     await actions.getByRole("button", { name: "More for Share of material volume" }).press("Enter");
     await expect(page.getByRole("menu", { name: "More for Share of material volume" }).getByRole("menuitem").or(page.getByRole("menu").getByRole("menuitemcheckbox"))).toHaveText([
       "Plan sample size",
@@ -408,7 +418,7 @@ test.describe("a finished domains run", () => {
       const dialog = page.getByRole("dialog", { name: "Compare conditions" });
       await expect(dialog.getByText(new RegExp(`On ${name}\\.$`))).toBeVisible();
       // the side run is written with FluoroStats's runs, never into the run or beside it (a folder the user may have opened as data)
-      await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
+      await expect(dialog.getByRole("radio", { name: "FluoroStats runs" })).toBeChecked();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };
@@ -478,6 +488,13 @@ test.describe("a finished domains run", () => {
     const [pane, print] = [(await view.boundingBox())!, (await img.boundingBox())!];
     expect(print.x + print.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
     expect(print.y + print.height).toBeLessThanOrEqual(pane.y + pane.height + 0.5);
+    // each row's print is the figure shrunk by the server, loaded, never a whole file drawn at 32 px
+    const prints = rows.locator("img");
+    await expect(prints).toHaveCount(8);
+    await expect
+      .poll(() => prints.evaluateAll((els) => els.every((el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0 && Math.max((el as HTMLImageElement).naturalWidth, (el as HTMLImageElement).naturalHeight) <= 64)))
+      .toBe(true);
+    await expect(rows.first().locator("[data-loaded]")).toHaveCount(1);
     // ↓ steps to the next figure in the list
     await rows.first().focus();
     await page.keyboard.press("ArrowDown");
@@ -508,7 +525,8 @@ test.describe("a finished domains run", () => {
     await expect(panel.getByRole("heading", { name: "Methods paragraph" })).toBeVisible();
     const methods = panel.getByText(/^Regions brighter than the material around them were segmented with fluorostats /i);
     await expect(methods).toContainText(VERSION);
-    await expect(methods).toContainText("Conditions: Control (n = 2) and Treated (n = 2).");
+    // the conditions are a part of their own
+    await expect(panel.getByText("Conditions: Control (n = 2) and Treated (n = 2).", { exact: true })).toBeVisible();
     const conditions = panel.getByRole("table");
     await expect(conditions.getByRole("rowheader", { name: "Control" })).toBeVisible();
     await expect(conditions.getByRole("rowheader", { name: "Treated" })).toBeVisible();

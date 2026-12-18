@@ -32,7 +32,7 @@
   gap: var(--space-2);
 }
 .tableScroll {
-  max-height: 248px;
+  max-height: var(--results-table-max-h);
   overflow: auto;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
@@ -89,8 +89,8 @@
 }
 /* the ring inside the button: the table's scroll wrapper would clip one drawn outside */
 .sortBtn:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--focus);
+  outline-offset: calc(-1 * var(--stroke-w));
 }
 .thUnit {
   color: var(--ink-2);
@@ -109,8 +109,8 @@
 /* an outline, not a shadow: WebKit paints no box-shadow on a table row */
 .row:focus-visible {
   box-shadow: none;
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: var(--stroke-w) solid var(--accent);
+  outline-offset: calc(-1 * var(--stroke-w));
 }
 .rowOn,
 .rowOn:hover {
@@ -118,7 +118,7 @@
 }
 .partial {
   margin-right: var(--space-1);
-  vertical-align: -2px;
+  vertical-align: calc(-1 * var(--space-half));
   color: var(--ink-2);
 }
 .tableFoot {
@@ -126,7 +126,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 18px;
+  min-height: var(--leading-md);
 }
 .legend {
   display: inline-flex;
@@ -149,7 +149,7 @@
 .linkBtn:hover {
   color: var(--accent-hover);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: var(--ring-offset);
 }
 
 
@@ -250,7 +250,7 @@
   z-index: calc(var(--z-raised) + 2);
   display: grid;
   gap: var(--space-half);
-  min-width: 108px;
+  min-width: var(--tip-min-w-sm);
   padding: var(--space-2) var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);

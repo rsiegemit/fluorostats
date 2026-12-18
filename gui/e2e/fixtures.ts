@@ -6,6 +6,7 @@ import path from "node:path";
 import { test as base, expect, request, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { BASE_URL, E2E_BASE, TOKEN } from "./env";
+import { OTHER_SETTINGS, SETTING_GROUPS } from "../src/lib/settingGroups";
 
 const TOKEN_HEADER = "X-Fluorostats-Token";
 
@@ -26,6 +27,23 @@ export async function chooseTable(scope: Page | Locator, words: string): Promise
   else if (await popup.count()) await popup.selectOption({ label: words });
 }
 
+/** Open the groups of advanced settings (Image preparation, Threshold, …) under `scope`: the ones named, else every one that
+    is shut. A header's name is its group and, after it, what moved in it ("Threshold 1 changed"). */
+export async function openSettingGroups(scope: Page | Locator, ...names: string[]): Promise<void> {
+  const labels = names.length ? names : [...SETTING_GROUPS.map((g) => g.label), OTHER_SETTINGS];
+  const head = (label: string) => scope.getByRole("button", { name: new RegExp(`^${label}( \\d|$)`) });
+  // the groups come with the settings, which load after the page: wait for the first of them
+  await head(`(${labels.join("|")})`).first().waitFor();
+  for (const label of labels) {
+    // a group the spec names is one it needs: it may not be drawn yet. Once open it stays open (`useOpenGroups` keeps it by
+    // id however often the form is drawn again), so it is clicked once at most: a second click would shut it
+    if (names.length) await head(label).first().waitFor();
+    else if (!(await head(label).count())) continue;
+    if ((await head(label).first().getAttribute("aria-expanded")) === "false") await head(label).first().click();
+    await expect(head(label).first()).toHaveAttribute("aria-expanded", "true");
+  }
+}
+
 /** The fixture folder the server may read, as the server reports paths (symlinks resolved). */
 export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 
@@ -36,6 +54,8 @@ export async function login(page: Page, to = "/"): Promise<void> {
   await page.addInitScript((key) => localStorage.getItem(key) ?? localStorage.setItem(key, "domains"), LAST_ANALYSIS_KEY);
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
+  // the shell is drawn, and its keyboard shortcuts listen: a key pressed before reaches no one
+  await expect(page.getByRole("banner")).toBeAttached();
   if (to === "/") return;
   // Let Explore's first requests finish: Firefox and WebKit log every request a
   // navigation cancels as a console error, which would fail the next page's check.
@@ -85,7 +105,7 @@ export const test = base.extend<{ expectedConsoleErrors: RegExp[]; consoleErrors
 });
 
 /** Explore's image: the viewer's keys act while it (or the viewer's toolbar) has focus, so press them here. */
-export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).getByRole("group", { name: /Arrow keys step a slice/ });
+export const image = (page: Page) => page.getByRole("region", { name: "Viewer" }).locator('[role="group"][aria-roledescription="image"]');
 
 /** Choose `item` (e.g. "Make a figure…") from a result panel's "⋯" menu, as a click on it would. */
 export async function panelAction(panel: Locator, item: string): Promise<void> {
@@ -226,3 +246,18 @@ export const resultTab = (page: Page, name: RegExp) => page.getByRole("tablist",
 
 /** The open result view. */
 export const resultPanel = (page: Page) => page.getByRole("region", { name: "Run" }).getByRole("tabpanel");
+
+/** The analysis overlay drawn over the first pane of the image. */
+export const objectsOverlay = (page: Page) => page.locator("img[data-overlay-pane]").first();
+
+/** The packed stack of touching nuclei (opened already, or now from the library) in 3D network and coverage, split by
+    Blobs, its preview done: a preview that counted objects. */
+export async function splitPacked(page: Page, open = true): Promise<void> {
+  if (open) await openStack(page, ["dense", "Packed"], "p1.tif");
+  const panel = page.getByRole("complementary", { name: "Inspector" });
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await openSettingGroups(panel, "Splitting touching objects");
+  await panel.getByRole("combobox", { name: "Split from" }).selectOption("log");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+}

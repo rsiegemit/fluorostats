@@ -30,7 +30,8 @@ function board(over: Partial<Board>): Board {
     all: [SHARE, COUNT],
     open: null,
     figure: null,
-    groupsOf: () => [],
+    // two conditions of a few samples: a design that could be tested, unless a test says otherwise
+    groupsOf: () => [{ name: "A", n: 3, nPrimary: 3 }, { name: "B", n: 3, nPrimary: 3 }] as never,
     testsOf: () => [],
     omnibusOf: () => undefined,
     testedNames: [],
@@ -75,8 +76,11 @@ describe("the results index", () => {
     const DENSITY = metric("density_per_mm3", "Structures per mm³");
     const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
     render(<ResultList board={board({ shown: [SHARE, COUNT, DENSITY], all: [SHARE, COUNT, DENSITY], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
-    const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
-    expect(names).toEqual(["Structures per mm³ No clear difference · samples don't overlap", "Share of gel volume No clear difference · medium effect", "Structures found"]);
+    const rows = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go"));
+    // the effect in words is each row's description, its name what the screen shows (desktop r46 AX-6)
+    expect(rows.map((b) => b.textContent)).toEqual(["Structures per mm³ No clear difference", "Share of gel volume No clear difference", "Structures found"]);
+    expect(rows.map((b) => b.getAttribute("aria-label"))).toEqual(rows.map((b) => b.textContent));
+    expect(rows.map((b) => b.title)).toEqual(["No clear difference · samples don't overlap", "No clear difference · medium effect", ""]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
     // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 cells U-h)
     expect(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Structures found/ })).toBeInTheDocument();
@@ -113,6 +117,8 @@ describe("the results index", () => {
     expect(screen.queryByText("Strongest first")).toBeNull();
     expect(screen.getByText("Measures")).toBeInTheDocument();
     expect(screen.getByText("One condition: no tests")).toBeInTheDocument();
+    // the note says why once: no row repeats "Not tested" under it (design r3 R3-5)
+    expect(screen.queryByText("Not tested")).toBeNull();
   });
 
   it("says a measure differs overall when only its test across all conditions is clear (r9 S1, P4)", () => {

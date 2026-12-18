@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { CommandId, Table } from "@/api/types";
+import { useRoots } from "@/api/hooks";
 import { ActionMenu, type ActionItem, type SettingValues } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { TABLE_COMMANDS } from "@/features/commands/TableActions";
 import { trendMinGroups } from "@/lib/trendMin";
 import { TOOLS } from "@/lib/tools";
+import { truthStart } from "./ScoreRun";
 import { isResultsTable, resultFigure } from "./tableModel";
 import type { ParentRun } from "@/features/commands/commandModel";
 
@@ -57,10 +59,12 @@ function analyseItems({ file, table, target, run, charting, onChart }: AnalyseMe
 /** The Tables toolbar's one quiet "Analyse" menu, so the toolbar stays a single row. */
 export function AnalyseMenu(props: AnalyseMenuProps) {
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  const roots = useRoots().data?.roots ?? [];
   return (
     <>
       <ActionMenu label="Analyse" text="Analyse" items={analyseItems(props, setChosen)} />
-      {chosen && <CommandDialog {...chosen} run={props.run} onClose={() => setChosen(null)} />}
+      {/* a second input (another table) is chosen beside the data the run read, where Score's chooser opens */}
+      {chosen && <CommandDialog {...chosen} run={props.run} browseFrom={truthStart(props.run?.read ?? null, roots)} onClose={() => setChosen(null)} />}
     </>
   );
 }

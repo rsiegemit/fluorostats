@@ -1,0 +1,168 @@
+{
+  "table": "b_spheroid_tuning.csv",
+  "producer": "benchmarks/producers/b_spheroid_tuning.py",
+  "params": {
+    "grid": {
+      "method": [
+        "otsu",
+        "li",
+        "triangle",
+        "auto",
+        "consensus"
+      ],
+      "sigma_um": [
+        0.0,
+        1.0,
+        2.0
+      ],
+      "min_size_um3": [
+        10.0,
+        50.0,
+        150.0
+      ],
+      "min_distance_um": [
+        "cc",
+        1.0,
+        2.0,
+        3.0,
+        5.0
+      ]
+    },
+    "n_settings": 225,
+    "tuning_set": "CellTouch MaCS train + val (Zenodo 24563346)",
+    "tiles": [
+      {
+        "volume": "20221107_HeLa_MRC_24hLN_DLS Acquire 2_007_Target_Lng_z00_ch00",
+        "spacing_zyx_um": [
+          3.7,
+          0.14370117,
+          0.14370117
+        ],
+        "tile_origin_yx_px": [
+          1152,
+          768
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 125
+      },
+      {
+        "volume": "20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_024_Target_Lng_z00_ch00",
+        "spacing_zyx_um": [
+          3.7,
+          0.14370117,
+          0.14370117
+        ],
+        "tile_origin_yx_px": [
+          768,
+          768
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 131
+      },
+      {
+        "volume": "20201022_Small_spheroid_T47D_02",
+        "spacing_zyx_um": [
+          1.0,
+          0.14370117,
+          0.14370117
+        ],
+        "tile_origin_yx_px": [
+          768,
+          768
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 138
+      },
+      {
+        "volume": "T-47D_C9_CUBIC_1024",
+        "spacing_zyx_um": [
+          3.7,
+          0.28740234,
+          0.28740234
+        ],
+        "tile_origin_yx_px": [
+          384,
+          384
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 816
+      },
+      {
+        "volume": "5-8F_C2_ScaleA2_1024_22_53",
+        "spacing_zyx_um": [
+          3.7,
+          0.28740234,
+          0.28740234
+        ],
+        "tile_origin_yx_px": [
+          384,
+          384
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 362
+      },
+      {
+        "volume": "20210203_mini_spheroid",
+        "spacing_zyx_um": [
+          1.0,
+          0.28740234,
+          0.28740234
+        ],
+        "tile_origin_yx_px": [
+          0,
+          384
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 179
+      },
+      {
+        "volume": "20221124_HeLa_MRC_24h_2LN_DLS Acquire 2_044_Target_Lng_z00_ch00",
+        "spacing_zyx_um": [
+          3.7,
+          0.14370117,
+          0.14370117
+        ],
+        "tile_origin_yx_px": [
+          768,
+          768
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 91
+      },
+      {
+        "volume": "20201022_Small_spheroid_DLS Acquire 4_025_Target_z000_ch00",
+        "spacing_zyx_um": [
+          1.0,
+          0.14370117,
+          0.14370117
+        ],
+        "tile_origin_yx_px": [
+          768,
+          768
+        ],
+        "tile_px": 384,
+        "n_nuclei_in_tile": 119
+      }
+    ],
+    "selection": "highest mean F1 over the tiles, first in grid order on ties",
+    "iou_threshold": 0.5,
+    "scorer": "validate.instance_f1",
+    "denoise": "preprocess.denoise, sigma_um / xy_um px in-plane",
+    "threshold": "segment.binarize(opening='none', min_size=0)",
+    "chosen": {
+      "method": "consensus",
+      "sigma_um": 0.0,
+      "min_size_um3": 50.0,
+      "min_distance_um": 1.0,
+      "mean_F1": 0.07626980924574805
+    }
+  },
+  "git_commit": "1939ea35",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.11.0"
+  }
+}

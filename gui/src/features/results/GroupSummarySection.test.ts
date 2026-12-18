@@ -49,6 +49,8 @@ describe("condition means as the board draws them", () => {
     expect(spreadCaption("SD", true, 10, files)).toBe("Mean ± SD and median of 10 time points (2 files) each");
     expect(spreadCaption("SD", false, 10, new Map([["A", 2], ["B", 3]]))).toBe("Mean ± SD of 10 time points each");
     expect(spreadCaption("SEM", false, 3)).toBe("Mean ± SEM of 3 samples each");
+    // one sample each has no spread: never "± SD" of one (design r3 R3-5)
+    expect(spreadCaption("SD", true, 1)).toBe("The value of 1 sample each");
     expect(summaryRows(means([3, 2, 3]), metric("percent"), undefined, files)[1]!.note).toMatch(/, 2 time points$/);
   });
 });

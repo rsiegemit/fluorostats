@@ -26,14 +26,16 @@ interface TagProps {
   label?: string;
   /** A clickable tag's tooltip: what pressing it means. */
   title?: string;
+  /** -1 where another control reaches it by key (a tile's menu), so Tab passes it by. */
+  tabIndex?: number;
 }
 
 /** The product's one tag ("Extra field" on a stack). Rare by rule: never for a role a sentence already states. */
-export function Tag({ children, on = true, onClick, className, label, title }: TagProps) {
+export function Tag({ children, on = true, onClick, className, label, title, tabIndex }: TagProps) {
   const cls = clsx(s.tag, !on && s.ghost, className);
   if (!onClick) return <span className={cls}>{children}</span>;
   return (
-    <button type="button" className={cls} aria-pressed={on} aria-label={label} title={title} onClick={onClick}>
+    <button type="button" className={cls} aria-pressed={on} aria-label={label} title={title} tabIndex={tabIndex} onClick={onClick}>
       {children}
     </button>
   );
@@ -50,9 +52,10 @@ export function WarnMark({ size = ICON.size, className }: { size?: IconSize; cla
   );
 }
 
-/** A dot for an error or a note. */
+/** A dot for an error; a note's place in the mark column is kept empty, so its text lines up with a warning's beside it and
+    no grey bullet stands before it (design r4 R4-14). */
 function DotMark({ tone }: { tone: "error" | "info" }) {
-  return <span className={clsx(s.dotMark, tone === "error" ? s.error : s.info)} aria-hidden="true" />;
+  return <span className={tone === "error" ? clsx(s.dotMark, s.error) : s.noMark} aria-hidden="true" />;
 }
 
 interface NoticeProps {
@@ -61,14 +64,16 @@ interface NoticeProps {
   title?: string;
   /** Shown because of something the user just did, so a screen reader announces it; static page content is a note, read in place. */
   live?: boolean;
+  /** A suggestion, not a problem: the sentence alone, without a mark before it. */
+  plain?: boolean;
   children: ReactNode;
 }
 
 /** A problem said in place: a small mark, then what happens and what to do, in body colour. No box, no banner. */
-export function Notice({ tone = "warn", title, live = false, children }: NoticeProps) {
+export function Notice({ tone = "warn", title, live = false, plain = false, children }: NoticeProps) {
   return (
-    <div className={s.notice} role={tone === "error" ? "alert" : live ? "status" : "note"}>
-      {tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
+    <div className={clsx(s.notice, plain && s.plain)} role={tone === "error" ? "alert" : live ? "status" : "note"}>
+      {plain ? null : tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
       <div className={s.noticeBody}>
         {/* the lead is a sentence of its own: it ends in a full stop, so it never runs into the body */}
         {title && <strong className={s.noticeTitle}>{/[.?!:…]$/.test(title) ? title : `${title}.`}</strong>} {children}

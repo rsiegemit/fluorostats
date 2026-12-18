@@ -122,6 +122,12 @@ OPENING_LABELS = {
     "disk": "Per slice",
     "none": "Off",
 }
+ATTENUATION_LABELS = {
+    "none": "Off",
+    "max": "To the brightest slice",
+    "first": "To the first slice",
+    "mean": "To the average slice",
+}
 
 # The segmentation options quant3d, project and render share (`cli_options`).
 SEGMENTATION_TEXT: dict[str, Text] = {
@@ -143,7 +149,8 @@ SEGMENTATION_TEXT: dict[str, Text] = {
     "sigma": Text("Smoothing", "Gaussian blur before thresholding, in pixels.", True, unit="px"),
     "bg_radius": Text(
         "Uneven background correction",
-        "Rolling radius in pixels; 0 turns it off. Recommended for confocal.",
+        "A white top-hat's disk radius in pixels: set it above the radius of the largest "
+        "object. 0 turns it off. Recommended for confocal.",
         True,
         unit="px",
     ),
@@ -152,6 +159,48 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         "Clean-up after thresholding: 3D removes structures thinner than 3 slices; per slice removes specks within each slice.",
         True,
         labels=OPENING_LABELS,
+    ),
+    "attenuation_correction": Text(
+        "Correct for dimming with depth",
+        "Deep slices of a thick sample come out dimmer. Brightens every slice to the same "
+        "average before thresholding, so deep cells are not lost. Changes the results.",
+        True,
+        labels=ATTENUATION_LABELS,
+    ),
+    "bg_radius_um": Text(
+        "Background correction radius",
+        "Radius of the uneven background correction: removes haze around each object, slice "
+        "by slice; set it above the radius of the largest object. In µm, or in pixels from the "
+        "menu beside the value. Without a calibration, in pixels. 0 turns it off. Changes the "
+        "results.",
+        True,
+        unit="µm",
+        range=(0.0, 50.0, 0.5),
+    ),
+    "min_size_um3": Text(
+        "Ignore specks smaller than (volume)",
+        "Objects smaller than this are removed as noise: a volume in the sample, so it holds "
+        "at any magnification, or a voxel count from the menu beside the value. Without a "
+        "calibration, in voxels. At 0 the limit in voxels applies.",
+        unit="µm³",
+        range=(0.0, 500.0, 5.0),
+    ),
+    "local_block_um": Text(
+        "Local threshold",
+        "For uneven signal, such as dense nuclei or a deep spheroid: signal counts only where "
+        "it is also brighter than its surroundings, averaged over about this distance. "
+        "Without a calibration, in pixels. 0 turns it off. Changes the results.",
+        True,
+        unit="µm",
+        range=(0.0, 100.0, 1.0),
+    ),
+    "noise_guard": Text(
+        "Guard against a threshold in the noise",
+        "In a mostly empty field the threshold can land in the background's noise and find "
+        "thousands of specks. When it lies that low, it is raised just far enough that the "
+        "pieces could all be objects of the size limit, and the run's notes say so. Changes "
+        "the results only then.",
+        True,
     ),
     "channel_is_labels": Text(
         "The channel is a label image (each object numbered)",

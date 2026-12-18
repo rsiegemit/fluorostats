@@ -27,7 +27,7 @@
   order: calc(2 * var(--at, 0));
 }
 .opened {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 calc(-1 * var(--stroke-w)) 0 var(--accent);
 }
 /* With the board's columns (--board-cols, two or three; SummaryTab) the row's last place is
    rounded from --at; an engine without CSS round() keeps the two-column place (--row-end). */
@@ -78,7 +78,7 @@
 .titleButton:hover .title {
   text-decoration: underline;
   text-decoration-color: var(--line);
-  text-underline-offset: 4px;
+  text-underline-offset: var(--space-1);
 }
 .titleButton:focus-visible {
   box-shadow: var(--focus-ring);
@@ -139,6 +139,14 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   text-wrap: pretty; /* never one word alone on its second line (r13 aes X12) */
+}
+/* A panel's statistics lines, kept at its foot: panels of one row stretch to one height, so the foot of each ends on one line
+   however many lines the chart above it took. */
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
 }
 /* A tool's caption under its chart: a sentence that must be read whole, so it wraps. */
 .caption.whole {
@@ -244,8 +252,13 @@
   align-items: center;
   color: var(--accent);
 }
+/* a long name is cut in its menu (whole on hover, and in the menu), so "Compare [A] with [B]" stays one line */
 .choice select {
   appearance: none;
+  max-width: var(--pair-select-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 var(--space-5) 1px 0;
   border: 0;
   border-bottom: 1px solid var(--accent-line);
@@ -266,7 +279,7 @@
 }
 /* the verdict at the panel-title size: the numbers under it carry the weight */
 .verdict {
-  max-width: 620px;
+  max-width: var(--measure);
   color: var(--ink);
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
@@ -292,13 +305,19 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
+/* a note of one sentence with its one action: the button beside it where there is room, under it where there is not */
 .note {
-  max-width: 72ch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
   color: var(--ink-2);
 }
-/* the note's one action, a button under its sentence */
+.note > p {
+  margin: 0;
+}
 .noteAction {
-  margin-top: var(--space-2);
+  margin: 0;
 }
 
 .pairs {
@@ -339,15 +358,23 @@
   outline: var(--focus-outline);
 }
 .pairNames {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
+  align-items: baseline;
+  gap: 0 var(--space-1);
+}
+/* a colour dot and its name stay together: the name may wrap beside its dot, the dot never ends a line */
+.pairName {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-1);
+  min-width: 0;
 }
 .dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
   margin-left: var(--space-half);
   border-radius: var(--radius-round);
 }
@@ -371,12 +398,12 @@
   display: grid;
   gap: var(--space-2);
   align-content: center;
-  min-height: 330px;
+  min-height: var(--board-wait-min-h);
   color: var(--ink-2);
 }
 
 .samples {
-  max-height: 240px;
+  max-height: var(--samples-max-h);
   overflow: auto;
 }
 .table {
@@ -422,4 +449,12 @@
 }
 .oneSample .samples {
   max-height: none;
+}
+/* measures down, conditions across: as wide as its words and numbers, so a value sits beside its measure, never a page away */
+.oneSampleTable {
+  width: auto;
+}
+.oneSampleTable th,
+.oneSampleTable td {
+  padding-right: var(--space-6);
 }

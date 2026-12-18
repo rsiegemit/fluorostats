@@ -1,12 +1,19 @@
-.output input {
-  width: 100%;
-}
-
-/* the typed folder and the chooser beside it */
+/* the folder chosen and the way to change it, as Experiment's Save in shows it */
 .outputRow {
   display: flex;
   gap: var(--space-2);
   align-items: center;
+  min-width: 0;
+  margin-top: var(--space-2);
+}
+
+.outputPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* A table opened on its own page, in place of a run: its name and the way back, what to run, then its rows filling the rest */

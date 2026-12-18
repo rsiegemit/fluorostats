@@ -5,6 +5,7 @@ import { api, ApiError, isDataFolderRefusal } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Analysis, AnalysisId, ChannelInfo, Job, JobIn, Manifest, Param } from "@/api/types";
 import { distinctTitle } from "@/lib/runName";
+import { withoutReplaced } from "@/lib/unitPairs";
 import type { SettingValues } from "@/components";
 import { folderGroups, type ManifestKind } from "./manifest";
 import { runNotes } from "./model";
@@ -51,9 +52,10 @@ export const jobOptions = (settings: SettingValues): SettingValues =>
 
 /** A folder run's settings: those changed from the catalog's default (the command's own). A default
     the command is not given stays untyped, as on the command line: quant3d refuses a typed
-    --min-branch-length beside --no-skeleton, even at its default. */
+    --min-branch-length beside --no-skeleton, even at its default. One another replaces (a radius in pixels beside one in µm,
+    which the command refuses together) is left out. */
 export const folderOptions = (params: readonly Param[], settings: SettingValues): SettingValues =>
-  Object.fromEntries(Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(params.find((p) => p.name === k)?.default)));
+  Object.fromEntries(Object.entries(withoutReplaced(settings)).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(params.find((p) => p.name === k)?.default)));
 
 /** A folder run's settings with the files the user chose as blanks, left out of its samples (`--leave-out`). */
 export const withLeftOut = (options: SettingValues, leaveOut: readonly string[]): SettingValues => ({
@@ -116,12 +118,12 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       // run: no window offers to continue it as an experiment still being set up
       forgetDraft(draft);
       queryClient.removeQueries({ queryKey: ["savedDrafts"] });
-      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings, channels, grouped }));
+      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings: withoutReplaced(settings), channels, grouped }));
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
       if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, dir: output_dir, retry: () => run(leaveOut, answered, output_dir), keep: () => run(leaveOut, answered, null, null) });
-      else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
+      else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords(e instanceof Error ? e.message : String(e))]);
     } finally {
       setSubmitting(false);
     }

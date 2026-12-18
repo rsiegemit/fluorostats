@@ -53,6 +53,25 @@ describe("filling again for another analysis", () => {
   });
 });
 
+// filled under 3D network, the analysis changed to Dye penetration in Explore and Experiment opened again: the
+// blanks stayed out with no question, as the view that remembered the fill had gone
+describe("filling again after leaving Experiment to change the analysis", () => {
+  it("fills the unchanged conditions again for the analysis chosen meanwhile", async () => {
+    fillFromFolder.mockReset().mockResolvedValueOnce(filled("without blanks")).mockResolvedValueOnce(filled("with blanks"));
+    let draft: Draft = { conditions: [], folder: null, control: null };
+    const none = () => {};
+    const setup = () => ({ draft, dispatch: (a: { draft: Draft }) => (draft = a.draft), setExtras: none, setNotes: none, setInputDir: none, setStarted: none, setLoading: none, setStartError: none, setTitleEdit: none, setOverrides: none }) as unknown as ExperimentSetup;
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
+    const first = renderHook(({ uses }) => useFillFromFolder(setup(), uses), { initialProps: { uses: false }, wrapper });
+    await act(() => first.result.current.fill("/d"));
+    first.unmount();
+    const again = renderHook(({ uses }) => useFillFromFolder(setup(), uses), { initialProps: { uses: true }, wrapper });
+    expect(again.result.current.updating).toBe(true);
+    await waitFor(() => expect(fillFromFolder).toHaveBeenLastCalledWith("/d", "auto", true, false, []));
+    await waitFor(() => expect(draft.conditions[0]!.name).toBe("with blanks"));
+  });
+});
+
 describe("a run name typed for another dataset (r13 walk-3 L-c)", () => {
   it("is dropped when the experiment is filled from another folder, kept for a first fill or the same folder", async () => {
     const setTitleEdit = vi.fn();
@@ -65,6 +84,34 @@ describe("a run name typed for another dataset (r13 walk-3 L-c)", () => {
     expect(setTitleEdit).not.toHaveBeenCalled();
     await act(() => hook.result.current.fill("/two"));
     expect(setTitleEdit).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("a run name typed while the fill lands", () => {
+  it("is kept: only a name typed before the fill began is dropped for another folder's stacks", async () => {
+    const setTitleEdit = vi.fn();
+    let draft: Draft = { conditions: [], folder: null, control: null };
+    let titleEdit: string | null = "For one";
+    const none = () => {};
+    const setup = () => ({ draft, titleEdit, dispatch: (a: { draft: Draft }) => (draft = a.draft), setExtras: none, setNotes: none, setInputDir: none, setStarted: none, setLoading: none, setStartError: none, setTitleEdit, setOverrides: none }) as unknown as ExperimentSetup;
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
+    let land: (v: ReturnType<typeof filled>) => void = () => {};
+    fillFromFolder.mockReset().mockResolvedValueOnce(filled("A", "/one")).mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
+    const hook = renderHook(() => useFillFromFolder(setup(), true), { wrapper });
+    await act(() => hook.result.current.fill("/one"));
+    hook.rerender();
+    let filling: Promise<void> = Promise.resolve();
+    act(() => {
+      filling = hook.result.current.fill("/two");
+    });
+    // typed while /two is read
+    titleEdit = "Typed meanwhile";
+    hook.rerender();
+    await act(async () => {
+      land(filled("B", "/two"));
+      await filling;
+    });
+    expect(setTitleEdit).not.toHaveBeenCalled();
   });
 });
 

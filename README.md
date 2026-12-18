@@ -114,14 +114,52 @@ pip install "fluorostats[all] @ git+https://github.com/rsiegemit/fluorostats.git
 
 TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 
+#### GPU acceleration
+
+FluoroStats needs only a CPU. On a computer with an NVIDIA GPU (CUDA 12), the `gpu` extra
+(CuPy and cuCIM) lets the analyses run their heaviest array steps there:
+
+```bash
+pip install -e ".[gpu]"
+```
+
+`quant3d`, `quant2d`, `depth`, `domains` and `viability` then take `--device auto|cpu|gpu`
+(default `auto`: the GPU when one is found, else the CPU; `gpu` is refused when there is
+none), and the interface has the same choice in Settings ›
+Computing, which also names the GPU or says "no supported GPU found". `render` and `project`
+have no `--device`: with `FLUOROSTATS_DEVICE=gpu` in the environment they use a GPU only
+when one is available, and otherwise run on the CPU without an error. The desktop app
+always computes on the CPU: its engine does not carry CUDA.
+
+The GPU takes the in-plane Gaussian denoise, the top-hat background correction, the
+opening after thresholding, connected-component labelling and the small-object filter,
+object sizes and centroids, the Euler number and skeleton neighbour counts, the
+distance transform (distances only) and the domains analysis's binary morphology and
+percentile filter. On the agreement benchmark (`benchmarks/results/b_gpu_agreement.csv`,
+every table and label image of every analysis run both ways) the counts, labels and masks
+matched the CPU's exactly and intensities agreed to rounding (the Gaussian sums in another
+order). That is what was measured, not a guarantee: a voxel right at the threshold can fall
+the other way. With `auto`, the default, a run on a computer with the `gpu` extra may
+therefore differ from a CPU run in the last digits; `--device cpu` gives the CPU's results
+exactly. These stay on the
+CPU: the threshold itself (its histogram), the local threshold, the depth-attenuation
+correction and the Laplacian-of-Gaussian and h-maxima seeds of `--split-seeds` (all run
+the same on every device), the watershed and peak finding (cuCIM has no
+watershed; peaks follow the smoothed intensities to the last bit), the 3D skeleton (cuCIM
+has none), the nearest-object lookup of the distance transform (the GPU breaks ties between
+equally near voxels otherwise), the depth profiles (summed in a fixed order) and the
+statistics. A stack the GPU has no memory for is computed on the CPU, with a warning.
+Several stacks at once (`--workers`) share the one GPU. A run's Record in the interface says where it
+computed, and for a GPU run the Record and Methods name the GPU and its CuPy and cuCIM versions.
+
 `desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
 extra, at the versions the desktop app ships, which the test suite runs on before each
 app build. Install it first with `pip install -r desktop/engine-requirements.txt`. The published
-benchmark tables were made with v0.10.2 (Python 3.13, NumPy 2.5, SciPy 1.18, scikit-image 0.26;
+benchmark tables were made with v0.11.0 (Python 3.13, NumPy 2.5, SciPy 1.18, scikit-image 0.26;
 each table's `.run.json` records its commit, parameters and library versions), the Figure 6
 tables included, which were made from laboratory stacks that are not deposited. Two things come
 from earlier runs instead, and their records say so: the network inference of StarDist, Cellpose
-and Omnipose (run once on a cluster; the tables score its stored predictions with v0.10.2), and
+and Omnipose (run once on a cluster; the tables score its stored predictions with v0.11.0), and
 the VesselExpress tables (7 of the 9 volumes are not on disk). They are from the v0.9 releases (tag `v0.9.1`, DOI
 [10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
 `requirements.lock` reproduces them.
@@ -233,15 +271,19 @@ fluorostats validate ./run/ ./truth/ --batch --against ./other_tool_labels/ --ou
   images (by name or content) are truths, so TRUTH may be the data folder itself. `--against FOLDER` scores
   a second segmentation of the same images too (`validation_against.csv`) and writes
   `validation_paired.csv`: each score's paired mean difference (PRED minus FOLDER) with
-  its bootstrap interval and the Wilcoxon signed-rank p.
+  its bootstrap interval and the Wilcoxon signed-rank p. `--strict-f1` (opt-in, with or
+  without `--batch`) adds `f1_iou50_90`, the strict mean F1: the F1 at each IoU from 0.5 to
+  0.9 in steps of 0.05, averaged (objects matched once, at IoU 0.5), as a column of
+  `validation.csv` and a measure of the summary and paired tables; nothing else changes.
 
 Every analysis command (`quant3d`, `quant2d`, `depth`, `viability`, `domains`) takes these
 options:
 
 | Option | What it does |
 |---|---|
-| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto` |
+| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto`. Each worker's native thread pools (BLAS, OpenMP) are capped to its share of the cores (the CPU count divided by the workers), unless `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` or `MKL_NUM_THREADS` is set, which is then kept. A worker stopped from outside (killed, or out of memory) ends the run with `Error: a worker process was stopped from outside before it finished`: no table was written, though overlays or labels of finished stacks may exist; run it again, with fewer workers if it recurs |
 | `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
+| `--device auto\|cpu\|gpu` | Where the heavy image steps run ([GPU acceleration](#gpu-acceleration)). Default `auto`: an NVIDIA GPU when one is set up, else the CPU; `gpu` is refused without one. Unset, a manifest's `device` field chooses, else the `FLUOROSTATS_DEVICE` environment variable (which the interface's Settings › Computing sets for its runs), else `auto`. The device used, and on the GPU its name and the CuPy and cuCIM versions, are recorded in `run_config.json` |
 
 ### Review Results
 
@@ -285,6 +327,14 @@ the same, and a `blank_named` note in the run record and the log says so, naming
 a replicate of another. A name with a word that may say it (`blanco`, `leer`, `NC`: the
 `maybe` list) is measured too, with a `blank_maybe` note. The interface asks before a run whose files look like blanks, and
 passes the answer this way.
+Under folders named like dates or batches (`2026-03-01`, `batch 2`, `Plate 1`), a run says when the file names read
+as conditions across them (`Ctrl_1` ... `Drug_2` in each), and `--condition-from filename` groups them so. Names that only
+number the samples are no conditions: a bare number, a replicate or sample word with its number (`rep1`, `s2`), or one
+word whose number is all that differs (`sample1`, `sample2`; `a1`, `a2`). A plate well (`A1`, `B12`: a capital row
+letter and its column) is never read as a sample number, and never pooled by its row: each well is a condition of
+its own (`A1`, `A2`, `B1`), which the run says. When the plate layout puts one condition in each row or column, name
+the conditions with `--conditions` (in the interface, put each row's or column's wells into one condition after the
+split).
 Some layouts would be measured as something else, so the run says so. The files macOS leaves
 in a zip (`._name.tif` forks, the `__MACOSX` folder) are no images and are left out, named on
 the console. A condition that `--condition-from parent` (or `grandparent`) names for
@@ -307,7 +357,10 @@ folder analysis runs on an experiment's conditions.
 
 Watch the console too: fluorostats warns, rather than guessing silently, when a
 file lacks calibration, when the channel is chosen by position because no name
-matched a dye, or when extra axes (time points, scenes) are dropped.
+matched a dye, or when extra axes (time points, scenes) are dropped. Settings given in µm
+(`--bg-radius-um`, `--min-size-um3` and the others) on a file with no pixel size or z-step
+are measured with 1 µm per pixel or slice assumed, and a `um_in_pixels` note names them and
+the axes ([docs/SEGMENTATION.md](docs/SEGMENTATION.md#settings-in-µm-on-files-without-a-calibration)).
 
 ## Graphical interface
 
@@ -329,6 +382,13 @@ Your browser opens on the interface. In it you can:
   it in orthogonal views and in 3D
 - tune one analysis live: pick an analysis and change its settings while the result on
   your own data updates
+- see the objects a 3D or 2D preview counts (nuclei split with "Split from", for
+  example): "Outlines show Objects" draws each object in its own colour on the slice
+  and in 3D, touching objects never in the same colour and every object outlined, and
+  the line under the image gives the object under the pointer, its volume, diameter
+  and centre. These are the preview's own objects, cut as a run cuts them; "Save object
+  labels…" in the viewer's ⋯ menu saves them as a label image (16-bit TIFF, or 32-bit past
+  65,535 objects, with the stack's voxel size when it has one), as `--save-labels` does
 - run a whole experiment: group stacks by condition, give each condition its blank
   control, and run the batch with statistics across conditions
 - read the results: tables, figures and a record of the parameters and version for the
@@ -343,15 +403,24 @@ Your browser opens on the interface. In it you can:
 - score the open stack, a label image, against a ground truth from the viewer's toolbar
   ("Score against a ground truth…"): `fluorostats validate`; and a whole 2D or 3D run
   saved with "Save the objects as label images" against a folder of true labels, from the
-  run ("Score against ground truth…", also in ⌘K), optionally paired against another
+  run ("Score against ground truth…", also in ⌘K; a run that split touching objects,
+  such as one with the Dense nuclei preset, offers it above its results, and when it
+  saved none says so and, for a run this app made, offers to run it again saving them),
+  optionally paired against another
   segmentation: `fluorostats validate --batch` (truths named apart from their images,
   `image-labels_7` for `image-final_7`, pair with "Pair each image with its truth")
-- repeat a finished depth, Live/Dead or domains run at other values of one number setting
-  (Record, "Repeat at other values…"): one run per value with the same conditions and
-  stacks, each the same command with that setting changed; the run's Sweep tab charts each
-  main measure's mean per condition against the setting, lists the numbers, and says
-  whether the conclusion (the highest condition, and the trend along an ordered series)
-  holds at every value
+- repeat a finished run of conditions (3D, 2D, depth, Live/Dead or domains) at other values
+  of one setting: a number, a choice such as the threshold method, or the preset (Record,
+  "Repeat at other values…"): one run per value with the same conditions and stacks, each
+  the same command with that setting changed (a repeat at another preset, or at None, sets
+  what that preset fills, as the preset menu does); the run's Sweep tab charts each main
+  measure's mean per condition against the setting, lists the numbers, and says whether
+  the conclusion (the highest condition, and the trend along an ordered series) holds at
+  every value. A measure that some values did not make (a repeat at None counts no
+  objects) is compared among the values that made it, and the tab says which did not; one
+  that only one value made is shown with "nothing to compare" and no chart. The means are
+  drawn ± SD when every one has fewer than 10 samples, else ± SEM, as the run's figures
+  draw them, and the legend says which
 - export projection panels or a 3D render of the open stack from the viewer's toolbar
   ("Export panels…", "3D render…"): `fluorostats project` and `render`; a render
   starts from the 3D view's camera, turned over past the pole (elevation beyond ±90°)
@@ -360,9 +429,9 @@ Your browser opens on the interface. In it you can:
 The settings are the command-line options and manifest fields, with the same defaults,
 with two exceptions: a Live/Dead run draws its figures (below), and a depth analysis integrates the AUC over 0–100 µm, 0–200 µm and the
 full depth unless you type other ranges (for example `0-100, 0-384, full`). Live/Dead
-runs also take the counting method and, under "More settings", the threshold
-sensitivity and speck removal of the manifest's `seg` block, `depth_profile` (the
-Results then chart live, dead and viability against depth) and `attenuation_correction`.
+runs also take the counting method and, in the groups of advanced settings, the threshold
+sensitivity and speck removal of the manifest's `seg` block (Threshold), `depth_profile` (the
+Results then chart live, dead and viability against depth) and `attenuation_correction` (Depth).
 A Live/Dead run from the app draws its figures (`figures`, which the manifest leaves off),
 and "Compare 2D shortcuts with 3D" (`shortcuts_2d`) adds the middle- and brightest-slice
 readouts to the Results' "2D shortcuts against 3D" chart.
@@ -370,7 +439,11 @@ The 3D and 2D analyses can count objects such as nuclei (`--count-objects`,
 `--split-min-distance-um`); the Results then chart their number, density and typical
 diameter, and every measure of every object (diameter; with `--object-shape` also
 elongation, solidity, axes and direction, the direction as a rose of 15° slices from 0
-to 180°), one measure per condition or two against each other. The Results chart
+to 180°), one measure per condition or two against each other. A 3D run with
+"Spheroid shells and depth" (`--spheroid-geometry`) adds a Spheroid view: each
+condition's nucleus density per shell, from the core to the rim, and per band below the
+spheroid's top surface, and says so when the files record no voxel size (a pixel and a
+slice are then taken as 1 µm, so the densities "per mm³" count nuclei per 10⁹ voxels). The Results chart
 every number a run writes, beside the tables: the per-sample measures (strips, or a
 rose for an angle) and any two of them as a scatter; each condition's mean ± SD or
 SEM, as the run's condition table (`per_condition.csv`, `*_group_summary.csv`) states
@@ -389,8 +462,15 @@ positions round a centre are drawn as one chart of the share of objects per ring
 role is primary"). In depth and domains runs each
 condition can be given a colour from the colour-blind-safe series, written as the
 group's `color`. Every analysis previews live on the open stack (2D coverage on a 2D
-image). A folder run that skipped files ends as failed but keeps what it measured: its
+image); when the size limit removed most of what the threshold found, the 3D and 2D
+previews say so beside their numbers, by the same rule as the run's `size_limit` note.
+Settings in µm are shown in px (µm² as px², µm³ as voxels) in Explore and Experiment when no
+stack has a pixel size and none is given, as the run will apply them. A folder run that skipped files ends as failed but keeps what it measured: its
 "Show the results it wrote" button opens them.
+
+"Stop the run" stops the run's own processes, the command and the workers it started, also
+in the middle of a stack's background correction, and never signals another program's; a long stack's progress lines
+(`background removed from k of n planes`) show in the running view.
 
 The interface does not have its own analysis code. Previews call the same library
 functions as the command-line tool, and runs use the same command-line drivers, so
@@ -415,7 +495,8 @@ dialogs, files and folders dropped onto the window, and Show in Finder. It needs
 engine, apart from any Python environment, so it and `fluorostats gui` can be different
 versions; the app's version is in Settings. It keeps its runs and remembered state in its own
 data folder (below), so they do not appear in `fluorostats gui`. The browser interface does
-not update itself; the app does.
+not update itself; the app does. The app computes on the CPU only; `fluorostats gui` from a
+Python install with the `gpu` extra can use an NVIDIA GPU ([GPU acceleration](#gpu-acceleration)).
 
 ### Desktop app (building from source)
 
@@ -480,6 +561,39 @@ fluorostats quant3d --input ./data/ --output ./results/ --threshold-scale 0.8
 ```
 
 A recommended workflow: run with defaults, review the overlays, then adjust if needed.
+
+### Dense nuclei / spheroids
+
+Nuclei packed in a spheroid or organoid touch, fade with depth and sit on uneven
+background, so the defaults tend to merge or lose them. The `dense_nuclei` preset fills settings chosen
+for them (consensus threshold, no smoothing, an 8 µm background radius, no opening, a
+50 µm³ size limit and a 1 µm split); any option given as well wins:
+
+```bash
+fluorostats quant3d --input ./spheroids/ --output ./results/ --preset dense_nuclei --save-labels
+# nuclei that still merge: seed the split from the signal (Blobs), about a nucleus radius / 1.7 in µm
+fluorostats quant3d --input ./spheroids/ --output ./results_log/ --preset dense_nuclei \
+  --split-seeds log --seed-sigma-um 3
+# deep stacks that dim: correct the fading with depth, or add a local threshold
+fluorostats quant3d --input ./spheroids/ --output ./results_deep/ --preset dense_nuclei \
+  --attenuation-correction max --local-block-um 30
+```
+
+In the app, choose "Dense nuclei (spheroids)" in Preset, the first setting under the
+analysis in Explore or Experiment; it fills the form and every setting stays editable
+("Split from", "Correct for dimming with depth", "Local threshold" are among them). Check
+the overlays, and with annotations score the saved labels with `fluorostats validate
+--batch`. The files need a pixel size and z-step: on a file without one, the preset's µm
+values count pixels, and the run's notes say so. How the values were chosen, the 2D
+preset, the options and when not to use it: [docs/SEGMENTATION.md](docs/SEGMENTATION.md).
+
+The app can also suggest the preset. When the stack open in Explore looks like many round
+nuclei packed so close that the default settings join them into a few large objects, a
+line under Preset says "Looks like dense nuclei. Try the Dense nuclei (spheroids)
+preset.", with Apply (chooses the preset, as the menu does) and Dismiss (hides it for that
+folder). Experiment shows the same line for the folder's first stack. It only suggests:
+nothing is applied until you press Apply, and the defaults are unchanged. What triggers it:
+[docs/SEGMENTATION.md](docs/SEGMENTATION.md#the-suggestion-in-the-app).
 
 A default that `--help` (or the app's help) marks "(default: a documented choice, not
 benchmarked)" was set by hand, not chosen by a benchmark table or a citation: if your
@@ -650,7 +764,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns.
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. The `seg` block also takes `bg_radius_um` (a background radius in µm) and `local_block_um` (a local threshold), as `quant3d`'s `--bg-radius-um` and `--local-block-um` ([docs/SEGMENTATION.md](docs/SEGMENTATION.md)); both are off at 0. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns.
 
 ### Per-object measurements
 
@@ -668,6 +782,40 @@ spatial = centroid_homogeneity(centroids, mask.shape, tiles=8)
 ```
 
 Right tool for nuclei sizing (DAPI), cluster-size distributions, and centroid-based homogeneity checks.
+
+### Spheroid geometry (nuclei by shell and depth)
+
+```bash
+fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei --spheroid-geometry
+```
+
+`--spheroid-geometry` places every counted nucleus in its spheroid. The spheroid's outline
+is a smoothed hull of the segmented foreground: a closing by a ball whose radius is the
+larger of the nuclei's median equivalent diameter and their median nearest-neighbour
+spacing, holes filled, the largest piece kept (the run says so when it holds fewer than
+90% of the nuclei). Each nucleus then falls
+in one of 5 shells by its distance in from that outline, normalised by the deepest point
+(equal-width shells: 1 is the core, 5 the rim), and in one of 5 bands by its depth below
+the hull's top surface in its own (y, x) column (slice 0 is the top; equal bands down to
+the hull's deepest point). Each shell's and band's density is its nuclei over its share
+of the hull's volume.
+
+- `per_file.csv` gains `spheroid_volume_um3`, `spheroid_eq_diameter_um`,
+  `spheroid_core_density_per_mm3` and `spheroid_rim_density_per_mm3`.
+- `objects.csv` gains, per nucleus, `volume_um3`, `centroid_z_um`, `centroid_y_um`,
+  `centroid_x_um`, `mean_intensity` (of the measured channel as read), `depth_um`,
+  `rim_distance_um`, `centre_distance_um` (from the hull's centroid) and `shell`; a nucleus
+  outside the spheroid (another piece of foreground) has no shell, depth or rim distance.
+- `spheroid_profile.csv` lists, per stack, the count, volume and density of every shell
+  (`profile` = `shell`, `from`/`to` the normalised radius) and depth band
+  (`profile` = `depth`, `from`/`to` in µm).
+
+Volumes, distances and densities are in µm only when the file records the pixel size and
+z-step; otherwise 1 µm per pixel (slice) is assumed and a note says so (the shells,
+normalised, still compare). A spheroid reaching the first slice (its top at or above the
+stack: depths are lower bounds) or the last (it continues below: the shells are biased
+there) is noted too. The hull's width, the equal-width shells and the 5 bins are a
+documented choice, not benchmarked. More in [docs/spheroids.md](docs/spheroids.md).
 
 ### FOV-normalised densities (digital-zoom-safe)
 
@@ -746,7 +894,7 @@ labels, n = watershed_split(mask, min_distance=5)   # separate touching nuclei/c
 labels, n = clear_border_labels(labels)             # drop partial edge objects for unbiased counts
 ```
 
-Connected-component labeling merges touching objects; `watershed_split` seeds a distance-transform watershed to separate them (the training-free fix for crowded fields), and `clear_border_labels` removes edge objects that would bias counts. For anisotropic voxels pass `sampling=(dz, dy, dx)`; `min_distance` is then in the same physical units.
+Connected-component labeling merges touching objects; `watershed_split` seeds a distance-transform watershed to separate them (the training-free fix for crowded fields), and `clear_border_labels` removes edge objects that would bias counts. For anisotropic voxels pass `sampling=(dz, dy, dx)`; `min_distance` is then in the same physical units. Dense nuclei whose joint outline has no neck need seeds from the intensity instead: `watershed_split(mask, seeds="log:3", image=intensity, sampling=...)` (Laplacian-of-Gaussian blobs at σ = 3 in the units of `sampling`) or `seeds="hmax:0.1"` (h-maxima of the intensity, h a fraction of its 1–99th percentile range inside the mask).
 
 ### Annular morphometry & network organisation
 
@@ -953,25 +1101,45 @@ options and their defaults.
 | `--input` | required | Folder containing volume files |
 | `--output` | required | Output folder for results |
 | `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
+| `--conditions` | none | A JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`, and optionally `control` and `color`) in place of `--condition-from`: only the files it names are measured, the plots follow its order and colours, and the groups are recorded under `resolved.groups` in `run_config.json`. `--label-images` then does not apply: a label image the groups name is measured |
+| `--leave-out` | none | A file under `--input` not to measure as a sample, e.g. a blank (no-dye control); repeatable. It is named on the console and recorded under `blanks_left_out` in `run_config.json`; a file that is not one of those found under `--input` is a usage error |
+| `--label-images` | `beside` | Which files named like a label image or mask (see below) are left out of the samples: `beside` leaves out only those with the image they label beside them, so a lone binary `X mask.tif` is measured; `all` leaves out every one; `none` leaves out none (all are measured). Those left out are named on the console and recorded under `label_images_left_out` in `run_config.json` |
+| `--preset` | `none` | Fill the settings from a named preset; any option given as well wins. `dense_nuclei` (Dense nuclei (spheroids)): `--threshold consensus --threshold-scale 1 --sigma 0 --bg-radius-um 8 --opening none --attenuation-correction none --local-block-um 0 --min-size-um3 50 --split-min-distance-um 1 --split-seeds distance --split-flood intensity --split-core-fraction 0.3 --extent-local-otsu-um 3 --object-opening plane --z-trim 0.2 --noise-guard`, chosen on the CellTouch MaCS training and validation volumes (the segmentation by the highest mean 3D instance F1 at IoU 0.5, then the refinement of the split's objects by the highest mean F1 over IoU 0.5-0.9 on tiles of the same volumes; the test volumes were not used); the noise guard was added after the preset found thousands of noise specks in sparse embryo stacks (BlastoSPIM), with its limits checked on the training tiles and synthetic sparse and dense fields and its second branch set after a first rule acted on a held-out HT-29 patch. The run records it, and its Record and Methods name it and its values |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `otsu` | `otsu`, `li`, `isodata`, `triangle`, `yen`, `mean`, `auto` (picked from the histogram) or `consensus` (majority vote) |
 | `--threshold-scale` | `0.9` | Scale threshold, > 0 (lower = more sensitive) |
 | `--min-size` | `64` | Min object size in voxels (smaller objects are removed); counts voxels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
+| `--min-size-um3` | `0` | Min object volume in µm³, in place of `--min-size` (converted with the voxel size, rounded up; voxels on an uncalibrated stack; 0 = use `--min-size`) |
 | `--sigma` | `1.0` | Gaussian blur sigma |
-| `--bg-radius` | `0` | Background subtraction radius (0 = off) |
+| `--bg-radius` | `0` | Background correction: a white top-hat's disk radius in pixels (0 = off) |
+| `--bg-radius-um` | `0` | Background correction radius in µm, in place of `--bg-radius`: a white top-hat per slice, the radius converted with the pixel size on y and x (an ellipse when pixels are not square; pixels on an uncalibrated stack; 0 = off); changes the results |
 | `--opening` | `ball` | Noise opening: `ball` (3D; erases structures thinner than 3 slices), `disk` (per slice) or `none` |
+| `--attenuation-correction` | `none` | Correct the signal's fading with depth before thresholding: every z-slice's mean scaled to the brightest slice's (`max`), the first's (`first`) or the mean of all (`mean`), `preprocess.attenuation_correct`; changes the results |
+| `--local-block-um` | `0` | Local threshold as well as the global one: a voxel is signal only if also above `skimage.filters.threshold_local` over a block about this many µm across (pixels on an uncalibrated stack; 0 = off); for uneven signal such as dense nuclei; changes the results |
+| `--noise-guard/--no-noise-guard` | off | Guard against a threshold in the noise of a mostly empty field (`segment.noise_guarded`): when the threshold lies within half a pixel-noise level (from neighbouring pixels' differences) of the image's median and cuts the field into more pieces than objects of the size limit could fill it with, or within one level and into more than twice as many, it is raised in half noise levels to the first at which they could all be objects, and the run's notes say so; changes the results only then |
+| `--channel-is-labels` | off | The measured channel is a label or class image (each object, or each class, numbered): every value above 0 is foreground, as given (above the lowest value when no pixel is 0), with no smoothing, background subtraction, threshold, opening or `--min-size`. Without it a channel of exactly two values is read as a mask, the higher value foreground, and anything else is thresholded, with a note when it looks like a label image; the run's notes say which; changes the results |
+| `--downsample-xy` | `1` | Mean-pool each N × N block of pixels of every z-slice before measuring (a remainder at the edge is cropped): about N² times less memory and time for very large stacks (e.g. a full Keyence BZ-X field). `--sigma`, `--bg-radius` and `--min-size` then count pooled pixels, and the voxel size is N times larger in x and y; 1 = every pixel; changes the results |
 | `--no-skeleton` | off | Skip skeleton analysis (faster); skeleton columns are left blank (cannot be combined with `--prune`) |
 | `--prune/--no-prune` | off | Prune skeleton spurs shorter than `--min-branch-length` |
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
-| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter, volume (`volume_um3`) and centre (`centroid_z_um`, `centroid_y_um`, `centroid_x_um`) |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
-| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
+| `--split-seeds` | `distance` | Where the split starts each object: `distance` (the distance-transform peaks above), `log` (Laplacian-of-Gaussian blob centres of the signal at `--seed-sigma-um`) or `hmax` (h-maxima of the signal at `--seed-h`), `objects.watershed_split`; `log` and `hmax` split dense nuclei whose outline has no neck and imply `--count-objects`; changes the counts |
+| `--seed-sigma-um` | `3.0` | `log` seeds' scale, about a nucleus radius / 1.7 in 3D (pixels on an uncalibrated stack); not benchmarked |
+| `--seed-h` | `0.1` | `hmax` seeds' height, a fraction of the 1-99th percentile signal range inside the mask; not benchmarked |
+| `--split-flood` | `distance` | How the split's objects are drawn (`split_refine`): `distance` keeps them as split; `intensity` redraws them by a watershed of the negative signal from each object's core, so the cut between two nuclei follows the dark gap between them; every connected part of the (grown) mask no core reaches that touches the mask becomes its own object; implies `--count-objects`; changes the counts |
+| `--split-core-fraction` | `0.3` | With `--split-flood intensity`: each object's core, where its watershed starts, is its voxels at least this fraction (0-1) of its greatest distance from its own edge; changes the counts |
+| `--extent-local-otsu-um` | `0` | With `--split-flood intensity`: grow the mask, per object, by the voxels above the Otsu threshold of the object's bounding box widened by this many µm on each axis (pixels on an uncalibrated stack; 0 = off), so dim nucleus edges are kept; changes the counts |
+| `--object-opening` | `none` | `plane`: open each object with the one-pixel in-plane cross (never across z), removing one-pixel spurs; implies `--count-objects`; changes the counts |
+| `--z-trim` | `0` | Remove each object's z-slices whose area is under this fraction (0-1) of its largest slice's (the axial blur above and below a nucleus; 0 = off); implies `--count-objects`; changes the counts |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop; 16-bit, or past 65,535 objects a 32-bit OME-TIFF; when the file records every axis's size, its pixel size and z-step are kept, as ImageJ reads them or, in an OME-TIFF, as each axis's `PhysicalSize`), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-spacing` | off | Adds `nn_mean_distance_um`, `nn_median_distance_um` and `clark_evans_r` (<1 clustered, 1 random, >1 regular; `objects.nearest_neighbor_stats`); implies `--count-objects` |
 | `--object-homogeneity` | off | Adds `object_centroid_gini` and `object_centroid_cv`: how unevenly the objects' centres spread over an 8 × 8 grid of tiles (0 = even; `objects.centroid_homogeneity`); implies `--count-objects` |
 | `--point-pattern` | off | Adds the classical point-pattern statistics of the objects' centres in the image plane (`point_patterns.pattern_statistics`): `morisita_index` and `quadrat_vmr` over an 8 × 8 grid, the gliding-box `lacunarity`, `ripley_l_minus_r_um` (Ripley's L(r) − r at r a tenth of the shorter side, no edge correction) and `clark_evans_field` (over the field's own area); implies `--count-objects` |
 | `--radial-centre` | `off` | `image` (field centre) or `objects` (their centroid): adds `radial_mean_norm_radius`, `radial_r_max_um`, `radial_fraction_shell_1`…`_8` (inner to outer) and `angular_gini`, `angular_resultant_length`, `angular_dominant_deg` of the objects' (y, x) centres (`objects.radial_distribution`, `objects.angular_homogeneity`); implies `--count-objects` |
 | `--exclude-border-objects` | off | Leave out objects touching any border, including the first and last slice (`objects.clear_border_labels`); implies `--count-objects`; changes the counts |
 | `--associate-channel` | none | Channel index of a second structure, segmented with the same options: adds `assoc_median_distance_um`, `assoc_mean_distance_um`, `assoc_fraction_within_voxel` (`objects.object_mask_association`); implies `--count-objects` |
+| `--spheroid-geometry` | off | Nuclei by shell (core to rim) and depth band in a spheroid outlined by a smoothed hull of the foreground: adds `spheroid_volume_um3`, `spheroid_eq_diameter_um`, `spheroid_core_density_per_mm3`, `spheroid_rim_density_per_mm3` to `per_file.csv`, each nucleus's volume, centroid, mean intensity, depth, rim and centre distances and shell to `objects.csv`, and writes `spheroid_profile.csv` (see [Spheroid geometry](#spheroid-geometry-nuclei-by-shell-and-depth)); µm only on a calibrated stack; implies `--count-objects` |
 | `--texture` | off | Adds `texture_coherence` and `texture_orientation_deg` of the preprocessed channel's maximum projection (`texture.orientation_anisotropy`) and the mask's `mesh_size_um` (`texture.mesh_size`) |
 | `--intensity-morphometry` | off | Adds `lateral_intensity_gini`, `lateral_intensity_cv` (`morphometry.lateral_homogeneity`), `depth_span_um` (`morphometry.depth_span`) and `depth_centroid_um`, `depth_p25_um`, `depth_p50_um`, `depth_p75_um` (`morphometry.depth_centroid`) of the preprocessed channel, no mask involved |
 | `--tile-grid` | `5,5` | Tiles (`ROWS,COLUMNS`) the field is cut into for coverage uniformity (`coverage_tile_cv`, `coverage_morans_i`); changes those two columns |
@@ -981,16 +1149,28 @@ options and their defaults.
 | `--no-plots` | off | Skip comparison plots |
 | `--plot-order` | sorted | Conditions in the comparison plots, comma-separated, left to right; conditions not named follow, sorted. Plots only |
 | `--plot-colors` | theme | Condition colours in the comparison plots, comma-separated `CONDITION=#RRGGBB`. Plots only |
+| `--device` | `auto` | Where the heavy image steps run: `auto` (an NVIDIA GPU when one is set up, else the CPU), `cpu`, or `gpu` (refused without one); unset, the `FLUOROSTATS_DEVICE` environment variable chooses, else `auto`. A GPU run's numbers can differ from the CPU's in the last digits ([GPU acceleration](#gpu-acceleration)); the device is recorded in `run_config.json` |
 | `--plot-percent` | off | Draw `volume_fraction`, `area_fraction` and `largest_component_fraction` as percentages (0–100, axis "(%)") in the comparison plots; the tables keep fractions |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+| `--time-points` | `first` | A time-lapse file: `first` measures its first time point, `max` the maximum over its time points voxel by voxel, `each` each time point as a sample of its own (the tests then treat repeated measures of one sample as independent samples, and the run's notes say so). A choice other than `first` is recorded as `time_points` in `run_config.json`; changes the results |
+| `--pixel-size-um` | unset | Pixel size (y and x, µm) for files that do not record one; a file that does keeps its own. Unset: 1 µm per pixel, said in the run's notes; recorded as `pixel_size_um` in `run_config.json` when given; changes the results |
+| `--z-step-um` | unset | Z-step (µm) for stacks that do not record one; a stack that does keeps its own. Unset: 1 µm, said in the run's notes; recorded as `z_step_um` in `run_config.json` when given; changes the results |
+| `--planes` | unset | What the planes of a file that does not name them (a TIFF of a few unlabelled planes) are: `z` (z-slices of one stack) or `channels` (channels of one image). Unset: z-slices, said in the run's notes; recorded as `planes` in `run_config.json` when given; changes the results |
+| `--workers` | `auto` | Stacks analysed at once, each in its own process: a positive integer, or `auto` (the smallest of the CPU count, the number of stacks and a memory cap); `1` = one after another. Results do not depend on it; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto`. Each worker's native thread pools (BLAS, OpenMP) are capped to its share of the cores (the CPU count divided by the workers), unless `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` or `MKL_NUM_THREADS` is set, which is then kept. A worker stopped from outside (killed, or out of memory) ends the run with `Error: a worker process was stopped from outside before it finished`: no table was written, though overlays or labels of finished stacks may exist; run it again, with fewer workers if it recurs |
 
 The input folder is searched recursively. PNG, JPEG and BMP images in a folder that also
 holds a raw stack (a microscope's previews or exported renders of it), and every file
 inside an earlier output folder (one with a `run_config.json`), are left out and named
-on the console; they are never measured as samples. So are label images and masks: a
-TIFF or PNG whose name has the word `label(s)`, `mask(s)`, `gt`, `truth`, `ground truth`
-or `annotation(s)` (`image-labels_7.tif`, `cell_mask.png`), unless its pixels read as an
-intensity image (a condition named "labels" is measured).
+on the console; they are never measured as samples. Label images and masks are left out as
+`--label-images` says. A label image is a TIFF or PNG whose name has the word `label(s)`,
+`mask(s)`, `gt`, `truth`, `groundtruth` or `annotation(s)`, or the words `ground truth`,
+`simple segmentation` or `object identities` (`image-labels_7.tif`, `cell_mask.png`),
+unless its pixels read as an intensity image (a condition named "labels" is measured).
+`beside` (the default) leaves one out only when the image it labels is beside it: in the
+same folder, not named like a label image, with a name that shares the rest of the label
+image's (`X 1 mask.tif` and `X 1.czi`), so a lone binary `X mask.tif` is measured as a
+sample. `all` leaves out every label image, and `none` leaves out none. Files left out are
+named on the console, and files named like a label image that are measured are named too.
 
 The three `--plot-*` options change only the PNGs under `plots/`, never a table or a
 test; the GUI passes them so a run's own plots use the board's order, colours and %.
@@ -1008,16 +1188,26 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
 | `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
+| `--conditions`, `--leave-out`, `--label-images` | none, none, `beside` | As quant3d's |
+| `--preset` | `none` | As quant3d's. `dense_nuclei` in 2D: the 3D values, with `--min-size-um2 16.4` (the central cross-section of a sphere of 50 µm³) in place of the volume limit; the run's Methods say so |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `li` | Same choices as quant3d |
 | `--threshold-scale` | `1.0` | Scale threshold, > 0 (lower = more sensitive) |
 | `--min-size` | `64` | Min object size in pixels (smaller objects are removed); counts pixels, not µm, so the run's notes say when it removed most of the signal at a low magnification |
+| `--min-size-um2` | `0` | Min object area in µm², in place of `--min-size` (converted with the pixel size, rounded up; pixels on an uncalibrated image; 0 = use `--min-size`) |
 | `--sigma` | `1.0` | Gaussian blur sigma |
-| `--bg-radius` | `0` | Background subtraction radius in pixels (0 = off); set it above the largest object's radius at this magnification |
+| `--bg-radius` | `0` | Background correction: a white top-hat's disk radius in pixels (0 = off); set it above the largest object's radius at this magnification |
+| `--bg-radius-um` | `0` | As quant3d's, a radius in µm on y and x (pixels on an uncalibrated image; 0 = off) |
+| `--opening` | `disk` | Salt-noise opening after thresholding: `disk` (radius 1 px, as quant2d always opened) or `none` |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
-| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter, area (`area_um2`) and centre (`centroid_y_um`, `centroid_x_um`) |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
-| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop), to score them with `fluorostats validate --batch`; results do not change |
+| `--split-seeds`, `--seed-sigma-um`, `--seed-h` | `distance`, `3.0`, `0.1` | As quant3d's, but a blob scale of about a nucleus radius / 1.4 in 2D |
+| `--split-flood`, `--split-core-fraction`, `--extent-local-otsu-um`, `--object-opening` | `distance`, `0.3`, `0`, `none` | As quant3d's, on the image plane (no `--z-trim`) |
+| `--local-block-um` | `0` | As quant3d's (pixels on an uncalibrated image; 0 = off) |
+| `--noise-guard/--no-noise-guard` | off | As quant3d's |
+| `--channel-is-labels` | off | As quant3d's |
+| `--save-labels` | off | Save each file's objects as a label image, `labels/<subfolder>/<name>.tif` (0 = background; the objects `--count-objects` counts, else the mask's connected objects; quant2d's at the image's size before auto-crop; 16-bit, or past 65,535 objects a 32-bit OME-TIFF; when the file records a pixel size, it is kept, as ImageJ reads it or, in an OME-TIFF, as `PhysicalSizeX` and `PhysicalSizeY`), to score them with `fluorostats validate --batch`; results do not change |
 | `--object-shape` | off | Adds `elongation`, `orientation_deg`, `solidity`, `major_axis_um`, `minor_axis_um` per object to `objects.csv` (`objects.object_shape_metrics`), and `median_elongation`, `median_solidity`, `median_major_axis_um`, `median_minor_axis_um`, `object_orientation_order`, `object_mean_orientation_deg` (`texture.orientation_order`) to `per_file.csv`; implies `--count-objects` |
 | `--object-spacing`, `--object-homogeneity`, `--point-pattern`, `--radial-centre`, `--exclude-border-objects`, `--associate-channel` | | As quant3d (the border is the image edge) |
 | `--texture` | off | As quant3d, on the image itself |
@@ -1026,8 +1216,11 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--tile-reducer` | `mean` | Per-tile statistic of the coverage map: `mean` (coverage fraction) or `median`; changes those two columns |
 | `--no-overlays` | off | Skip QC overlay images |
 | `--no-plots` | off | Skip comparison plots |
+| `--device` | `auto` | As quant3d |
 | `--plot-order`, `--plot-colors`, `--plot-percent` | | As quant3d: the comparison plots only |
 | `--overwrite` | off | Allow an output folder that holds files this tool did not write |
+| `--time-points`, `--pixel-size-um`, `--z-step-um`, `--workers` | `first`, unset, unset, `auto` | As quant3d's |
+| `--planes` | unset | As quant3d's, but unlabelled planes are read as channels of one image, which is what a 2D analysis measures; `z` (z-slices of one stack) is refused, so measure such a file with quant3d. Unset: channels, said in the run's notes |
 
 As in quant3d, previews beside a raw stack and earlier outputs are left out, and the options from `--object-shape` on only add columns, except
 `--exclude-border-objects`.
@@ -1056,6 +1249,13 @@ a Welch t-test and `fit_r2_threshold` (default `depth.FIT_R2_THRESHOLD`, 0.85) f
 λ fit; λ is reported only when it lies between the z-step and the imaged depth.
 `contrasts.csv` flags windows a stack covers only partly (`n_partial`) and gives a
 `reason` for any comparison that could not be tested.
+
+`depth`, `domains` and `viability` take `--device auto|cpu|gpu` as quant3d does; unset, the
+manifest's `device` field chooses, else the `FLUOROSTATS_DEVICE` environment variable, else
+`auto`. They take `--time-points`, `--pixel-size-um`, `--z-step-um`, `--planes` and
+`--workers` as quant3d does too; unset, the manifest's `time_points`, `pixel_size_um`,
+`z_step_um` and `planes` fields stand for the first four. `--time-points each` is refused
+with a manifest: give each stack the `time_point` it measures, counted from 0.
 
 A depth, Live/Dead or domains manifest may carry `"sweep": {"setting": ..., "value": ...,
 "parent": ...}`, which the interface writes on a run repeated at another value of one
@@ -1290,7 +1490,20 @@ keeping the sub-folder names the producers in `benchmarks/producers/` expect:
 The application confocal data behind the `fig6_*` tables (FITC-dextran penetration
 time-course; HUVEC/GelMA Live/Dead series) is the originating laboratory's own
 microscopy and is available from it on request; it is not deposited. The derived
-per-stack tables are bundled as `benchmarks/results/fig6_*.csv`.
+per-stack tables are bundled as `benchmarks/results/fig6_*.csv`. Figure 6 takes the
+hydrogel as the unit (six per time point): each point is a hydrogel, and every mean, SEM
+and test is over hydrogels, from the `fig6_*_per_hydrogel` summaries. Two regions of one
+72 h hydrogel are averaged, and the second regions of one 4 h and one day-1 hydrogel,
+whose hydrogel is not recorded, are set aside
+([`fig6_units.py`](https://github.com/rsiegemit/fluorostats/blob/main/benchmarks/producers/fig6_units.py)).
+`benchmarks/fig6_applications.py --per-stack` draws the supplementary per-stack version.
+
+The count of hydrogels behind a row is named differently in each per-hydrogel table, and
+the names stay as they are, so that scripts reading these tables keep working: `n_hydrogels` in
+`fig6_depth_group_summary_per_hydrogel.csv` (the group's hydrogels, kept only at the
+depths every one of them reaches), `n` in `fig6_viability_group_summary_per_hydrogel.csv`
+(the hydrogels with a value for that metric) and `n_ok` in
+`fig6_depth_lambda_timecourse_per_hydrogel.csv` (the hydrogels whose λ fit passed).
 
 ## License
 

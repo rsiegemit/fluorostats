@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import scipy.stats as sps
 
-from . import measures, notes, stats
+from . import measures, notes, preprocess, spheroid, stats
 from .io import (  # noqa: F401  (OPTIONAL_READERS: read from here)
     OPTIONAL_READERS,
     READ_ERRORS,
@@ -139,6 +139,7 @@ QUANT_OUTPUTS = {
     "omnibus": f"{PLOTS_DIR}/{OMNIBUS_FILE}",
     "failures": FAILURES_FILE,
     "objects": "objects.csv",
+    "spheroid_profile": "spheroid_profile.csv",
 }
 LABELS_DIR = "labels"
 # The quant runs' one-figure summary of every measure, in PLOTS_DIR.
@@ -176,6 +177,7 @@ OPTIONAL_METRICS = {
         "angular_resultant_length",
         "angular_dominant_deg",
     ],
+    "spheroid_geometry": list(spheroid.PER_FILE),
     "associate_channel": [
         "assoc_median_distance_um",
         "assoc_mean_distance_um",
@@ -229,6 +231,9 @@ SOURCE_PATH = "path"
 # The row key holding a file's extra per-object columns ({column: one value per
 # object}, e.g. --object-shape's), for objects.csv.
 OBJECT_COLUMNS = "object_columns"
+# The row key holding a file's --spheroid-geometry shell and depth rows, for
+# spheroid_profile.csv.
+SPHEROID_PROFILE = spheroid.PROFILE
 
 
 def _mode(mode: str) -> tuple[list[str], list[str], list[str]]:
@@ -287,9 +292,11 @@ def _mixed_units(mix: tuple[int, int], missing: Sequence[Collection[str]]) -> st
     units = " and ".join(f"{u}s" for u, _ in words)
     what = " and ".join(w for _, w in words)
     lengths = "depths, volumes and lengths" if axes == {"z"} else "lengths, areas and densities"
+    have, their = ("has", "its") if mix[0] == 1 else ("have", "their")
+    do, theirs = ("does", f"its {lengths}") if mix[1] == 1 else ("do", "theirs")
     return (
-        f"the files mix units: {mix[0]} have a {what} (their {lengths} are in µm) and "
-        f"{mix[1]} do not (1 µm per {unit} is assumed, so theirs are in {units}), and the "
+        f"the files mix units: {mix[0]} {have} a {what} ({their} {lengths} are in µm) and "
+        f"{mix[1]} {do} not (1 µm per {unit} is assumed, so {theirs} are in {units}), and the "
         "two cannot be compared"
     )
 
@@ -439,6 +446,22 @@ def write_objects_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
     return df
 
 
+def write_spheroid_profile_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
+    """Write ``spheroid_profile.csv``: each file's (file, condition, replicate)
+    `SPHEROID_PROFILE` rows, its nuclei per shell (core to rim) and per depth band.
+    Returns the DataFrame."""
+    records = [
+        {"file": r["file"], "condition": r["condition"], "replicate": r["replicate"], **p}
+        for r in rows
+        for p in r.get(SPHEROID_PROFILE, ())
+    ]
+    columns = ["file", "condition", "replicate", "profile", "bin", "from", "to"]
+    columns += ["n_objects", "volume_um3", "density_per_mm3"]
+    df = pd.DataFrame(records, columns=columns)
+    df.to_csv(Path(out_path), index=False)
+    return df
+
+
 def write_group_mean_sem_csv(
     path: Path, rows: list[dict], groups: list[str], id_cols: tuple[str, ...]
 ) -> None:
@@ -521,11 +544,18 @@ def contrast_rows(table: str, where: list[str], measure_where: Iterable[str] = (
 FAILURE_COLUMNS = ["file", "condition", "stack", "error"]
 
 
+def say_progress(line: str) -> None:
+    """A long step's progress (`preprocess.reporting`), as a line of the run's log."""
+    print(line, flush=True)
+
+
 def measure_or_failure(measure, path, *args) -> dict:
     """``measure(path, *args)``, or ``{"error": why, "exception": e}`` for a file that
-    cannot be read or measured (`io.READ_ERRORS`), so one bad file never stops the others."""
+    cannot be read or measured (`io.READ_ERRORS`), so one bad file never stops the others.
+    A long stack says how far it has got (`say_progress`)."""
     try:
-        return measure(path, *args)
+        with preprocess.reporting(say_progress):
+            return measure(path, *args)
     except READ_ERRORS as e:
         return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 

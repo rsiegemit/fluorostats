@@ -24,6 +24,14 @@ describe("a switch the catalog marks is repeated off and on (r14 walk-2 L-j)", (
     expect(notSweptText(analysis)).toBeNull();
   });
 
+  // the same reason for every channel setting is said once, naming them all
+  it("says the reason for several channel settings once", () => {
+    const quant = { params: [param({ name: "channel", label: "Channel to measure", kind: "channel" }), param({ name: "associate_channel", label: "Distance to a second channel", kind: "channel" })] } as unknown as Analysis;
+    const said = notSweptText(quant)!;
+    expect(said).toBe("Not repeated here: channel to measure and distance to a second channel, since another channel is another stain, not another way of measuring this one.");
+    expect(said.match(/another stain/g)).toHaveLength(1);
+  });
+
   it("reads the run's own state by its name", () => {
     const swept = sweepable(analysis)[0]!;
     expect(settingValue({ fit_offset: true }, swept)).toBe("on");

@@ -20,10 +20,13 @@
   min-height: 0;
   background: var(--sunk);
 }
+/* its notebook scrolls above its foot (AnalyzePanel's `.scroll`), so nothing is ever under the foot's button */
 .inspector {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-  /* the Run footer is sticky: a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
+  overflow: hidden;
+  /* the Run footer is sticky where the workspace scrolls as one column (300 % zoom): a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
   scroll-padding-bottom: var(--sticky-foot-h);
   background: var(--paper);
   border-left: 1px solid var(--line-soft);
@@ -32,13 +35,15 @@
    is drawn inside its edge, where the docks beside it cannot cover it */
 .inspector:focus-visible {
   box-shadow: none;
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: var(--stroke-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--stroke-w));
 }
 
-/* Narrow (a 1280 px window at 200 %): the stage keeps the rail beside it and most of the
-   height; the inspector follows under it, and the workspace scrolls as one column. */
-@media (max-width: 999px) {
+/* Narrow (a 1280 px window at 250 %): there is no room for the stage and the inspector side by side, so the stage keeps the
+   rail beside it and most of the height; the inspector follows under it, and the workspace scrolls as one column. Wider than
+   this (a 1280 px window at 200 %, a 1440 px one at 150 % or 200 %) the docks stay on either side of the stage: its height
+   is the whole window's, where a settings list stacked under it would be a strip of a window. */
+@media (max-width: 639px) {
   .workspace {
     grid-template-columns: var(--rail-w) minmax(0, 1fr);
     grid-template-rows: minmax(var(--narrow-stage-min), 85%) auto;
@@ -50,6 +55,28 @@
     overflow: visible;
     border-left: 0;
     border-top: 1px solid var(--line-soft);
+  }
+}
+
+/* Under 1000 px, down to where the docks stack (a 1440 px window at 150 % to 200 % zoom) the stage is what is scarce, and the image
+   in it was 104 px wide at 200 %: the rail keeps only its picture's width, the inspector gives up what its settings can spare
+   (they wrap their labels), and the stage's own margins and depth column are narrower (Viewer.module.css, tokens.css). */
+@media (max-width: 999px) and (min-width: 640px) {
+  .workspace {
+    grid-template-columns: var(--rail-w-narrow) minmax(0, 1fr) clamp(var(--dock-right-min), 38vw, var(--dock-right-w));
+  }
+}
+
+/* 250 % zoom of a 1280 px window (512 px): the stage stays above the settings, at the top of the window, and the settings
+   scroll in the room under it, so the image being tuned against is never scrolled away. Below that (300 % and up) there is
+   no room for both, and the column scrolls as one. The stage holds a third of the height (never less than the peek). */
+@media (max-width: 639px) and (min-width: 481px) {
+  .workspace {
+    grid-template-rows: minmax(var(--narrow-stage-peek), 34%) minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .inspector {
+    overflow: hidden;
   }
 }
 

@@ -17,9 +17,11 @@ depth-aware way:
 
 Segmentation is delegated to :mod:`fluorostats.segment`; pass already-segmented
 boolean masks, or raw channels plus a ``threshold``/``method`` to segment here. The
-segmentation keywords are ``method``, ``min_size``, ``threshold_scale`` and
-``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening erases cells
-thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
+segmentation keywords are ``method``, ``min_size``, ``threshold_scale``,
+``local_block`` and ``opening`` (`segment.binarize`'s; its default 3D ``"ball"`` opening
+erases cells thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer), and
+``bg_radius``, a white top-hat of that ``(ry, rx)`` pixel radius first
+(`preprocess.background_subtract`).
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ import numpy as np
 
 from . import notes, qc
 from .objects import count_local_maxima, label_3d, relative_sampling, watershed_split
+from .preprocess import ATTENUATION_REFERENCES, attenuation_correct, background_subtract
 from .segment import binarize, label_sizes
 from .viability_channels import (
     DEAD_DYES,
@@ -79,6 +82,8 @@ def _mask(
     channel_is_labels: bool = False,
     label_switch: str = qc.LABEL_SWITCH,
     channel_name: str | None = None,
+    local_block: tuple[int, ...] | None = None,
+    bg_radius: tuple[int, int] | None = None,
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
@@ -89,8 +94,15 @@ def _mask(
     )
     if given is not None:  # already a segmentation: as given
         return given
+    if bg_radius is not None:
+        channel = background_subtract(np.asarray(channel, dtype=np.float64), radius=bg_radius)
     return binarize(
-        channel, method=method, threshold_scale=threshold_scale, min_size=min_size, opening=opening
+        channel,
+        method=method,
+        threshold_scale=threshold_scale,
+        min_size=min_size,
+        opening=opening,
+        local_block=local_block,
     )
 
 
@@ -112,6 +124,13 @@ def channel_seg(seg: dict, side: str) -> dict:
         "label_switch": f"seg.{LABEL_SWITCHES[side]}",
         "channel_name": side,
     }
+
+
+def channel_mask(channel: np.ndarray, seg: dict, side: str) -> np.ndarray:
+    """The ``side`` ("live" or "dead") channel's mask as a run segments it with ``seg``
+    (`viability_batch.resolved_seg`'s): a mask or label image as given, else background
+    corrected when ``seg`` says so, then thresholded (`_mask`)."""
+    return _mask(channel, **channel_seg(seg, side))
 
 
 def _numbered(channel: np.ndarray, seg: dict) -> bool:
@@ -591,45 +610,9 @@ def shortcut_viability(
     }
 
 
-# The reference slices `attenuation_correct` can scale every slice to.
-ATTENUATION_REFERENCES = ("max", "first", "mean")
-
-
-def attenuation_correct(
-    volume: np.ndarray,
-    z_axis: int = 0,
-    *,
-    reference: str = "max",
-) -> np.ndarray:
-    """Per-z intensity normalisation to compensate depth attenuation.
-
-    Each z slice is scaled so its mean matches a reference slice (the brightest
-    slice by default, i.e. shallow, least-attenuated). Signal that then *stays*
-    low with depth reflects genuine biology, not optical decay — use before
-    :func:`viability_depth_profile` to check a death gradient is real.
-
-    ``reference`` is ``"max"``, ``"first"`` (the first slice) or ``"mean"`` (the
-    mean of the slice means). Returns a new float array; the input is not modified.
-    """
-    if reference not in ATTENUATION_REFERENCES:
-        raise ValueError(f"reference must be one of {ATTENUATION_REFERENCES}, got {reference!r}")
-    vol = volume.astype(np.float32)
-    axes = tuple(a for a in range(vol.ndim) if a != z_axis)
-    slice_means: np.ndarray = vol.mean(axis=axes)
-    if reference == "max":
-        ref = slice_means.max()
-    elif reference == "first":
-        ref = slice_means.flat[0]
-    else:  # "mean"
-        ref = slice_means.mean()
-    scale = np.divide(ref, slice_means, out=np.ones_like(slice_means), where=slice_means > 0)
-    shape = [1] * vol.ndim
-    shape[z_axis] = -1
-    return vol * scale.reshape(shape)
-
-
 __all__ = [
     "ATTENUATION_REFERENCES",
+    "channel_mask",
     "LIVE_DYES",
     "DEAD_DYES",
     "NOT_LIVE_DEAD",

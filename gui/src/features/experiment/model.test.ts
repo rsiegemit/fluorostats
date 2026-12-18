@@ -409,7 +409,7 @@ describe("Save experiment…, dimmed", () => {
     expect(saveWhyNot({ counts: counts(2), manifestKind: "depth", analysis: undefined })).toBeNull();
     expect(saveWhyNot({ counts: counts(0), manifestKind: "depth", analysis: undefined })).toBe("Add a condition first: there is nothing to save yet.");
     expect(saveWhyNot({ counts: counts(2), manifestKind: null, analysis: { title: "3D network and coverage" } as never })).toBe(
-      "3D network and coverage is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….",
+      "3D network and coverage is not saved as an experiment file. To run it again, open its run in Results and choose Repeat at other values….",
     );
   });
 });

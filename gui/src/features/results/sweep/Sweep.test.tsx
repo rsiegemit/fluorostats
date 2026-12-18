@@ -50,6 +50,22 @@ beforeAll(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("Repeat at other values", () => {
+  it("sections the Setting menu with the settings form's own groups, the settings no group names last", () => {
+    const analysis = { ...domains, params: [...domains.params, number("zz_unnamed", "A setting no group names", true)] };
+    wrap(<SweepDialog analysis={analysis} resolved={{ params: { enrich: 1.5 } }} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    const setting = screen.getByRole("combobox", { name: "Setting" });
+    expect(within(setting).getAllByRole("group").map((g) => g.getAttribute("label"))).toEqual(["Main settings", "Threshold", "More settings"]);
+    expect(within(setting).getByRole("group", { name: "Main settings" })).toHaveTextContent("Brighter than surroundings by");
+    expect(within(setting).getByRole("group", { name: "Threshold" })).toHaveTextContent("Above the noise by");
+    expect(within(setting).getByRole("group", { name: "More settings" })).toHaveTextContent("A setting no group names");
+  });
+
+  it("names a size limit once, by its row's name and its unit, when the run's limit is in µm³", () => {
+    const sized = { ...domains, params: [{ ...number("min_size", "Ignore specks smaller than", false), kind: "integer", unit: "voxels" }, { ...number("min_size_um3", "Ignore specks smaller than (volume)", false), unit: "µm³" }] } as Analysis;
+    wrap(<SweepDialog analysis={sized} resolved={{ min_size_um3: 50 }} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(within(screen.getByRole("combobox", { name: "Setting" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Ignore specks smaller than (µm³)"]);
+  });
+
   it("starts one run per value the run does not have, and shows a refusal", async () => {
     const onStart = vi.fn().mockRejectedValueOnce(new Error("1000 is above what it accepts")).mockResolvedValue(undefined);
     const onClose = vi.fn();
@@ -137,6 +153,9 @@ describe("Repeat at other values", () => {
     // the run's own choice is not offered again
     const choices = screen.getByRole("group", { name: "Choices" });
     expect(within(choices).queryByLabelText("Li (fainter structures)")).toBeNull();
+    // a list to tick: checkboxes, not switches (the hint below says "tick")
+    expect(within(choices).getAllByRole("checkbox")).toHaveLength(2);
+    expect(within(choices).queryByRole("switch")).toBeNull();
     // Regression (walk L7): Start disabled with nothing ticked says why beside it
     expect(screen.getByText("This run uses Li (fainter structures). Tick at least one value to start.")).toBeInTheDocument();
     fireEvent.click(within(choices).getByLabelText("Otsu (most images)"));
@@ -157,7 +176,8 @@ describe("Repeat at other values", () => {
     wrap(<SweepDialog analysis={undefined} resolved={null} of="this run" runName="Nuclei" folder="/bench/c00" truth="/bench/c00" onClose={vi.fn()} onStart={onStart} />);
     expect(screen.getByRole("combobox", { name: "Setting" })).toHaveValue("input_dir");
     const folders = await screen.findByRole("group", { name: "Folders beside the one this run read" });
-    expect(within(folders).getAllByRole("switch").map((c) => c.parentElement?.textContent)).toEqual(["c25", "c75"]);
+    // ticked with checkboxes: a value to run is ticked, a setting is switched
+    expect(within(folders).getAllByRole("checkbox").map((c) => c.parentElement?.textContent)).toEqual(["c25", "c75"]);
     expect(api.files).toHaveBeenCalledWith("/bench");
     fireEvent.click(within(folders).getByLabelText("c75"));
     fireEvent.click(within(folders).getByLabelText("c25"));
@@ -188,10 +208,14 @@ describe("the Sweep view", () => {
     expect(api.sweep).toHaveBeenCalledWith("/runs/a", order);
     const runs = screen.getByRole("list", { name: "The runs of this sweep" });
     expect(within(runs).getByRole("link", { name: "1.3" })).toHaveAttribute("href", "/results?job=j1.3");
-    expect(within(runs).getByText("1.5 (the original run)")).toBeInTheDocument();
+    // the run repeated is a row of its own, tagged "original", never a phrase run into its neighbour
+    expect(within(runs).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["1.3", "1.5 original", "2"]);
     const holds = screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values/);
-    expect(holds).toHaveAttribute("data-broken", "false");
-    expect(holds).toHaveTextContent("not one of the board's tests");
+    // the verdict is its own line; the note on the trend is a quieter one under it, both in one block
+    const block = holds.closest("[data-broken]")!;
+    expect(block).toHaveAttribute("data-broken", "false");
+    expect(holds).not.toHaveTextContent("not one of the board's tests");
+    expect(block).toHaveTextContent("not one of the board's tests");
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(within(table).getAllByText("+0.86, q = 0.0006")).toHaveLength(3);
@@ -215,8 +239,11 @@ describe("the Sweep view", () => {
     // the main measure first, the separate one after the heading that names it apart
     expect(headings.indexOf("Tested separately")).toBeGreaterThan(1);
     expect(headings.indexOf("Tested separately")).toBeLessThan(headings.length - 1);
-    const broken = screen.getAllByText(/^The conclusion \(Gel highest/).find((p) => p.getAttribute("data-broken") === "true");
-    expect(broken).toHaveTextContent(/but not at 1\.3/);
+    const line = screen.getAllByText(/^The conclusion \(Gel highest/).find((p) => p.closest("[data-broken]")?.getAttribute("data-broken") === "true");
+    expect(line).toHaveTextContent(/but not at 1\.3/);
+    // the reasons are a list under the line, one at each value it fails; the warn colour is a mark, not the text
+    const reasons = within(line!.closest("[data-broken]") as HTMLElement).getByRole("list", { name: "Where it fails, and why" });
+    expect(within(reasons).getAllByRole("listitem").length).toBeGreaterThan(0);
   });
 
   it("tests nothing when time points were counted as samples, and names the files", async () => {
@@ -279,7 +306,7 @@ describe("the Sweep view", () => {
     // no best named while Triangle is still being scored
     expect(screen.getByText("1 of 3 scores is still being computed.")).toBeInTheDocument();
     expect(screen.queryByText(/Highest at/)).toBeNull();
-    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures), the original run")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("original")).toBeInTheDocument();
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most images\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
     expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most images\), Gel: / })).toBeInTheDocument();

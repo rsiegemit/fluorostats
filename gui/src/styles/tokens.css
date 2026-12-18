@@ -59,6 +59,16 @@
   --found: #e048b8;
   --found-2: #b0f8b8;
   --found-area: rgb(224 72 184 / 0.22); /* depth-chart area, hovered structure */
+  /* The objects an analysis counted, one ink each, touching objects never in the same ink, each
+     outlined so colour is not the only cue: light enough for a dark image, every two CIEDE2000
+     ΔE ≥ 14 (CIE76 ≥ 20) apart as seen and under all three simulated deficiencies
+     (styles/found.test.ts); colors.py OBJECT_COLORS draws the same. Paul Tol's light blue, rose,
+     olive and pink and Okabe-Ito's yellow. */
+  --object-1: #77aadd;
+  --object-2: #cc6677;
+  --object-3: #999933;
+  --object-4: #ffaabb;
+  --object-5: #f0e442;
 
   /* Brand: the logo's own colours (logo.png at the repository root), for the FluoroStats mark
      only. Never a control, a state or a chart colour. */
@@ -125,7 +135,7 @@
   /* Exported figures: the face journals expect, the list the figure code draws with
      (pubfig.FIGURE_FONTS), then its fallbacks for CJK and emoji (figure_text.FALLBACK_FONTS);
      tests/test_pubfig.py holds them equal */
-  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Arial Unicode MS", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "PingFang SC", "Arial Unicode MS", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   /* The only sizes. Pair each with its line height. */
   --text-xs: 11px; /* axis ticks and chart annotations only */
@@ -160,6 +170,7 @@
   --space-6: 24px;
   --space-8: 32px; /* between regions only, never inside a dock */
   --space-12: 48px; /* a full page's top margin (Recent) */
+  --space-16: 64px; /* on the grid past the padding scale: a header's least height, a histogram's height */
   --page-gutter-max: 120px; /* a full page's widest side margin */
 
   /* Control metrics */
@@ -201,7 +212,9 @@
   --dock-left-w: 320px; /* the library */
   --home-card-min: 340px; /* a Home folder row's narrowest: two side by side from about 1000 px, three on a wide window */
   --dock-right-w: 320px; /* the inspector */
+  --dock-right-min: 272px; /* the inspector at its narrowest, beside the stage under 1000 px, where the stage is what is scarce */
   --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */
+  --rail-w-narrow: 72px; /* the rail under 1000 px: its stack picture (--thumb-sm) with a space-2 margin each side */
   --index-w: 264px; /* the run index beside a Results board */
   --panel-head-h: 40px; /* a docked panel's title bar */
   --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
@@ -222,14 +235,84 @@
   --slide-in: 40px; /* how far a sheet travels as it slides in */
   --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
   --narrow-stage-min: 280px; /* the least height the stage keeps when the docks stack under it */
+  --narrow-stage-peek: 168px; /* the least height the stage keeps at 150-200 % zoom, above the settings that scroll under it */
   --phone-stage-min: 440px; /* the same at 300 % and 400 % zoom, where the stage's tools wrap over the image */
+  --measure: 75ch; /* the longest line of a paragraph of reading text (a verdict, a note under a chart) */
+  --pair-select-max: 24ch; /* a condition menu inside a sentence ("Compare [A] with [B]") at its widest: a longer name is cut with an ellipsis, whole on hover */
+  --name-col-min: 200px; /* Experiment's condition rows: the name column at its narrowest, when the tiles need the room, */
+  --name-col-max: 288px; /* and at its widest, when the window has it (a longer name is cut with an ellipsis, whole in its title) */
+  --dot-sm: 8px; /* a small dot: a condition's colour beside its name in a list of pairs, the Running row's mark, a found swatch */
+  --dot-md: 10px; /* a dot or key swatch: a condition's header, a chart's key, a histogram's grip */
+  --dot-lg: 16px; /* a colour in a colour menu, and the colour a channel is shown in */
+  --badge: 18px; /* the round tick on a selected tile */
+  --mark-w: 3px; /* a heavy bar or stroke: where a dragged tile would land, the scale bar, a chart's selection stroke */
+  --fact-key-min: 140px; /* a Record fact's name column at its narrowest */
+  --record-max-w: 1120px; /* the Record tab's page at its widest */
+  --record-col-min: 360px; /* the narrowest a column of the Record tab gets before the two stack */
+  --record-env-min: 200px; /* the narrowest an environment entry in the Record tab gets */
+  --board-wait-min-h: 330px; /* a board panel still waiting for its numbers: tall enough that the panels below do not jump */
+  --samples-max-h: 240px; /* a panel's list of samples before it scrolls */
+  --pick-col-min: 220px; /* the narrowest a ticked choice in the Repeat dialog gets */
+  --run-menu-min: 220px; /* the narrowest the Results footer's menu gets */
+  --index-fold-w: 48px; /* the Results index folded to its button: the button's column */
+  /* Lines, marks and the parts of one component: each named by what it is, so a size drawn twice is one value */
+  --stroke-w: 2px; /* a focus or selection ring, an underline, a tab's bar: a line drawn heavier than a hairline (also the two 1 px edges a bare field overhangs its row by) */
+  --ring-offset: 3px; /* a ring drawn clear of its element, the halo round a focused or drop-target box, a link's underline offset */
+  --dot-xs: 6px; /* the state dot in the jobs list */
+  --state-dot: 7px; /* a notice's tone mark, and the dot that stands for it */
+  --depth-marker: 9px; /* the marker on the found-per-depth plot */
+  --icon-size: 14px; /* the icon scale's default size (components/icon.ts), as a grid column or a box */
+  --icon-size-lg: 16px; /* the icon scale's large size, as a column or a box */
+  --knob-size: 14px; /* a slider's round knob */
+  --handle-w: 14px; /* a drag handle's width on a histogram */
+  --track-h: 4px; /* a slider's or a progress line's track */
+  --chip-h: 20px; /* a small chip: a key cap, a tag, a download link */
+  --run-row-h: 36px; /* a row of the Running table */
+  --notice-w: 440px; /* a short message centred in the stage (the WebGL notice, a refusal over the image) */
+  --status-w: 460px; /* a status card: the sign-in message, the 3D view's loading card */
+  --dialog-w: 560px; /* a dialog's width, and a picker as wide */
+  --dialog-w-lg: 720px; /* a wide dialog, and a sheet's default width */
+  --centre-w: 620px; /* a centred start panel and the command palette */
+  --job-w: 640px; /* a running job's panel at its widest */
+  --job-w-lg: 760px; /* a stopped job's panel at its widest */
+  --log-min-h: 160px; /* a run's log, open, at its shortest (--log-max-h is its tallest) */
+  --slider-max-w: 480px; /* the compare view's slider */
+  --jobs-popover-w: 384px; /* the jobs list hanging from the top bar */
+  --jobs-popover-h: 560px; /* the same list at its tallest, before it scrolls */
+  --palette-h: 520px; /* the command palette's list at its tallest */
+  --popover-min-w: 180px; /* a pop-up menu at its narrowest */
+  --menu-min-w: 220px; /* a menu of choices hanging from a button, at its narrowest */
+  --suggest-panel-w: 240px; /* the panel a suggested extra field opens */
+  --display-menu-max-w: 180px; /* the stage's channel-display button, before its name is cut */
+  --brand-mark-w: 112px; /* the logo on the sign-in message */
+  --stack-col-min: 112px; /* a stack's tile in the start screen's list, at its narrowest */
+  --summary-col-min: 380px; /* a panel of the Summary board at its narrowest */
+  --multiples-col-min: 420px; /* a small multiple of the results at its narrowest */
+  --list-col-min: 260px; /* a ticked list's column, and a chart legend's entries, at their narrowest */
+  --samples-basis: 240px; /* the sentence beside a table's samples: the width it starts at */
+  --sweep-chart-max-w: 720px; /* a sweep's chart of two to four values: no wider than a few points need */
+  --chart-data-max-h: 360px; /* a chart's data table before it scrolls */
+  --columns-max-h: 380px; /* the Tables tab's list of columns before it scrolls */
+  --summary-image-max-h: 420px; /* the picture of a command's summary at its tallest */
+  --artboard-min-h: 404px; /* the figure sheet's artboard at its shortest */
+  --results-table-max-h: 248px; /* Explore's results table before it scrolls */
+  --tip-min-w: 140px; /* a chart's tooltip at its narrowest */
+  --tip-min-w-sm: 108px; /* a tooltip on Explore's results table at its narrowest */
+  --depth-col-w: 140px; /* the found-per-depth column beside the image */
+  --depth-strip-w: 40px; /* the same as a strip, where the image would be a sliver beside the column (Viewer's stageFit.ts reads both) */
+  --depth-strip-gap: 8px; /* the strip's gap from the image */
+  --vol-panel-w: 300px; /* the 3D view's settings panel */
+  --vol-pill-h: 30px; /* the button that opens it */
+  --vol-depth-w: 84px; /* the depth readout beside its range */
+  --vol-range-h: 18px; /* the depth range's track */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
        1440px  wide: Home's folders go to three columns
        899px   short (a height): Experiment's rows go compact, seven conditions to a 1280 x 800 window
        699px   low (a height), a 1024 x 640 window: Experiment's notebook scrolls as one, Run at its end
        1279px  laptop: the Results board and Experiment rows go to one column
-       999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
+       999px   narrow, also a 1280 px window at 150 % zoom: the notebook scrolls as one, the keyboard's help is a tooltip
+       639px   Explore's narrowest side by side (a 1280 px window at 200 %): below it the docks stack under the stage and scroll
        480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's
                workspaces and tools fold into its menu, toolbars and strips scroll or wrap */
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
@@ -246,6 +329,14 @@
   --z-toast: 60; /* toasts */
   --z-popover: 900; /* portalled popovers and menus */
   --z-tooltip: 1000; /* tooltips, above everything */
+}
+
+/* Under 1000 px (a 1440 px window at 150 % zoom and more) the stage is what is scarce: the found-per-depth column gives up its
+   width (Viewer.tsx reads it, so the image is fitted to what is left) */
+@media (max-width: 999px) {
+  :root {
+    --depth-col-w: 112px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

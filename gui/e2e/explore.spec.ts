@@ -3,7 +3,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, login, openStack, showLibrary, test, image } from "./fixtures";
+import { dataRoot, expect, experimentManifest, fileRow, login, openStack, runJob, showLibrary, test, image } from "./fixtures";
 
 const viewer = (page: Page) => page.getByRole("region", { name: "Viewer" });
 const depthSlider = (page: Page) => viewer(page).getByRole("slider", { name: "Depth", exact: true });
@@ -36,6 +36,29 @@ test("a first launch is not called Recent, and Open a folder… opens the librar
   await expect(sheet).toBeHidden();
 });
 
+// a location's tile was a stack picked from deep inside it, the same picture as a Recent dataset's beside it
+test("a location is marked by its folder, never by a picture from inside it", async ({ page }) => {
+  const places = page.getByRole("list", { name: /^Folders .* may read$/ });
+  // listed unless a Recent card already stands for it
+  if ((await places.count()) === 0) return;
+  await expect(places.getByRole("button").first()).toBeVisible();
+  await expect(places.locator("img")).toHaveCount(0);
+});
+
+// runs of one name read alike on Home; the second line then says the day and time each started
+test("two runs of one name are told apart on Home by their date and time", async ({ page }) => {
+  test.setTimeout(150_000);
+  const label = `E2E twin run ${Date.now()}`;
+  const manifest = experimentManifest();
+  await runJob({ kind: "domains", label, manifest }, 120_000);
+  await runJob({ kind: "domains", label, manifest }, 120_000);
+  await page.goto("/");
+  const twins = page.getByRole("list", { name: "Runs" }).getByRole("button", { name: new RegExp(label) });
+  await expect(twins).toHaveCount(2);
+  const second = await twins.evaluateAll((els) => els.map((el) => el.lastElementChild?.textContent ?? ""));
+  for (const line of second) expect(line).toMatch(/\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/);
+});
+
 test("opening b1.tif names it over the image, places it in its folder and gives its size under it", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   await expect(page.getByRole("dialog", { name: "Library" })).toBeHidden();
@@ -53,6 +76,9 @@ test("opening b1.tif names it over the image, places it in its folder and gives 
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
   // The rail lists the folder's stacks with this one current.
   await expect(rail(page, "B").getByRole("button", { name: "b1" })).toHaveAttribute("aria-current", "true");
+  // The image is named for its file alone: its keys are read after the name, as its description, not as part of it.
+  await expect(image(page)).toHaveAccessibleName("b1.tif");
+  await expect(image(page)).toHaveAccessibleDescription(/^Arrow keys step a slice, .* 1 to 9 channels\.$/);
 });
 
 test("↑ and ↓ step one plane and a click on the depth column jumps to a depth", async ({ page }) => {

@@ -136,40 +136,41 @@ describe("the answer of a table's tests, first, in words", () => {
   const c = (metric: string, a: string, b: string, q: number | null, delta: number | null, stratum?: string): Contrast =>
     ({ metric, window: "", a, b, nA: 3, nB: 3, p: q, q, delta, test: "Mann-Whitney U, two-sided", correction: "", reason: q === null ? "n<2" : "", stratum }) as Contrast;
   const spec = (column: string, label: string) => ({ column, label, format: "number" }) as MetricSpec;
-  const metrics = [spec("area", "Area"), spec("count", "Count")];
+  // a measure of the table's own, no catalogue name ("Area" is one now, a 2D object's area, and would be said in lower case mid-sentence)
+  const metrics = [spec("reach", "Reach"), spec("count", "Count")];
 
   it("names each clear difference in its table's order, with the table's own δ and q; and how many are not clear", () => {
-    const tests = [c("area", "1", "3", 0.043, -1), c("area", "1", "5", 0.043, -1), c("area", "3", "5", 0.3, -0.33), c("count", "1", "3", 0.6, 0.1)];
-    expect(testsVerdict(tests, metrics)).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043); Area, 1 lower than 5 (Cliff's δ −1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
+    const tests = [c("reach", "1", "3", 0.043, -1), c("reach", "1", "5", 0.043, -1), c("reach", "3", "5", 0.3, -0.33), c("count", "1", "3", 0.6, 0.1)];
+    expect(testsVerdict(tests, metrics)).toBe("Clear: Reach, 1 lower than 3 (Cliff's δ −1.00, q = 0.043); Reach, 1 lower than 5 (Cliff's δ −1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
     // the sign the sentence gives is the table's: Day 5 against Day 1 at −0.71 is "Day 5 lower than Day 1 (δ −0.71)"
     expect(testsVerdict([c("dead", "Day 5", "Day 1", 0.035, -0.71)], [spec("dead", "Dead coverage")])).toBe("Clear: Dead coverage, Day 5 lower than Day 1 (Cliff's δ −0.71, q = 0.035).");
   });
 
   it("says plainly when nothing is clear, with the closest test, and names a stratum", () => {
-    expect(testsVerdict([c("area", "A", "B", 0.2, 0.5, "day 14")], metrics)).toBe("No clear difference (every q ≥ 0.05; the closest: Area · day 14, A higher than B, q = 0.2).");
+    expect(testsVerdict([c("reach", "A", "B", 0.2, 0.5, "day 14")], metrics)).toBe("No clear difference (every q ≥ 0.05; the closest: Reach · day 14, A higher than B, q = 0.2).");
     // pairs tied on the smallest q are counted (r15 quant walk N-L7)
-    expect(testsVerdict([c("area", "A", "B", 0.14, 0.5), c("area", "C", "B", 0.14, 0.4), c("area", "C", "A", 0.3, 0.1)], metrics)).toContain("the closest: 2 pairs at q = 0.14, e.g. Area, A higher than B).");
-    expect(testsVerdict([c("area", "A", "B", null, null)], metrics)).toBe("No comparison could be tested.");
+    expect(testsVerdict([c("reach", "A", "B", 0.14, 0.5), c("reach", "C", "B", 0.14, 0.4), c("reach", "C", "A", 0.3, 0.1)], metrics)).toContain("the closest: 2 pairs at q = 0.14, e.g. Reach, A higher than B).");
+    expect(testsVerdict([c("reach", "A", "B", null, null)], metrics)).toBe("No comparison could be tested.");
   });
 
   it("leads with the test across all groups when no single pair is clear but the groups differ (r9 S3)", () => {
-    const pairs = [c("area", "1", "3", 0.12, -1), c("area", "1", "5", 0.12, -1), c("count", "1", "3", 0.6, 0.1)];
+    const pairs = [c("reach", "1", "3", 0.12, -1), c("reach", "1", "5", 0.12, -1), c("count", "1", "3", 0.6, 0.1)];
     const overall = [
-      { metric: "area", q: 0.004 },
+      { metric: "reach", q: 0.004 },
       { metric: "count", q: 0.5 },
     ];
     expect(testsVerdict(pairs, metrics, false, overall)).toBe(
-      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Area, 1 lower than 3).",
+      "The groups differ overall in Reach (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Reach, 1 lower than 3).",
     );
     // two measures differ: named, with the largest q, as the board's headline words it (r13 walk-4 N5)
-    expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in Area and Count \(Kruskal–Wallis, largest q = 0\.029\), but/);
+    expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in Reach and Count \(Kruskal–Wallis, largest q = 0\.029\), but/);
     // nothing differs overall either: said as before, the across-groups test named once
-    expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Area, 1 lower than 3). Kruskal–Wallis across all groups: none clear.");
+    expect(testsVerdict(pairs, metrics, false, [{ metric: "reach", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Reach, 1 lower than 3). Kruskal–Wallis across all groups: none clear.");
   });
 
   it("adds the test across all groups after the clear pairs", () => {
-    const tests = [c("area", "1", "3", 0.043, -1)];
-    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+    const tests = [c("reach", "1", "3", 0.043, -1)];
+    expect(testsVerdict(tests, metrics, false, [{ metric: "reach", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Reach, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Reach (q = 0.01).");
   });
 
   it("names a user's column as it is shown, and a catalogue measure in prose (r15 paper RG2)", () => {

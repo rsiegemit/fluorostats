@@ -3,6 +3,7 @@ import type { Analysis, Scalar, StackMeta } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import { Notice, Section, Skeleton } from "@/components";
 import { PreviewResults } from "./Results";
+import { STALE_TEXT } from "./LiveReadout";
 import type { usePreview } from "./usePreview";
 import s from "./AnalyzePanel.module.css";
 import { plainMessage } from "@/lib/plainMessage";
@@ -28,7 +29,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
           It runs on a whole experiment: set it up here, then choose Set up the experiment to assign stacks to conditions.
         </Notice>
       ) : (
-        <div className={clsx(s.results, preview.computing && preview.result && s.stale)} aria-busy={preview.computing}>
+        <div className={clsx(s.results, preview.stale && s.stale)} aria-busy={preview.computing}>
           {/* never scrolled into view on its own: the panel opens on its headline, the numbers these qualify (r38 app-real R1) */}
           {warnings.map((w) => (
             <Notice key={w} tone="warn" live>
@@ -36,6 +37,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
             </Notice>
           ))}
           {/* the slices the shown result was normalised to: its own request's, not the settings moved since */}
+          {preview.stale && !preview.computing && <p className={s.changeSentence}>{STALE_TEXT}</p>}
           {preview.result && <PreviewResults result={preview.result} meta={meta} nSurface={asFinite(preview.resultRequest?.body.n_surface as Scalar)} />}
           {!preview.result && !failed && requested && (
             <div className={s.loading} role="status">

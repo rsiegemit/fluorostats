@@ -7,199 +7,392 @@
     "name": "condition_from",
     "label": "Condition comes from",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--condition-from",
+    "advanced": false
+   },
+   {
+    "name": "preset",
+    "label": "Preset",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--preset",
+    "advanced": false
    },
    {
     "name": "channel",
     "label": "Channel to measure",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--channel",
+    "advanced": false
    },
    {
     "name": "threshold",
     "label": "Signal threshold",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold",
+    "advanced": false
    },
    {
     "name": "threshold_scale",
     "label": "Sensitivity",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold-scale",
+    "advanced": false
    },
    {
     "name": "min_size",
     "label": "Ignore specks smaller than",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--min-size",
+    "advanced": false
+   },
+   {
+    "name": "min_size_um3",
+    "label": "Ignore specks smaller than (volume)",
+    "kind": "number",
+    "invert": false,
+    "flag": "--min-size-um3",
+    "advanced": false
    },
    {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--sigma",
+    "advanced": true
    },
    {
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--bg-radius",
+    "advanced": true
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
+    "invert": false,
+    "flag": "--bg-radius-um",
+    "advanced": true
    },
    {
     "name": "opening",
     "label": "Speck removal",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--opening",
+    "advanced": true
+   },
+   {
+    "name": "attenuation_correction",
+    "label": "Correct for dimming with depth",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--attenuation-correction",
+    "advanced": true
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false,
+    "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
    },
    {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--channel-is-labels",
+    "advanced": false
    },
    {
     "name": "downsample_xy",
     "label": "Pool pixels across",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--downsample-xy",
+    "advanced": true
    },
    {
     "name": "no_overlays",
     "label": "Save overlay images",
     "kind": "boolean",
-    "invert": true
+    "invert": true,
+    "flag": "--no-overlays",
+    "advanced": true
    },
    {
     "name": "no_plots",
     "label": "Save comparison plots",
     "kind": "boolean",
-    "invert": true
+    "invert": true,
+    "flag": "--no-plots",
+    "advanced": true
    },
    {
     "name": "no_skeleton",
     "label": "Measure network branches",
     "kind": "boolean",
-    "invert": true
+    "invert": true,
+    "flag": "--no-skeleton",
+    "advanced": false
    },
    {
     "name": "prune",
     "label": "Prune short spurs",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--prune",
+    "advanced": true,
+    "needs": "no_skeleton=true"
    },
    {
     "name": "min_branch_length",
     "label": "Shortest branch kept",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--min-branch-length",
+    "advanced": true,
+    "needs": "no_skeleton=true"
    },
    {
     "name": "count_objects",
     "label": "Count objects (for example nuclei)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--count-objects",
+    "advanced": false
    },
    {
     "name": "split_min_distance_um",
     "label": "Split touching objects",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--split-min-distance-um",
+    "advanced": true,
+    "needs": "split_seeds=distance"
+   },
+   {
+    "name": "split_seeds",
+    "label": "Split from",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-seeds",
+    "advanced": true
+   },
+   {
+    "name": "seed_sigma_um",
+    "label": "Blob size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--seed-sigma-um",
+    "advanced": true,
+    "needs": "split_seeds=log"
+   },
+   {
+    "name": "seed_h",
+    "label": "Peak height",
+    "kind": "number",
+    "invert": false,
+    "flag": "--seed-h",
+    "advanced": true,
+    "needs": "split_seeds=hmax"
+   },
+   {
+    "name": "split_flood",
+    "label": "Draw objects by",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-flood",
+    "advanced": true
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "label": "Local threshold margin",
+    "kind": "number",
+    "invert": false,
+    "flag": "--extent-local-otsu-um",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "split_core_fraction",
+    "label": "Core size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--split-core-fraction",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "object_opening",
+    "label": "Smooth object outlines",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--object-opening",
+    "advanced": true
+   },
+   {
+    "name": "z_trim",
+    "label": "Trim object tops and bottoms",
+    "kind": "number",
+    "invert": false,
+    "flag": "--z-trim",
+    "advanced": true
    },
    {
     "name": "save_labels",
     "label": "Save the objects as label images",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--save-labels",
+    "advanced": true
+   },
+   {
+    "name": "spheroid_geometry",
+    "label": "Spheroid shells and depth",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--spheroid-geometry",
+    "advanced": true
    },
    {
     "name": "object_spacing",
     "label": "Measure object spacing",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--object-spacing",
+    "advanced": false
    },
    {
     "name": "point_pattern",
     "label": "Measure clustering of objects",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--point-pattern",
+    "advanced": false
    },
    {
     "name": "object_homogeneity",
     "label": "Measure object spread",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--object-homogeneity",
+    "advanced": false
    },
    {
     "name": "radial_centre",
     "label": "Position around a centre",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--radial-centre",
+    "advanced": true
    },
    {
     "name": "exclude_border_objects",
     "label": "Leave out objects cut by the edge",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--exclude-border-objects",
+    "advanced": true
    },
    {
     "name": "associate_channel",
     "label": "Distance to a second channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--associate-channel",
+    "advanced": true
    },
    {
     "name": "texture",
     "label": "Measure network texture",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--texture",
+    "advanced": false
    },
    {
     "name": "intensity_morphometry",
     "label": "Signal spread without a threshold",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--intensity-morphometry",
+    "advanced": false
    },
    {
     "name": "tile_grid",
     "label": "Tiles for coverage uniformity",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--tile-grid",
+    "advanced": true
    },
    {
     "name": "tile_reducer",
     "label": "Coverage per tile",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--tile-reducer",
+    "advanced": true
    },
    {
     "name": "densities",
     "label": "Densities per mm³",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--densities",
+    "advanced": false
    },
    {
     "name": "time_points",
     "label": "Time-lapse files",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--time-points",
+    "advanced": true
    },
    {
     "name": "pixel_size_um",
     "label": "Pixel size, for files without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--pixel-size-um",
+    "advanced": true
    },
    {
     "name": "z_step_um",
     "label": "Z-step, for stacks without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--z-step-um",
+    "advanced": true
    },
    {
     "name": "workers",
     "label": "Stacks at once",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--workers",
+    "advanced": true
    }
   ]
  },
@@ -211,169 +404,334 @@
     "name": "condition_from",
     "label": "Condition comes from",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--condition-from",
+    "advanced": false
+   },
+   {
+    "name": "preset",
+    "label": "Preset",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--preset",
+    "advanced": false
    },
    {
     "name": "channel",
     "label": "Channel to measure",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--channel",
+    "advanced": false
    },
    {
     "name": "threshold",
     "label": "Signal threshold",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold",
+    "advanced": false
    },
    {
     "name": "threshold_scale",
     "label": "Sensitivity",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold-scale",
+    "advanced": false
    },
    {
     "name": "min_size",
     "label": "Ignore specks smaller than",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--min-size",
+    "advanced": false
+   },
+   {
+    "name": "min_size_um2",
+    "label": "Ignore specks smaller than (area)",
+    "kind": "number",
+    "invert": false,
+    "flag": "--min-size-um2",
+    "advanced": false
    },
    {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--sigma",
+    "advanced": true
    },
    {
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--bg-radius",
+    "advanced": true
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
+    "invert": false,
+    "flag": "--bg-radius-um",
+    "advanced": true
+   },
+   {
+    "name": "opening",
+    "label": "Speck removal",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--opening",
+    "advanced": true
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false,
+    "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
    },
    {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--channel-is-labels",
+    "advanced": false
    },
    {
     "name": "auto_crop",
     "label": "Crop microscope borders",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--auto-crop",
+    "advanced": true
    },
    {
     "name": "no_overlays",
     "label": "Save overlay images",
     "kind": "boolean",
-    "invert": true
+    "invert": true,
+    "flag": "--no-overlays",
+    "advanced": true
    },
    {
     "name": "no_plots",
     "label": "Save comparison plots",
     "kind": "boolean",
-    "invert": true
+    "invert": true,
+    "flag": "--no-plots",
+    "advanced": true
    },
    {
     "name": "count_objects",
     "label": "Count objects (for example nuclei)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--count-objects",
+    "advanced": false
    },
    {
     "name": "split_min_distance_um",
     "label": "Split touching objects",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--split-min-distance-um",
+    "advanced": true,
+    "needs": "split_seeds=distance"
+   },
+   {
+    "name": "split_seeds",
+    "label": "Split from",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-seeds",
+    "advanced": true
+   },
+   {
+    "name": "seed_sigma_um",
+    "label": "Blob size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--seed-sigma-um",
+    "advanced": true,
+    "needs": "split_seeds=log"
+   },
+   {
+    "name": "seed_h",
+    "label": "Peak height",
+    "kind": "number",
+    "invert": false,
+    "flag": "--seed-h",
+    "advanced": true,
+    "needs": "split_seeds=hmax"
+   },
+   {
+    "name": "split_flood",
+    "label": "Draw objects by",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--split-flood",
+    "advanced": true
+   },
+   {
+    "name": "extent_local_otsu_um",
+    "label": "Local threshold margin",
+    "kind": "number",
+    "invert": false,
+    "flag": "--extent-local-otsu-um",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "split_core_fraction",
+    "label": "Core size",
+    "kind": "number",
+    "invert": false,
+    "flag": "--split-core-fraction",
+    "advanced": true,
+    "needs": "split_flood=intensity"
+   },
+   {
+    "name": "object_opening",
+    "label": "Smooth object outlines",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--object-opening",
+    "advanced": true
    },
    {
     "name": "save_labels",
     "label": "Save the objects as label images",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--save-labels",
+    "advanced": true
    },
    {
     "name": "object_shape",
     "label": "Measure object shape",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--object-shape",
+    "advanced": false
    },
    {
     "name": "object_spacing",
     "label": "Measure object spacing",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--object-spacing",
+    "advanced": false
    },
    {
     "name": "point_pattern",
     "label": "Measure clustering of objects",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--point-pattern",
+    "advanced": false
    },
    {
     "name": "object_homogeneity",
     "label": "Measure object spread",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--object-homogeneity",
+    "advanced": false
    },
    {
     "name": "radial_centre",
     "label": "Position around a centre",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--radial-centre",
+    "advanced": true
    },
    {
     "name": "exclude_border_objects",
     "label": "Leave out objects cut by the edge",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--exclude-border-objects",
+    "advanced": true
    },
    {
     "name": "associate_channel",
     "label": "Distance to a second channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--associate-channel",
+    "advanced": true
    },
    {
     "name": "texture",
     "label": "Measure network texture",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--texture",
+    "advanced": false
    },
    {
     "name": "ring",
     "label": "Tube cross-sections",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--ring",
+    "advanced": true
    },
    {
     "name": "tile_grid",
     "label": "Tiles for coverage uniformity",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--tile-grid",
+    "advanced": true
    },
    {
     "name": "tile_reducer",
     "label": "Coverage per tile",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--tile-reducer",
+    "advanced": true
    },
    {
     "name": "time_points",
     "label": "Time-lapse files",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--time-points",
+    "advanced": true
    },
    {
     "name": "pixel_size_um",
     "label": "Pixel size, for files without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--pixel-size-um",
+    "advanced": true
    },
    {
     "name": "workers",
     "label": "Images at once",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--workers",
+    "advanced": true
    }
   ]
  },
@@ -385,103 +743,153 @@
     "name": "live_channel",
     "label": "Live channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "dead_channel",
     "label": "Dead channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "method",
     "label": "Signal threshold",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "count_method",
     "label": "How cells are counted",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "min_diameter_um",
     "label": "Ignore specks smaller than",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "threshold_scale",
     "label": "Sensitivity",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
+    "invert": false,
+    "flag": null,
+    "advanced": true
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "live_is_labels",
     "label": "The live channel is a label image",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "dead_is_labels",
     "label": "The dead channel is a label image",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "opening",
     "label": "Speck removal on the 3D masks",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "depth_profile",
     "label": "Live and dead by depth",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "attenuation_correction",
     "label": "Correct for dimming with depth",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "shortcuts_2d",
     "label": "Compare 2D shortcuts with 3D",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "figures",
     "label": "Save figures",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "time_points",
     "label": "Time-lapse files",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--time-points",
+    "advanced": true
    },
    {
     "name": "pixel_size_um",
     "label": "Pixel size, for files without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--pixel-size-um",
+    "advanced": true
    },
    {
     "name": "z_step_um",
     "label": "Z-step, for stacks without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--z-step-um",
+    "advanced": true
    },
    {
     "name": "workers",
     "label": "Stacks at once",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--workers",
+    "advanced": true
    }
   ]
  },
@@ -493,85 +901,113 @@
     "name": "channel",
     "label": "Dye channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "surface",
     "label": "Sample surface",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "auc_windows_um",
     "label": "Depth ranges for the area under the curve",
     "kind": "windows",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "retention_depths_um",
     "label": "Signal left at depths",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "n_surface",
     "label": "Surface slices to normalise by",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "reducer",
     "label": "Slice average",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "signal_label",
     "label": "Dye name on figures",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "fit_offset",
     "label": "Fit a background floor",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "fit_r2_threshold",
     "label": "Accept a fit from R²",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "parametric",
     "label": "Also run Welch t-tests (parametric)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "time_points",
     "label": "Time-lapse files",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--time-points",
+    "advanced": true
    },
    {
     "name": "pixel_size_um",
     "label": "Pixel size, for files without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--pixel-size-um",
+    "advanced": true
    },
    {
     "name": "z_step_um",
     "label": "Z-step, for stacks without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--z-step-um",
+    "advanced": true
    },
    {
     "name": "workers",
     "label": "Stacks at once",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--workers",
+    "advanced": true
    }
   ]
  },
@@ -583,103 +1019,137 @@
     "name": "channel",
     "label": "Signal channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "surface",
     "label": "Sample surface",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "enrich",
     "label": "Brighter than surroundings by",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "n_sigma",
     "label": "Noise margin",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "min_signal_fraction",
     "label": "Minimum signal fraction",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "min_diameter_um",
     "label": "Smallest structure",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "background_sigma_um",
     "label": "Surroundings scale",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "split_min_distance_um",
     "label": "Split touching structures",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "large_diameter_um",
     "label": "Count as large from",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "downsample_xy",
     "label": "Pool pixels across",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "smooth_sigma_um",
     "label": "Smoothing (depth, height, width)",
     "kind": "numbers",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "figures",
     "label": "Save figures",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": true
    },
    {
     "name": "time_points",
     "label": "Time-lapse files",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--time-points",
+    "advanced": true
    },
    {
     "name": "pixel_size_um",
     "label": "Pixel size, for files without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--pixel-size-um",
+    "advanced": true
    },
    {
     "name": "z_step_um",
     "label": "Z-step, for stacks without one",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--z-step-um",
+    "advanced": true
    },
    {
     "name": "workers",
     "label": "Stacks at once",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--workers",
+    "advanced": true
    }
   ]
  },
@@ -691,67 +1161,94 @@
     "name": "group",
     "label": "Groups come from",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--group",
+    "advanced": false
    },
    {
     "name": "metrics",
     "label": "Measures",
     "kind": "metrics",
-    "invert": false
+    "invert": false,
+    "flag": "--metric",
+    "advanced": false
    },
    {
     "name": "where",
     "label": "Only rows where",
     "kind": "filters",
-    "invert": false
+    "invert": false,
+    "flag": "--where",
+    "advanced": false
    },
    {
     "name": "measure_where",
     "label": "Each measure's accepted values",
     "kind": "measure_filters",
-    "invert": false
+    "invert": false,
+    "flag": "--measure-where",
+    "advanced": false
    },
    {
     "name": "analyses",
     "label": "Tests",
     "kind": "choices",
-    "invert": false
+    "invert": false,
+    "flag": "--analysis",
+    "advanced": false
    },
    {
     "name": "strata",
     "label": "Compare within each",
     "kind": "columns",
-    "invert": false
+    "invert": false,
+    "flag": "--stratum",
+    "advanced": false,
+    "needs": "analyses=stratified"
    },
    {
     "name": "factor",
     "label": "Second factor",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--factor",
+    "advanced": false,
+    "needs": "analyses=srh"
    },
    {
     "name": "order",
     "label": "Groups, in order",
     "kind": "order",
-    "invert": false
+    "invert": false,
+    "flag": "--order",
+    "advanced": false,
+    "needs": "analyses=trend"
    },
    {
     "name": "secondary",
     "label": "Measures corrected apart",
     "kind": "metrics",
-    "invert": false
+    "invert": false,
+    "flag": "--secondary",
+    "advanced": false
    },
    {
     "name": "n_boot",
     "label": "Resamples",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--n-boot",
+    "advanced": true,
+    "needs": "analyses=bootstrap"
    },
    {
     "name": "seed",
     "label": "Random seed",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--seed",
+    "advanced": true,
+    "needs": "analyses=bootstrap"
    }
   ]
  },
@@ -763,61 +1260,81 @@
     "name": "group",
     "label": "Groups come from",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--group",
+    "advanced": false
    },
    {
     "name": "metrics",
     "label": "Measures",
     "kind": "metrics",
-    "invert": false
+    "invert": false,
+    "flag": "--metric",
+    "advanced": false
    },
    {
     "name": "where",
     "label": "Only rows where",
     "kind": "filters",
-    "invert": false
+    "invert": false,
+    "flag": "--where",
+    "advanced": false
    },
    {
     "name": "reference",
     "label": "Compare against",
     "kind": "group",
-    "invert": false
+    "invert": false,
+    "flag": "--reference",
+    "advanced": false
    },
    {
     "name": "ns",
     "label": "Samples per group to try",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--ns",
+    "advanced": false
    },
    {
     "name": "alpha",
     "label": "Significance level",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--alpha",
+    "advanced": false
    },
    {
     "name": "fdr",
     "label": "Correct across measures (FDR)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--fdr",
+    "advanced": false
    },
    {
     "name": "target",
     "label": "Target power",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--target",
+    "advanced": false
    },
    {
     "name": "n_boot",
     "label": "Simulated experiments",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--n-boot",
+    "advanced": true
    },
    {
     "name": "seed",
     "label": "Random seed",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--seed",
+    "advanced": true
    }
   ]
  },
@@ -829,145 +1346,193 @@
     "name": "group",
     "label": "Groups come from",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--group",
+    "advanced": false
    },
    {
     "name": "metric",
     "label": "Measures to plot",
     "kind": "metrics",
-    "invert": false
+    "invert": false,
+    "flag": "--metric",
+    "advanced": false
    },
    {
     "name": "order",
     "label": "Groups, in order",
     "kind": "order",
-    "invert": false
+    "invert": false,
+    "flag": "--order",
+    "advanced": false
    },
    {
     "name": "colors",
     "label": "Group colours",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--colors",
+    "advanced": true
    },
    {
     "name": "percent",
     "label": "As percentages",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--percent",
+    "advanced": false
    },
    {
     "name": "center",
     "label": "Bar across each group",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--center",
+    "advanced": false
    },
    {
     "name": "xlabel",
     "label": "Groups axis title",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--xlabel",
+    "advanced": true
    },
    {
     "name": "ylabel",
     "label": "Value axis title",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--ylabel",
+    "advanced": true
    },
    {
     "name": "where",
     "label": "Only rows where",
     "kind": "filters",
-    "invert": false
+    "invert": false,
+    "flag": "--where",
+    "advanced": false
    },
    {
     "name": "modality",
     "label": "Staining",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--modality",
+    "advanced": false
    },
    {
     "name": "rows",
     "label": "Rows",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--rows",
+    "advanced": false
    },
    {
     "name": "columns",
     "label": "Columns",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--columns",
+    "advanced": false
    },
    {
     "name": "value",
     "label": "Value",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--value",
+    "advanced": false
    },
    {
     "name": "sig",
     "label": "Significant",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--sig",
+    "advanced": false
    },
    {
     "name": "label",
     "label": "Labels",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--label",
+    "advanced": false
    },
    {
     "name": "low",
     "label": "Lower bound",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--low",
+    "advanced": false
    },
    {
     "name": "high",
     "label": "Upper bound",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--high",
+    "advanced": false
    },
    {
     "name": "reference",
     "label": "Reference line",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--reference",
+    "advanced": false
    },
    {
     "name": "linear",
     "label": "Linear axis",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--linear",
+    "advanced": false
    },
    {
     "name": "title",
     "label": "Title",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--title",
+    "advanced": false
    },
    {
     "name": "width",
     "label": "Width",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--width",
+    "advanced": true
    },
    {
     "name": "height",
     "label": "Height",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--height",
+    "advanced": true
    },
    {
     "name": "style",
     "label": "Figure style",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--style",
+    "advanced": false
    },
    {
     "name": "font_scale",
     "label": "Text size",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--font-scale",
+    "advanced": false
    }
   ]
  },
@@ -979,37 +1544,49 @@
     "name": "method_a",
     "label": "First method",
     "kind": "metric",
-    "invert": false
+    "invert": false,
+    "flag": "--a",
+    "advanced": false
    },
    {
     "name": "method_b",
     "label": "Second method",
     "kind": "metric",
-    "invert": false
+    "invert": false,
+    "flag": "--b",
+    "advanced": false
    },
    {
     "name": "by",
     "label": "Also within each",
     "kind": "column",
-    "invert": false
+    "invert": false,
+    "flag": "--by",
+    "advanced": false
    },
    {
     "name": "also",
     "label": "Also rank these methods",
     "kind": "metrics",
-    "invert": false
+    "invert": false,
+    "flag": "--also",
+    "advanced": false
    },
    {
     "name": "ratio",
     "label": "Also compare as ratios",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--ratio",
+    "advanced": false
    },
    {
     "name": "where",
     "label": "Only rows where",
     "kind": "filters",
-    "invert": false
+    "invert": false,
+    "flag": "--where",
+    "advanced": false
    }
   ]
  },
@@ -1021,13 +1598,17 @@
     "name": "other",
     "label": "Other table",
     "kind": "table",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "keys",
     "label": "Match rows on",
     "kind": "columns",
-    "invert": false
+    "invert": false,
+    "flag": "--on",
+    "advanced": false
    }
   ]
  },
@@ -1039,31 +1620,51 @@
     "name": "truth",
     "label": "Ground truth",
     "kind": "file",
-    "invert": false
+    "invert": false,
+    "flag": null,
+    "advanced": false
    },
    {
     "name": "iou",
     "label": "Match at overlap",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--iou",
+    "advanced": false
    },
    {
     "name": "batch",
     "label": "Score a whole folder",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--batch",
+    "advanced": false
    },
    {
     "name": "against",
     "label": "Compare with another segmentation",
     "kind": "folder",
-    "invert": false
+    "invert": false,
+    "flag": "--against",
+    "advanced": false,
+    "needs": "batch=true"
    },
    {
     "name": "pair_by",
     "label": "Pair each image with its truth",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--pair-by",
+    "advanced": false,
+    "needs": "batch=true"
+   },
+   {
+    "name": "strict_f1",
+    "label": "Also report the strict F1 (averaged over overlaps)",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--strict-f1",
+    "advanced": false
    }
   ]
  },
@@ -1075,103 +1676,189 @@
     "name": "panels",
     "label": "Panels",
     "kind": "choices",
-    "invert": false
+    "invert": false,
+    "flag": "--panel",
+    "advanced": false
    },
    {
     "name": "channel",
     "label": "Channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--channel",
+    "advanced": false
    },
    {
     "name": "threshold",
     "label": "Signal threshold",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "threshold_scale",
     "label": "Sensitivity",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold-scale",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "min_size",
     "label": "Ignore specks smaller than",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--min-size",
+    "advanced": true,
+    "needs": "overlay=true"
+   },
+   {
+    "name": "min_size_um3",
+    "label": "Ignore specks smaller than (volume)",
+    "kind": "number",
+    "invert": false,
+    "flag": "--min-size-um3",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--sigma",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--bg-radius",
+    "advanced": true,
+    "needs": "overlay=true"
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
+    "invert": false,
+    "flag": "--bg-radius-um",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "opening",
     "label": "Speck removal",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--opening",
+    "advanced": true,
+    "needs": "overlay=true"
+   },
+   {
+    "name": "attenuation_correction",
+    "label": "Correct for dimming with depth",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--attenuation-correction",
+    "advanced": true,
+    "needs": "overlay=true"
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false,
+    "flag": "--local-block-um",
+    "advanced": true,
+    "needs": "overlay=true"
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--channel-is-labels",
+    "advanced": true,
+    "needs": "overlay=true"
    },
    {
     "name": "dead_channel",
     "label": "Second (dead) channel",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--dead-channel",
+    "advanced": false
    },
    {
     "name": "overlay",
     "label": "Outline the measured signal",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--overlay",
+    "advanced": false
    },
    {
     "name": "clip",
     "label": "Display range",
     "kind": "numbers",
-    "invert": false
+    "invert": false,
+    "flag": "--clip",
+    "advanced": true
    },
    {
     "name": "gamma",
     "label": "Gamma",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--gamma",
+    "advanced": true
    },
    {
     "name": "split",
     "label": "Top layer",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--split",
+    "advanced": true
    },
    {
     "name": "scalebar",
     "label": "Scale bar",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--scalebar",
+    "advanced": true
    },
    {
     "name": "style",
     "label": "Figure style",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--style",
+    "advanced": false
    },
    {
     "name": "font_scale",
     "label": "Text size",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--font-scale",
+    "advanced": false
    }
   ]
  },
@@ -1183,127 +1870,209 @@
     "name": "channel",
     "label": "Channel to measure",
     "kind": "channel",
-    "invert": false
+    "invert": false,
+    "flag": "--channel",
+    "advanced": false
    },
    {
     "name": "threshold",
     "label": "Signal threshold",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold",
+    "advanced": false
    },
    {
     "name": "threshold_scale",
     "label": "Sensitivity",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--threshold-scale",
+    "advanced": false
    },
    {
     "name": "min_size",
     "label": "Ignore specks smaller than",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--min-size",
+    "advanced": false
+   },
+   {
+    "name": "min_size_um3",
+    "label": "Ignore specks smaller than (volume)",
+    "kind": "number",
+    "invert": false,
+    "flag": "--min-size-um3",
+    "advanced": false
    },
    {
     "name": "sigma",
     "label": "Smoothing",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--sigma",
+    "advanced": true
    },
    {
     "name": "bg_radius",
     "label": "Uneven background correction",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--bg-radius",
+    "advanced": true
+   },
+   {
+    "name": "bg_radius_um",
+    "label": "Background correction radius",
+    "kind": "number",
+    "invert": false,
+    "flag": "--bg-radius-um",
+    "advanced": true
    },
    {
     "name": "opening",
     "label": "Speck removal",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--opening",
+    "advanced": true
+   },
+   {
+    "name": "attenuation_correction",
+    "label": "Correct for dimming with depth",
+    "kind": "choice",
+    "invert": false,
+    "flag": "--attenuation-correction",
+    "advanced": true
+   },
+   {
+    "name": "local_block_um",
+    "label": "Local threshold",
+    "kind": "number",
+    "invert": false,
+    "flag": "--local-block-um",
+    "advanced": true
+   },
+   {
+    "name": "noise_guard",
+    "label": "Guard against a threshold in the noise",
+    "kind": "boolean",
+    "invert": false,
+    "flag": "--noise-guard",
+    "advanced": true
    },
    {
     "name": "channel_is_labels",
     "label": "The channel is a label image (each object numbered)",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--channel-is-labels",
+    "advanced": false
    },
    {
     "name": "kinds",
     "label": "Draw",
     "kind": "choices",
-    "invert": false
+    "invert": false,
+    "flag": "--draw",
+    "advanced": false
    },
    {
     "name": "theme",
     "label": "Background",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--theme",
+    "advanced": false
    },
    {
     "name": "color",
     "label": "Surface colour",
     "kind": "color",
-    "invert": false
+    "invert": false,
+    "flag": "--color",
+    "advanced": false
    },
    {
     "name": "downsample",
     "label": "Coarsen by (depth, height, width)",
     "kind": "numbers",
-    "invert": false
+    "invert": false,
+    "flag": "--downsample",
+    "advanced": true
    },
    {
     "name": "smooth",
     "label": "Smoothing passes",
     "kind": "integer",
-    "invert": false
+    "invert": false,
+    "flag": "--smooth",
+    "advanced": true
    },
    {
     "name": "shade",
     "label": "Shade the surface",
     "kind": "boolean",
-    "invert": false
+    "invert": false,
+    "flag": "--shade",
+    "advanced": true
    },
    {
     "name": "elev",
     "label": "Camera elevation",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--elev",
+    "advanced": false
    },
    {
     "name": "azim",
     "label": "Camera azimuth",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--azim",
+    "advanced": false
    },
    {
     "name": "scalebar",
     "label": "Scale bar",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--scalebar",
+    "advanced": false
    },
    {
     "name": "title",
     "label": "Title",
     "kind": "text",
-    "invert": false
+    "invert": false,
+    "flag": "--title",
+    "advanced": true
    },
    {
     "name": "mesh",
     "label": "Export the 3D mesh",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--mesh",
+    "advanced": false
    },
    {
     "name": "style",
     "label": "Figure style",
     "kind": "choice",
-    "invert": false
+    "invert": false,
+    "flag": "--style",
+    "advanced": false
    },
    {
     "name": "font_scale",
     "label": "Text size",
     "kind": "number",
-    "invert": false
+    "invert": false,
+    "flag": "--font-scale",
+    "advanced": false
    }
   ]
  }

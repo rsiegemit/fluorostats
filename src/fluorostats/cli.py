@@ -13,11 +13,11 @@ from pathlib import Path
 import click
 import matplotlib
 
+from . import cli_gui, cli_labels
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
 from . import notes, parallel, report, segment, skeleton, stats
-from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
-from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
+from .cli_conditions import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
 # open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
@@ -154,6 +154,7 @@ def _manifest_command(name: str, module: str, doc: str) -> None:
     @_overwrite_option
     @cli_measure.reading_options
     @cli_measure.workers_option
+    @cli_options.device_option
     def command(manifest, output_dir, overwrite, workers):
         driver = importlib.import_module(f".{module}", __package__)
         _run_driver(driver.run, manifest, output_dir, overwrite, workers)
@@ -164,71 +165,16 @@ for _spec in MANIFEST_COMMANDS:
     _manifest_command(*_spec)
 
 
-# ---------------------------------------------------------------------------
-# gui — the local web interface
-# ---------------------------------------------------------------------------
-
-
-@cli.command("gui", short_help="Open the local interface in a browser")
-@click.option(
-    "--root",
-    "roots",
-    multiple=True,
-    type=click.Path(exists=True, file_okay=False),
-    help="A folder the interface may open files from (repeatable); default: your home folder",
-)
-@click.option(
-    "--port", type=click.IntRange(0, 65535), default=0, help="Port; default: any free port"
-)
-@click.option("--no-browser", is_flag=True, help="Do not open the interface in a browser")
-@click.option(
-    "--workdir",
-    type=click.Path(file_okay=False),
-    default=None,
-    help=f"Where jobs keep their logs and default outputs; default: ~/{WORKDIR_IN_HOME}",
-)
-@click.option(
-    "--max-jobs",
-    type=click.IntRange(min=1),
-    default=DEFAULT_MAX_JOBS,
-    show_default=True,
-    help="Analyses that run at once; the others wait in the queue",
-)
-@click.option(
-    "--previews",
-    type=click.IntRange(min=1),
-    default=DEFAULT_PREVIEWS,
-    show_default=True,
-    help="Live previews kept in memory for their overlays and 3D views (more for a server "
-    "that several browsers share)",
-)
-def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
-    """Open the FluoroStats interface in your browser (runs locally only)."""
-    try:
-        # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
-        # is imported only when this command runs and a missing extra is reported here,
-        # not raised by every command; it also points up to gui, whose catalog reads
-        # this module's click options (the one source of the quant settings).
-        from .gui import GuiSettings, serve
-    except ImportError as e:
-        raise click.ClickException(
-            f"the interface needs the gui extra ({e.name} is missing): "
-            'pip install "fluorostats[gui]"'
-        ) from e
-    settings = GuiSettings.create(
-        list(roots) or None, workdir, max_jobs=max_jobs, previews=previews
-    )
-    serve(settings, port=port, open_browser=not no_browser)
-
-
 def _run_driver(run, manifest: str, *args) -> Path:
     """A batch driver's ``run``. A problem with the manifest or the data it names (a
     ValueError, which JSON syntax errors are too, or a file that cannot be read:
     `io.READ_ERRORS`) is printed as ``Error: <message>`` with exit status 1, not as a
-    traceback."""
+    traceback; so is a worker process stopped from outside (`parallel.WorkerLost`)."""
     try:
         return run(Path(manifest), *args)
     except iq_io.READ_ERRORS as e:
+        raise click.ClickException(str(e)) from e
+    except parallel.WorkerLost as e:
         raise click.ClickException(str(e)) from e
 
 
@@ -250,6 +196,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @cli_options.conditions_option
 @_leave_out_option
 @cli_options.label_images_option
+@cli_options.preset_option("quant3d")
 @cli_options.segmentation_options
 @cli_options.downsample_xy_option
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
@@ -273,8 +220,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
     show_default=True,
     help=f"Minimum branch length in µm for spur pruning when --prune is set {report.CHANGES_RESULTS}",
 )
-@cli_measure.object_options
-@cli_measure.save_labels_option
+@cli_objects.object_options
+@cli_objects.refine_options(3)
+@cli_labels.save_labels_option
 @cli_objects.options(3)
 @cli_field.options(3)
 @cli_options.coverage_tiling_options
@@ -283,6 +231,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 @_overwrite_option
 @cli_measure.reading_options
 @cli_measure.workers_option
+@cli_options.device_option
 def quant3d(
     input_dir,
     output_dir,
@@ -290,13 +239,19 @@ def quant3d(
     conditions,
     leave_out,
     label_images,
+    preset,
     channel,
     threshold,
     threshold_scale,
     min_size,
+    min_size_um3,
     sigma,
     bg_radius,
+    bg_radius_um,
     opening,
+    attenuation_correction,
+    local_block_um,
+    noise_guard,
     channel_is_labels,
     downsample_xy,
     no_overlays,
@@ -306,6 +261,14 @@ def quant3d(
     min_branch_length,
     count_objects,
     split_min_distance_um,
+    split_seeds,
+    seed_sigma_um,
+    seed_h,
+    split_flood,
+    extent_local_otsu_um,
+    split_core_fraction,
+    object_opening,
+    z_trim,
     save_labels,
     object_spacing,
     object_homogeneity,
@@ -313,6 +276,7 @@ def quant3d(
     radial_centre,
     exclude_border_objects,
     associate_channel,
+    spheroid_geometry,
     texture,
     intensity_morphometry,
     tile_grid,
@@ -337,17 +301,11 @@ def quant3d(
 
     # Find volume files
     # --conditions names every file it measures: a label image it names is measured, one it
-    # does not is named as not measured (`cli_paths.condition_groups`)
+    # does not is named as not measured (`cli_conditions.condition_groups`)
     label_images = "none" if conditions else label_images
-    found, labels_out, auto_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
-    cli_paths.refuse_planes(found, input_path)
-    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
-    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
-    cli_paths.refuse_channel_files(files, input_path)
-    cli_paths.note_blank_names(files)
-    files = cli_measure.each_time_point(files)
-    if not files:
-        raise cli_paths.nothing_found(input_path, True, auto_out)
+    found, labels_out, auto_out, files, blanks, condition_of, groups = cli_quant.samples(
+        input_path, True, label_images, leave_out, conditions, condition_from
+    )
     workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
@@ -361,7 +319,12 @@ def quant3d(
         ch_override=ch_override,
         sigma=sigma,
         bg_radius=bg_radius,
+        bg_radius_um=bg_radius_um,
+        min_size_um3=min_size_um3,
         opening=opening,
+        attenuation_correction=attenuation_correction,
+        local_block_um=local_block_um,
+        noise_guard=noise_guard,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
@@ -372,6 +335,8 @@ def quant3d(
         min_branch_length=min_branch_length,
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
+        split_seeds=cli_objects.seeds_spec(split_seeds, seed_sigma_um, seed_h),
+        refine=cli_objects.refine_of(config),
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
@@ -401,6 +366,7 @@ def quant3d(
 @cli_options.conditions_option
 @_leave_out_option
 @cli_options.label_images_option
+@cli_options.preset_option("quant2d")
 @_channel_option
 @click.option(
     "--threshold",
@@ -425,6 +391,7 @@ def quant3d(
     help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS} "
     f"{report.NOT_BENCHMARKED}",
 )
+@cli_options.min_size_um2_option
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
@@ -437,10 +404,15 @@ def quant3d(
     type=click.IntRange(min=0),
     default=0,
     show_default=True,
-    help="Background subtraction disk radius in pixels; 0 = off. Set it above the radius of "
+    help="Background correction: a white top-hat's disk radius in pixels; 0 = off. Set it "
+    "above the radius of "
     "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
     f"{report.CHANGES_RESULTS}",
 )
+@cli_options.bg_radius_um_option
+@cli_options.opening_2d_option
+@cli_options.local_block_option
+@cli_options.noise_guard_option
 @cli_options.channel_is_labels_option
 @click.option(
     "--auto-crop/--no-auto-crop",
@@ -452,8 +424,9 @@ def quant3d(
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
-@cli_measure.object_options
-@cli_measure.save_labels_option
+@cli_objects.object_options
+@cli_objects.refine_options(2)
+@cli_labels.save_labels_option
 @cli_objects.options(2)
 @cli_field.options(2)
 @cli_options.coverage_tiling_options
@@ -461,6 +434,7 @@ def quant3d(
 @_overwrite_option
 @cli_measure.image_reading_options
 @cli_measure.workers_option
+@cli_options.device_option
 def quant2d(
     input_dir,
     output_dir,
@@ -468,18 +442,31 @@ def quant2d(
     conditions,
     leave_out,
     label_images,
+    preset,
     channel,
     threshold,
     threshold_scale,
     min_size,
+    min_size_um2,
     sigma,
     bg_radius,
+    bg_radius_um,
+    opening,
+    local_block_um,
+    noise_guard,
     channel_is_labels,
     auto_crop,
     no_overlays,
     no_plots,
     count_objects,
     split_min_distance_um,
+    split_seeds,
+    seed_sigma_um,
+    seed_h,
+    split_flood,
+    extent_local_otsu_um,
+    split_core_fraction,
+    object_opening,
     save_labels,
     object_shape,
     object_spacing,
@@ -506,17 +493,11 @@ def quant2d(
     ch_override = _parse_channel(channel)
 
     # --conditions names every file it measures: a label image it names is measured, one it
-    # does not is named as not measured (`cli_paths.condition_groups`)
+    # does not is named as not measured (`cli_conditions.condition_groups`)
     label_images = "none" if conditions else label_images
-    found, labels_out, auto_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
-    cli_paths.refuse_planes(found, input_path)
-    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
-    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
-    cli_paths.refuse_channel_files(files, input_path)
-    cli_paths.note_blank_names(files)
-    files = cli_measure.each_time_point(files)
-    if not files:
-        raise cli_paths.nothing_found(input_path, False, auto_out)
+    found, labels_out, auto_out, files, blanks, condition_of, groups = cli_quant.samples(
+        input_path, False, label_images, leave_out, conditions, condition_from
+    )
     workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
@@ -530,6 +511,11 @@ def quant2d(
         ch_override=ch_override,
         sigma=sigma,
         bg_radius=bg_radius,
+        bg_radius_um=bg_radius_um,
+        min_size_um2=min_size_um2,
+        opening=opening,
+        local_block_um=local_block_um,
+        noise_guard=noise_guard,
         channel_is_labels=channel_is_labels,
         threshold=threshold,
         threshold_scale=threshold_scale,
@@ -537,6 +523,8 @@ def quant2d(
         auto_crop=auto_crop,
         count_objects=cli_objects.counts_objects(config),
         split_min_distance_um=split_min_distance_um,
+        split_seeds=cli_objects.seeds_spec(split_seeds, seed_sigma_um, seed_h),
+        refine=cli_objects.refine_of(config),
         analyses=_analyses(config),
         tile_grid=cli_options.parse_tile_grid(tile_grid),
         tile_reducer=tile_reducer,
@@ -569,6 +557,7 @@ from .cli_project import project  # noqa: E402
 from .cli_render import render  # noqa: E402
 
 cli.add_command(figure)
+cli.add_command(cli_gui.gui_cmd)
 cli.add_command(project)
 cli.add_command(render)
 

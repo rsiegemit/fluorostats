@@ -82,6 +82,11 @@ def test_gui_object_counts_equal_the_benchmark_producers(tmp_path, kind, shape, 
         table = pd.read_csv(out / "objects.csv")
         assert list(table["object"]) == list(range(1, n + 1))
         assert np.allclose(table["eq_diameter_um"], diameters, rtol=1e-12)
+        # each object's size and centre, as the viewer's hover gives them (design r3 R3-14)
+        size = "volume_um3" if img.ndim == 3 else "area_um2"
+        assert np.allclose(table[size], objects.object_volumes_voxels(labels), rtol=1e-12)
+        axes = ["centroid_z_um", "centroid_y_um", "centroid_x_um"][-img.ndim :]
+        assert np.allclose(table[axes], objects.object_centroids(labels), rtol=1e-12)
         assert row["median_eq_diameter_um"] == pytest.approx(np.median(diameters))
         unit = "mm3" if img.ndim == 3 else "mm2"
         density = getattr(metrics_3d, f"density_per_{unit}")(n, img.shape, (1.0,) * img.ndim)
@@ -172,11 +177,108 @@ def test_save_labels_keeps_the_full_image_size_after_auto_crop(tmp_path):
     assert labels.shape == img.shape and labels[40, 45] > 0 and labels[:, :10].max() == 0
 
 
+def _dense_nuclei(shape, sep=12.0, sigma=4.0):
+    """Two touching nuclei (Gaussian, so their union cut low has no neck) on a dim floor,
+    fading with depth in 3D: the case the dense-nuclei options are for."""
+    grid = np.indices(shape).astype(float)
+    centre = [s / 2 for s in shape]
+    img = np.zeros(shape)
+    for dx in (-sep / 2, sep / 2):
+        c = [*centre[:-1], centre[-1] + dx]
+        img += np.exp(-sum((g - ci) ** 2 for g, ci in zip(grid, c)) / (2 * sigma**2))
+    if len(shape) == 3:
+        img *= np.linspace(1.0, 0.6, shape[0])[:, None, None]
+    return (1000 * img + 20).astype(np.float32)
+
+
+# The dense-nuclei options on (quant2d has no attenuation correction: no z to fade along).
+DENSE = {
+    "quant3d": {"attenuation_correction": "max", "local_block_um": 15.0},
+    "quant2d": {"local_block_um": 15.0},
+}
+SHAPES = {"quant3d": (13, 40, 56), "quant2d": (48, 64)}
+
+
+def _dense_run(tmp_path, kind, extra):
+    """per_file.csv's row and run_config.json of a GUI job (`_gui_args`) on `_dense_nuclei`."""
+    import json
+
+    folder = tmp_path / "in" / "A"
+    if not folder.exists():
+        folder.mkdir(parents=True)
+        tifffile.imwrite(folder / "s.tif", _dense_nuclei(SHAPES[kind]))
+    out = tmp_path / f"out{len(list(tmp_path.glob('out*')))}"
+    pytest.importorskip("fastapi")
+    from fluorostats.gui.jobs import option_args
+
+    args = [*_gui_args(kind), *option_args(kind, extra)]
+    res = CliRunner().invoke(
+        cli, [kind, "--input", str(tmp_path / "in"), "--output", str(out), *args]
+    )
+    assert res.exit_code == 0, res.output
+    config = json.loads((out / "run_config.json").read_text())
+    return pd.read_csv(out / "per_file.csv").iloc[0], config
+
+
+@pytest.mark.parametrize("kind", ["quant3d", "quant2d"])
+@pytest.mark.parametrize(
+    "seeds", [{"split_seeds": "log", "seed_sigma_um": 4.0}, {"split_seeds": "hmax", "seed_h": 0.05}]
+)
+def test_intensity_seeds_split_dense_nuclei_and_count_them(tmp_path, kind, seeds):
+    """A distance split cannot part two nuclei whose union has no neck; the intensity
+    seeds can, and imply counting. The run records what it was asked."""
+    shape = _dense_run(tmp_path, kind, {"split_min_distance_um": 6.0})[0]
+    seeded, config = _dense_run(tmp_path, kind, seeds)
+    assert shape["n_objects"] == 1 and seeded["n_objects"] == 2
+    recorded = config.get("params", config)
+    assert all(recorded[k] == v for k, v in seeds.items())
+
+
+@pytest.mark.parametrize("kind", ["quant3d", "quant2d"])
+def test_the_dense_nuclei_options_change_the_mask_and_are_recorded(tmp_path, kind):
+    plain = _dense_run(tmp_path, kind, {})[0]
+    dense, config = _dense_run(tmp_path, kind, DENSE[kind])
+    fraction = "volume_fraction" if kind == "quant3d" else "area_fraction"
+    assert dense[fraction] != plain[fraction]
+    recorded = config.get("params", config)
+    assert all(recorded[k] == v for k, v in DENSE[kind].items())
+
+
+def test_the_app_preview_counts_the_dense_nuclei_options_as_the_command_line(tmp_path):
+    """Twin: the app's quant3d preview of a stack with every dense-nuclei option on gives
+    the command line's numbers for it (both run `cli_measure`'s code path)."""
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from fluorostats.gui import create_app
+    from fluorostats.gui.security import TOKEN_HEADER
+    from fluorostats.gui.settings import GuiSettings
+
+    options = {**DENSE["quant3d"], "split_seeds": "log", "seed_sigma_um": 4.0}
+    row = _dense_run(tmp_path, "quant3d", options)[0]
+    settings = GuiSettings.create([tmp_path / "in"], tmp_path / "work")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    seg = {
+        "threshold": "otsu",
+        "threshold_scale": 1.0,
+        "sigma": 0.0,
+        "bg_radius": 0,
+        "min_size": MIN_SIZE,
+    }
+    body = {"path": str(tmp_path / "in" / "A" / "s.tif"), "opening": "none", **seg, **options}
+    out = client.post("/api/preview/quant3d", json=body)
+    assert out.status_code == 200, out.text
+    summary = out.json()["summary"]
+    assert summary["n_objects"] == row["n_objects"] == 2
+    assert summary["volume_fraction"] == pytest.approx(row["volume_fraction"], rel=1e-12)
+
+
 @pytest.mark.parametrize("planes", [3, 4])
 def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, planes):
     """tifffile would store a (3 | 4, Y, X) stack as one RGB(A) image unless told the
     planes are grey levels (and newer tifffile warns that its default will change)."""
-    from fluorostats.cli_measure import save_labels
+    from fluorostats.cli_labels import save_labels
 
     labels = np.zeros((planes, 8, 8), np.uint16)
     labels[1, 2:4, 2:4] = 1
@@ -188,3 +290,41 @@ def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, pl
         assert tif.series[0].axes == "ZYX" and len(tif.pages) == planes
         assert tif.pages[0].photometric == tifffile.PHOTOMETRIC.MINISBLACK
         np.testing.assert_array_equal(tif.asarray(), labels)
+
+
+def test_counts_objects_takes_the_refinements_own_rule(monkeypatch):
+    # one source: whether a refinement redraws the objects is `Refine.active`'s to say
+    import json
+    from pathlib import Path
+
+    from fluorostats import cli_objects, split_refine
+
+    config = json.loads((Path(__file__).parent / "counts_objects_cases.json").read_text())["base"]
+    assert not cli_objects.counts_objects(config)
+    monkeypatch.setattr(split_refine.Refine, "active", property(lambda self: True))
+    assert cli_objects.counts_objects(config)
+
+
+def test_counts_objects_reads_the_shared_cases():
+    # the Record's countsObjects (gui/src/lib/recordCompute.test.ts) reads these alike
+    import json
+    from pathlib import Path
+
+    from fluorostats import cli_objects
+
+    shared = json.loads((Path(__file__).parent / "counts_objects_cases.json").read_text("utf-8"))
+    assert set(shared["base"]) >= set(cli_objects.OPTION_NAMES)  # every measure that counts
+    for case in shared["cases"]:
+        config = {**shared["base"], **case["set"]}
+        assert (case["set"], cli_objects.counts_objects(config)) == (case["set"], case["counts"])
+
+
+def test_the_blob_size_is_a_nucleus_radius_over_the_root_of_the_dimensions():
+    # a LoG blob's scale is its radius / √ndim: / 1.7 in a stack, / 1.4 in an image
+    from fluorostats.cli import cli
+    from fluorostats.gui import catalog
+
+    (flag,) = [p for p in cli.commands["quant2d"].params if p.name == "seed_sigma_um"]
+    assert "/ 1.7 in 3D (/ 1.4 in 2D)" in " ".join(flag.help.split())
+    assert "divided by 1.7" in catalog.QUANT_TEXT["seed_sigma_um"].help
+    assert "divided by 1.4" in catalog.QUANT2D_TEXT["seed_sigma_um"].help

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TableScroll } from "./TableScroll";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Table } from "@/api/types";
 import { bootstrapPhrase, cellText } from "./columnNames";
@@ -46,7 +47,7 @@ export function PlainTable({ table, caption, tool = null }: { table: Table; capt
   const facts = [...each.map((c) => `${columnLabel(c, tool)}: ${cellText(first(c), { name: c, index: 0, type: "text", integer: false }, tool) || MISSING}`), ...(boot ? [boot] : [])];
   return (
     <div className={ct.wrap}>
-      <div className={ct.scroll}>
+      <TableScroll label={caption}>
         <table className={ct.table}>
           <caption className="visually-hidden">{caption}</caption>
           <thead>
@@ -76,7 +77,7 @@ export function PlainTable({ table, caption, tool = null }: { table: Table; capt
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {facts.length > 0 && <p className={s.facts}>{facts.join("; ")}</p>}
     </div>
   );

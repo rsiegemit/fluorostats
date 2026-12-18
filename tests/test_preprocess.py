@@ -7,7 +7,7 @@ import warnings
 import numpy as np
 import pytest
 
-from fluorostats import notes, preprocess
+from fluorostats import notes, preprocess, report
 
 
 # ---------------------------------------------------------------------------
@@ -384,3 +384,60 @@ def test_a_signal_taken_by_position_passes_over_nuclear_stains_and_light():
     # three unnamed stains and DAPI where the position would fall: the first stain, said
     with pytest.warns(RuntimeWarning, match=r"measured channel 1 \(Ch1\), taken by position"):
         assert preprocess.green_channel_index(["Ch1", "DAPI", "Ch3"], 3) == 0
+
+
+def test_background_radii_are_the_um_radius_in_pixels_of_each_axis():
+    assert preprocess.background_radii(8.0, (3.7, 0.5, 0.5)) == (16, 16)
+    assert preprocess.background_radii(8.0, (1.0, 2.0)) == (8, 4)  # y 1 µm, x 2 µm
+    assert preprocess.background_radii(0.1, (1.0, 1.0)) == (1, 1)  # never below one pixel
+
+
+def test_background_subtract_takes_an_ellipse_for_pixels_that_are_not_square():
+    from skimage.morphology import ellipse, white_tophat
+
+    img = np.random.default_rng(3).random((40, 50))
+    np.testing.assert_array_equal(
+        preprocess.background_subtract(img, radius=(3, 3)), preprocess.background_subtract(img, 3)
+    )
+    out = preprocess.background_subtract(img, radius=(2, 5))
+    np.testing.assert_array_equal(out, white_tophat(img, footprint=ellipse(5, 2)))
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, np.uint16])
+def test_background_subtract_equals_skimage_exactly(dtype):
+    """The row-wise top-hat is skimage's own, bit for bit: disks and ellipses, footprints
+    larger than the plane, ties, integer images, with and without a measured region."""
+    from skimage.morphology import dilation, disk, ellipse, erosion, white_tophat
+
+    rng = np.random.default_rng(4)
+    for h, w, ry, rx in [
+        (40, 50, 9, 9),
+        (31, 23, 7, 12),
+        (12, 60, 5, 2),
+        (9, 7, 6, 6),
+        (5, 40, 3, 25),
+    ]:
+        img = (rng.integers(0, 6, (h, w)) * 40).astype(dtype)  # many equal values
+        fp = disk(ry) if ry == rx else ellipse(rx, ry)
+        out = preprocess.background_subtract(img, radius=(ry, rx))
+        assert out.dtype == img.dtype
+        np.testing.assert_array_equal(out, white_tophat(img, footprint=fp))
+        valid = rng.random((h, w)) > 0.2
+        eroded = erosion(np.where(valid, img, img.max()), footprint=fp)
+        expect = img - dilation(np.where(valid, eroded, img.min()), footprint=fp)
+        got = preprocess.background_subtract(img, radius=(ry, rx), valid=valid)
+        np.testing.assert_array_equal(got, expect)
+
+
+def test_background_subtract_says_how_far_a_long_stack_has_got(monkeypatch, capsys):
+    monkeypatch.setattr(preprocess, "PROGRESS_SECONDS", -1.0)
+    # a library call says nothing of its own
+    preprocess.background_subtract(np.zeros((2, 8, 8)), radius=2)
+    assert capsys.readouterr().out == ""
+    # a command asks, and is told
+    with notes.about("A/s1.tif"), preprocess.reporting(report.say_progress):
+        preprocess.background_subtract(np.zeros((2, 8, 8)), radius=2)
+    assert capsys.readouterr().out.splitlines() == [
+        "A/s1.tif: background removed from 1 of 2 planes",
+        "A/s1.tif: background removed from 2 of 2 planes",
+    ]

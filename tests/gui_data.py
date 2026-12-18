@@ -106,3 +106,25 @@ def png_array(resp) -> np.ndarray:
 
     assert resp.status_code == 200 and resp.headers["content-type"] == "image/png"
     return np.asarray(Image.open(io.BytesIO(resp.content)))
+
+
+def jobs_env(tmp_path, monkeypatch):
+    """A served interface whose jobs run this checkout's fluorostats, with a dataset and a
+    run folder (test_gui_jobs.py and test_gui_results_files.py)."""
+    import os
+
+    from fastapi.testclient import TestClient
+
+    from fluorostats.gui import create_app
+    from fluorostats.gui.security import TOKEN_HEADER
+    from fluorostats.gui.settings import GuiSettings
+
+    src = os.path.join(os.path.dirname(__file__), os.pardir, "src")
+    monkeypatch.setenv("PYTHONPATH", os.path.abspath(src))  # subprocesses import this checkout
+    root = tmp_path / "data"
+    root.mkdir()
+    paths = make_tree(root)
+    settings = GuiSettings.create([root], tmp_path / "work")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    return {"root": root, "paths": paths, "client": client, "settings": settings}

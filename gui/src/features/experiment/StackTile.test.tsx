@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StackTile } from "./StackTile";
 
@@ -15,6 +15,8 @@ const tile = (over: Partial<Parameters<typeof StackTile>[0]>) =>
       lifted={false}
       slotBefore={false}
       usesExtras={false}
+      tabStop
+      onFocusPick={noop}
       drag={drag}
       onSelect={noop}
       onMove={noop}
@@ -69,7 +71,7 @@ describe("a stack tile's context menu", () => {
     const onExtra = vi.fn();
     tile({ usesExtras: true, onLeaveOut, onExtra });
     fireEvent.contextMenu(screen.getByRole("button", { name: "flat" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Open in Explore", "Mark as an extra field", "Leave flat out"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Open in Explore", "Rename", "Mark as an extra field", "Leave flat out"]);
     expect(screen.getByRole("menuitem", { name: "Open in Explore" })).toHaveFocus();
     fireEvent.click(screen.getByRole("menuitem", { name: "Mark as an extra field" }));
     expect(onExtra).toHaveBeenCalledWith(true);
@@ -82,6 +84,45 @@ describe("a stack tile's context menu", () => {
   it("never offers to open a file that cannot be read", () => {
     tile({ unreadable: "the file is truncated" });
     fireEvent.contextMenu(screen.getByRole("button", { name: "flat, unreadable" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Leave flat out"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Rename", "Leave flat out"]);
+  });
+});
+
+describe("a stack tile as one Tab stop of its condition", () => {
+  it("is the one Tab takes only while it is the condition's stop; its other controls are passed by", () => {
+    tile({ usesExtras: true, tabStop: false });
+    expect(screen.getByRole("button", { name: "flat" })).toHaveAttribute("tabindex", "-1");
+    for (const other of [screen.getByRole("button", { name: "Leave out flat" }), screen.getByRole("button", { name: "Extra field: flat" }), screen.getByRole("textbox", { name: "Label for flat.tif" })]) {
+      expect(other).toHaveAttribute("tabindex", "-1");
+    }
+  });
+
+  it("tells its condition it took focus", () => {
+    const onFocusPick = vi.fn();
+    tile({ onFocusPick });
+    fireEvent.focus(screen.getByRole("button", { name: "flat" }));
+    expect(onFocusPick).toHaveBeenCalledOnce();
+  });
+
+  it("leaves its stack out on Delete or Backspace, and renames it on F2 or from its menu", () => {
+    const onLeaveOut = vi.fn();
+    tile({ onLeaveOut });
+    const pick = screen.getByRole("button", { name: "flat" });
+    fireEvent.keyDown(pick, { key: "Delete" });
+    fireEvent.keyDown(pick, { key: "Backspace" });
+    fireEvent.keyDown(pick, { key: "Backspace", metaKey: true });
+    expect(onLeaveOut).toHaveBeenCalledTimes(2);
+    // the sheet's Delete leaves out the selection the tile is in (`onDelete`); its button still leaves out its stack alone
+    const onDelete = vi.fn();
+    tile({ onLeaveOut, onDelete, stack: { id: "t", path: "/d/B/dark.tif", label: null, role: "primary", suggestion: null }, shortName: "dark" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "dark" }), { key: "Delete" });
+    expect([onDelete.mock.calls.length, onLeaveOut.mock.calls.length]).toEqual([1, 2]);
+    fireEvent.keyDown(pick, { key: "F2" });
+    const field = screen.getByRole("textbox", { name: "Label for flat.tif" });
+    expect(field).toHaveFocus();
+    act(() => pick.focus());
+    fireEvent.contextMenu(pick);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    expect(field).toHaveFocus();
   });
 });

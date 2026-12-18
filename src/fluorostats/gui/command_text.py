@@ -225,6 +225,11 @@ VALIDATE_TEXT = {
         "How much a found object must overlap a true one (intersection over union) to "
         "count as finding it. Changes results.",
     ),
+    "strict_f1": Text(
+        "Also report the strict F1 (averaged over overlaps)",
+        "The F1 at each overlap from 0.5 to 0.9, averaged: it rewards outlines that fit the "
+        "true objects closely. Adds a column; other scores do not change.",
+    ),
 }
 
 
@@ -314,7 +319,7 @@ PROJECT_TEXT = {
     "overlay": Text(
         "Outline the measured signal",
         "Outlines on the projection the signal the 3D network and coverage analysis measures, "
-        "with the settings below.",
+        "with this command's segmentation settings.",
     ),
     **_OUTLINE_TEXT,
     "clip": Text(

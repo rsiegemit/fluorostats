@@ -12,6 +12,29 @@ function streamed(parts: number[][], length: boolean): Response {
   return new Response(body, { headers: length ? { "Content-Length": String(n) } : {} });
 }
 
+describe("the object under the pointer", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is asked for with the query's abort signal, so a pointer that moved on cancels the request", async () => {
+    const fetch = vi.fn(async () => new Response("null"));
+    vi.stubGlobal("fetch", fetch);
+    const stop = new AbortController();
+    await api.previewObject("p1", 0, 1, 2, stop.signal);
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBe(stop.signal);
+  });
+});
+
+// r3 L7: the status line was kept as Details under the server's own words too
+describe("a refusal's status line", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is kept as its detail only where the server gave no words of its own", async () => {
+    const refuse = (body: string) => vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 500, statusText: "Internal Server Error" })));
+    refuse(JSON.stringify({ detail: "the stack is cut short" }));
+    expect(await api.files("/d").catch((e: ApiError) => [e.message, e.statusLine])).toEqual(["the stack is cut short", ""]);
+    refuse("");
+    expect(await api.files("/d").catch((e: ApiError) => e.statusLine)).toBe("500 Internal Server Error");
+  });
+});
+
 describe("readBytes", () => {
   it("reassembles a streamed body and reports each step against its length", async () => {
     const seen: [number, number | null][] = [];
@@ -91,5 +114,42 @@ describe("a stack's picture", () => {
   it("asks for every channel of a stack, and for a saved figure's PNG only its one plane (r12 walk-2 L15)", () => {
     expect(api.pictureUrl("/d/A/s1.tif", 96)).toContain("all_channels=true");
     expect(api.pictureUrl("/d/run/fig_auc.PNG", 96)).not.toContain("all_channels");
+  });
+});
+
+// The desktop window (WebKit) gives up on a request at 60 s, while a preview of a large stack computes for minutes: the
+// engine finished it, and the panel said the server did not answer (HT-29, Dense nuclei preset). Asked again under one id,
+// the engine answers from the computation it made for it.
+describe("a preview the window gave up on", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ask = (call: unknown[]) => ((call[1] as RequestInit).headers as Record<string, string>)["X-Fluorostats-Ask"];
+
+  it("is asked again under the same ask id until it is answered", async () => {
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("The request timed out."))
+      .mockRejectedValueOnce(new TypeError("The request timed out."))
+      .mockResolvedValue(new Response(JSON.stringify({ id: "p1" })));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.preview("quant3d", { path: "/d/a.tif" })).toEqual({ id: "p1" });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    const ids = fetch.mock.calls.map(ask);
+    expect(ids[0]).toBeTruthy();
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it("is a new ask each time it is asked for anew", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ id: "p" })));
+    vi.stubGlobal("fetch", fetch);
+    await api.preview("quant3d", { path: "/d/a.tif" });
+    await api.preview("quant3d", { path: "/d/a.tif" });
+    expect(ask(fetch.mock.calls[0]!)).not.toBe(ask(fetch.mock.calls[1]!));
+  });
+
+  it("gives up after its asks, saying the server did not answer", async () => {
+    const fetch = vi.fn().mockRejectedValue(new TypeError("Load failed"));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.preview("quant3d", { path: "/d/a.tif" }).catch((e: unknown) => e)).toBeInstanceOf(TypeError);
+    expect(fetch.mock.calls.length).toBeGreaterThan(1);
   });
 });

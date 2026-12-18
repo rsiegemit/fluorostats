@@ -1,0 +1,33 @@
+{
+  "table": "b_gpu_agreement.csv",
+  "producer": "benchmarks/producers/b_gpu_agreement.py",
+  "params": {
+    "shape_zyx": [
+      64,
+      1024,
+      1024
+    ],
+    "repeats": 2,
+    "workers": 1,
+    "cores_used": 32,
+    "device": "gpu",
+    "gpu_name": "NVIDIA H100 NVL",
+    "cupy": "14.2.0",
+    "cucim": "26.12.00"
+  },
+  "git_commit": "01276834",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.2"
+  },
+  "platform": {
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8580",
+    "cpu_count": 240,
+    "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39"
+  }
+}

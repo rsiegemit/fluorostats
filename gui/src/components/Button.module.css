@@ -9,6 +9,13 @@
   font-weight: var(--weight-medium);
   line-height: var(--leading-md);
   white-space: nowrap;
+}
+/* A fill eases in at the pointer's touch, never between enabled and disabled: a transition there shows, for 120 ms, a label of
+   neither colour on a fill of neither (an accessibility check reads that as a contrast failure). Easing out is instant. */
+.button:hover:not(:disabled),
+.button:active:not(:disabled),
+.icon:hover:not(:disabled),
+.icon:active:not(:disabled) {
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
@@ -79,9 +86,6 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
 }
 .icon.md {
   width: var(--control);
