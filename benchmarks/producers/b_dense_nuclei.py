@@ -132,8 +132,7 @@ def run_quant3d(name: str, stem: str, method: str) -> tuple[np.ndarray, float, s
         sec = time.perf_counter() - t0
     if done.returncode:
         raise SystemExit(f"quant3d failed on {name}/{stem}:\n{done.stdout[-2000:]}\n{done.stderr[-2000:]}")
-    table = next(out.glob("*.csv"), None)
-    vox = str(pd.read_csv(table)["voxel_size_um"].iloc[0]) if table is not None else ""
+    vox = str(pd.read_csv(out / "per_file.csv")["voxel_size_um"].iloc[0])
     return tifffile.imread(out / "labels" / f"{stem}.tif").astype(np.int32), sec, vox
 
 
