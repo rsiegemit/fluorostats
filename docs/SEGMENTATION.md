@@ -64,11 +64,11 @@ voxel_size, split_refine.Refine("intensity", 3.0, 0.3, "plane", 0.2), min_size)`
 ## Settings in µm on files without a calibration
 
 Lengths, areas and volumes given in µm (`--bg-radius-um`, `--local-block-um`,
-`--min-size-um3`, `--min-size-um2`, `--split-min-distance-um`, `--seed-sigma-um`, and the
-Live/Dead `seg.min_diameter_um`) are converted with each file's own voxel size. On a file
-that has no pixel size (or no z-step), they are measured with 1 µm per pixel (per slice)
-assumed along that axis, and the run says so in one `um_in_pixels` note per file, on the
-console and under `notes` in `run_config.json`:
+`--min-size-um3`, `--min-size-um2`, `--split-min-distance-um`, `--seed-sigma-um`,
+`--extent-local-otsu-um`, and the Live/Dead `seg.min_diameter_um`) are converted with each
+file's own voxel size. On a file that has no pixel size (or no z-step), they are measured
+with 1 µm per pixel (per slice) assumed along that axis, and the run says so in one
+`um_in_pixels` note per file, on the console and under `notes` in `run_config.json`:
 
 ```
 note: A/s1.tif: the file has no pixel size or z-step, so --bg-radius-um, --min-size-um3,

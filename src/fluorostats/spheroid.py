@@ -11,9 +11,10 @@ and by its depth below the hull's top surface in its (y, x) column (slice 0 is t
 in `surface`; `DEPTH_BANDS` equal bands from the top to the hull's deepest point). Each
 shell's and band's density is its nuclei over its share of the hull's volume.
 
-The hull is built on a grid pooled (block majority) to about a quarter of the closing
-radius per voxel, so it costs little on large stacks; distances and depths are read at
-that grid's voxel nearest each nucleus's centroid.
+The hull is built on a grid pooled (block majority) to about a quarter of the median
+nucleus diameter per voxel (`geometry` passes it to `hull` as the resolution; never finer
+than the stack's own voxels), so it costs little on large stacks; distances and depths are
+read at that grid's voxel nearest each nucleus's centroid.
 """
 
 from __future__ import annotations
