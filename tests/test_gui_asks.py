@@ -88,3 +88,24 @@ def test_the_answers_kept_stay_within_their_budget(monkeypatch):
     for i in range(6):
         client.post("/big", json={"i": i}, headers={ASK_HEADER: f"big{i}"})
     assert asks.kept_bytes() <= 2000
+
+
+def test_a_computation_stopped_with_the_engine_ends_its_ask_as_cancelled():
+    import asyncio
+    from concurrent.futures import Future
+
+    from fluorostats.gui import asks
+
+    async def stopped():
+        task = asyncio.ensure_future(asyncio.sleep(10))
+        await asyncio.sleep(0)
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        made: Future = Future()
+        asks._settle(made, task)
+        return made
+
+    assert asyncio.run(stopped()).cancelled()
