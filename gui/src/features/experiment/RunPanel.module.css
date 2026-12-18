@@ -9,12 +9,21 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* the last field (Save in) scrolls clear of the footer's hairline at 1280 × 800 */
-  padding-bottom: var(--space-6);
-  /* more below the footer (Output, Save in): a shade at the foot says so, covered once scrolled to the end */
-  background:
-    linear-gradient(var(--paper), var(--paper)) bottom / 100% var(--space-4) no-repeat local,
-    linear-gradient(to top, var(--tile-scrim), transparent) bottom / 100% var(--space-3) no-repeat scroll;
+  /* a row passing the list's bottom edge fades out (`.scroll::after`): "more below" and never a row cut in half; a control
+     scrolled to stops clear of the fade, and the last field (Save in) clear of the footer's hairline at 1280 × 800 */
+  scroll-padding-block-end: var(--space-6);
+}
+/* the fade: a strip glued to the list's bottom edge while it scrolls, from the page's colour to nothing, over the rows passing under it.
+   It is the list's last 24 px in the flow (so at the end only empty space fades), is no stacking context of the list (a mask is: it
+   put the menus drawn inside the list under the screen beside it) and takes no pointer. */
+.scroll::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: var(--space-6);
+  background: linear-gradient(to top, var(--paper), transparent);
+  pointer-events: none;
 }
 .head {
   display: grid;
@@ -233,8 +242,9 @@
   .scroll {
     flex: none;
     overflow: visible;
-    padding-bottom: 0;
-    background: none;
+  }
+  .scroll::after {
+    display: none;
   }
   .foot {
     max-height: none;
@@ -258,8 +268,9 @@
   .scroll {
     flex: none;
     overflow: visible;
-    padding-bottom: 0;
-    background: none;
+  }
+  .scroll::after {
+    display: none;
   }
   .foot {
     position: sticky;
