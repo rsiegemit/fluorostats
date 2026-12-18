@@ -116,3 +116,40 @@ describe("a stack's picture", () => {
     expect(api.pictureUrl("/d/run/fig_auc.PNG", 96)).not.toContain("all_channels");
   });
 });
+
+// The desktop window (WebKit) gives up on a request at 60 s, while a preview of a large stack computes for minutes: the
+// engine finished it, and the panel said the server did not answer (HT-29, Dense nuclei preset). Asked again under one id,
+// the engine answers from the computation it made for it.
+describe("a preview the window gave up on", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ask = (call: unknown[]) => ((call[1] as RequestInit).headers as Record<string, string>)["X-Fluorostats-Ask"];
+
+  it("is asked again under the same ask id until it is answered", async () => {
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("The request timed out."))
+      .mockRejectedValueOnce(new TypeError("The request timed out."))
+      .mockResolvedValue(new Response(JSON.stringify({ id: "p1" })));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.preview("quant3d", { path: "/d/a.tif" })).toEqual({ id: "p1" });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    const ids = fetch.mock.calls.map(ask);
+    expect(ids[0]).toBeTruthy();
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  it("is a new ask each time it is asked for anew", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ id: "p" })));
+    vi.stubGlobal("fetch", fetch);
+    await api.preview("quant3d", { path: "/d/a.tif" });
+    await api.preview("quant3d", { path: "/d/a.tif" });
+    expect(ask(fetch.mock.calls[0]!)).not.toBe(ask(fetch.mock.calls[1]!));
+  });
+
+  it("gives up after its asks, saying the server did not answer", async () => {
+    const fetch = vi.fn().mockRejectedValue(new TypeError("Load failed"));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.preview("quant3d", { path: "/d/a.tif" }).catch((e: unknown) => e)).toBeInstanceOf(TypeError);
+    expect(fetch.mock.calls.length).toBeGreaterThan(1);
+  });
+});

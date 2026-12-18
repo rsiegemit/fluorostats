@@ -31,14 +31,19 @@ interface PreviewState {
 
 const EMPTY: PreviewState = { result: null, resultRequest: null, error: null, startedAt: null, expected: null, timed: false };
 
-/** Durations are remembered per analysis and stack, and per analysis for stacks not previewed yet. */
-const timingKeys = (req: PreviewRequest) => [`preview:${req.kind}:${String(req.body.path ?? "")}`, `preview:${req.kind}`];
-/** How long `req` should take: as a preview of its analysis took here (`timed`), else `guess`. */
+/** Durations are remembered per settings, per analysis and stack, and per analysis for stacks not previewed yet. */
+const settingsKey = (req: PreviewRequest) => `preview:${requestKey(req)}`;
+const stackKey = (req: PreviewRequest) => `preview:${req.kind}:${String(req.body.path ?? "")}`;
+const timingKeys = (req: PreviewRequest) => [settingsKey(req), stackKey(req), `preview:${req.kind}`];
+/** How long `req` should take: as a preview with these very settings took here (`timed`); for a stack not previewed
+    here yet, as its analysis took on others, else `guess`. Unknown (null) when the stack was previewed with other
+    settings only: a preset can take minutes where the defaults took seconds (HT-29: 3 min, said as "about 10 s left"). */
 function expectedFor(req: PreviewRequest, guess: number | null): { expected: number | null; timed: boolean } {
-  const recorded = timingKeys(req)
-    .map((k) => recall(k))
-    .find((v) => v !== null);
-  return recorded != null ? { expected: recorded, timed: true } : { expected: guess, timed: false };
+  const same = recall(settingsKey(req));
+  if (same !== null) return { expected: same, timed: true };
+  if (recall(stackKey(req)) !== null) return { expected: null, timed: false };
+  const analysis = recall(`preview:${req.kind}`);
+  return analysis !== null ? { expected: analysis, timed: true } : { expected: guess, timed: false };
 }
 
 const run = (req: PreviewRequest): Promise<PreviewResult> => api.preview(req.kind, req.body).then((out) => ({ kind: req.kind, out }));
@@ -102,5 +107,7 @@ export function usePreview(request: PreviewRequest | null, scope: string, onResu
   const update = () => {
     if (latest.current) scheduler.request(latest.current, true);
   };
-  return { ...state, computing: state.startedAt !== null, update };
+  // what is shown is of other settings than those asked for: computing them, or they failed (dimmed and said, never passed off as theirs)
+  const stale = !!state.result && (state.startedAt !== null || requestKey(state.resultRequest) !== key);
+  return { ...state, computing: state.startedAt !== null, stale, update };
 }
