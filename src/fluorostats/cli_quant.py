@@ -101,6 +101,22 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
     return cli_paths.condition_groups(conditions, files)
 
 
+def samples(input_path: Path, volumes: bool, label_images: str, leave_out, conditions, condition_from):  # fmt: skip
+    """The files a quant command measures under ``input_path`` (``volumes``: quant3d's), and
+    what it found on the way: ``(found, labels_out, auto_out, files, blanks, condition_of,
+    groups)``. Refused: planes of one stack, a channel per file, nothing to measure."""
+    found, labels_out, auto_out = cli_paths.find_samples(input_path, volumes, label_mode=label_images)  # fmt: skip
+    cli_paths.refuse_planes(found, input_path)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = grouped(files, conditions, condition_from)
+    cli_paths.refuse_channel_files(files, input_path)
+    cli_paths.note_blank_names(files)
+    files = cli_measure.each_time_point(files)
+    if not files:
+        raise cli_paths.nothing_found(input_path, volumes, auto_out)
+    return found, labels_out, auto_out, files, blanks, condition_of, groups
+
+
 def _hint_name_split(files: list[Path], condition_from: str) -> None:
     """Say, as `grouped` says what --condition-from filename read, when the folders make one
     condition of ``files``, or one for each date or batch (`sample_names.names_sessions`),
