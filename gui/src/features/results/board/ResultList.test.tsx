@@ -30,7 +30,8 @@ function board(over: Partial<Board>): Board {
     all: [SHARE, COUNT],
     open: null,
     figure: null,
-    groupsOf: () => [],
+    // two conditions of a few samples: a design that could be tested, unless a test says otherwise
+    groupsOf: () => [{ name: "A", n: 3, nPrimary: 3 }, { name: "B", n: 3, nPrimary: 3 }] as never,
     testsOf: () => [],
     omnibusOf: () => undefined,
     testedNames: [],
@@ -113,6 +114,8 @@ describe("the results index", () => {
     expect(screen.queryByText("Strongest first")).toBeNull();
     expect(screen.getByText("Measures")).toBeInTheDocument();
     expect(screen.getByText("One condition: no tests")).toBeInTheDocument();
+    // the note says why once: no row repeats "Not tested" under it (design r3 R3-5)
+    expect(screen.queryByText("Not tested")).toBeNull();
   });
 
   it("says a measure differs overall when only its test across all conditions is clear (r9 S1, P4)", () => {

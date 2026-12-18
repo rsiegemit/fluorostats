@@ -1,6 +1,8 @@
+import clsx from "clsx";
 import type { MetricSpec, StripGroup } from "../summaryModel";
 import { sampleName, sampleValue, valueText } from "./words";
 import { oneSampleRows } from "./oneSample";
+import { panelId } from "./WidePanel";
 import s from "./Board.module.css";
 
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -12,40 +14,54 @@ export function samplesCsv(metric: MetricSpec, groups: readonly StripGroup[]): s
 }
 
 /**
- * A run of one sample per condition: nothing can be tested, so its values lead, side by side, one row per sample and
- * one column per measure on the board (each card below still draws its measure).
+ * A run of one sample per condition: nothing can be tested, so its values are the result, as a results sheet lists a
+ * one-sample column (Prism): one row per measure, one column per condition, its sample named above its values. With one
+ * condition this is the whole board; with more, each card below still draws its measure across them (design r3 R3-5).
  */
-export function OneSampleTable({ metrics, groupsOf }: { metrics: readonly MetricSpec[]; groupsOf: (column: string) => StripGroup[] }) {
-  const rows = oneSampleRows(metrics, groupsOf);
+export function OneSampleTable({ metrics, groupsOf, anchors = false }: { metrics: readonly MetricSpec[]; groupsOf: (column: string) => StripGroup[]; anchors?: boolean }) {
+  const columns = oneSampleRows(metrics, groupsOf);
+  const one = columns.length === 1;
+  const title = one ? "The sample’s values" : "Each condition’s sample";
   return (
     <section className={s.oneSample} aria-labelledby="one-sample-title">
       <h2 id="one-sample-title" className={s.oneSampleHead}>
-        Each condition’s sample
+        {title}
       </h2>
-      <p className={s.oneSampleLede}>Every condition has one sample, so no difference can be tested: these are the values as measured.</p>
-      <div className={s.samples} tabIndex={0} role="region" aria-label="Each condition’s sample, every measure">
-        <table className={s.table}>
+      <p className={s.oneSampleLede}>{one ? "One sample, so nothing can be tested or charted: these are its values as measured." : "Every condition has one sample, so no difference can be tested: these are the values as measured."}</p>
+      <div className={s.samples} tabIndex={0} role="region" aria-label={`${title}, every measure`}>
+        <table className={clsx(s.table, s.oneSampleTable)}>
           <thead>
             <tr>
-              <th scope="col">Condition</th>
-              <th scope="col">Sample</th>
-              {metrics.map((m) => (
-                <th key={m.column} scope="col" className={s.num} title={m.help || undefined}>
-                  {m.label}
+              <th scope="col">Measure</th>
+              {columns.map((c) => (
+                <th key={c.condition} scope="col" className={s.num}>
+                  {c.condition}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.condition}>
-                <th scope="row">{r.condition}</th>
-                {/* whole: with one sample a condition, a name cut to what tells it apart ("(1)") says nothing */}
-                <td>{r.sample}</td>
+            <tr>
+              <th scope="row" className={s.muted}>
+                Sample
+              </th>
+              {/* whole: with one sample a condition, a name cut to what tells it apart ("(1)") says nothing */}
+              {columns.map((c) => (
+                <td key={c.condition} className={clsx(s.num, s.muted)}>
+                  {c.sample}
+                </td>
+              ))}
+            </tr>
+            {metrics.map((m, i) => (
+              // with no card below, each row is where the results list takes a measure (`anchors`)
+              <tr key={m.column} id={anchors ? panelId(m.column) : undefined}>
+                <th scope="row" title={m.help || undefined}>
+                  {m.label}
+                </th>
                 {/* a count as the whole number it is ("3", never "3.00": paper supp 3) */}
-                {r.values.map((v, i) => (
-                  <td key={metrics[i]!.column} className={s.num}>
-                    {v === null ? valueText(v, metrics[i]!) : sampleValue(v, metrics[i]!)}
+                {columns.map((c) => (
+                  <td key={c.condition} className={s.num}>
+                    {c.values[i] === null ? valueText(null, m) : sampleValue(c.values[i]!, m)}
                   </td>
                 ))}
               </tr>

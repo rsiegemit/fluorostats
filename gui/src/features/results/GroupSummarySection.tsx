@@ -36,7 +36,8 @@ function sharedFiles(timeFiles: TimeFiles): string {
 /** What the chart draws, in a few words ("Mean ± SD", "Mean ± SD of 3 samples each" when every condition has as many, "of 10 time
     points (2 files) each" for a time-lapse counted by time point). */
 export const spreadCaption = (spread: GroupSummary["spread"], median: boolean, each: number | null, timeFiles: TimeFiles = null) =>
-  `Mean ± ${spread}${median ? " and median" : ""}${each === null ? "" : ` of ${ofText(each, timeFiles)}${sharedFiles(timeFiles)} each`}`;
+  // one sample each has no spread and no median but itself: its value, said so (design r3 R3-5)
+  each === 1 ? `The value of ${ofText(1, timeFiles)}${sharedFiles(timeFiles)} each` : `Mean ± ${spread}${median ? " and median" : ""}${each === null ? "" : ` of ${ofText(each, timeFiles)}${sharedFiles(timeFiles)} each`}`;
 
 /** `spreadCaption`; how an SD worked back from the run's SEM was found is its tooltip (r10 aesthetic 18). */
 function SpreadHelp({ spread, derived, median, each, timeFiles }: { spread: GroupSummary["spread"]; derived: boolean; median: boolean; each: number | null; timeFiles: TimeFiles }) {
