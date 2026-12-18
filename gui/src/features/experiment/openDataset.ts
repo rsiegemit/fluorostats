@@ -3,7 +3,11 @@
 
 import { useApp } from "@/app/store";
 import { useRoots } from "@/api/hooks";
-import { useDatasetOf, useStacksUnder } from "@/features/jobs/useTreeStacks";
+import { useQuery } from "@tanstack/react-query";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import type { Listing } from "@/api/types";
+import { folderStacks } from "@/lib/stacks";
+import { listTree } from "./fillFromFolder";
 import { browsedElsewhere } from "@/lib/dataset";
 import { rootOf, trimSep, within } from "@/lib/format";
 import type { Roots } from "@/api/types";
@@ -75,6 +79,14 @@ export function useOpenDataset(): string | null {
   const stackDataset = useDatasetOf(useApp((st) => st.stackPath));
   const folder = useApp((st) => st.folderPath);
   const asked = stackDataset && !browsedElsewhere(stackDataset, folder) ? null : folder;
-  const under = useStacksUnder(asked);
-  return openDataset(stackDataset, folder, useRoots().data?.roots ?? [], under.paths.length > 0 || under.deeper);
+  const roots = useRoots().data?.roots ?? [];
+  return openDataset(stackDataset, folder, roots, useHoldsStacks(asked && roots.some((r) => within(asked, r)) ? asked : null));
+}
+
+/** Whether `folder` holds a stack, its own or one in its folders, `NEST_LEVELS` deep (or folders deeper still): read level by
+    level, and no further than the first that holds one (a library root, read whole, was hundreds of listings at once). */
+function useHoldsStacks(folder: string | null): boolean {
+  const holding = (tree: { root: Listing; subs: readonly Listing[] }) => [tree.root, ...tree.subs].some((l) => folderStacks(l.entries).length > 0);
+  const tree = useQuery({ queryKey: ["holdsStacks", folder ?? ""], queryFn: () => listTree(folder!, holding), enabled: folder !== null });
+  return !!tree.data && (holding(tree.data) || tree.data.truncated);
 }
