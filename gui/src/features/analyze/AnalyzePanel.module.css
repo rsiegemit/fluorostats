@@ -297,6 +297,16 @@
   flex: 1 0 100%;
   order: -1;
 }
+/* no setting has the focus: a row of no height, and the gap it would leave under it taken back */
+.focusHelp:empty {
+  margin-bottom: calc(-1 * var(--space-3));
+}
+/* in a window this narrow (150 % zoom and up) the settings have little room already: the keyboard's help is the tooltip */
+@media (max-width: 999px) {
+  .focusHelp {
+    display: none;
+  }
+}
 .run {
   flex: none;
 }
@@ -340,4 +350,38 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+
+/* A low window (a 1280 x 800 one at 150 % or 200 % zoom, 600 or 450 px tall): the analysis's name, its state and the numbers take
+   a line each, a number beside its label, so the settings under them keep room for rows instead of a strip. */
+@media (max-height: 699px) {
+  .top {
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+  }
+  .status {
+    margin-top: 0;
+    min-height: var(--control-xs);
+  }
+  .live {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin: 0;
+  }
+  .liveCell {
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0 var(--space-2);
+  }
+  .liveValue {
+    font-size: var(--text-xl);
+    line-height: var(--leading-xl);
+  }
+  /* a reason a number is not measured keeps its own line under the pair */
+  .liveReason {
+    flex-basis: 100%;
+  }
 }

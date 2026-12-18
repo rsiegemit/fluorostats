@@ -306,7 +306,8 @@
        899px   short (a height): Experiment's rows go compact, seven conditions to a 1280 x 800 window
        699px   low (a height), a 1024 x 640 window: Experiment's notebook scrolls as one, Run at its end
        1279px  laptop: the Results board and Experiment rows go to one column
-       999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
+       999px   narrow, also a 1280 px window at 150 % zoom: the notebook scrolls as one, the keyboard's help is a tooltip
+       639px   Explore's narrowest side by side (a 1280 px window at 200 %): below it the docks stack under the stage and scroll
        480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's
                workspaces and tools fold into its menu, toolbars and strips scroll or wrap */
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
