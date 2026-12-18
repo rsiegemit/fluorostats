@@ -24,11 +24,11 @@ test("one condition's one sample is a table of its values, with its objects' siz
   await expect(list.getByText("One condition: no tests")).toBeVisible();
   await expect(list.getByText("Not tested", { exact: true })).toHaveCount(0);
 
-  // the means view: one sample's value, its key the value alone, never "± SD" or a median of one
-  await showView(page, "Means");
-  const key = summary.getByRole("list", { name: "Key" });
-  await expect(summary.getByText("The value of 1 sample each")).toBeVisible();
-  await expect(key.getByRole("listitem")).toHaveText(["value"]);
+  // nothing charted under "nothing can be charted": no Means view of the values above, no scatter of one dot (design r4 R4-2)
+  const views = page.getByRole("radiogroup", { name: "More views" });
+  await expect(views.getByRole("radio", { name: "Objects", exact: true })).toBeVisible();
+  await expect(views.getByRole("radio", { name: "Means", exact: true })).toHaveCount(0);
+  await expect(views.getByRole("radio", { name: "Two measures", exact: true })).toHaveCount(0);
 
   // the objects: a count axis, and more than the diameter to chart (size, centre)
   await showView(page, "Objects");
