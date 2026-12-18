@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
@@ -6,7 +7,7 @@ import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename } from "@/lib/format";
 import { takeStageFocus } from "@/lib/stageFocus";
 import { DepthColumn } from "./DepthColumn";
-import { fittedBox, orthoLayout, sliceLayout } from "./layout";
+import { orthoLayout, sliceLayout } from "./layout";
 import { axisLength, missingAxesOf, uncalibratedAxes } from "./maths";
 import { depthUnitsOf } from "@/lib/metrics";
 import type { PlanesState } from "./planes";
@@ -24,29 +25,7 @@ import { useViewerKeys } from "./useViewerKeys";
 import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
 import { StackError } from "./StackError";
-
-/** The depth column's gap from the image, and its width (`--depth-col-w`, narrower under 1000 px). */
-const DEPTH_GAP = 20;
-const DEPTH_COL = 140;
-
-/** How the row lays out its image and depth column: stacked at 300 % and 400 % zoom, else side by side with the column this wide, gap included. */
-function rowShape(row: HTMLElement | null) {
-  const style = row ? getComputedStyle(row) : null;
-  return { stacked: style?.flexDirection === "column", depthRoom: (parseFloat(style?.getPropertyValue("--depth-col-w") ?? "") || DEPTH_COL) + DEPTH_GAP };
-}
-
-/**
- * The image's box in the row's `room`, and the depth column's height when it does not simply
- * match the image: at 300 % and 400 % zoom the row stacks (Viewer.module.css), and the column
- * goes under the image, the two sharing the height, rather than beside it.
- */
-function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, { stacked, depthRoom }: ReturnType<typeof rowShape>) {
-  if (stacked && depth) {
-    const height = (room.height - DEPTH_GAP) / 2;
-    return { box: fittedBox(layout, room.width, height), depthHeight: height };
-  }
-  return { box: fittedBox(layout, room.width - (depth ? depthRoom : 0), room.height), depthHeight: null };
-}
+import { rowShape, stageBox } from "./stageFit";
 
 /** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
 const KEYS_ID = "stage-keys";
@@ -121,7 +100,7 @@ function StackView({ meta }: { meta: StackMeta }) {
   const row = useRef<HTMLDivElement>(null);
   const room = useElementSize(row);
   const shape = rowShape(row.current);
-  const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, shape);
+  const { box, depthHeight, compact } = mode === "3d" || !room ? { box: null, depthHeight: null, compact: false } : stageBox(layout, room, depth, shape);
   const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`, 0);
 
   const column = useFocusWhenOpened(meta.path, root);
@@ -140,7 +119,7 @@ function StackView({ meta }: { meta: StackMeta }) {
   return (
     <div ref={column} className={s.viewer} tabIndex={-1} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
       <StageBar meta={meta} flat={flat} mode={mode} onMode={setMode} axis={axis} onAxis={setAxis} mip={mip} onMip={setMip} onOutlines={toggleOutlines} onZoom={zoomBy} onFit={fit} onSave={save} saving={saving} />
-      <div ref={row} className={s.row}>
+      <div ref={row} className={clsx(s.row, compact && s.compact)}>
         <div
           ref={root}
           className={s.box}
@@ -156,7 +135,7 @@ function StackView({ meta }: { meta: StackMeta }) {
           {mode !== "3d" && <ImageMarks layout={layout} view={view} ortho={ortho} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} />}
           {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
         </div>
-        {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} />}
+        {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} strip={compact} />}
       </div>
       {/* in every view, so the layout does not jump when 3D opens */}
       <PointerLine meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />

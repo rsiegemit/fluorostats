@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { Axis } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -46,8 +47,9 @@ const clear = (tickAt: number, markerAt: number, r: Room) => {
 };
 
 /** The column beside the image: depth runs down, structures found at each depth run right, and the
-    marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. */
-export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, slices = false }, height }: { step: Step; height: number }) {
+    marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. As a `strip`
+    (a narrow stage) it is the plot alone, from the image's top to its bottom, the marker's words on the image beside it. */
+export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, slices = false }, height, strip = false }: { step: Step; height: number; strip?: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLSpanElement>(null);
   const value = Math.min(useApp((st) => st.index[axis]), length - 1);
@@ -75,7 +77,7 @@ export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, s
   };
 
   return (
-    <div className={s.column} style={{ height }}>
+    <div className={clsx(s.column, strip && s.strip)} style={{ height }}>
       <p className={s.head}>{found ? "Found per depth" : shown ? "Signal per depth" : NAMES[axis]}</p>
       <div
         ref={track}
