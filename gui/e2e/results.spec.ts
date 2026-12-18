@@ -90,6 +90,16 @@ test.describe("a finished domains run", () => {
     // one action as a word, the rest in the "⋯" menu, both on the head's line
     const actions = share.getByRole("group", { name: "What to do with Share of material volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
+    // closing Compare, by Esc or by Close, hands focus back to its button (design r5 R5-4)
+    const compare = actions.getByRole("button", { name: /^Compare conditions on / });
+    await compare.press("Enter");
+    const tool = page.getByRole("region", { name: "Compare conditions" }).or(page.locator("section[aria-label^='Compare']")).first();
+    await expect(tool).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(compare).toBeFocused();
+    await compare.press("Enter");
+    await tool.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(compare).toBeFocused();
     await actions.getByRole("button", { name: "More for Share of material volume" }).press("Enter");
     await expect(page.getByRole("menu", { name: "More for Share of material volume" }).getByRole("menuitem").or(page.getByRole("menu").getByRole("menuitemcheckbox"))).toHaveText([
       "Plan sample size",
