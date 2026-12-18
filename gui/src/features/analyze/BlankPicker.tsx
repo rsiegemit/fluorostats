@@ -29,11 +29,13 @@ export function BlankPicker({ stackPath, value, onChange, dye = false, group = [
   );
   const help = blankHelp(!!value, dye, averaged ? group.length : 0);
   return (
-    <Field label="Blank" help={files.isError ? `${FOLDER_UNLISTED}, so no blank can be chosen. Check that it is still there.` : help} htmlFor="analyze-blank">
+    // the same row as the settings below it: its label over the menu in a box (never label-left with the value inline)
+    <div className={s.blankRow}>
+    <Field label="Blank" inline={false} help={files.isError ? `${FOLDER_UNLISTED}, so no blank can be chosen. Check that it is still there.` : help} htmlFor="analyze-blank">
       {files.isPending ? (
-        <Skeleton width={PLACEHOLDER.blankPicker.w} height={PLACEHOLDER.blankPicker.h} />
+        <Skeleton height={PLACEHOLDER.blankPicker.h} />
       ) : (
-        <Select quiet id="analyze-blank" className={s.blankSelect} value={averaged ? AVERAGED : (value ?? NONE)} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value === AVERAGED ? undefined : e.target.value)} disabled={files.isError}>
+        <Select id="analyze-blank" value={averaged ? AVERAGED : (value ?? NONE)} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value === AVERAGED ? undefined : e.target.value)} disabled={files.isError}>
           <option value={NONE}>None</option>
           {group.length > 1 && <option value={AVERAGED}>{`The ${group.length} blanks, averaged`}</option>}
           {/* the stacks named as blanks first, each kind under its own heading, as the Explore rail heads them */}
@@ -42,5 +44,6 @@ export function BlankPicker({ stackPath, value, onChange, dye = false, group = [
         </Select>
       )}
     </Field>
+    </div>
   );
 }

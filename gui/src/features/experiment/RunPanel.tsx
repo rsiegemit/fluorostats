@@ -182,7 +182,9 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
   const { outputBase, setOutputBase, outputPreview } = ex;
   return (
     <section className={s.section} aria-labelledby="exp-output">
-      <h3 id="exp-output" className={s.h}>
+      {/* the heading is for the outline only: with the field's label under the hairline, the list's fade never leaves a title
+          standing alone at its edge with the field it names under the fade */}
+      <h3 id="exp-output" className="visually-hidden">
         Output
       </h3>
       <Field label="Save in">

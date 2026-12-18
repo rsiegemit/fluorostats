@@ -20,7 +20,7 @@ export function useFinishToasts(jobs: Job[] | undefined) {
   const label = useRunLabel();
   const route = useRef({ pathname: "", search: "" });
   route.current = { pathname: location.pathname, search: location.search };
-  const onScreen = (j: Job) => endOnScreen(j, route.current.pathname, route.current.search);
+  const onScreen = (j: Job) => endOnScreen(j, route.current.pathname, route.current.search, jobs ?? []);
   const labelRef = useRef(label);
   labelRef.current = label;
 
@@ -31,7 +31,7 @@ export function useFinishToasts(jobs: Job[] | undefined) {
     if (seen.current) {
       const ended = newlyFinished(seen.current, jobs).filter((j) => !isInPlace(j.id));
       ended.forEach((j) => host.runFinished(j.id, `${labelRef.current(j).title} ${endWord(j)}`, finishBody(j)));
-      ended.filter((j) => !endOnScreen(j, route.current.pathname, route.current.search)).forEach(push);
+      ended.filter((j) => !endOnScreen(j, route.current.pathname, route.current.search, jobs)).forEach(push);
     }
     seen.current = new Map(jobs.map((j) => [j.id, j.status]));
   }, [jobs, push]);

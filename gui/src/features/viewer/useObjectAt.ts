@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type PreviewObject } from "@/api/client";
 import type { StackMeta } from "@/api/types";
 import { useApp, type Cursor } from "@/app/store";
-import { fmtNumber } from "@/lib/format";
+import { fmtNumber, fmtValue } from "@/lib/format";
 import { uncalibratedAxes } from "./maths";
 import { showsObjects } from "./overlayDisplay";
 
@@ -13,6 +13,8 @@ const SETTLE_MS = 60;
 const KEEP_MS = 30_000;
 
 const um = (v: number) => fmtNumber(v, v < 10 ? 2 : 1);
+/** A position in µm: one decimal, kept ("109.0, 130.2"), so the numbers of a pair and of a line below one another read at one precision. */
+const at1 = (v: number) => fmtValue(v, 1);
 
 /**
  * "Object 12: 1,234 µm³, 13.3 µm across, centre at 78.9, 45.6 µm, 12 µm deep": the object under the pointer, its size
@@ -27,8 +29,8 @@ export function objectText(o: PreviewObject, voxel: StackMeta["voxel_size_um"], 
   const unknown = new Set([...uncalibratedAxes(source)].filter((axis) => !(flat && axis === "z")));
   const [value, cell, units] = flat ? [o.area_um2!, vy * vx, ["pixels", "µm²"]] : [o.volume_um3 ?? 0, vz * vy * vx, ["voxels", "µm³"]];
   const size = unknown.size ? `${fmtNumber(value / cell, 0)} ${units[0]}` : `${fmtNumber(value, 0)} ${units[1]}, ${um(o.eq_diameter_um)} µm across`;
-  const at = unknown.has("x") || unknown.has("y") ? `${fmtNumber(cx / vx, 0)}, ${fmtNumber(cy / vy, 0)} px` : `${um(cx)}, ${um(cy)} µm`;
-  const depth = unknown.has("z") ? `slice ${fmtNumber(cz / vz + 1, 1)}` : `${um(cz)} µm deep`;
+  const at = unknown.has("x") || unknown.has("y") ? `${fmtNumber(cx / vx, 0)}, ${fmtNumber(cy / vy, 0)} px` : `${at1(cx)}, ${at1(cy)} µm`;
+  const depth = unknown.has("z") ? `slice ${fmtNumber(cz / vz + 1, 1)}` : `${at1(cz)} µm deep`;
   return `Object ${o.id}: ${size}, centre at ${at}${flat ? "" : `, ${depth}`}`;
 }
 

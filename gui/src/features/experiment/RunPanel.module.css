@@ -142,11 +142,15 @@
   overflow-wrap: anywhere;
 }
 
-/* The help of the setting the keyboard is on, between the settings and the foot: a line that is always there (`FocusHelpLine`) */
+/* The help of the setting the keyboard is on, between the settings and the foot: a line only while a setting has the focus (`FocusHelpLine`) */
 .focusHelp {
   flex: none;
   padding: var(--space-1) var(--space-4);
   border-top: 1px solid var(--line-soft);
+}
+.focusHelp:empty {
+  padding: 0;
+  border: 0;
 }
 
 /* What will run (or why it cannot) on its own full-width line, the button under it:

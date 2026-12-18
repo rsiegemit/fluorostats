@@ -9,6 +9,7 @@ import { useApp, type ViewMode } from "@/app/store";
 import { positionText, stepStack } from "@/features/library/stackModel";
 import { basename, dirname, fileStem, fmtNumber } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { elidedPath } from "@/components/PathValue";
 import { DisplayPanel } from "./DisplayPanel";
 import { OBJECT_TOKENS, overlayKey, showsObjects, useFoundClassNames } from "./overlayDisplay";
 import { api } from "@/api/client";
@@ -195,7 +196,7 @@ export function StageBar(p: StageBarProps) {
     <div className={s.bar}>
       {exporting && <CommandDialog command={exporting} input={p.meta.path} channels={p.meta.channels} given={camera ?? undefined} onClose={() => setExporting(null)} />}
       <div className={s.name}>
-        <h1 className={s.title} title={p.meta.path}>
+        <h1 className={s.title} title={elidedPath(p.meta.path, true)}>
           {fileStem(p.meta.name)}
         </h1>
         <Place folder={folder} tail={tail} note={note} />
@@ -214,24 +215,29 @@ export function StageBar(p: StageBarProps) {
             ]}
           />
         )}
+        {/* three groups that wrap as wholes: Fit and More stay with Channel, never alone on a line of their own */}
         {/* Outlines and Fit keep their places whether or not they apply, so nothing moves */}
-        <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
-          <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
-        </Tooltip>
-        <OutlinesShow />
-        {overlay?.visible && key.length > 0 && (
-          <ul className={s.key} aria-label="Outline colours">
-            {key.map((c) => (
-              <li key={c.name}>
-                <span className={s.swatch} style={{ background: c.swatch }} aria-hidden="true" />
-                {c.name}
-              </li>
-            ))}
-          </ul>
-        )}
-        <DisplayButton meta={p.meta} />
-        <FitButton disabled={p.mode === "3d"} onClick={p.onFit} />
-        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare, overlay?.objects !== undefined ? labelsItem(p.meta, overlay.previewId, overlay.objects, overlay.partial) : null)} />
+        <div className={s.group}>
+          <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
+            <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
+          </Tooltip>
+          <OutlinesShow />
+          {overlay?.visible && key.length > 0 && (
+            <ul className={s.key} aria-label="Outline colours">
+              {key.map((c) => (
+                <li key={c.name}>
+                  <span className={s.swatch} style={{ background: c.swatch }} aria-hidden="true" />
+                  {c.name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className={s.group}>
+          <DisplayButton meta={p.meta} />
+          <FitButton disabled={p.mode === "3d"} onClick={p.onFit} />
+          <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare, overlay?.objects !== undefined ? labelsItem(p.meta, overlay.previewId, overlay.objects, overlay.partial) : null)} />
+        </div>
       </div>
     </div>
   );

@@ -499,20 +499,20 @@ describe("SettingsForm groups", () => {
   ];
   const values = { threshold_scale: 1, sigma: 0, downsample_xy: 1, auto_crop: true, local_block_um: 0, split_seeds: "distance", seed_sigma_um: 3, seed_h: 0.1, workers: "" };
 
-  // a group of fewer than three settings is not a group; its rows are shown, after the first settings
-  it("shows the first settings, then a closed header for each group of three, and the rows of a smaller group in its place", () => {
+  // a group of fewer than three settings is not a group; its rows are shown with the first settings, above the first header
+  it("shows the first settings and the rows of a smaller group, then a closed header for each group of three", () => {
     const { container } = render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
     const heads = screen.getAllByRole("button").map((b) => b.textContent);
     expect(heads).toEqual(["Image preparation", "Splitting touching objects"]);
     for (const b of screen.getAllByRole("button")) expect(b).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("slider", { name: "Smoothing" })).toBeNull();
-    // Local threshold (a group of one) sits between the two headers, Stacks at once (no group) comes last
+    // Local threshold (a group of one) and Stacks at once (no group) are above both headers: no row sits under a collapsed header
     const order = [
       screen.getByRole("slider", { name: "Sensitivity" }),
-      screen.getByRole("button", { name: "Image preparation" }),
       screen.getByRole("slider", { name: "Local threshold" }),
-      screen.getByRole("button", { name: "Splitting touching objects" }),
       screen.getByRole("combobox", { name: "Stacks at once" }),
+      screen.getByRole("button", { name: "Image preparation" }),
+      screen.getByRole("button", { name: "Splitting touching objects" }),
     ];
     for (const [i, el] of order.slice(1).entries()) expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelectorAll("[aria-expanded]")).toHaveLength(2);
