@@ -23,6 +23,18 @@ describe("the object under the pointer", () => {
   });
 });
 
+// r3 L7: the status line was kept as Details under the server's own words too
+describe("a refusal's status line", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is kept as its detail only where the server gave no words of its own", async () => {
+    const refuse = (body: string) => vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 500, statusText: "Internal Server Error" })));
+    refuse(JSON.stringify({ detail: "the stack is cut short" }));
+    expect(await api.files("/d").catch((e: ApiError) => [e.message, e.statusLine])).toEqual(["the stack is cut short", ""]);
+    refuse("");
+    expect(await api.files("/d").catch((e: ApiError) => e.statusLine)).toBe("500 Internal Server Error");
+  });
+});
+
 describe("readBytes", () => {
   it("reassembles a streamed body and reports each step against its length", async () => {
     const seen: [number, number | null][] = [];
