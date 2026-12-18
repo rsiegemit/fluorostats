@@ -134,6 +134,15 @@ export function exploreTune(stackPath: string | null): PendingRun | null {
 /** One string per tune: equal strings, the same tune. */
 export const tuneKey = (t: PendingRun | null) => (t ? JSON.stringify([t.analysis, t.stackPath, t.settings]) : null);
 
+/** Explore's tune to put to the experiment when it is shown by its tab, or null: none while Explore holds no values of its own for
+    the analysis (`explored`: nothing was tuned in it, nor put back), which would replace what the experiment chose (a preset and
+    the settings it filled among it) with an empty set; none for the one already taken (`seen`). While the experiment is `held`
+    (of another dataset, the user yet to say which to keep) it waits as a pending run whatever it holds. */
+export function tuneToTake(tune: PendingRun | null, explored: boolean, seen: string | null | undefined, held: boolean): PendingRun | null {
+  if (!tune) return null;
+  return held || (explored && tuneKey(tune) !== seen) ? tune : null;
+}
+
 /** Whether the settings still are what a tune gave (the preview's blank aside, which is not a setting). */
 export function tuneHolds(settings: SettingValues | undefined, tuned: SettingValues | null): boolean {
   if (!tuned) return false;
@@ -200,8 +209,9 @@ function useTakeTune(held: boolean, set: TuneSetters) {
   const pendingRun = useApp((st) => st.pendingRun);
   const setPendingRun = useApp((st) => st.setPendingRun);
   useEffect(() => {
-    const tune = exploreTune(useApp.getState().stackPath);
-    if (!useApp.getState().pendingRun && tune && (tuneKey(tune) !== kept?.tuneSeen || held)) setPendingRun(tune);
+    const own = exploreTune(useApp.getState().stackPath);
+    const tune = tuneToTake(own, !!own && useAnalyze.getState().values[own.analysis] !== undefined, kept?.tuneSeen, held);
+    if (!useApp.getState().pendingRun && tune) setPendingRun(tune);
   }, [setPendingRun, held]);
   useEffect(() => {
     if (!pendingRun || held) return;
