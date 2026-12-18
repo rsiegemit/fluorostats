@@ -8,6 +8,7 @@ import { useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import s from "./Commands.module.css";
 import { useScorable } from "@/features/experiment/savedObjects";
+import { SAVE_LABELS, whereSetting } from "@/lib/whereSetting";
 
 /** The app's finished 2D and 3D runs, but `exclude` (the run being scored), newest first: of the same analysis as it (a 3D
     run is never compared with a 2D one), those on the same images first, and among them those that saved their objects as
@@ -64,10 +65,13 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
   );
 }
 
+/** Where the switch that saves label images is, as the analysis form shows it. */
+const WHERE_SAVE = whereSetting(SAVE_LABELS);
+
 /** What the run list offers, or why it offers nothing (`count` runs listed, `saved` of them with label images). */
 export function runChoiceHelp(count: number, saved: number): string {
-  if (count === 0) return "No other run of these images saved its objects as label images yet: run the analysis again with “Save the objects as label images” on (under More settings) to compare with it.";
-  if (saved === 0) return "No other run saved its objects as label images: run one again with “Save the objects as label images” on (under More settings) to compare with it.";
+  if (count === 0) return `No other run of these images saved its objects as label images yet: run the analysis again with “Save the objects as label images” on (${WHERE_SAVE}) to compare with it.`;
+  if (saved === 0) return `No other run saved its objects as label images: run one again with “Save the objects as label images” on (${WHERE_SAVE}) to compare with it.`;
   return "Another run of this app that saved its objects as label images, e.g. the same images with other settings, or a repeat at another threshold method.";
 }
 
