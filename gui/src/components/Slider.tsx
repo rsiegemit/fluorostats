@@ -175,7 +175,7 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
   const pct = ((Math.min(Math.max(value, min), max) - min) / (max - min || 1)) * 100;
   const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unitControl ? undefined : unit} integer={integer} aria-label={`${label} value`} disabled={!!off} aria-describedby={off ? why : undefined} zeroLabel={zeroLabel} acceptWord={acceptWord} />;
   return (
-    <Hint help={help || ends ? hintOf(help, ends) : undefined} anchor={head}>
+    <Hint help={help || ends ? hintOf(help, ends) : undefined} label={label} anchor={head}>
       {(hover) => (
         <div className={clsx(s.slider, heading != null && s.sliderRow)}>
           <div ref={head} className={s.sliderHead} {...hover}>
