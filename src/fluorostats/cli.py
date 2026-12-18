@@ -17,7 +17,7 @@ from . import cli_gui, cli_labels
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
 from . import notes, parallel, report, segment, skeleton, stats
-from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
+from .cli_conditions import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
 # open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
@@ -299,7 +299,7 @@ def quant3d(
 
     # Find volume files
     # --conditions names every file it measures: a label image it names is measured, one it
-    # does not is named as not measured (`cli_paths.condition_groups`)
+    # does not is named as not measured (`cli_conditions.condition_groups`)
     label_images = "none" if conditions else label_images
     found, labels_out, auto_out, files, blanks, condition_of, groups = cli_quant.samples(
         input_path, True, label_images, leave_out, conditions, condition_from
@@ -491,7 +491,7 @@ def quant2d(
     ch_override = _parse_channel(channel)
 
     # --conditions names every file it measures: a label image it names is measured, one it
-    # does not is named as not measured (`cli_paths.condition_groups`)
+    # does not is named as not measured (`cli_conditions.condition_groups`)
     label_images = "none" if conditions else label_images
     found, labels_out, auto_out, files, blanks, condition_of, groups = cli_quant.samples(
         input_path, False, label_images, leave_out, conditions, condition_from

@@ -17,6 +17,7 @@ import tifffile
 from click.testing import CliRunner
 from cli_data import blob_3d
 
+from fluorostats import cli_conditions
 from fluorostats import cli_measure, cli_paths, io, io_vendors, manifest, notes
 from fluorostats.cli import cli
 from fluorostats.io import Frame
@@ -101,18 +102,18 @@ def test_conditions_name_a_series_or_take_every_one(tmp_path):
         spec.write_text(json.dumps({"groups": [{"name": "A", "stacks": list(stacks)}]}))
         return spec
 
-    whole = cli_paths.condition_groups(groups({"path": "in/Experiment.ome.tif"}), files)
+    whole = cli_conditions.condition_groups(groups({"path": "in/Experiment.ome.tif"}), files)
     assert [f.series for f in whole[0]] == [0, 1, 2, 3]
     assert [st["series"] for st in whole[2][0]["stacks"]] == [0, 1, 2, 3]
-    one, of, _ = cli_paths.condition_groups(groups({"path": "in/Experiment.ome.tif", "series": 1}), files)  # fmt: skip
+    one, of, _ = cli_conditions.condition_groups(groups({"path": "in/Experiment.ome.tif", "series": 1}), files)  # fmt: skip
     assert [f.label for f in one] == ["Experiment.ome.tif [GelA_2]"]
     # every time point of the series (--time-points each) takes its condition
-    assert cli_paths.get_condition(Frame(path, frame=3, series=1), of) == "A"
+    assert cli_conditions.get_condition(Frame(path, frame=3, series=1), of) == "A"
     for bad, why in ((7, "has 4 series; series 7 is not one"), (-1, "series -1 of")):
         with pytest.raises(Exception, match=why):
-            cli_paths.condition_groups(groups({"path": "in/Experiment.ome.tif", "series": bad}), files)  # fmt: skip
+            cli_conditions.condition_groups(groups({"path": "in/Experiment.ome.tif", "series": bad}), files)  # fmt: skip
     with pytest.raises(Exception, match="has 1 time points; time_point 2 is not one"):
-        cli_paths.condition_groups(groups({"path": "in/Experiment.ome.tif", "series": 0, "time_point": 2}), files)  # fmt: skip
+        cli_conditions.condition_groups(groups({"path": "in/Experiment.ome.tif", "series": 0, "time_point": 2}), files)  # fmt: skip
 
 
 def test_a_manifest_stack_names_its_series(tmp_path):

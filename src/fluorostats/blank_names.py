@@ -5,7 +5,7 @@ as the interface reads them (gui lib/names.ts ``isBlankName``): each a whole wor
 joined by a hyphen to the next. A run never takes a file for a blank by its name (a
 manifest's ``background`` or ``--leave-out`` says it); it says when it measures such a file
 as a sample (`cli_paths.leave_out`) and keeps it out of the names that make conditions
-(`cli_paths.name_conditions`).
+(`cli_conditions.name_conditions`).
 """
 
 from __future__ import annotations
