@@ -160,6 +160,17 @@ function useTileCaptions(tiles: RefObject<HTMLDivElement | null>, c: Condition) 
   return [tileCaptions(own, room, compact), namesApart(c.stacks.map((st) => st.path))] as const;
 }
 
+/** Alt + an arrow on a tile: move its stack, say where it went, and keep the keyboard on it where it lands. */
+function moveByKey({ draft, dispatch, announce, condition: c }: Pick<ConditionRowProps, "draft" | "dispatch" | "announce" | "condition">, stackId: string, key: string) {
+  const action = keyboardMove(draft, stackId, key);
+  if (!action || action.type !== "moveStacks") return;
+  dispatch(action);
+  const to = draft.conditions.find((x) => x.id === action.to);
+  announce(to && to.id !== c.id ? `Moved to ${to.name}.` : "Moved.");
+  // The tile re-mounts where it lands; keep the keyboard on it.
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-stack="${stackId}"] [role="button"]`)?.focus());
+}
+
 function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit, noun = "stack" }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
@@ -168,16 +179,8 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   const [captions, fileNames] = useTileCaptions(tiles, c);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
-  const roving = useRovingTiles(tiles, addRef, c.stacks, onLeaveOut);
-  const move = (stackId: string, key: string) => {
-    const action = keyboardMove(draft, stackId, key);
-    if (!action || action.type !== "moveStacks") return;
-    dispatch(action);
-    const to = draft.conditions.find((x) => x.id === action.to);
-    announce(to && to.id !== c.id ? `Moved to ${to.name}.` : "Moved.");
-    // The tile re-mounts where it lands; keep the keyboard on it.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-stack="${stackId}"] [role="button"]`)?.focus());
-  };
+  const roving = useRovingTiles(tiles, addRef, c.stacks, onLeaveOut, selection.ids);
+  const move = (stackId: string, key: string) => moveByKey({ draft, dispatch, announce, condition: c }, stackId, key);
   return (
     <div ref={tiles} className={s.tiles} role="group" aria-label={`${upperFirst(noun)}s of ${c.name || "this condition"}`} onKeyDown={roving.onKeyDown} {...drag.row(c)}>
       {c.stacks.map((st, i) => (
@@ -202,6 +205,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
             onKeep={() => dispatch({ type: "dismissSuggestion", id: c.id, stackId: st.id })}
             onLabel={(label) => dispatch({ type: "setLabel", id: c.id, stackId: st.id, label })}
             onLeaveOut={() => roving.leaveOut(i)}
+            onDelete={() => roving.leaveOut(i, true)}
             onOpen={() => openInExplore(st.path)}
           />
         </div>

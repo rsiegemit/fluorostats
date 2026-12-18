@@ -112,6 +112,11 @@ describe("a stack tile as one Tab stop of its condition", () => {
     fireEvent.keyDown(pick, { key: "Backspace" });
     fireEvent.keyDown(pick, { key: "Backspace", metaKey: true });
     expect(onLeaveOut).toHaveBeenCalledTimes(2);
+    // the sheet's Delete leaves out the selection the tile is in (`onDelete`); its button still leaves out its stack alone
+    const onDelete = vi.fn();
+    tile({ onLeaveOut, onDelete, stack: { id: "t", path: "/d/B/dark.tif", label: null, role: "primary", suggestion: null }, shortName: "dark" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "dark" }), { key: "Delete" });
+    expect([onDelete.mock.calls.length, onLeaveOut.mock.calls.length]).toEqual([1, 2]);
     fireEvent.keyDown(pick, { key: "F2" });
     const field = screen.getByRole("textbox", { name: "Label for flat.tif" });
     expect(field).toHaveFocus();
