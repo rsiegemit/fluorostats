@@ -17,7 +17,7 @@ import { useFileLabels, useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName, useRunSaveName } from "./runSaveName";
-import { dirname, MISSING, unitAfter } from "@/lib/format";
+import { dirname, MISSING, unitAfter, stopped } from "@/lib/format";
 import { columnLabel } from "@/lib/columnLabel";
 import type { ParentRun } from "@/features/commands/commandModel";
 import { MIN_COL_W, TableHead, widthStyle } from "./TableHead";
@@ -150,7 +150,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
       ) : table.isError ? (
         <div className={s.notice}>
           <Notice tone="error" title={`${file.name} could not be read`}>
-            {table.error.message}. Download it and open it in a spreadsheet to check the file.
+            {stopped(table.error.message)} Download it and open it in a spreadsheet to check the file.
           </Notice>
         </div>
       ) : columns.length === 0 ? (

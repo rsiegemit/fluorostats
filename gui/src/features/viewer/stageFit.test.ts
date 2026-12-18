@@ -1,0 +1,46 @@
+import { rowShape, stageBox } from "./stageFit";
+
+const shape = { stacked: false, depthRoom: 132, stripRoom: 48 };
+
+describe("the image and its depth column in a stage", () => {
+  // 720 × 450 at 200 %: the stage's row is 350 × 302 px
+  const room = { width: 350, height: 302 };
+
+  it("keeps the column's words beside a tall stack, which the height limits whatever the column", () => {
+    // 3 : 4: the strip would give it 226 px, the column leaves 218
+    const { box, compact } = stageBox({ width: 96, height: 128 }, room, true, shape);
+    expect(compact).toBe(false);
+    expect(box).toEqual({ width: 218, height: 290 });
+  });
+
+  it("narrows the column to a strip where that makes a square stack much larger", () => {
+    const { box, compact, depthHeight } = stageBox({ width: 96, height: 96 }, room, true, shape);
+    expect(compact).toBe(true);
+    // the row's width less the strip, the height still the limit: 80 % of the row and more
+    expect(box).toEqual({ width: 302, height: 302 });
+    expect(box.width / room.width).toBeGreaterThanOrEqual(0.8);
+    expect(depthHeight).toBeNull();
+  });
+
+  it("keeps the column where the strip would gain little, and takes none where there is no depth", () => {
+    expect(stageBox({ width: 96, height: 96 }, { width: 544, height: 484 }, true, shape).compact).toBe(false);
+    const flat = stageBox({ width: 96, height: 96 }, room, false, shape);
+    expect(flat.compact).toBe(false);
+    expect(flat.box).toEqual({ width: 302, height: 302 });
+  });
+
+  it("shares the height with the column under the image where the row stacks", () => {
+    const { box, depthHeight, compact } = stageBox({ width: 96, height: 96 }, { width: 300, height: 400 }, true, { ...shape, stacked: true });
+    expect([depthHeight, box.height, compact]).toEqual([190, 190, false]);
+  });
+
+  it("reads the widths from the row's style, and has its own where the style names none", () => {
+    expect(rowShape(null)).toEqual({ stacked: false, depthRoom: 160, stripRoom: 48 });
+    const row = document.createElement("div");
+    row.style.setProperty("--depth-col-w", "112px");
+    row.style.setProperty("--depth-strip-w", "36px");
+    document.body.append(row);
+    expect(rowShape(row)).toMatchObject({ depthRoom: 132, stripRoom: 44 });
+    row.remove();
+  });
+});

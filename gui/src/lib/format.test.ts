@@ -1,4 +1,4 @@
-import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, count, countWord, MISSING, numberWord, realMinus, rootOf, sig3, trimSep, unitAfter, within } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, count, countWord, MISSING, numberWord, realMinus, rootOf, sig3, stopped, trimSep, unitAfter, within } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -164,5 +164,17 @@ describe("one rule for a path inside a folder, with either separator", () => {
     expect([trimSep("/d/"), trimSep("C:\\d\\"), trimSep("/"), trimSep("\\")]).toEqual(["/d", "C:\\d", "/", "\\"]);
     expect(rootOf("C:\\d\\A\\s.tif", ["C:\\", "C:\\d", "D:\\d"])).toBe("C:\\d");
     expect(rootOf("/x/s.tif", ["/d"])).toBeNull();
+  });
+});
+
+describe("a server's words as the start of a sentence", () => {
+  // a refusal ends with its own stop ("…that folder."), and the notice that quotes it adds its next sentence
+  it("end with one stop, never two", () => {
+    expect(stopped("“x” is outside the folders it may read (“a”). To read it, start fluorostats gui with --root and that folder.")).toBe(
+      "“x” is outside the folders it may read (“a”). To read it, start fluorostats gui with --root and that folder.",
+    );
+    expect(stopped("could not be read")).toBe("could not be read.");
+    expect(stopped("Is it there?")).toBe("Is it there?");
+    expect(stopped("no table here. ")).toBe("no table here.");
   });
 });

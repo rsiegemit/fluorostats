@@ -42,3 +42,25 @@ for (const zoom of ZOOMS) {
     expect(await violations(page)).toEqual([]);
   });
 }
+
+// a square stack (Live/Dead's) in the same window: the depth column is a strip, so the image takes the stage's width, as far as the
+// stage's height lets it (it was 62 % of it, 218 px of 350, beside a column of words)
+test("at 200 % zoom a square stack's image is at least 80 % of the stage's width, the depth column a strip beside it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 720, height: 450 });
+  await login(page);
+  await openStack(page, ["livedead", "Day1"], "d1_1.tif");
+  const picture = image(page);
+  await expect(picture).toBeVisible();
+  const [box, row] = [(await picture.boundingBox())!, (await picture.locator("xpath=..").boundingBox())!];
+  expect(box.width).toBeGreaterThanOrEqual(0.8 * row.width);
+  // the strip is the plot alone, from the image's top to its bottom; its words are over the image, not beside it
+  const depth = page.getByRole("slider", { name: "Depth" });
+  const strip = (await depth.boundingBox())!;
+  expect(strip.width).toBeLessThanOrEqual(40);
+  expect(Math.abs(strip.y - box.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(strip.height - box.height)).toBeLessThanOrEqual(2);
+  expect(strip.x).toBeGreaterThanOrEqual(box.x + box.width);
+  await expect(page.getByText(/^slice \d+$/)).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});

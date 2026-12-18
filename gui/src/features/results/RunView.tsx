@@ -12,7 +12,7 @@ import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run, RunFile } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, NoticeActions, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, stopped } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
@@ -156,7 +156,7 @@ function RunError({ error, job = null, path }: { error: Error; job?: Job | null;
         />
       ) : (
         <Notice tone="error" title="These results could not be read">
-          {error.message}. If the folder was moved or deleted, open it again from its new place.
+          {stopped(error.message)} If the folder was moved or deleted, open it again from its new place.
         </Notice>
       )}
     </div>
@@ -269,7 +269,7 @@ function Finished(own: FinishedProps) {
     ) : state.status === "error" ? (
       <div className={s.pad}>
         <Notice tone="error" title={`${state.file} could not be read`}>
-          {state.message}. Open it from the Tables tab or in a spreadsheet to check it.
+          {stopped(state.message)} Open it from the Tables tab or in a spreadsheet to check it.
         </Notice>
       </div>
     ) : props.command ? (

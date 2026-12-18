@@ -21,6 +21,7 @@ import { ROLE } from "@/api/types";
 import { HEADER_NAME_CHARS, shownConditionNames } from "./naming";
 import { canvasFont } from "@/lib/textFit";
 import { ownNames, tileCaptions } from "./tileCaptions";
+import { seedExplore } from "./useExperimentSetup";
 import type { Condition, Draft } from "./draft";
 
 /** The tallest window whose tiles are compact, in CSS px, and its media query (ConditionRow.module.css, kept in step). */
@@ -231,6 +232,7 @@ function useOpenInExplore() {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
   return (path: string) => {
+    seedExplore();
     openStack(path);
     viewWillChange();
     navigate("/");
