@@ -39,7 +39,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   await dialog.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
   await dialog.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
   await dialog.getByRole("combobox", { name: "Also within each" }).selectOption("day");
-  await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
+  await expect(dialog.getByRole("radio", { name: "FluoroStats runs" })).toBeChecked();
   const body = await runAndWait(page, dialog);
   expect(body).toMatchObject({ kind: "agreement", params: { method_a: "auto_count", method_b: "manual_count", by: "day" } });
 
