@@ -18,18 +18,18 @@ describe("a results table's scroll box", () => {
     </TableScroll>
   );
 
-  it("is a named region in the Tab order while its table is wider than it", () => {
+  it("is a named group in the Tab order while its table is wider than it", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(2444);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1144);
     render(table);
-    expect(screen.getByRole("region", { name: "Scores of each image" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("group", { name: "Scores of each image" })).toHaveAttribute("tabindex", "0");
   });
 
   it("adds no stop when the table fits", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1144);
     const { container } = render(table);
-    expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
     expect(container.querySelector("[tabindex]")).toBeNull();
   });
 });
