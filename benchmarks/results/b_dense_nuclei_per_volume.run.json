@@ -1,0 +1,138 @@
+{
+  "table": "b_dense_nuclei_per_volume.csv",
+  "producer": "benchmarks/producers/b_dense_nuclei.py",
+  "params": {
+    "sets": {
+      "HT29": {
+        "kind": "instance",
+        "spacing": null,
+        "convention": "pooled",
+        "channel": null
+      },
+      "LSS": {
+        "kind": "instance",
+        "spacing": [
+          3.7,
+          0.14370117,
+          0.14370117
+        ],
+        "convention": "pooled",
+        "channel": null
+      },
+      "MaCS_test": {
+        "kind": "instance",
+        "spacing": [
+          3.7,
+          0.14370117,
+          0.14370117
+        ],
+        "convention": "pooled",
+        "channel": 2
+      },
+      "LSFM": {
+        "kind": "centroid",
+        "spacing": [
+          1.9999,
+          0.3594,
+          0.3594
+        ],
+        "convention": "pooled",
+        "channel": null
+      },
+      "Platynereis": {
+        "kind": "instance",
+        "spacing": [
+          2.031,
+          0.406,
+          0.406
+        ],
+        "convention": "mean",
+        "channel": null
+      },
+      "Mouse_skull": {
+        "kind": "instance",
+        "spacing": [
+          0.2,
+          0.073,
+          0.073
+        ],
+        "convention": "mean",
+        "channel": null
+      },
+      "BlastoSPIM1": {
+        "kind": "instance",
+        "spacing": [
+          2.0,
+          0.208,
+          0.208
+        ],
+        "convention": "mean",
+        "channel": null
+      },
+      "NIS3D_zf1": {
+        "kind": "instance",
+        "spacing": [
+          2.5,
+          0.43,
+          0.43
+        ],
+        "convention": "mean",
+        "channel": null
+      },
+      "Organoids": {
+        "kind": "hull",
+        "spacing": [
+          2.0,
+          0.38,
+          0.38
+        ],
+        "convention": "mean",
+        "channel": null
+      }
+    },
+    "methods": [
+      "fluorostats default",
+      "fluorostats dense_nuclei preset",
+      "fluorostats(raw Otsu+CC)",
+      "StarDist-3D (ours)",
+      "Cellpose 3D, tuned on MaCS",
+      "Cellpose 3D nuclei, as shipped (isotropic voxels)",
+      "Cellpose 3D nuclei, as shipped (anisotropy from calibration)"
+    ],
+    "raw_otsu_cc_min_size_voxels": 30,
+    "quant3d_args": "--save-labels --no-skeleton --no-overlays --no-plots --workers 1 [--pixel-size-um X --z-step-um Z] [--preset dense_nuclei]",
+    "iou": 0.5,
+    "strict_iou_grid": [
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9
+    ],
+    "bootstrap": {
+      "resamples": 10000,
+      "seed": 0
+    },
+    "workers": 12,
+    "baselines": "stored predictions under $FLUOROSTATS_DATA/dense_nuclei_baselines, re-scored"
+  },
+  "git_commit": "76e216ff",
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "fluorostats": "0.10.2"
+  },
+  "platform": {
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8580",
+    "cpu_count": 240,
+    "os": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39"
+  }
+}
