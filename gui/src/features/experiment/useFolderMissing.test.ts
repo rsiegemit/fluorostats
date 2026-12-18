@@ -1,4 +1,4 @@
-// A folder analysis's data folder is asked about whenever Experiment is shown (r33 synthetic N46), as a manifest is.
+// A folder analysis's data folder is asked about whenever Experiment is shown, as a manifest is.
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

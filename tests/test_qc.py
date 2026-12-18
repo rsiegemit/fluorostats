@@ -11,7 +11,7 @@ def test_qc_overlay_writes_png(tmp_path):
     mask = np.zeros((32, 32), bool)
     mask[8:24, 8:24] = True
     qc.overlay_2d(img, mask, tmp_path / "ov.png")
-    # a small field is written enlarged by a whole factor, each pixel a block (W38)
+    # a small field is written enlarged by a whole factor, each pixel a block
     big = iio.imread(tmp_path / "ov.png")[..., :3].astype(int)
     assert big.shape == (qc.OVERLAY_MIN_PX, qc.OVERLAY_MIN_PX, 3)
     factor = qc.OVERLAY_MIN_PX // 32

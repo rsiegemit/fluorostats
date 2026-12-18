@@ -11,7 +11,7 @@ import { basename } from "@/lib/format";
 
 /**
  * A folder of tables with no run record (a script wrote it, not a run of this app): its tables, each opening on its own
- * page, under a notice that says so, never a folder that does not open (r14 walk-1 M-l). Nothing while the folder is
+ * page, under a notice that says so, never a folder that does not open. Nothing while the folder is
  * read; `fallback` (it is not a results folder) when it holds no table or cannot be listed.
  */
 export function ScriptTables({ path, fallback }: { path: string; fallback: ReactNode }) {

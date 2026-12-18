@@ -90,7 +90,7 @@ test("Enter updates the preview, and ⌘O opens the library", async ({ page }) =
   await expect(page.getByRole("dialog", { name: "Library" })).toBeVisible();
 });
 
-test("⌘? opens Help and ? alone the keyboard shortcuts, pressed as real keys (r13 desktop X4)", async ({ page }) => {
+test("⌘? opens Help and ? alone the keyboard shortcuts, pressed as real keys", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   await page.locator("body").press("ControlOrMeta+Shift+Slash");
   const help = page.getByRole("dialog", { name: "FluoroStats Help" });

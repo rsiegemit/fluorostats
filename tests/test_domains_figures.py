@@ -43,7 +43,7 @@ def test_the_qc_overlay_names_its_marks_plainly_in_type_that_reads(tmp_path, mon
 def test_a_long_name_in_the_qc_title_wraps_to_the_figure_and_a_short_one_is_left(
     tmp_path, monkeypatch
 ):
-    # r16 figure sweep: the QC image is saved at the figure's size (no tight crop), so a long
+    # the QC image is saved at the figure's size (no tight crop), so a long
     # condition name in its title was cut on both sides
     kept = []
     monkeypatch.setattr(domains_figures, "save_figure", lambda fig, outs, **k: kept.append(fig))

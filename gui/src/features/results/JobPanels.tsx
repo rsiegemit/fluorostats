@@ -49,7 +49,7 @@ export function LivePanel({ job }: { job: Job }) {
 /** A Python traceback in a run's log: the run failed on an error inside FluoroStats, said in words above it. */
 const TRACEBACK = /^Traceback \(most recent call last\):/m;
 /** A refusal of the run's own manifest (files gone, a bad entry): said whole above its log, whose raw lines (each path
-    in full) add nothing (r13 walk-2 M1). */
+    in full) add nothing. */
 const SAID_WHOLE = /^invalid \w+ manifest:/;
 
 /** A failed, stopped or interrupted job: what happened, what to try, and its log (folded away unless it failed on a

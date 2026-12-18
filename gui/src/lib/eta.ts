@@ -72,8 +72,8 @@ export interface EtaAnchor {
 /**
  * The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet), or `OVERDUE` once
  * the countdown ran out and the work is plainly slower than said: with items still to start as soon as it reaches a
- * few seconds (more must still run, so "a few seconds left" would hold for minutes and then grow back: r13 walk-1
- * M-e), with only the last under way (or a projection of a few seconds to begin with) a few seconds after it reached
+ * few seconds (more must still run, so "a few seconds left" would hold for minutes and then grow back),
+ * with only the last under way (or a projection of a few seconds to begin with) a few seconds after it reached
  * none. A countdown grows back only from `OVERDUE`, which said why, never from "a few seconds left" held for long.
  */
 export function leftAt(anchor: EtaAnchor | null, now: number): number | null {
@@ -89,7 +89,7 @@ export function leftAt(anchor: EtaAnchor | null, now: number): number | null {
  * when an item finishes (`anchor` is renewed then), and only the time since then is taken
  * off it. It holds at a few seconds rather than reach 0 while an item is still under way.
  * A new projection never puts the time left back up while the countdown still runs (30 s,
- * then 45 s, read as going backwards: r10 walk-1 M7); once it ran out (the work is slower
+ * then 45 s, read as going backwards); once it ran out (the work is slower
  * than said), the new projection is taken as it is.
  */
 export function countdown(anchor: EtaAnchor | null, done: number, total: number | null, elapsed: number, now: number, pace: Pace = NO_PACE): EtaAnchor | null {

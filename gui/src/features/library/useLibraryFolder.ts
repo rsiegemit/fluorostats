@@ -33,8 +33,8 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   const root = folder ? rootOf(folder, rootList) ?? rootList[0] ?? folder : null;
 
   // The folder being browsed is the project context the top bar shows (not a bare root), and so is a root the user
-  // granted in the desktop app: that is a dataset itself, never a library of them (r12 walk-2 M4); and so is a root
-  // chosen in the library that holds stacks itself, a flat dataset (r13 walk-2 M3)
+  // granted in the desktop app: that is a dataset itself, never a library of them; and so is a root
+  // chosen in the library that holds stacks itself, a flat dataset
   const setFolderPath = useApp((st) => st.setFolderPath);
   const granted = roots.data?.granted;
   const flat = folder === root && (files.data?.entries ?? []).some(countsAsStack);
@@ -55,7 +55,7 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   const [allFiles, setAllFiles] = useState(false);
   const listed = files.data?.entries ?? [];
   const inRun = showsTables(listed, !!files.data?.in_run);
-  // those the filter typed would show, never every one in the folder (r13 desktop L11)
+  // those the filter typed would show, never every one in the folder
   const otherFiles = filterEntries(listed.filter((e) => !isWorkFile(e, inRun)), filter).length;
   const entries = useMemo(
     () => filterEntries(sortEntries((files.data?.entries ?? []).filter((e) => allFiles || isWorkFile(e, inRun))), filter),

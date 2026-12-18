@@ -61,7 +61,7 @@ describe("a run that skipped a stack", () => {
   });
 });
 
-describe("an extra field the run could not measure (corr M4)", () => {
+describe("an extra field the run could not measure", () => {
   it("is said on the board from the run record, the run complete without it", () => {
     const aux = { ...run, config: { extra_fields_not_measured: [{ condition: "Day 5", stack: "Day 5 (1)", error: "no channel name identifies the dye" }] } } as unknown as Run;
     render(<ExtraFieldsNotice run={aux} />);

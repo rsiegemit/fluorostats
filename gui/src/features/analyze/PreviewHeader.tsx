@@ -24,10 +24,10 @@ export function PreviewHeader({ id, preview, error, paused, change }: PreviewHea
   return (
     <>
       <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} timed={preview.timed} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
-      {/* a preview that failed shows why once, below, never a row of numbers it has none of (r14 walk-3 L-k) */}
+      {/* a preview that failed shows why once, below, never a row of numbers it has none of */}
       {!(error && !preview.computing) && <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing || (!preview.result && !error)} stale={preview.stale} />}
       {caveat && <p className={s.changeSentence}>{caveat}</p>}
-      {/* what the threshold found that the size limit then removed, beside the numbers it emptied (review r1b M1) */}
+      {/* what the threshold found that the size limit then removed, beside the numbers it emptied */}
       {!preview.computing && limited && <p className={s.changeSentence}>{sizeLimitSaid(limited.size_limit, limited.shape[0] > 1)}</p>}
       {change && (
         <p className={s.changeSentence} aria-live="polite">

@@ -86,7 +86,7 @@ class TestWindows:
         assert fit_defaults.fitted({"channel": 0}, layouts) == {"channel": 0}
 
     def test_a_stack_with_no_depth_does_not_stop_the_others_from_being_fitted(self):
-        # r38 app-real N1: one single-plane stack (depth 0) left the defaults for every stack
+        # one single-plane stack (depth 0) left the defaults for every stack
         values = {"auc_windows_um": WINDOWS}
         fitted = fit_defaults.fitted(values, [stack(1, 5), stack(21, 5)])
         assert fitted == fit_defaults.fitted(values, [stack(21, 5)])

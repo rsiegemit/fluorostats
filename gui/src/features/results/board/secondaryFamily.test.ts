@@ -3,7 +3,7 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { parseContrasts } from "../summaryModel";
 import { captionLine, findingLead, gist, strongestMeasures } from "./findings";
 
-describe("Strongest first ranks the main family first (lead decision 1, paper M1)", () => {
+describe("Strongest first ranks the main family first", () => {
   it("puts a clearer switched-on measure after every main measure", () => {
     const at = (metricName: string, q: number, family: string): Contrast => ({ metric: metricName, window: "", a: "A", b: "B", nA: 4, nB: 4, p: q, q, delta: 1, test: "", correction: "", reason: "", family });
     const tests = [at("viability", 0.04, ""), at("dead_coverage", 0.0001, "secondary")];
@@ -28,7 +28,7 @@ const group = (name: string, values: number[]): StripGroup => ({
 
 const row = (metricName: string, q: number, family: string): Contrast => ({ metric: metricName, window: "", a: "Sample A", b: "Sample B", nA: 4, nB: 4, p: q / 2, q, delta: 1, test: "Mann-Whitney U, two-sided", correction: "BH", reason: "", family });
 
-describe("a measure switched on for the run, tested in the secondary family (wave 12 D1)", () => {
+describe("a measure switched on for the run, tested in the secondary family", () => {
   const groups = [group("Sample A", [0.4, 0.5, 0.6, 0.7]), group("Sample B", [0.1, 0.12, 0.14, 0.16])];
   const tests = [row("viability", 0.03, ""), row("live_coverage", 0.03, ""), row("dead_coverage", 0.03, "secondary")];
 
@@ -49,7 +49,7 @@ describe("a measure switched on for the run, tested in the secondary family (wav
     expect(familyOf(tests, "viability").n).toBe(2);
   });
 
-  it("says a censored measure whose test across conditions was refused by its pair's verdict and who is censored (ud N17, r15 ood N13)", () => {
+  it("says a censored measure whose test across conditions was refused by its pair's verdict and who is censored", () => {
     const censored = { ...group("Sample C", []), nPrimary: 3, censoredAbove: 3, censorBound: 475 };
     expect(gist([...groups, censored], [row("lambda_um", 0.4, "")])).toBe("No clear difference; Sample C censored");
     expect(gist(groups, [row("lambda_um", 0.4, "")])).toBe("No clear difference");

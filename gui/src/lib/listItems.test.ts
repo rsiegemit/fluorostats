@@ -54,7 +54,7 @@ describe("list-valued options", () => {
   });
 
   it("keep every condition of an order, a name with a comma included", () => {
-    // Regression (N1): "4 h, early" was split in two, refused by the trend and dropped from a figure
+    // Regression: "4 h, early" was split in two, refused by the trend and dropped from a figure
     const groups = ["4 h, early", "12 h", "24 h"];
     const cmd = { params: [{ name: "order", kind: "order" }] } as unknown as Command;
     const start = orderStart(cmd, groups);

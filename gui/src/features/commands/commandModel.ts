@@ -149,7 +149,7 @@ const ROLE_COLUMN = { column: "role", extra: ROLE.aux, counted: ROLE.primary } a
 
 /**
  * `values` with "Measures" left unticked sent as every measure the list offers: never the table's other numeric columns
- * (an empty note or count-method column), which the command would analyse too (r13 walk-3 R13-2).
+ * (an empty note or count-method column), which the command would analyse too.
  */
 export function listedMeasures(params: readonly Param[], values: SettingValues, table: TableContext | undefined): SettingValues {
   const p = params.find((x) => x.name === "metrics" && x.kind === "metrics");
@@ -160,7 +160,7 @@ export function listedMeasures(params: readonly Param[], values: SettingValues, 
 
 /**
  * `values` with "Measures corrected apart" cut to the measures the run tests: one that is not ticked is no part of the test, so
- * the job (and its record) never names a measure it did not test (r29 app-real N2).
+ * the job (and its record) never names a measure it did not test.
  */
 export function secondaryTested(values: SettingValues): SettingValues {
   const { secondary, metrics } = values;
@@ -181,7 +181,7 @@ const chosenMeasures = (values: SettingValues): string[] =>
 export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
   if (cmd.id !== "figure") return {};
-  if (measures.length === 0) return { center: "mean" }; // the mean from the start, as drawn, never "Median" until a measure is ticked (r15 quant walk)
+  if (measures.length === 0) return { center: "mean" }; // the mean from the start, as drawn, never "Median" until a measure is ticked
   const infos = measures.map((m) => metricInfo(m, tool));
   return { center: "mean", percent: infos.every((i) => i.format === "percent"), ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
 }
@@ -336,7 +336,7 @@ export function censoredNote(table: Table, values: SettingValues): string | null
  * The values a trend starts from, without the measures the dialog would call unreliable: a measure with
  * right-censored samples (λ beyond the stack) is never ticked for the user; they can still tick it, and are told why.
  * Compare groups (`command` "stats", not its trend alone) starts without a full depth over stacks of different depths
- * (`compareDefaults`), as the run tests it (r14 walk-6 N2). Any other form's values as given.
+ * (`compareDefaults`), as the run tests it. Any other form's values as given.
  */
 export function trendGiven(table: Table | null, given: SettingValues = {}, command?: string): SettingValues {
   if (!table || !Array.isArray(given.metrics)) return given;
@@ -372,7 +372,7 @@ export function untickedNote(given: SettingValues = {}, start: SettingValues = {
   const kept = pairs ? ticked.filter((m) => why.get(m) === "depths") : [];
   if (!left.length && !kept.length) return null;
   const reasons = [...new Set(left.map((m) => why.get(m) ?? "censored"))];
-  // each with its window ("normalised AUC, full depth"), never the measure alone beside its other windows ticked (r13 corr L2)
+  // each with its window ("normalised AUC, full depth"), never the measure alone beside its other windows ticked
   const label = (m: string) => inProse(metricInfo(m).label);
   const sentences = reasons.map((r) => {
     const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
@@ -443,8 +443,8 @@ export function tableContext(table: Table, groupColumn: string | null, leftOut: 
 /** The fewest values a measure has to be offered for a test. */
 const MIN_MEASURED = 2;
 /** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not
-    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4), and
-    whether a row is a sample or an extra field (`role`), which a row filter keeps, never a group (r14 walk-1 L-19). */
+    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel), and
+    whether a row is a sample or an extra field (`role`), which a row filter keeps, never a group. */
 const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shape|voxel_size_um|voxel_size_source|channel_used|auto_crop_box|role)$/;
 
 /**

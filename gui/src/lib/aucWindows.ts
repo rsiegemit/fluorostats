@@ -41,7 +41,7 @@ const NAMED = 3;
 
 const listed = (stacks: readonly string[]) => (stacks.length > NAMED ? `${stacks.slice(0, NAMED).join(", ")} and ${stacks.length - NAMED} more` : stacks.join(", "));
 
-/** The range of the stacks' depths to three figures ("139–475", never "475.2" beside "475": r13 aes X3) when they are not one depth by the run's rule (at most one z-step or
+/** The range of the stacks' depths to three figures ("139–475", never "475.2" beside "475") when they are not one depth by the run's rule (at most one z-step or
     1 % apart, `depthsAlike`, as the engine's `depth_contrasts.same_depth`), else null. Each stack is [depth, z-step]. */
 function depthSpread(stacks: readonly (readonly [number, number])[]): string | null {
   const finite = stacks.filter(([d]) => Number.isFinite(d));
@@ -50,13 +50,13 @@ function depthSpread(stacks: readonly (readonly [number, number])[]): string | n
   return depthSpanText(Math.min(...depths), Math.max(...depths));
 }
 
-/** A span of stack depths to three figures, "475–499": the board's and Methods' one form (r14 corr L-c). */
+/** A span of stack depths to three figures, "475–499": the board's and Methods' one form. */
 export const depthSpanText = (shallowest: number, deepest: number) => `${pyG(sig3(shallowest))}–${pyG(sig3(deepest))}`;
 
 /** The sentence on a full-depth window over stacks of different depths, or none. */
 function fullNote(windows: readonly unknown[], stacks: readonly (readonly [number, number])[]): string[] {
   const spread = windows.includes("full") ? depthSpread(stacks) : null;
-  // never "not comparable between stacks": the run compares full-depth areas between stacks of one depth (r13 corr L9)
+  // never "not comparable between stacks": the run compares full-depth areas between stacks of one depth
   return spread ? [`The full-depth area spans ${spread} µm across stacks: each covers its own depth, so full-depth areas are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}); a fixed window compares them all.`] : [];
 }
 

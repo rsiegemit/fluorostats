@@ -158,19 +158,19 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
     empty = tmp_path / "empty.csv"
     empty.write_text("")
     assert table_io.read_rows(empty)[:2] == ([], [])
-    # Regression (ood M5): an empty file failed with pandas' "No columns to parse from file"
+    # Regression: an empty file failed with pandas' "No columns to parse from file"
     with pytest.raises(
         ValueError, match="^empty.csv is empty: it has no header row and no values$"
     ):
         table_io.read_table(empty)
-    # r15 paper G5: a file of binary data was read (as Latin-1) into a table of noise
+    # a file of binary data was read (as Latin-1) into a table of noise
     binary = tmp_path / "corrupt.csv"
     binary.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x01,\x02\n")
     # UTF-16 without decodable text after its byte-order mark is no table either
     broken = tmp_path / "broken.csv"
     broken.write_bytes(b"\xff\xfea\x00,\x00b")  # an odd byte left over
     nul = tmp_path / "nul.csv"
-    nul.write_bytes(b"\xff\xfea\x00\x00\x00")  # UTF-32: a NUL character
+    nul.write_bytes(b"\xff\xfea\x00\x00\x00")  # a NUL character
     for read in (table_io.read_table, table_io.read_rows):
         for bad in (binary, broken, nul):
             with pytest.raises(
@@ -224,7 +224,7 @@ def test_numbers_are_read_as_people_write_them(tmp_path, text, values):
 
 
 def test_a_decimal_mark_only_the_separator_decided_is_said(tmp_path):
-    # Regression (corr L6): "1.000" and "12.500" alone could be thousands or decimals
+    # Regression: "1.000" and "12.500" alone could be thousands or decimals
     from fluorostats import table_io
 
     p = tmp_path / "t.csv"
@@ -282,7 +282,7 @@ def test_resolve_metrics_default_leaves_out_ids_flags_and_excluded():
 
 def test_resolve_metrics_default_leaves_out_empty_columns():
     # an empty text or bookkeeping column (a note, a method name) reads as all-NaN numbers:
-    # never a measure when none is named (r13 walk-3 R13-2)
+    # never a measure when none is named
     df = _table().assign(note=np.nan, n_live=np.nan)
     assert table_stats.resolve_metrics(df, [], ["group", "day"]) == ["m1", "m2"]
 
@@ -322,7 +322,7 @@ def test_check_options_refusals(analyses, strata, factor, message):
 )
 def test_check_options_refuse_the_group_column_as_a_second_grouping(
     analyses, strata, factor, message
-):  # r15 Live/Dead R15-2: said in words, never a pandas error
+):  # said in words, never a pandas error
     with pytest.raises(ValueError, match=message):
         table_stats.check_options(_table(), analyses, strata, factor, group="group")
 
@@ -510,7 +510,7 @@ def test_resolve_order_refusals(order, analyses, message):
 def test_resolve_order():
     assert table_stats.resolve_order(" C, A ,B", ["trend"], ["A", "B", "C"]) == ["C", "A", "B"]
     assert table_stats.resolve_order(None, ["pairs"], ["A", "B"]) == []
-    # Regression (N1): a group named with a comma was split in two and refused
+    # Regression: a group named with a comma was split in two and refused
     groups = ["4 h, early", "12 h", "24 h"]
     given = '"4 h, early", 12 h, 24 h'
     assert table_stats.resolve_order(given, ["trend"], groups) == groups
@@ -556,7 +556,7 @@ def test_a_trend_names_its_method_and_a_bound():
 
 
 def test_a_measure_missing_from_some_ordered_groups_is_no_trend_and_out_of_the_family():
-    # Regression (corr M1): a measure measured in 2 of 4 ordered groups (a fit refused
+    # Regression: a measure measured in 2 of 4 ordered groups (a fit refused
     # at the late time points) was tested as a trend and counted in the BH family
     df = _table(groups=("A", "B", "C", "D"))
     df["m3"] = df["m1"].where(df["group"].isin(["A", "B"]))
@@ -577,7 +577,7 @@ def test_summary_line():
     assert table_stats.summary_line(row, ["day"]) == "day=1 m1 A vs B: p=0.01"
     untested = {"metric": "m1", "group": "A", "mean": float("nan"), "reason": "n<2"}
     assert table_stats.summary_line(untested) == "m1 A: no value (not tested: n<2)"
-    # Regression (corr L10): a p no random arrangement reached prints as a bound
+    # Regression: a p no random arrangement reached prints as a bound
     bound = {"metric": "m1", "H": 27.0, "p": 1e-5, "q": 2e-5, "p_is_upper_bound": True}
     assert table_stats.summary_line(bound) == "m1: H=27, p≤1e-05, q≤2e-05"
 
@@ -595,7 +595,7 @@ def test_summary_line():
     ],
 )
 def test_a_secondary_measure_is_corrected_apart_and_leaves_the_main_q_unchanged(analysis, file):
-    # Regression (r13 walk-1 M-c): a trend side run corrected an analysis's secondary
+    # Regression: a trend side run corrected an analysis's secondary
     # measure together with the main ones, so the main measures' q depended on it
     df = _table()
     df["m3"] = df["m1"] * 2 + 1
@@ -628,7 +628,7 @@ def test_a_secondary_measure_is_corrected_apart_and_leaves_the_main_q_unchanged(
 )
 @pytest.mark.parametrize("secondary", [(), ("twin",)])
 def test_every_analysis_tests_a_twin_once(analysis, file, stat, secondary):
-    # Regression (r15 correctness N4): a measure with the very values of one before it in
+    # Regression: a measure with the very values of one before it in
     # every row is the same test: not tested, its reason naming that one, and out of its
     # family (main or secondary), in every analysis's table alike
     df = _table()
@@ -685,7 +685,7 @@ def _depth_design(df: pd.DataFrame) -> Design:
 def test_a_full_depth_pair_is_tested_only_over_stacks_of_one_depth():
     """The run's same-depth rule (`depth_contrasts.same_depth`), pair by pair: a side
     test of a full depth tests A vs B (one depth) and refuses the pairs with C, as the
-    depth run does, out of the BH family (r14 walk-6 N2)."""
+    depth run does, out of the BH family."""
     out = table_stats.pairwise(_depth_design(_depth_table()))["pairwise.csv"]
     full = out[out["metric"] == "auc_absolute_full"].set_index(["group_a", "group_b"])
     assert full.loc[("A", "B"), "p"] == full.loc[("A", "B"), "p"]

@@ -142,8 +142,8 @@ function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
       // the context itself goes too once its canvas has left the page, never held until the garbage collector finds it:
-      // browsers cap live WebGL contexts, and each visit to Explore made one (#55). A canvas still in the page is made a
-      // compositor again (StrictMode's second mount), and gets this same context back: a lost one would never draw (r3 M1).
+      // browsers cap live WebGL contexts, and each visit to Explore made one. A canvas still in the page is made a
+      // compositor again (StrictMode's second mount), and gets this same context back: a lost one would never draw.
       // Checked after the commit, as React detaches an unmounted canvas before or after its cleanup runs.
       queueMicrotask(() => {
         if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();

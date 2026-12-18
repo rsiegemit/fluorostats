@@ -11,12 +11,12 @@ describe("facts of a run beside its settings", () => {
     expect([by.get("conditions"), by.get("tile_grid"), by.has("min_branch_length")]).toEqual(["As set in the experiment (below)", "5 × 5", false]);
   });
 
-  it("hides an unused branch length beside the experiment's conditions too (r15 quant walk S7)", () => {
+  it("hides an unused branch length beside the experiment's conditions too", () => {
     const r = readRecord({ tool: "quant3d", resolved: { groups: [], output_dir: "/o" }, prune: false, pruning: false, min_branch_length: 5 })!;
     expect(r.settings.some((s) => s.key === "min_branch_length")).toBe(false);
   });
 
-  it("names a run of single planes' files images, and lists no setting that acts only across slices (r14 walk-3 R14-4)", () => {
+  it("names a run of single planes' files images, and lists no setting that acts only across slices", () => {
     const config = (max: number) => ({ tool: "viability", resolved: { seg: { opening: "3d" }, shortcuts_2d: true, n_workers: 2, groups: [] }, files_read: { stacks: ["/d/a.tif"] }, n_slices: { min: 1, max } });
     const catalog = [{ id: "viability", title: "Live/Dead", params: [{ name: "n_workers", label: "Stacks at once", help: "", kind: "integer", default: 1 } as Param] }];
     const flat = readRecord(config(1), catalog)!;
@@ -30,13 +30,13 @@ describe("facts of a run beside its settings", () => {
     expect(deep.inputs.map((i) => i.label)).toEqual(["Stacks"]);
   });
 
-  it("names a trend's measures corrected apart by their labels, never their column ids (r15 paper N25)", () => {
+  it("names a trend's measures corrected apart by their labels, never their column ids", () => {
     const catalog = [{ id: "stats", title: "Test a trend", params: [{ name: "secondary", label: "Measures corrected apart", help: "", kind: "metrics", default: [] } as unknown as Param] }];
     const r = readRecord({ tool: "stats", secondary: ["retention_240um", "auc_normalized_0_200um"] }, catalog)!;
     expect(r.settings.find((s) => s.key === "secondary")).toMatchObject({ label: "Measures corrected apart", value: "Signal left at 240 µm; Normalised AUC, 0–200 µm" });
   });
 
-  it("states a figure's n per group by measure and group, never splitting a group name at its dots (r38 real-data R1)", () => {
+  it("states a figure's n per group by measure and group, never splitting a group name at its dots", () => {
     const n_per_group = { nn_dist_um: { Vehicle: 3, "X 0.5": 5, "Dose (a)": 2 }, nucleus_vol_cv: { Vehicle: 3, "X 0.5": 4, "Dose (a)": 2 } };
     const r = readRecord({ tool: "figure", kind: "strip", options: { group: "formulation", metric: ["nn_dist_um", "nucleus_vol_cv"] }, n_per_group })!;
     expect(r.settings.filter((s) => s.key.startsWith("n_per_group")).map((s) => [s.label, s.value])).toEqual([
@@ -46,7 +46,7 @@ describe("facts of a run beside its settings", () => {
     expect(r.settings.some((s) => s.label.includes("n_per_group") || s.label.includes("(n_per_group)"))).toBe(false);
   });
 
-  it("flattens nested settings by their keys, leaving a map whose keys hold a dot as one value (r38 real-data R1)", () => {
+  it("flattens nested settings by their keys, leaving a map whose keys hold a dot as one value", () => {
     expect(flatten({ seg: { sigma: 2 }, by: { "X 0.5": 3, Vehicle: 1 } })).toEqual([["seg.sigma", 2], ["by", { "X 0.5": 3, Vehicle: 1 }]]);
   });
 });

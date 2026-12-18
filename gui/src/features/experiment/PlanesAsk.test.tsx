@@ -1,5 +1,5 @@
 // Files of a few planes that do not say whether they are z-slices or channels: Explore and Run ask, never take z
-// silently, and the answer goes to the server and with the run (r14 ood M5).
+// silently, and the answer goes to the server and with the run.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -73,7 +73,7 @@ describe("files that do not name their planes", () => {
     expect(planesQuestionText(2, 7)).toMatch(/^2 files do not say whether their planes \(up to 7\) are/);
   });
 
-  it("answered in Explore are not counted again, and an answer all share is the run's (r15 walk N15)", () => {
+  it("answered in Explore are not counted again, and an answer all share is the run's", () => {
     const one = new Map([
       ["/d/a.tif", im({ unlabelled_planes: 7, planes: "channels" })],
       ["/d/b.tif", im({ unlabelled_planes: 3 })],
@@ -97,7 +97,7 @@ describe("files that do not name their planes", () => {
     said.mockRestore();
   });
 
-  it("can be answered again in Explore, the new answer told to the server (r15 walk N16)", async () => {
+  it("can be answered again in Explore, the new answer told to the server", async () => {
     const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif"], planes: "z" });
     const meta = { unlabelled_planes: 7, planes: "channels" } as unknown as StackMeta;
     render(<ExplorePlanes path="/d/a.tif" meta={meta} analyses={[]} analysis={catalogEntry("quant3d")} choose={() => {}} />);
@@ -124,7 +124,7 @@ describe("files that do not name their planes", () => {
 
 const Wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 
-describe("planes answered in Explore (r15 walk N15)", () => {
+describe("planes answered in Explore", () => {
   it("go with the run as its planes setting, without asking", () => {
     const asks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] }, planes: { n: 0, most: 0, paths: [], all: ["/d/a.tif"], said: "channels" as const } };
     const draft = { conditions: [] };
@@ -136,7 +136,7 @@ describe("planes answered in Explore (r15 walk N15)", () => {
   });
 });
 
-describe("a planes answer in Experiment (r15 walk N16)", () => {
+describe("a planes answer in Experiment", () => {
   it("is said beside the settings and can be changed there, the server and the run told", async () => {
     const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif", "/d/b.tif"], planes: "z" });
     const asks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] }, planes: { n: 0, most: 0, paths: [], all: ["/d/a.tif", "/d/b.tif"], said: null } };

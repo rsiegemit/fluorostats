@@ -8,7 +8,7 @@ import { trendGiven } from "@/features/commands/commandModel";
 // no trend run before: the offers read as on a fresh run
 vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => ({ data: [] }), useRuns: () => [] }));
 
-describe("a measure the run tested in other units (paper 15)", () => {
+describe("a measure the run tested in other units", () => {
   it("is listed as tested in those units, never counted among the untested", () => {
     const area = metric("mean_cluster_area_um2", "Mean cluster area");
     const share = metric("volume_fraction", "Share of gel volume");
@@ -61,7 +61,7 @@ describe("the results index", () => {
     expect(screen.getByRole("button", { name: "1 more measure" })).toBeInTheDocument();
   });
 
-  it("never offers a check of the image or the fit, or a record of the run, as a measure to add (r29 real-data E3 / P40)", () => {
+  it("never offers a check of the image or the fit, or a record of the run, as a measure to add", () => {
     const imaged = metric("max_depth_um", "Depth imaged");
     const floor = metric("lambda_I0", "Fitted surface intensity");
     const calibration = metric("lambda_fit_ok", "Fit accepted");
@@ -77,16 +77,16 @@ describe("the results index", () => {
     const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
     render(<ResultList board={board({ shown: [SHARE, COUNT, DENSITY], all: [SHARE, COUNT, DENSITY], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
     const rows = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go"));
-    // the effect in words is each row's description, its name what the screen shows (desktop r46 AX-6)
+    // the effect in words is each row's description, its name what the screen shows
     expect(rows.map((b) => b.textContent)).toEqual(["Structures per mm³ No clear difference", "Share of gel volume No clear difference", "Structures found"]);
     expect(rows.map((b) => b.getAttribute("aria-label"))).toEqual(rows.map((b) => b.textContent));
     expect(rows.map((b) => b.title)).toEqual(["No clear difference · samples don't overlap", "No clear difference · medium effect", ""]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
-    // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 cells U-h)
+    // the untested measure is listed apart, under its own heading, never ranked among the tested
     expect(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Structures found/ })).toBeInTheDocument();
   });
 
-  it("names a row by the words it shows, a space between the measure and its gist, so an engine matching the two finds one (r14 desktop L5, WCAG 2.5.3)", () => {
+  it("names a row by the words it shows, a space between the measure and its gist, so an engine matching the two finds one (WCAG 2.5.3)", () => {
     const t = (metricCol: string, q: number, delta: number) => ({ metric: metricCol, window: "", a: "A", b: "B", nA: 3, nB: 3, p: q, q, delta, test: "", correction: "", reason: "" });
     const DENSITY = metric("density_per_mm3", "Structures per mm³");
     const SIZE = { ...metric("typical_diameter", "Typical diameter"), unit: "µm" } as MetricSpec;
@@ -97,7 +97,7 @@ describe("the results index", () => {
     for (const b of rows) expect((b.textContent ?? "").replace(/\s+/g, " ").trim()).toBe(b.getAttribute("aria-label"));
   });
 
-  it("names conditions without the start they all share, so the gist keeps the word that tells them apart (r9 I3)", () => {
+  it("names conditions without the start they all share, so the gist keeps the word that tells them apart", () => {
     const g = (name: string, values: number[]) => ({ name, series: 0, points: values.map((value) => ({ label: name, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
     const groups = [g("_stain_14D › Soft gel 14D stain middle", [1, 2, 3]), g("_stain_14D › Stiff gel 14D stain middle", [7, 8, 9])];
     const t = { metric: SHARE.column, window: "", a: groups[1]!.name, b: groups[0]!.name, nA: 3, nB: 3, p: 0.01, q: 0.01, delta: 1, test: "", correction: "", reason: "" };
@@ -111,24 +111,24 @@ describe("the results index", () => {
     expect(within(row("Share of gel volume")).getByText("Higher in Day 5")).toBeInTheDocument();
   });
 
-  it("titles the list 'Measures' when nothing was tested, and says why when the design rules tests out (r9 U8, P32)", () => {
+  it("titles the list 'Measures' when nothing was tested, and says why when the design rules tests out", () => {
     const one = [{ name: "Only", n: 3, nPrimary: 3 }];
     render(<ResultList board={board({ groupsOf: () => one as never })} onShow={vi.fn()} />);
     expect(screen.queryByText("Strongest first")).toBeNull();
     expect(screen.getByText("Measures")).toBeInTheDocument();
     expect(screen.getByText("One condition: no tests")).toBeInTheDocument();
-    // the note says why once: no row repeats "Not tested" under it (design r3 R3-5)
+    // the note says why once: no row repeats "Not tested" under it
     expect(screen.queryByText("Not tested")).toBeNull();
   });
 
-  it("says a measure differs overall when only its test across all conditions is clear (r9 S1, P4)", () => {
+  it("says a measure differs overall when only its test across all conditions is clear", () => {
     const t = { metric: "volume_fraction", window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.3, q: 0.3, delta: 1, test: "", correction: "", reason: "" };
     const omnibus = { measure: "volume_fraction", h: 9, df: 3, p: 0.001, q: 0.0034, p_method: "exact", p_bound: false, n: 12, n_groups: 4, reason: "" };
     render(<ResultList board={board({ testsOf: (c: string) => (c === SHARE.column ? [t] : []), omnibusOf: (c: string) => (c === SHARE.column ? omnibus : undefined) })} onShow={vi.fn()} />);
     expect(within(row("Share of gel volume")).getByText("Differ overall")).toBeInTheDocument();
   });
 
-  it("gives a measure equal to one above it in every sample that one's verdict (r9 cells I7)", () => {
+  it("gives a measure equal to one above it in every sample that one's verdict", () => {
     const PIECES = metric("n_components", "Separate pieces");
     const OBJECTS = metric("n_objects", "Objects counted");
     const table = { columns: ["n_components", "n_objects"], rows: [[3, 3], [5, 5]] };
@@ -136,7 +136,7 @@ describe("the results index", () => {
     expect(within(row("Objects counted")).getByText("Same as Separate pieces")).toBeInTheDocument();
   });
 
-  it("names the measure the run tested in a twin's place, in any order, and says so under 'more measures' too (r15 correctness N4)", () => {
+  it("names the measure the run tested in a twin's place, in any order, and says so under 'more measures' too", () => {
     const JUNCTIONS = metric("n_junctions", "Junctions");
     const NODES = metric("n_junction_nodes", "Junction nodes");
     const table = { columns: ["volume_fraction", "n_junctions", "n_junction_nodes"], rows: [[1, 3, 3], [2, 5, 5], [3, 4, 4]] };
@@ -155,7 +155,7 @@ describe("the results index", () => {
     expect(within(more).getByRole("button", { name: /^Junction nodes.*Same as Junctions$/ })).toBeInTheDocument();
   });
 
-  it("lists a twin of an untested measure with it under Not tested, never ranked above it (r14 ood L21)", () => {
+  it("lists a twin of an untested measure with it under Not tested, never ranked above it", () => {
     const PIECES = metric("n_components", "Separate pieces");
     const OBJECTS = metric("n_objects", "Objects counted");
     const table = { columns: ["volume_fraction", "n_components", "n_objects"], rows: [[1, 3, 3], [2, 5, 5]] };
@@ -166,7 +166,7 @@ describe("the results index", () => {
     expect(within(untested).getByRole("button", { name: /^Objects counted/ })).toBeInTheDocument();
   });
 
-  it("says on the row of an untested measure the reason the run gave in words, and nothing for a bare count (r38 synthetic F2)", () => {
+  it("says on the row of an untested measure the reason the run gave in words, and nothing for a bare count", () => {
     const WINDOW = metric("auc_normalized_0_5um", "Normalised AUC, 0–5 µm");
     const why = "the window ends inside the first 3 slices every profile is normalised to";
     const t = (reason: string) => ({ metric: "auc_normalized", window: "0_5um", a: "A", b: "B", nA: null, nB: null, p: null, q: null, delta: null, test: "", correction: "", reason });
@@ -191,7 +191,7 @@ describe("the results index", () => {
     expect(within(row("Share of gel volume")).getByText("Not tested")).toBeInTheDocument();
   });
 
-  it("offers a trend for the untested measures of an ordered series, a comparison of groups otherwise (paper r10)", () => {
+  it("offers a trend for the untested measures of an ordered series, a comparison of groups otherwise", () => {
     const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
     const course = [g("1 day"), g("2 days"), g("3 days")];
     const { unmount } = render(<ResultList board={board({ control: null, groupsOf: () => course as never })} onShow={vi.fn()} />);
@@ -201,7 +201,7 @@ describe("the results index", () => {
     expect(screen.getByRole("button", { name: "Test the 2 untested" })).toBeInTheDocument();
   });
 
-  it("counts in its trend offer exactly the measures the trend dialog opens ticked (r13 paper N3)", () => {
+  it("counts in its trend offer exactly the measures the trend dialog opens ticked", () => {
     const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
     const course = [g("1 day"), g("2 days"), g("3 days")];
     // the full depth spans 475–499 µm with 4.8 µm steps: its values do not compare between the stacks
@@ -223,7 +223,7 @@ describe("the results index", () => {
     expect(trendGiven(table, asked).metrics).toEqual(["auc_normalized_0_100um", "n_objects"]);
   });
 
-  it("counts in its Compare offer only the measures Compare opens ticked, never a full depth over stacks of different depths (r14 walk-6 N3)", () => {
+  it("counts in its Compare offer only the measures Compare opens ticked, never a full depth over stacks of different depths", () => {
     const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
     const table = {
       columns: ["group", "role", "auc_absolute_0_100um", "auc_absolute_full", "window_covered_um_full", "voxel_z_um", "n_objects"],
@@ -239,7 +239,7 @@ describe("the results index", () => {
     expect(trendGiven(table, { metrics: measures.map((m) => m.column) }, "stats").metrics).toEqual(["auc_absolute_0_100um", "n_objects"]);
   });
 
-  it("names each measure with its unit as its panel does, the unit apart (r10 aesthetic 12)", () => {
+  it("names each measure with its unit as its panel does, the unit apart", () => {
     const depth = { ...metric("lambda_um", "Penetration constant λ"), unit: "µm" };
     render(<ResultList board={board({ shown: [depth], all: [depth] })} onShow={vi.fn()} />);
     expect(row("Penetration constant λ \\(µm\\)")).toBeInTheDocument();

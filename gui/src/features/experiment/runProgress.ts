@@ -80,11 +80,11 @@ export function readableLog(log: string): string {
     .map((line) => {
       const m = STACK_LINE.exec(line.replace(/\r$/, ""));
       const read = TABLE_LINE.exec(line.replace(/\r$/, ""));
-      // a table command's count of what it read, in words: "13 samples in 2 conditions: Day 1, Day 5" (r15 Live/Dead Plan log)
+      // a table command's count of what it read, in words: "13 samples in 2 conditions: Day 1, Day 5"
       if (read) return `${read[1]} ${read[1] === "1" ? "sample" : "samples"} in ${read[2]} ${read[3] === "group" ? "conditions" : `groups of “${read[3]}”`}: ${read[4]}`;
       if (!m) return line;
       // an image scored against its truth (`cli_methods._score_folder`): which, in which condition (its tag; an older
-      // log's tag is the image), never its raw scores, which its tables hold (r15 quant walk S11)
+      // log's tag is the image), never its raw scores, which its tables hold
       const score = SCORE_LINE.exec(m[2]!.trim());
       if (score) return score[1] ? `${m[1]}: scored ${score[1]} against ${score[2]}` : `Scored ${m[1]} against ${score[2]}`;
       const [group, role] = m[1]!.split("/");

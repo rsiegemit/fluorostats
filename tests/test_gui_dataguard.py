@@ -110,7 +110,7 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
         guard(one, [], work, roots=[tmp_path])
     assert e.value.detail["message"].startswith("“Sample C” holds 1 table,")
     # a results folder's tables are a run's, not data; it is asked about as another run's
-    # results all the same (r13 walk-2 L8)
+    # results all the same
     run = tmp_path / "results" / "run1"
     run.mkdir(parents=True)
     (run / "run_config.json").write_text("{}")
@@ -231,7 +231,7 @@ def _free(home: Path, out: Path, **kw) -> None:
 
 
 def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
-    """Round-12 walk H1a: a dataset kept in home with Ctrl/ and Drug/ holds no file of its own,
+    """A dataset kept in home with Ctrl/ and Drug/ holds no file of its own,
     so a run wrote 13 files beside its conditions without asking."""
     root = home / "Gel study"
     for condition in ("Ctrl", "Drug"):
@@ -251,7 +251,7 @@ def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
 
 
 def test_a_dataset_of_many_conditions_without_a_stack_at_its_top_is_data(home, tmp_path):
-    """Round-12 walk H1: 11 condition folders and a slide deck, no stack at the top."""
+    """11 condition folders and a slide deck, no stack at the top."""
     root = tmp_path / "lab" / "Gel set"
     for i in range(1, 12):
         _stacks(root / f"Cond {i:02d}", "s.tif")
@@ -281,7 +281,7 @@ def test_nested_layouts_are_data_down_to_the_folders_holding_stacks(home):
 
 
 def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
-    """Round-12 walk H1b: the picker offered the first root, a library of 47 datasets."""
+    """The picker offered the first root, a library of 47 datasets."""
     library = home / "Experiments"
     for i in range(5):
         for condition in ("Ctrl", f"Dose {i}"):
@@ -298,8 +298,8 @@ def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
 
 
 def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_dataset(home):
-    # Regression (r13 walk-2 L8): a results folder opened as its own root was not data, so a
-    # run was saved among another run's results silently; (L7) folders of results tables were
+    # Regression: a results folder opened as its own root was not data, so a
+    # run was saved among another run's results silently; folders of results tables were
     # named "datasets"
     results = home / "Stats copy"
     results.mkdir()
@@ -396,7 +396,7 @@ def test_a_run_and_a_saved_experiment_ask_before_a_dataset_held_in_folders(tmp_p
     r = c.post("/api/jobs", json=run)
     assert r.status_code == 409 and r.json()["detail"]["folder"] == str(gel)
     assert not Path(mine).exists()
-    # asked as an answer, the question logs no failed request in the browser (r15 quant walk S4)
+    # asked as an answer, the question logs no failed request in the browser
     r = c.post("/api/jobs", json=run, headers={"X-Refusal-As-Answer": "1"})
     assert r.status_code == 200 and r.headers["X-Refusal-As-Answer"] == "409"
     assert r.json()["detail"]["folder"] == str(gel) and not Path(mine).exists()
@@ -542,7 +542,7 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")},
         )
     )
-    # (cycle server #6) "A" is not empty, so "A 2" is written: the very folder asked about
+    # "A" is not empty, so "A 2" is written: the very folder asked about
     assert other.startswith("“A 2” is inside “data”, a folder this run reads its data from")
     # agreeing to the folder asked for agrees to the one written for it
     body = {"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")}
@@ -623,7 +623,7 @@ def test_a_command_on_a_runs_table_never_writes_into_the_runs_data_unasked(clien
 
 
 def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monkeypatch):
-    """(r13 ood H1): a dataset of PNG images, loose PNGs in Pictures and JPEG/BMP folders were not
+    """A dataset of PNG images, loose PNGs in Pictures and JPEG/BMP folders were not
     data, so runs and saved experiments were written among them without asking."""
     monkeypatch.setenv("HOME", str(home))
     root = home / "Gel images"
@@ -648,11 +648,11 @@ def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monke
 
 
 def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
-    """(r13 ood L18): a folder of Imaris files was not data."""
+    """A folder of Imaris files was not data."""
     raw = home / "Raw"
     for condition in ("Ctrl", "Drug"):
         _stacks(raw / condition, "a.ims", "b.oir")
-    # (r15 ood N10) folders of them are the dataset's conditions, not datasets of their own
+    # folders of them are the dataset's conditions, not datasets of their own
     said = _asked(home, raw / "run", raw)
     assert "holds the conditions “Ctrl” and “Drug”, and FluoroStats never" in said
     assert "holds 2 microscope files," in _asked(home, raw / "Ctrl" / "x", raw / "Ctrl")
@@ -663,7 +663,7 @@ def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
 
 
 def test_empty_files_hold_nothing_and_a_one_plane_tiff_is_an_image(home):
-    """(r15 ood N22, L10): a 0-byte TIFF and PNG were counted as a stack and an image, and a 2D
+    """A 0-byte TIFF and PNG were counted as a stack and an image, and a 2D
     TIFF was "1 image stack"."""
     import numpy as np
     import tifffile
@@ -684,7 +684,7 @@ def test_empty_files_hold_nothing_and_a_one_plane_tiff_is_an_image(home):
 
 
 def test_a_dataset_behind_many_folders_or_far_down_is_found(home):
-    """(r13 ood L16): a dataset after 250 empty folders, and one five folders down, were missed."""
+    """A dataset after 250 empty folders, and one five folders down, were missed."""
     many = home / "Many"
     for k in range(250):
         (many / f"a{k:03d}").mkdir(parents=True)
@@ -698,7 +698,7 @@ def test_a_dataset_behind_many_folders_or_far_down_is_found(home):
 
 
 def test_a_library_inside_a_folder_is_named_as_a_library(home):
-    """(r13 ood L17): a folder holding a library and a dataset named the library a dataset."""
+    """A folder holding a library and a dataset named the library a dataset."""
     top = home / "Projects"
     for condition in ("Ctrl", "Drug"):
         _stacks(top / "lib" / "ds one" / condition, "s.tif")
@@ -713,7 +713,7 @@ def test_a_library_inside_a_folder_is_named_as_a_library(home):
 
 
 def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
-    """(r13 ood H1) through the API: a run kept in a PNG dataset and an experiment saved among
+    """Through the API: a run kept in a PNG dataset and an experiment saved among
     its images ask first, and the chooser says what the folder holds."""
     c, root, p = client
     pngs = root / "pngs"
@@ -730,7 +730,7 @@ def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
 
 
 def test_each_new_folder_of_a_repeat_or_rerun_is_asked_about_by_name(tmp_path):
-    """(r13 ood M1): a run agreed into a dataset spread its repeats and re-runs beside it."""
+    """A run agreed into a dataset spread its repeats and re-runs beside it."""
     data = tmp_path / "Gel study"
     for condition in ("Ctrl", "Drug"):
         _stacks(data / condition, "s.tif")
@@ -764,7 +764,7 @@ def test_each_new_folder_of_a_repeat_or_rerun_is_asked_about_by_name(tmp_path):
 
 
 def test_a_condition_kept_in_one_replicate_folder_is_named_a_condition(home):
-    """(r14 walk-2 L-b): library → dataset → condition → one replicate folder named each condition
+    """Library → dataset → condition → one replicate folder named each condition
     of a dataset in the library a library, and the datasets in it libraries."""
     library = home / "Experiments"
     for dataset in ("Gel study", "Other work"):

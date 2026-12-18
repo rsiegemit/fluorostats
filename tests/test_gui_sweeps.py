@@ -77,7 +77,7 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     parent = finished(jobs, r.json()["id"])
     # the run's own value (the default 1.5) is not run again; a repeat is never repeated
     sweep = {"setting": "enrich", "values": [1.3, 1.5, 2.0, 1.3]}
-    # (r13 ood M1) the run's folder was agreed to, inside the data; its repeats' folders beside
+    # the run's folder was agreed to, inside the data; its repeats' folders beside
     # it are asked about by name, every one, and agreeing to the run's own never covers them
     for agreed in ([], [str(out)]):
         r = c.post(f"/api/jobs/{parent.id}/sweep", json={**sweep, "confirm_output": agreed})
@@ -273,7 +273,7 @@ def test_a_sweep_is_refused_with_the_reason(env):
 
 
 def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, tmp_path):
-    """(r13 ood M2): 50 surface slices on 40-slice stacks ran and was reported as a value."""
+    """50 surface slices on 40-slice stacks ran and was reported as a value."""
     c = env["client"]
     jobs = c.app.state.jobs
     job = jobs.submit("domains", {"manifest": two_by_two(env["paths"]), "params": {}}, None, "d")
@@ -292,7 +292,7 @@ def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, 
         assert r.status_code == 422 and words in r.text, r.text
         assert "can be at most 23 here" in r.text
     assert len(jobs.list()) == 2  # nothing started
-    # (r15 ood N11, L26) asked as the values are typed: the same refusal, answered (200), nothing started
+    # asked as the values are typed: the same refusal, answered (200), nothing started
     check = {"job": job.id, "setting": "n_surface"}
     r = c.post("/api/sweep/check", json={**check, "values": [2, 50]})
     assert r.status_code == 200 and "50 is more than the 24 slices" in r.json()["problem"]
@@ -372,7 +372,7 @@ def test_a_repeat_at_another_preset_sets_what_that_preset_fills():
 
 
 def test_a_switch_the_catalog_marks_is_swept_off_and_on(tmp_path):
-    """(r14 walk-2 L-j): a depth run could not be repeated without its background floor."""
+    """A depth run could not be repeated without its background floor."""
     floor = sweeps.sweep_param("depth", "fit_offset")
     assert floor.kind == "choice" and floor.choices == sweeps.SWITCH
     assert sweeps.check_value(floor, "on") is None and sweeps.check_value(floor, True) is not None
@@ -511,7 +511,7 @@ def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
     assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most images)"
     assert started[1]["label"] == f"Score against ground truth: {started[0]['label']}"
     assert started[1]["output_dir"] == started[0]["output_dir"] + "_scores"
-    # Regression (walk-5 L13): named in words, as its job, never "run_threshold-otsu"
+    # Regression: named in words, as its job, never "run_threshold-otsu"
     assert (
         Path(started[0]["output_dir"]).name
         == f"{Path(run.output_dir).name} · Signal threshold Otsu (most images)"
@@ -629,7 +629,7 @@ def test_a_sweep_reads_conditions_of_other_names(tmp_path):
     assert sweeps.read_scores(tmp_path, 0.0) == []
     assert sweeps.shown_value(sweeps.FOLDER_PARAM, "/a/b") == "b"
     assert sweeps._places(sweeps.FOLDER_PARAM, ["/d/c10", "/d/c2"])[2] == ["c2", "c10"]
-    # folders named by dose in mixed units, by quantity (gen-engine S20)
+    # folders named by dose in mixed units, by quantity
     doses = ["/d/Control", "/d/1 µM", "/d/10 µM", "/d/100 nM"]
     assert sweeps._places(sweeps.FOLDER_PARAM, doses)[2] == ["Control", "100 nM", "1 µM", "10 µM"]
     # two folders of one name in two places: reading order of their paths
@@ -683,7 +683,7 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
 def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
     tmp_path, monkeypatch, depths, z, read
 ):
-    # Regression (r13 walk-1 M-d): Sweep read a full-depth trend across stacks of
+    # Regression: Sweep read a full-depth trend across stacks of
     # different depths, which the run itself refuses to compare ("depths differ")
     import types
 
@@ -693,7 +693,7 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
     monkeypatch.setattr(sweep_read, "run_record", lambda folder: {"tool": "depth"})
     monkeypatch.setattr(sweep_read, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     groups = ["A", "A", "B", "C"]
-    # full depth other than the window: never its twin (r15 correctness N4)
+    # full depth other than the window: never its twin
     table = {"group": groups, "role": "primary", "auc_normalized_full": [1.5, 2.5, 3.5, 4.5]}
     table |= {"auc_normalized_0_100um": [1.0, 2.0, 3.0, 4.0], "window_covered_um_full": depths}
     table |= {"voxel_z_um": z} if z else {}
@@ -734,7 +734,7 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
 
 
 def test_a_twins_trend_is_not_read_and_says_which_measure_was_tested(tmp_path, monkeypatch):
-    # Regression (r15 correctness N4): a window whose stacks hold the very values of the
+    # Regression: a window whose stacks hold the very values of the
     # one before it in the run's columns is tested once by the run; its trend at a sweep
     # value is not read either, and says why, as the run's tests do
     import types
@@ -827,7 +827,7 @@ def test_a_value_repeated_again_is_read_once_from_its_newest_run(tmp_path):
 
 
 def test_a_repeat_that_stopped_on_an_error_is_never_read_as_a_result(tmp_path):
-    """Regression (r11 R5b): a repeat that crashed after writing its per-sample table
+    """Regression: a repeat that crashed after writing its per-sample table
     (its record still the marker of a run under way) was read as a value of the sweep,
     and its missing tests as "no difference". It is failed, with why, and not read; a
     failed run that finished its tables (it left a stack out) is still read."""
@@ -854,7 +854,7 @@ def test_a_repeat_that_stopped_on_an_error_is_never_read_as_a_result(tmp_path):
 
 
 def test_a_measure_tested_separately_is_swept_in_its_own_family(tmp_path):
-    """Regression (r14 walk-3 R14-1): a sweep showed the main measures only, so a
+    """Regression: a sweep showed the main measures only, so a
     secondary measure whose conclusion reverses at another value was never shown. It is
     read too, named apart, its trend's q corrected in its own family as the run's tests."""
     import pandas as pd
@@ -912,14 +912,14 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     )
     read = sweeps.read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
     assert read["trends"][0].method == "permutation, upper bound"
-    # Regression (corr L2): a finished run counts as a batch run does, not as a preview
+    # Regression: a finished run counts as a batch run does, not as a preview
     assert work == [stats_trend.SPEARMAN_BATCH_MAX_WORK]
     # a table that names no file (a manifest analysis's) has no files to count
     assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
 
 
 def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_out(env, tmp_path):
-    # Regression (paper M4, ood M9): a repeat of a manifest run whose stacks moved
+    # Regression: a repeat of a manifest run whose stacks moved
     # started anyway and failed with the manifest's raw error; and a repeat lost the stacks
     # the run left out, so its record and Methods said nothing of them
     settings = GuiSettings.create([tmp_path], tmp_path / "work2")
@@ -953,7 +953,7 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     # a folder chosen that does not hold them, or one the app may not read, is said
     elsewhere = {"input": str(tmp_path / "out")}
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder", params=elsewhere).json()
-    # Regression (r13 walk-6 M3, M4): a wrong folder was a dead end (no way to choose again),
+    # Regression: a wrong folder was a dead end (no way to choose again),
     # and the blank the conditions share was counted once per condition
     assert said["refused"].endswith(
         "3 files this run read are not in “out” either (first: a1.tif): choose another folder"
@@ -990,7 +990,7 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
 
 
 def test_running_again_a_run_whose_data_folder_moved_asks_where_it_is_first(env, tmp_path):
-    # Regression (r13 walk-2 M1): "Run again" of a run whose input folder had moved
+    # Regression: "Run again" of a run whose input folder had moved
     # started a job that failed on the manifest's raw clauses, each path in full
     settings = GuiSettings.create([tmp_path], tmp_path / "work2")
     c = TestClient(create_app(settings), base_url="http://localhost")
@@ -1031,7 +1031,7 @@ def test_running_again_a_run_whose_data_folder_moved_asks_where_it_is_first(env,
 def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read(
     tmp_path, monkeypatch
 ):
-    # Regression (corr M2): every poll of the Sweep view counted each value's exact trend
+    # Regression: every poll of the Sweep view counted each value's exact trend
     # again (37-54 s for a 7-condition sweep); the same samples are counted once
     import pandas as pd
 
@@ -1060,7 +1060,7 @@ def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read
 
 
 def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypatch):
-    # Regression (corr M7): the in-memory count was lost at every restart, so a Sweep took ~50 s
+    # Regression: the in-memory count was lost at every restart, so a Sweep took ~50 s
     # to open cold; the count is kept in the app's own folder and read back
     calls = []
     real = sweep_read.spearman_trend
@@ -1091,7 +1091,7 @@ def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypat
 
 
 def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp_path, monkeypatch):
-    # Regression (r13 corr M7): the first open of a new sweep waited on every value's exact
+    # Regression: the first open of a new sweep waited on every value's exact
     # count (118 s on a loaded machine); it now opens with a preview's p, labelled pending,
     # and reads the exact count once it is made
     import threading
@@ -1131,7 +1131,7 @@ def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp
 
 
 def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
-    # Regression (corr M2): a sweep ignored the test across all conditions, so a value
+    # Regression: a sweep ignored the test across all conditions, so a value
     # whose conditions differ overall with no clear pair read as "no difference"
     import pandas as pd
 
@@ -1189,7 +1189,7 @@ def test_an_experiment_whose_conditions_are_its_folders_is_a_folder_run(tmp_path
     assert not sweeps.whole_folder("quant3d", {**held, "input_dir": str(tmp_path / "nope")})
     assert not sweeps.whole_folder("quant3d", {"groups": groups})  # no folder recorded
     assert sweeps.whole_folder("quant3d", {"input_dir": str(root)})
-    # by file name, the folder's replicates by the package's rule (gen-engine S17)
+    # by file name, the folder's replicates by the package's rule
     (flat := tmp_path / "flat").mkdir()
     named = {n: write_stack(flat / f"{n}.tif", droplets(i)) for i, n in enumerate(["G_1", "G_2", "H_1", "H_2"])}  # fmt: skip
     by_name = [

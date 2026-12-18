@@ -22,7 +22,7 @@ describe("what the structure sizes' fit to the stacks says", () => {
     expect(sizeNotes(PARAMS, DEFAULTS, FITTED, FITTED, g)).toEqual(["Smallest structure is set to 0.8 µm for the 0.1 µm pixels and 12.8 µm field. Set it to the size you look for."]);
   });
 
-  // Regression (r21 N13): files with no pixel size are measured in pixels, where the pixel is the unit: "the 1 px pixels" said nothing
+  // Regression: files with no pixel size are measured in pixels, where the pixel is the unit: "the 1 px pixels" said nothing
   it("in pixels, names the field only", () => {
     const g = geometry(48, 1, 1);
     try {

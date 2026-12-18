@@ -11,12 +11,12 @@ describe("the log as read on the Running screen", () => {
   it("names each stack by its label and condition, without the [group/role] tag; other lines stay", () => {
     expect(readableLog(log)).toBe("Reading the manifest\nMeasured Gelatin d1 (Gelatin)\nsome warning\nMeasured Gelatin d2 (Gelatin, extra field)\n");
     expect(readableLog("  [Alginate 1%] Alginate 1% d2\r\n")).toBe("Measured Alginate 1% d2 (Alginate 1%)\n");
-    // a plan's or table's count of what it read, in words (r15 Live/Dead Plan log)
+    // a plan's or table's count of what it read, in words
     expect(readableLog("13 rows in 2 groups of 'group': Day 1, Day 5")).toBe("13 samples in 2 conditions: Day 1, Day 5");
     expect(readableLog("8 rows in 2 groups of 'day': 1, 2")).toBe("8 samples in 2 groups of “day”: 1, 2");
-    // an image scored against its truth, without its raw scores (r14 walk-4)
+    // an image scored against its truth, without its raw scores
     expect(readableLog("  [s 1.tif] vs s 1 labels.tif: dice=0.9035, f1=0.9231, precision=0.9474, recall=0.9, mAP=0.6601\n")).toBe("Scored s 1.tif against s 1 labels.tif\n");
-    // tagged by its condition, so images of one name in several conditions are told apart (r15 quant walk S11)
+    // tagged by its condition, so images of one name in several conditions are told apart
     expect(readableLog("  [Level 2] s 1.tif vs s 1 labels.tif: dice=0.9, f1=0.9\n")).toBe("Level 2: scored s 1.tif against s 1 labels.tif\n");
   });
 
@@ -97,7 +97,7 @@ describe("each stack's state", () => {
 });
 
 describe("a run in which no stack could be measured", () => {
-  // Regression (r29 N37): a refused domains run listed every stack, which the log had named, as Measured
+  // Regression: a refused domains run listed every stack, which the log had named, as Measured
   const error = "Ctrl1.tif: this stack is a mask, not a picture of the material. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.";
   const refused = [stack("Ctrl", "Ctrl1"), stack("Drug", "Drug1")];
   const named = "  [Ctrl/primary] Ctrl1\n  [Drug/primary] Drug1\n";
@@ -110,7 +110,7 @@ describe("a run in which no stack could be measured", () => {
   });
 });
 
-describe("a run in which no stack could be measured, for different causes (r29 real-data N37)", () => {
+describe("a run in which no stack could be measured, for different causes", () => {
   // `report.all_failed` lists each stack's own cause after the first's when they differ
   const error = "Ctrl1.tif: this stack is a mask. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.\n  Ctrl/Ctrl1.tif: this stack is a mask\n  Drug/Drug1.tif: the measured region is too small: 100 pixels";
   const stacks = [stack("Ctrl", "Ctrl1"), stack("Drug", "Drug1")];
@@ -160,7 +160,7 @@ describe("the readouts", () => {
   });
 
   it("say a run that could not measure one file measured the others, and name the file", () => {
-    // Regression (M2): "The run stopped with an error, 0 stacks measured", the reason cut short
+    // Regression: "The run stopped with an error, 0 stacks measured", the reason cut short
     const error = "1 of 17 file(s) could not be measured (failures.csv):\nGelatin 1D/b.oib: ValueError: bad planes";
     const job = { status: "failed" as const, done: 17, total: 17, error, record: true };
     expect(partialRun(job)).toEqual({ failed: 1, of: 17, files: ["Gelatin 1D/b.oib: ValueError: bad planes"] });

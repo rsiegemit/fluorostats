@@ -107,7 +107,7 @@ describe("a depth experiment's windows", () => {
     expect(none.result.current).toMatchObject({ settings, pending: false, fittedTo: null });
   });
 
-  // r37 app-real N1: a fit that failed let Run go ahead on the catalog's 0–100 and 0–200 µm windows, with no message
+  // a fit that failed let Run go ahead on the catalog's 0–100 and 0–200 µm windows, with no message
   it("ask a failed fit again, and wait meanwhile rather than run on the catalog's windows", async () => {
     headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
     fit.mockClear();
@@ -120,7 +120,7 @@ describe("a depth experiment's windows", () => {
     expect(result.current.settings.auc_windows_um).toEqual(FIT_100);
   });
 
-  // r38 app-real N1: a 200 that gave the catalog's windows back, though stacks are shallower, let Run go ahead unfitted
+  // a 200 that gave the catalog's windows back, though stacks are shallower, let Run go ahead unfitted
   it("hold Run when the engine answers without fitting windows that reach past a stack, until it is fitted again", async () => {
     headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
     fit.mockClear();
@@ -157,7 +157,7 @@ describe("a depth experiment's windows", () => {
   });
 });
 
-// r39 app-real N1: Explore's windows reached the experiment as the user's, so an unfitted Explore (its fit failed, or answered
+// Explore's windows reached the experiment as the user's, so an unfitted Explore (its fit failed, or answered
 // without changing them) left the catalog's windows "set" and Run enabled on stacks they do not suit
 describe("the windows Explore carried to the experiment", () => {
   const catalog = settings.auc_windows_um;

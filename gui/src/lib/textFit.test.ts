@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canvasFont, fitMiddle, fitWords, wordFitWidth } from "./textFit";
 
 describe("canvasFont", () => {
-  it("builds the font from its longhands, as WebKit leaves the `font` shorthand empty (r13 walk-3 H1)", () => {
+  it("builds the font from its longhands, as WebKit leaves the `font` shorthand empty", () => {
     const webkit = { font: "", fontStyle: "normal", fontWeight: "400", fontSize: "13px", fontFamily: "-apple-system, system-ui" };
     expect(canvasFont(webkit)).toBe("normal 400 13px -apple-system, system-ui");
   });

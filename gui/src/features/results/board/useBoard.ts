@@ -80,7 +80,7 @@ export const EVERY_MEASURE = "*";
 export function trendMetrics(shownAll: readonly MetricSpec[], tested: (column: string) => boolean, optedIn: ReadonlySet<string> = new Set(), apart: (column: string) => boolean = () => false): string[] {
   const shown = shownAll.filter((m) => !m.circular);
   // a measure the run tested only in its own family (switched on for it) is never corrected together with the main ones:
-  // the trend leaves it unticked, as the board lists it apart (lead decision 1; r13 walk-4 N4)
+  // the trend leaves it unticked, as the board lists it apart
   const main = shown.filter((m) => tested(m.column) && !apart(m.column));
   const own = main.length ? main : shown.filter((m) => tested(m.column));
   if (!own.length) return shown.map((m) => m.column);
@@ -138,7 +138,7 @@ function readTests(args: BoardTables, order: string[], control: string | null, p
 }
 
 /** A test the run left out for a measure before it with its very values (`sameValuesColumn`): that measure named, and its
-    reason in words; any other test as it is (r15 correctness N4). */
+    reason in words; any other test as it is. */
 function sameValuesTest(t: Contrast, tool: AnalysisId): Contrast {
   const twin = sameValuesColumn(t.reason, t.metric, t.window !== "");
   return twin ? { ...t, sameAs: twin, reason: sameValuesWords(twin, tool) } : t;
@@ -176,7 +176,7 @@ export function boardColours(groups: readonly StripGroup[], order: readonly stri
 
 /**
  * Each measure's conditions as the board draws them (`Board.groupsOf`): in the board's colours (`boardColours`), and,
- * when the run counted a time-lapse's time points as samples, with the files they are of (r10 correctness L3).
+ * when the run counted a time-lapse's time points as samples, with the files they are of.
  */
 function boardGroups({ run, spec, table }: BoardTables, order: string[], control: string | null, pseudo: boolean): (column: string) => StripGroup[] {
   const chosen = chosenColors(run.config);
@@ -210,7 +210,7 @@ function useAskedTool(shown: readonly MetricSpec[], tests: (column: string) => C
 /**
  * The main measures the headline counts as differing across all conditions (`boardCaveat`) that are not among `shown`: the
  * board shows them too, so "Strongest first" lists each one before any measure with no clear difference, never under
- * "N more measures" (r13 walk-4 N2).
+ * "N more measures".
  */
 export function countedOffBoard(all: readonly MetricSpec[], shown: readonly MetricSpec[], tests: readonly Contrast[], table: Pick<Table, "columns" | "rows">, overallQ: (column: string) => number | null): MetricSpec[] {
   const secondary = new Set(tests.filter(isSecondary).map(testColumn));
@@ -227,17 +227,17 @@ export function useBoardState(args: BoardTables): Board {
   const tests = readTests(args, order, control, pseudo);
   // a measure in µm² takes the tests the run made of its twin in pixels, when one pixel size makes them the same (`twinTests`)
   const testsHere = (column: string) => (testsOf(tests, column).length ? testsOf(tests, column) : twinTests(tests, table, column));
-  // what a run of mixed units left out of its summaries, plots and tests, the interface leaves off the board (r19 N2)
+  // what a run of mixed units left out of its summaries, plots and tests, the interface leaves off the board
   const left = measuresLeftOut(run.config);
   const all = chartableMetrics(tool, table).filter((m) => !left.has(m.column));
   const analysis = useAnalyses().data?.find((a) => a.id === tool);
   const { shown, toggle, reset, withAdded } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, analysis).filter((m) => !left.has(m.column)));
   const groupsOf = boardGroups(args, order, control, pseudo);
   const labelGroups = groupsOf(spec.labelColumn);
-  // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
+  // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test"
   const worth = (m: MetricSpec) => testsHere(m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
   const [pairs, setPairs] = useState<ReadonlyMap<string, Pair | null>>(new Map());
-  // ?trend=1 (the palette's "Trend across conditions"), or ?tool=trend as every other tool is asked for (r12 ood L4),
+  // ?trend=1 (the palette's "Trend across conditions"), or ?tool=trend as every other tool is asked for,
   // opens it on every measure the run tested
   const [params] = useSearchParams();
   const [trend, setTrend] = useState<string | null>(() => (params.get("trend") || params.get("tool") === TREND_TOOL ? EVERY_MEASURE : null));

@@ -44,7 +44,7 @@
 .on {
   background: var(--raise);
 }
-/* a long name wraps to a second line, never cut before the part that tells it apart ("…, 0–10 µm", aes A11) */
+/* a long name wraps to a second line, never cut before the part that tells it apart ("…, 0–10 µm") */
 .name {
   display: -webkit-box;
   overflow: hidden;
@@ -58,7 +58,7 @@
 .unit {
   color: var(--ink-2);
 }
-/* a long gist ("Beyond the depths sampled in 24 h and 72 h") wraps to a second line, never cut (paper L6) */
+/* a long gist ("Beyond the depths sampled in 24 h and 72 h") wraps to a second line, never cut */
 .gist {
   display: -webkit-box;
   min-width: 0;

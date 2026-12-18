@@ -27,7 +27,7 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   await expect(side(page).getByRole("heading", { level: 2, name: "Bright regions in a material" })).toBeVisible();
   await expect(side(page).getByText("As tuned on c1.tif in Explore")).toHaveCount(0);
 
-  // Set up the experiment sets it up (r13 walk-1 M-g): filled from the open dataset, one condition per sub-folder, the
+  // Set up the experiment sets it up: filled from the open dataset, one condition per sub-folder, the
   // one named Control first as the control, never a choice of three buttons first.
   for (const [name, files, summary] of [
     ["Control", ["c1", "c2"], "The control, 2 stacks"],
@@ -335,7 +335,7 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 });
 
-// Regression (r14 paper L4): Live/Dead z-stacks set up from Explore ran with the 2D shortcuts off
+// Regression: Live/Dead z-stacks set up from Explore ran with the 2D shortcuts off
 test("Live/Dead z-stacks set up from Explore compare their 2D shortcuts with 3D by default", async ({ page }) => {
   await login(page);
   await openStack(page, ["livedead", "Day1"], "d1_1.tif");
@@ -350,7 +350,7 @@ test("Live/Dead z-stacks set up from Explore compare their 2D shortcuts with 3D 
   const run = side(page).getByRole("button", { name: /^Run the/ });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
-  // no channel name says which is live and which dead: Run asks, at the run's guess (r15 ood L22)
+  // no channel name says which is live and which dead: Run asks, at the run's guess
   await page.getByRole("button", { name: "Use these channels" }).click();
   const body = (await sent).postDataJSON() as { kind: string; manifest: Record<string, unknown> };
   expect(body.kind).toBe("viability");
@@ -421,11 +421,11 @@ for (const viewport of [
 }
 
 // long labels that differ only at their end are cut by the px their caption draws, in every engine: WebKit leaves the
-// computed `font` shorthand empty, which once measured every label in a 10 px font so none was cut (r13 walk-3 H1)
+// computed `font` shorthand empty, which once measured every label in a 10 px font so none was cut
 test("long tile labels are cut apart by the width their caption draws at 1680×1050", async ({ page }) => {
   await page.setViewportSize({ width: 1680, height: 1050 });
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "named"))}`);
-  // the words both share at their start go first (r14 paper L18); what is left is still too long, and is cut
+  // the words both share at their start go first; what is left is still too long, and is cut
   const long = "replicate sample with a long name";
   for (const n of [1, 2]) {
     const field = condition(page, "Control").getByRole("textbox", { name: `Label for Control ${n}.tif` });
@@ -445,7 +445,7 @@ test("long tile labels are cut apart by the width their caption draws at 1680×1
   expect(texts[0]).not.toBe(texts[1]);
 });
 
-// the Run name field is in view on opening a filled experiment at 1280×800, whatever the footer holds (r13 walk-3 L-a)
+// the Run name field is in view on opening a filled experiment at 1280×800, whatever the footer holds
 test("the Run name field is in view without scrolling at 1280×800", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await login(page, experimentFolder());
@@ -454,7 +454,7 @@ test("the Run name field is in view without scrolling at 1280×800", async ({ pa
 });
 
 // at 1024×640 the notebook scrolls as one, so no footer leaves the settings and Output a strip to scroll in: Save in
-// comes into full view, the notes read whole, and Run follows them (r13 desktop X5)
+// comes into full view, the notes read whole, and Run follows them
 test("the notebook column scrolls as one at 1024×640: Save in, every note and Run come into view", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "twelve"))}`);

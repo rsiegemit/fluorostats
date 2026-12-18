@@ -23,7 +23,7 @@ interface RunNotes {
   skipped: string[];
   /** Why each stack of `left_out` was left out, by path: the run's record says it. */
   left_out_why: Record<string, string>;
-  /** The folder the experiment was filled from: the run's dataset, never one condition's folder (r15 Live/Dead R15-11). */
+  /** The folder the experiment was filled from: the run's dataset, never one condition's folder. */
   dataset?: string;
 }
 
@@ -96,7 +96,7 @@ export function sharedStems(d: Draft): Set<string> {
 
 /** The label a stack carries in the manifest and the results, one rule for every stack of a run: its file stem when no
     two files in the run share one (`shared`: `sharedStems`), else its condition and stem, for every stack alike, never
-    some with their condition and some without (r14 walk-1 L-7); the condition once when the file is already named
+    some with their condition and some without; the condition once when the file is already named
     after it ("Gelatin 1 day (1)", "4h_2"). */
 export function stackLabel(condition: Condition, stack: DraftStack, shared: ReadonlySet<string>): string {
   if (stack.label) return stack.label;
@@ -223,7 +223,7 @@ const acceptSuggestions = (d: Draft): Draft => ({
 
 /** What marking every suggested extra field leaves each condition that has one: "4 h with 1 sample", and whether any keeps fewer than three. */
 export function afterMarking(d: Draft, blankNamed: readonly string[] = []): { left: string[]; thin: boolean } {
-  // a file named like a blank, its question still to come, is never counted as a sample here (r14 walk-1 M-j)
+  // a file named like a blank, its question still to come, is never counted as a sample here
   const asked = new Set(blankNamed);
   const affected = d.conditions.filter((c) => c.stacks.some((s) => s.suggestion));
   const kept = affected.map((c) => c.stacks.filter((s) => s.role === ROLE.primary && !s.suggestion && !asked.has(s.path)).length);
@@ -368,7 +368,7 @@ export interface Uses {
 /** "3 stacks", "3 stacks and an extra field", "3 stacks and 2 extra fields". Without
     extra fields in the analysis every stack counts as a stack. */
 export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
-  // a file named like a label image is counted as one, never as a stack (r15 quant walk S6)
+  // a file named like a label image is counted as one, never as a stack
   const labels = stacks.filter((s) => s.labels).length;
   const rest = stacks.filter((s) => !s.labels);
   if (labels) return rest.length ? `${stacksSentence(rest, uses)} and ${count(labels, "label image")}` : count(labels, "label image");
@@ -380,7 +380,7 @@ export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
 }
 
 /** `stacks` with each file that holds several images (`images`: how many, by path) once per image: a folder analysis
-    measures each image of a container as a sample, so the count says so before the run (r16 app F3). */
+    measures each image of a container as a sample, so the count says so before the run. */
 export const eachImage = (stacks: DraftStack[], images: ReadonlyMap<string, number>): DraftStack[] =>
   images.size ? stacks.flatMap((st) => Array.from({ length: images.get(st.path) ?? 1 }, (_, i) => (i ? { ...st, suggestion: null } : st))) : stacks;
 

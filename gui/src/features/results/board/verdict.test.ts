@@ -29,7 +29,7 @@ const group = (name: string, values: number[]): StripGroup => ({
   missing: 0,
 });
 
-describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4)", () => {
+describe("the verdict agrees with the test across all conditions", () => {
   // 3 against 3 samples: no pair can reach p below 0.1, yet Kruskal–Wallis across 4 conditions can be clear
   const pairs = [test("A", "B", 0.3, 1), test("A", "C", 0.3, 1), test("C", "D", 0.6, 0.3)];
 
@@ -53,7 +53,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
     );
   });
 
-  it("keeps the '≤' of a permutation bound, as its panel does, and writes every name in prose (r13 corr R2, R5)", () => {
+  it("keeps the '≤' of a permutation bound, as its panel does, and writes every name in prose", () => {
     const bound = [
       { label: "Normalised AUC, 0–40 µm", q: 1e-5, bound: true },
       { label: "In the largest piece", q: 1e-5, bound: true },
@@ -85,7 +85,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
   });
 });
 
-describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () => {
+describe("numbers in sentences group thousands as the axes do", () => {
   it("writes 3,581 and a U of 1,250, never 3581", () => {
     expect(sigText(3581)).toBe("3,581");
     expect(sigText(999)).toBe("999");
@@ -93,8 +93,8 @@ describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () 
   });
 });
 
-describe("the board's last panel (r9 walk-5 P30, cells A8)", () => {
-  it("takes what its row leaves, so no row ends half empty (aes A18)", async () => {
+describe("the board's last panel", () => {
+  it("takes what its row leaves, so no row ends half empty", async () => {
     const { boardSpans } = await import("../SummaryTab");
     const none = (n: number) => Array<boolean>(n).fill(false);
     expect(boardSpans(none(7), 2)).toEqual([1, 1, 1, 1, 1, 1, 2]);
@@ -102,7 +102,7 @@ describe("the board's last panel (r9 walk-5 P30, cells A8)", () => {
     expect(boardSpans(none(6), 3)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
-  it("lays up to four panels two a row on a wide board, never a lone card beside a 2/3-wide hole (aes A18, ld A-d)", async () => {
+  it("lays up to four panels two a row on a wide board, never a lone card beside a 2/3-wide hole", async () => {
     const { boardColumns } = await import("../SummaryTab");
     expect(boardColumns(1680, 4)).toBe(2);
     expect(boardColumns(1680, 6)).toBe(3);
@@ -118,19 +118,19 @@ describe("the board's last panel (r9 walk-5 P30, cells A8)", () => {
     expect(boardSpans([false, true], 2)).toEqual([2, 2]);
   });
 
-  it("draws no panel for a measure with no value and no test, but keeps one whose values lie beyond the stack (r10 ood L1)", async () => {
+  it("draws no panel for a measure with no value and no test, but keeps one whose values lie beyond the stack", async () => {
     const { hasPanel } = await import("../SummaryTab");
     const g = (over: object) => ({ name: "A", series: 0, points: [], mean: null, n: 0, nPrimary: 3, nAux: 0, missing: 3, ...over }) as never;
     expect(hasPanel([g({}), g({ name: "B" })], [])).toBe(false);
     expect(hasPanel([g({ censoredAbove: 3 })], [])).toBe(true);
     expect(hasPanel([g({ points: [{ label: "a", value: 1, aux: false }] })], [])).toBe(true);
     expect(hasPanel([g({})], [{ q: 0.2 } as never])).toBe(true);
-    // a test refused for want of values (every λ censored or failed) draws no empty panel (ood L1)
+    // a test refused for want of values (every λ censored or failed) draws no empty panel
     expect(hasPanel([g({})], [{ q: null, reason: "values in fewer than 2 conditions" } as never])).toBe(false);
   });
 });
 
-describe("the results list for two conditions (r9 cells I8)", () => {
+describe("the results list for two conditions", () => {
   it("says 'Higher in', keeping 'Highest' for three or more", () => {
     expect(gist([group("Day 1", [1, 2]), group("Day 5", [5, 6])], [test("Day 1", "Day 5", 0.01, -1)])).toBe("Higher in Day 5");
     expect(gist([group("A", [1, 2]), group("B", [3, 4]), group("C", [5, 6])], [test("A", "C", 0.01, -1)])).toBe("Highest in C");

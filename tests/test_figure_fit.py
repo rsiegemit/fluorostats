@@ -78,7 +78,7 @@ def test_a_legend_of_many_entries_takes_as_many_columns_as_the_width_holds(axes)
 
 
 def test_a_legend_over_bars_or_scattered_points_goes_below_the_plot(axes):
-    # W38b: the retention chart's legend sat over its bars (only lines were checked)
+    # the retention chart's legend sat over its bars (only lines were checked)
     fig, ax = axes
     for i, name in enumerate(["Glass deep", "Hollow deep", "Glass short", "Hollow short"]):
         ax.bar([i], [0.9], label=name)
@@ -110,7 +110,7 @@ def test_a_legend_clear_of_short_bars_band_and_points_stays(axes):
     assert ax.get_legend().get_window_extent(fig.canvas.get_renderer()).bounds == before
 
 
-# ---- names cut so they stay apart (P8), shared prefixes, thousands (W46) ----
+# ---- names cut so they stay apart, shared prefixes, thousands ----
 
 _LONG = (
     "Primary human dermal fibroblasts passage 4 seeded at 20000 cells per cm2 on 5 percent "
@@ -154,7 +154,7 @@ def test_names_that_cannot_be_told_apart_become_numbered_keys():
 @pytest.mark.parametrize("top", [1.2e6, 3.4e7, -2.5e9])
 @pytest.mark.parametrize("which", ["x", "y"])
 def test_values_past_a_million_draw_no_multiplier_over_the_axis(top, which):
-    # r10 HIGH: "1e6" over the title while the ticks read 1,200,000 made the figure 10⁶ too large
+    # "1e6" over the title while the ticks read 1,200,000 made the figure 10⁶ too large
     from fluorostats.figure_fit import thousands
 
     fig, ax = plt.subplots()
@@ -210,7 +210,7 @@ def test_names_sharing_their_start_say_it_once_under_the_plot(tmp_path, monkeypa
 
 
 def test_the_ellipsis_after_the_shared_start_never_stands_alone_on_a_line():
-    # r33 real-data N2: two conditions in a narrow box plot put the "…" on a line of its own
+    # two conditions in a narrow box plot put the "…" on a line of its own
     from fluorostats import plots
 
     names = ["Endothelial inside lumen flow", "Endothelial inside lumen no flow monolayer"]
@@ -264,7 +264,7 @@ def test_long_numbers_that_touch_are_thinned_and_numbers_that_fit_stay():
 
 
 def test_a_cut_legend_name_keeps_its_sample_count(axes):
-    # r15 depth walk N6: a long name was cut with its "(n=3)", while the others kept theirs
+    # a long name was cut with its "(n=3)", while the others kept theirs
     fig, ax = axes
     _curves(ax, ["x" * 100 + " (n=3)", "2 (repeat) (n=4)", f"{'y' * 60} (n=2)\nλ=21 µm"])
     ax.legend(loc="center")

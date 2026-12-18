@@ -93,10 +93,10 @@ describe("statistics tables as rows", () => {
       truncated: false,
     };
     expect(foldRows(t)[0]).toMatchObject({ sub: "Treated ÷ Control", value: 1.62, low: 1.38, high: 1.82, note: "1.62× (95% interval 1.38× to 1.82×)" });
-    // trailing zeros kept, so a fold and its interval share one precision (r13 corr L7)
+    // trailing zeros kept, so a fold and its interval share one precision
     const round = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 1.0951, 0.97, 1.5, 500, 0.95]] };
     expect(foldRows(round)[0]!.note).toBe("1.10× (95% interval 0.970× to 1.50×)");
-    // three significant figures each, as the table writes them (r14 paper L13)
+    // three significant figures each, as the table writes them
     const sprout = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 0.7871, 0.5634, 1.3012, 500, 0.95]] };
     expect(foldRows(sprout)[0]!.note).toBe("0.787× (95% interval 0.563× to 1.30×)");
   });
@@ -148,12 +148,12 @@ describe("the answer of a table's tests, first, in words", () => {
 
   it("says plainly when nothing is clear, with the closest test, and names a stratum", () => {
     expect(testsVerdict([c("reach", "A", "B", 0.2, 0.5, "day 14")], metrics)).toBe("No clear difference (every q ≥ 0.05; the closest: Reach · day 14, A higher than B, q = 0.2).");
-    // pairs tied on the smallest q are counted (r15 quant walk N-L7)
+    // pairs tied on the smallest q are counted
     expect(testsVerdict([c("reach", "A", "B", 0.14, 0.5), c("reach", "C", "B", 0.14, 0.4), c("reach", "C", "A", 0.3, 0.1)], metrics)).toContain("the closest: 2 pairs at q = 0.14, e.g. Reach, A higher than B).");
     expect(testsVerdict([c("reach", "A", "B", null, null)], metrics)).toBe("No comparison could be tested.");
   });
 
-  it("leads with the test across all groups when no single pair is clear but the groups differ (r9 S3)", () => {
+  it("leads with the test across all groups when no single pair is clear but the groups differ", () => {
     const pairs = [c("reach", "1", "3", 0.12, -1), c("reach", "1", "5", 0.12, -1), c("count", "1", "3", 0.6, 0.1)];
     const overall = [
       { metric: "reach", q: 0.004 },
@@ -162,7 +162,7 @@ describe("the answer of a table's tests, first, in words", () => {
     expect(testsVerdict(pairs, metrics, false, overall)).toBe(
       "The groups differ overall in Reach (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Reach, 1 lower than 3).",
     );
-    // two measures differ: named, with the largest q, as the board's headline words it (r13 walk-4 N5)
+    // two measures differ: named, with the largest q, as the board's headline words it
     expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in Reach and Count \(Kruskal–Wallis, largest q = 0\.029\), but/);
     // nothing differs overall either: said as before, the across-groups test named once
     expect(testsVerdict(pairs, metrics, false, [{ metric: "reach", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Reach, 1 lower than 3). Kruskal–Wallis across all groups: none clear.");
@@ -173,7 +173,7 @@ describe("the answer of a table's tests, first, in words", () => {
     expect(testsVerdict(tests, metrics, false, [{ metric: "reach", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Reach, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Reach (q = 0.01).");
   });
 
-  it("names a user's column as it is shown, and a catalogue measure in prose (r15 paper RG2)", () => {
+  it("names a user's column as it is shown, and a catalogue measure in prose", () => {
     const own: MetricSpec[] = [{ column: "fluorostats", label: "Fluorostats", format: "number", help: "" }];
     const tests = [c("fluorostats", "1", "3", 0.043, -1)];
     expect(testsVerdict(tests, own, false, [{ metric: "fluorostats", q: 0.0048 }])).toContain("Kruskal–Wallis across all groups: clear in Fluorostats (q = 0.0048).");
@@ -230,7 +230,7 @@ describe("Welch's t-test as the difference of the means", () => {
   });
 });
 
-describe("a test chosen after the run (r8 cells N7)", () => {
+describe("a test chosen after the run", () => {
   it("is never called a finding: its q is its p, and it is said to be a lead", () => {
     const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
     const text = testsVerdict([one], [], true);
@@ -240,13 +240,13 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
   });
 
-  it("says on the Tests chart that a measure was tested separately, as its table row does (r14 walk-3 R13-10)", () => {
+  it("says on the Tests chart that a measure was tested separately, as its table row does", () => {
     const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "", family: "secondary" };
     expect(effectRows([one], [])[0]!.note).toMatch(/q = 0\.035 · tested separately$/);
     expect(effectRows([{ ...one, family: "main" }], [])[0]!.note).not.toMatch(/separately/);
   });
 
-  it("says when the run made that very test itself, in its family of its own (r13 walk-3 L-e)", () => {
+  it("says when the run made that very test itself, in its family of its own", () => {
     const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
     const own: Contrast = { ...one, a: "Day 5", b: "Day 1", delta: -0.71, family: "secondary" };
     const text = testsVerdict([one], [], true, [], [own]);
@@ -258,7 +258,7 @@ describe("a test chosen after the run (r8 cells N7)", () => {
 
   const t = (metric: string, window: string, p: number | null, q: number | null): Contrast => ({ metric, window, a: "B", b: "A", nA: 3, nB: 3, p, q, delta: 1, test: "", correction: "", reason: p === null ? "depths differ" : "" });
 
-  it("counts the correction family from the whole table, and names those it leaves out of the answer (r14 walk-6 N3)", () => {
+  it("counts the correction family from the whole table, and names those it leaves out of the answer", () => {
     const table = [t("auc", "0_100um", 0.1, 0.15), t("auc", "0_200um", 1, 1), t("auc", "full", 0.1, 0.15)];
     const text = testsVerdict(table.slice(0, 2), [], true, [], [], table);
     expect(text).toContain("These 3 tests were chosen after the run, outside its own tests, so q is corrected across these 3 only (1 of them, a full depth over stacks of different depths, is not read here)");
@@ -267,7 +267,7 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(testsVerdict(table.slice(0, 2), [], true)).toContain("q is corrected across these 2 only:");
   });
 
-  it("never says no comparison could be tested above tested rows it leaves out (r14 walk-6 N2)", () => {
+  it("never says no comparison could be tested above tested rows it leaves out", () => {
     const table = [t("auc", "full", 0.001, 0.003), t("auc", "full", null, null)];
     expect(testsVerdict([], [], true, [], [], table)).toBe("None of these is answered here: full-depth values do not compare across stacks of different depths (see the table).");
     expect(testsVerdict([], [], true, [], [], [table[1]!])).toBe("No comparison could be tested.");

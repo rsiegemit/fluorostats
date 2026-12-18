@@ -48,7 +48,7 @@ def test_links_and_byte_identical_copies_are_found_and_nothing_else(env):
 
 
 def test_stacks_of_one_size_are_read_whole_only_when_their_beginnings_match(env, monkeypatch):
-    """(cycle server #5) Stacks of one acquisition share a size: each was read whole to
+    """Stacks of one acquisition share a size: each was read whole to
     tell them apart, gigabytes before Experiment showed its notice."""
     from fluorostats.gui import duplicates
 
@@ -174,7 +174,7 @@ def test_a_copy_group_never_names_a_file_to_keep_however_it_is_linked(tmp_path):
 
 
 def test_fields_saved_one_file_per_channel_are_found_as_the_run_refuses_them(env):
-    """(r19 N5) The run's own rule (`plane_sequence.channel_files`) answers at fill, over every
+    """The run's own rule (`plane_sequence.channel_files`) answers at fill, over every
     file of the experiment: one field in each of two folders is found as the CLI finds them, and
     replicates numbered like channels are not."""
     c, root = env["client"], env["root"]

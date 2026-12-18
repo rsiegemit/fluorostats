@@ -10,7 +10,7 @@ export type Validation =
   | { state: "error"; problems: string[]; message: string };
 
 /** The server's answer for each manifest asked about on this page, by kind and manifest: coming back to Experiment
-    shows it at once, never checks the same experiment again with Run dimmed (r12 desktop X6). */
+    shows it at once, never checks the same experiment again with Run dimmed. */
 const answered = new Map<string, Validation>();
 
 /** Forget the answers (files fixed in place since are checked afresh). */
@@ -72,7 +72,7 @@ export function useValidation(kind: ManifestKind | null, manifest: Manifest | nu
   }, [key, localKey, delay]);
 
   // files moved or renamed while the app was in the background, or while another screen was shown, are said once it is back
-  // or Experiment is shown again: checked again quietly, the last answer shown meanwhile, never Run dimmed (r15 Live/Dead R15-9)
+  // or Experiment is shown again: checked again quietly, the last answer shown meanwhile, never Run dimmed
   useEffect(() => {
     if (!kind || !manifest || local.length) return;
     let live = true;

@@ -100,7 +100,7 @@ export function paddedDomain(values: readonly number[]): [number, number] {
   if (values.length === 0) return [0, 1];
   let [lo, hi] = extent(values);
   const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.axis;
-  // one value alone (a condition of one sample) has no spread to zoom in on: from 0 (r15 quant walk S12)
+  // one value alone (a condition of one sample) has no spread to zoom in on: from 0
   lo = lo >= 0 && (lo - pad < 0 || lo === hi) ? 0 : lo - pad;
   hi += pad;
   const d = scaleLinear().domain([lo, hi]).nice(TICKS.value).domain();
@@ -137,9 +137,9 @@ export interface GroupSummary {
 }
 
 /**
- * A condition mean's note: "1542 ± 210, 3 samples" (which spread it is, SD or SEM, the chart's subtitle says once: aes N12);
+ * A condition mean's note: "1542 ± 210, 3 samples" (which spread it is, SD or SEM, the chart's subtitle says once);
  * with no spread (one sample) the "±" part is left out, "1542 (1 sample)", never "± —". No count when every condition
- * has the same (the chart's subtitle says it once: r13 aes N11).
+ * has the same (the chart's subtitle says it once).
  */
 export function meanNote(mean: string, spread: string | null, count?: string): string {
   if (count === undefined) return spread === null ? mean : `${mean} ± ${spread}`;
@@ -165,7 +165,7 @@ function longSummaries(table: Table, order: readonly string[], control: string |
 
 /** A wide condition table (condition, <metric>_count, _mean, _std, _median): the quant commands' per_condition.csv.
     An angle is left out: a mean ± SD on a straight axis does not read on a circle (179° and 1° lie close), whose own
-    chart draws it (r14 corr M-B). */
+    chart draws it. */
 function wideSummaries(table: Table, order: readonly string[], control: string | null): GroupSummary[] {
   const gi = col(table, "condition");
   const groups = groupOrder(table.rows.map((r) => text(r[gi])), order);
@@ -198,7 +198,7 @@ function wideSummaries(table: Table, order: readonly string[], control: string |
 /**
  * `summary` with each SEM turned back into the SD it came from (SEM × √n, the run's own
  * numbers rearranged) when every condition with a value has fewer than `sdBelowN` samples (the engine's `stats.spread_is_sd`, its figures' rule too); unchanged otherwise.
- * A condition with no value for the measure (n = 0) does not decide it, as Methods counts only conditions with samples (r14 corr M-A).
+ * A condition with no value for the measure (n = 0) does not decide it, as Methods counts only conditions with samples.
  */
 export function smallSampleSpread(summary: GroupSummary): GroupSummary {
   const valued = summary.points.filter((p) => p.n !== null && p.n > 0);

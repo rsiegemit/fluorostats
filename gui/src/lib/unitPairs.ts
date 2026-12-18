@@ -36,7 +36,7 @@ export const unitInForce = (pair: UnitPair, values: Values): Unit | null => (Num
 type Bounds = Pick<Param, "kind" | "lowest" | "highest">;
 
 /** `n` as the setting `to` takes it: whole for a count, within what the command accepts (`lowest`, `highest`; null: no
-    bound), never the slider's range (`min`, `max`), which may be narrower (r45 E45-1); 0 stays 0 (off). */
+    bound), never the slider's range (`min`, `max`), which may be narrower; 0 stays 0 (off). */
 function asSetting(n: number, to: Bounds): number {
   if (!(n > 0)) return 0;
   const bounded = Math.min(to.highest ?? Infinity, Math.max(to.lowest ?? 0, n));

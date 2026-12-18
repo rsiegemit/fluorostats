@@ -1,4 +1,4 @@
-// Release regressions of the experiment's start line (the buttons and the draft it offers), found in review rounds 9-11:
+// Regressions of the experiment's start line (the buttons and the draft it offers):
 // the experiment follows the dataset open now and never a library around it (the home folder, a root of datasets,
 // the folder above a flat dataset, or a parent of several datasets), a dataset that is itself a root or a granted
 // folder is filled and has its own draft offered, and no other dataset's draft is ever offered.
@@ -76,19 +76,19 @@ const fillButtons = () => screen.getAllByRole("button").map((b) => b.textContent
 
 describe("the start line follows the dataset open now", () => {
   it("fills from the open flat dataset, never from the library folder above it (the first button once said Downloads)", async () => {
-    // Regression (r9 H2): the folder above held two datasets as 'conditions', so it was offered, and its draft became the experiment
+    // Regression: the folder above held two datasets as 'conditions', so it was offered, and its draft became the experiment
     stackOf(`${LAB}/Cells/Day 1 (1).tif`);
     useApp.setState({ folderPath: `${LAB}/Cells` });
     start();
     expect(await screen.findByRole("button", { name: "Fill from Cells" })).toBeInTheDocument();
-    // the stack's dataset is the engine's (cycle lib #9): asked once, and the buttons follow its answer
+    // the stack's dataset is the engine's: asked once, and the buttons follow its answer
     await waitFor(() => expect(api.dataset).toHaveBeenCalledWith(`${LAB}/Cells/Day 1 (1).tif`));
     expect(fillButtons()).toEqual(["Fill from a folder", "Fill from Cells"]);
     await settle();
     expect(screen.queryByRole("button", { name: "Fill from lab" })).toBeNull();
   });
 
-  it("fills from the open dataset on arrival from Set up the experiment, once (r13 walk-1 M-g)", async () => {
+  it("fills from the open dataset on arrival from Set up the experiment, once", async () => {
     stackOf(`${LAB}/Cells/Day 1 (1).tif`);
     useApp.setState({ folderPath: `${LAB}/Cells`, fillOnArrival: true });
     const onFill = vi.fn();
@@ -110,7 +110,7 @@ describe("the start line follows the dataset open now", () => {
   });
 
   it("fills from the dataset open, not the one the settings were tuned on", async () => {
-    // Regression (r9 H1): Experiment kept offering the previous dataset's fill
+    // Regression: Experiment kept offering the previous dataset's fill
     stackOf(`${LAB}/Cells/Day 1 (1).tif`);
     useApp.setState({ folderPath: `${LAB}/Cells` });
     start({ tunedOn: `${LAB}/Series/4h_1.tif` });
@@ -120,7 +120,7 @@ describe("the start line follows the dataset open now", () => {
   });
 
   it("fills from the nearest folder of alike conditions, never the folder above that holds several datasets", async () => {
-    // Regression (r10 ood H1): "Fill from layouts" merged two unrelated datasets in one click; the engine names the dataset
+    // Regression: "Fill from layouts" merged two unrelated datasets in one click; the engine names the dataset
     stackOf(`${LAB}/Gels/Control/c1.tif`);
     useApp.setState({ folderPath: `${LAB}/Gels/Control` });
     engineSays((p) => (p.startsWith(`${LAB}/Gels/`) ? `${LAB}/Gels` : p.slice(0, p.lastIndexOf("/"))));
@@ -131,7 +131,7 @@ describe("the start line follows the dataset open now", () => {
   });
 
   it("fills from a flat dataset's own folder when the folder above holds several datasets", async () => {
-    // Regression (r10 ood H1): the stack's grandparent was taken for its dataset, so "Fill from layouts" merged two datasets
+    // Regression: the stack's grandparent was taken for its dataset, so "Fill from layouts" merged two datasets
     const layouts = `${LAB}/layouts`;
     api.files.mockImplementation(
       async (p: string) =>
@@ -153,7 +153,7 @@ describe("the start line follows the dataset open now", () => {
 
 describe("a dataset that is itself a root or a granted folder", () => {
   it("is filled from, though it is a root (a browser launched on the dataset itself)", async () => {
-    // Regression (r10 walk H1, N1, H1): every root counted as a library, so the dataset was never offered
+    // Regression: every root counted as a library, so the dataset was never offered
     const dataset = "/srv/Injection";
     api.roots.mockResolvedValue({ roots: [dataset], workdir: "/work" } satisfies Roots);
     api.files.mockImplementation(async (p: string) => ({ [dataset]: listing(dataset, [], ["Control", "Treated"]), [`${dataset}/Control`]: listing(`${dataset}/Control`, ["c1.tif"]), [`${dataset}/Treated`]: listing(`${dataset}/Treated`, ["t1.tif"]) })[p] ?? listing(p, []));
@@ -176,7 +176,7 @@ describe("a dataset that is itself a root or a granted folder", () => {
   });
 
   it("has its draft offered when no dataset is open yet, the folder being one the user opened (granted)", async () => {
-    // Regression (r10 walk N1): "never offer drafts of a library folder" took every root, so the app's next launch never found it
+    // Regression: "never offer drafts of a library folder" took every root, so the app's next launch never found it
     const dataset = "/Volumes/usb/Study";
     api.roots.mockResolvedValue({ roots: ["/Users/me", dataset], granted: [dataset], workdir: "/work" } satisfies Roots);
     prefs.load.mockResolvedValue({ [DRAFTS_KEY]: JSON.stringify({ [dataset]: saved(dataset, 1) }) });
@@ -184,7 +184,7 @@ describe("a dataset that is itself a root or a granted folder", () => {
     expect(await screen.findByText(/You were setting up an experiment on Study \(1 condition, 1 stack\)/)).toBeInTheDocument();
   });
 
-  it("has the latest draft offered in a fresh window, though the pickers start in another dataset (r12)", async () => {
+  it("has the latest draft offered in a fresh window, though the pickers start in another dataset", async () => {
     // Regression: the first root the pickers start in was taken for the dataset at hand, so no draft was offered
     const study = "/Volumes/usb/Study";
     const other = "/Volumes/usb/Other";
@@ -195,7 +195,7 @@ describe("a dataset that is itself a root or a granted folder", () => {
   });
 
   it("has its own draft offered to continue", async () => {
-    // Regression (r10 walk N1): a root's draft could never be offered, and a stale condition's was offered instead
+    // Regression: a root's draft could never be offered, and a stale condition's was offered instead
     const dataset = "/srv/Injection";
     api.roots.mockResolvedValue({ roots: [dataset], workdir: "/work" } satisfies Roots);
     engineSays(() => dataset);
@@ -216,7 +216,7 @@ describe("the experiment offered to continue", () => {
   };
 
   it("is the open dataset's own, never a newer one of another dataset", async () => {
-    // Regression (r9 ood H4, r9 desktop H1): one click loaded another dataset's conditions
+    // Regression: one click loaded another dataset's conditions
     prefs.load.mockResolvedValue({ [DRAFTS_KEY]: JSON.stringify({ [`${LAB}/Series`]: saved(`${LAB}/Series`, 9), [`${LAB}/Cells`]: saved(`${LAB}/Cells`, 1) }) });
     open();
     start();
@@ -236,7 +236,7 @@ describe("the experiment offered to continue", () => {
   });
 
   it("is never one of a library folder (the draft that filled a whole folder of datasets)", async () => {
-    // Regression (r9 walk H2): a draft of the library root became "the experiment offered after a restart"
+    // Regression: a draft of the library root became "the experiment offered after a restart"
     prefs.load.mockResolvedValue({ [DRAFTS_KEY]: JSON.stringify({ [LAB]: saved(LAB, 9), [`${LAB}/Cells`]: saved(`${LAB}/Cells`, 1) }) });
     open();
     start();

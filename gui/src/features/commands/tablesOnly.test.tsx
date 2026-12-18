@@ -7,7 +7,7 @@ import { isWorkFile, showsTables } from "@/features/library/libraryModel";
 import { TABLE_COMMANDS, TablePage, tableProblem } from "./TableActions";
 
 describe("a table nothing can be run on", () => {
-  // Regression (ood M5): empty, text-only and group-less tables opened with every tool on, then failed with raw errors
+  // Regression: empty, text-only and group-less tables opened with every tool on, then failed with raw errors
   it("says why, and leaves on only what can run (adding another table's columns)", () => {
     expect(tableProblem({ columns: [], rows: [], truncated: false })).toEqual({ why: expect.stringMatching(/^This table is empty/), allowed: new Set() });
     const text: Table = { columns: ["name", "note"], rows: [["a", "x"], ["b", "y"]], truncated: false };
@@ -19,7 +19,7 @@ describe("a table nothing can be run on", () => {
   });
 });
 
-// Regression (r13 paper R1): a table with no group column switched off every tool but the join, Agreement too
+// Regression: a table with no group column switched off every tool but the join, Agreement too
 describe("each table tool asks only what it needs of the table", () => {
   // one row per image, one column per method: a method comparison has no groups
   const methods: Table = {
@@ -46,7 +46,7 @@ describe("each table tool asks only what it needs of the table", () => {
 
   it("Compare, Trend, Plan and a per-sample figure need a column naming each row's group", () => {
     const grouped: Table = { ...methods, columns: ["group", ...methods.columns], rows: methods.rows.map((r, i) => [i < 2 ? "A" : "B", ...r]) };
-    // two groups are no trend (r15 paper G7)
+    // two groups are no trend
     expect(on(grouped)).toEqual(["compare", "figure", "power", "agreement", "join"]);
     expect(on({ ...grouped, rows: methods.rows.map((r, i) => [["A", "A", "B", "C"][i]!, ...r]) })).toEqual(["compare", "trend", "figure", "power", "agreement", "join"]);
     // with groups but one measure, everything except the agreement of two
@@ -58,7 +58,7 @@ describe("each table tool asks only what it needs of the table", () => {
     expect(on({ columns: ["name"], rows: [], truncated: false })).toEqual([]);
   });
 
-  // Regression (r14 paper R2): a grouped table with one measure was told it had no group column
+  // Regression: a grouped table with one measure was told it had no group column
   describe("a grouped table with one measure", () => {
     const grouped = (groups: number, per: number): Table => ({
       columns: ["condition", "area"],
@@ -75,7 +75,7 @@ describe("each table tool asks only what it needs of the table", () => {
       expect(on(grouped(groups, per))).toEqual(tools);
     });
 
-    it("greys a trend on two groups with its dialog's reason (r15 paper G7)", () => {
+    it("greys a trend on two groups with its dialog's reason", () => {
       table.data = grouped(2, 4);
       render(
         <QueryClientProvider client={new QueryClient()}>
@@ -102,7 +102,7 @@ describe("each table tool asks only what it needs of the table", () => {
     });
   });
 
-  // Regression (r14 paper G3): a numeric id column counted as a second method
+  // Regression: a numeric id column counted as a second method
   it("never counts a column numbering or naming each row as a measure", () => {
     const ided: Table = { columns: ["id", "only value"], rows: [[1, 0.4], [2, 0.7], [3, 0.2], [4, 0.9]], truncated: false };
     expect(on(ided)).toEqual(["join"]);
@@ -206,7 +206,7 @@ describe("a table written elsewhere", () => {
     expect(screen.getByRole("button", { name: `${TOOLS.compare.name}…` })).toBeDisabled();
   });
 
-  it("says a file of binary data could not be read as a table, and offers nothing, no hint either (r15 paper G5)", () => {
+  it("says a file of binary data could not be read as a table, and offers nothing, no hint either", () => {
     table.data = undefined;
     table.isError = true;
     table.error = new Error("cannot read corrupt.csv: corrupt.csv could not be read as a table: it is not text");
@@ -224,7 +224,7 @@ describe("a table written elsewhere", () => {
   });
 });
 
-describe("a run's table opened on its own (r15 walk C-1)", () => {
+describe("a run's table opened on its own", () => {
   it("shows a share in % under its % heading, as the run's tables do, never 100× too small", () => {
     table.data = { columns: ["condition", "volume_fraction", "n_domains"], rows: [["A", 0.00112, 3], ["B", 0.0025, 4]], truncated: false, total: 2 };
     table.isError = false;
@@ -243,7 +243,7 @@ describe("a run's table opened on its own (r15 walk C-1)", () => {
   });
 });
 
-describe("a table whose rows are all in one group (r15 paper G6)", () => {
+describe("a table whose rows are all in one group", () => {
   it("says every row is in that one group, never that no column names the groups", () => {
     const one: Table = { columns: ["grp", "value"], rows: [["only", 1.4], ["only", 2.7], ["only", 0.9]], truncated: false };
     expect(tableProblem(one)?.why).toBe("Every row is in one group (only): there is nothing to compare.");
@@ -253,7 +253,7 @@ describe("a table whose rows are all in one group (r15 paper G6)", () => {
 });
 
 describe("a table opened on its own page", () => {
-  it("never asks to check a table nothing can be run on and choose what to do (r13 ood L15)", () => {
+  it("never asks to check a table nothing can be run on and choose what to do", () => {
     table.data = { columns: [], rows: [], truncated: false };
     table.isError = false;
     render(

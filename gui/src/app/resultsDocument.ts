@@ -4,7 +4,7 @@ import { basename, commonFolder, fileStem, within } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
 
 /** The run that wrote a command's input: the listed run whose folder holds that file, or is that folder (a score of a
-    run reads its whole folder, so its window is named after the run's data, never "output": r13 walk-4). */
+    run reads its whole folder, so its window is named after the run's data, never "output"). */
 const parentRun = (source: string, jobs: readonly Job[]) =>
   jobs.find((j) => !!j.output_dir && within(source, j.output_dir));
 
@@ -45,8 +45,8 @@ export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[
     return job.source ? fileStem(basename(job.source)) : job.label || null;
   }
   const path = params.get("path");
-  // a folder opened from disk by the dataset its record read, as a job's run is (`read`, `recordDataFolder`: r15 Live/Dead
-  // L-n), else its record's title, its folder's name only without either (r13 walk-1 M-k)
+  // a folder opened from disk by the dataset its record read, as a job's run is (`read`, `recordDataFolder`),
+  // else its record's title, its folder's name only without either
   if (path && read) return datasetName(dataset ?? read);
   return path ? title || datasetName(path) : null;
 }

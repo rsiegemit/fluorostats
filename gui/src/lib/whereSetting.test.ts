@@ -9,7 +9,7 @@ import { runChoiceHelp } from "@/features/commands/FileSetting";
 type Entry = { id: string; params: { name: string; label: string; kind: string; advanced: boolean; needs?: string | null }[] };
 const analyses = (labelsJson as Entry[]).filter((e) => CATALOG.some((a) => a.id === e.id));
 
-// The Score dialog sent people to "More settings" for a switch that sits under "Output" (design r3 R3-3).
+// The Score dialog sent people to "More settings" for a switch that sits under "Output".
 describe("where a sentence sends a person for a setting", () => {
   const having = analyses.filter((a) => a.params.some((p) => p.name === SAVE_LABELS));
 

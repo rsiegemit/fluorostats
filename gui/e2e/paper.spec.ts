@@ -51,7 +51,7 @@ test.describe("a 2D run that saved its objects as label images", () => {
     await expect(perImage.getByRole("columnheader", { name: "True objects" })).toBeVisible();
     await expect(perImage.getByRole("row")).toHaveCount(7); // header + 6 images
     await expect(perImage).not.toContainText("n_gt");
-    // its wide table scrolls from the keyboard (design r5 R5-2): axe finds nothing, the figure is titled by what it shows
+    // its wide table scrolls from the keyboard: axe finds nothing, the figure is titled by what it shows
     expect(await violations(page)).toEqual([]);
     await page.getByRole("tab", { name: /^Figures/ }).click();
     await expect(resultPanel(page).getByText("F1 per image", { exact: true }).first()).toBeVisible();
@@ -74,13 +74,13 @@ test("Open a table… from the palette reaches the tests any CSV can run, greyin
   await expect(page.getByRole("dialog", { name: "counts.csv" })).toHaveCount(0);
   await opened.getByRole("button", { name: "Compare conditions…" }).click();
   const dialog = page.getByRole("dialog", { name: "Compare conditions" });
-  // one column of groups: the tests within strata and of two factors are greyed with why, never offered to fail (r13 walk-3 L-h)
+  // one column of groups: the tests within strata and of two factors are greyed with why, never offered to fail
   for (const name of [/^Within each stratum.*: needs a second column that groups the samples/, /^Two factors \(Scheirer–Ray–Hare\): needs a second column/]) await expect(dialog.getByRole("switch", { name })).toBeDisabled();
   await expect(dialog.getByRole("switch", { name: /^Trend across ordered groups/ })).toBeEnabled();
   await expect(dialog).not.toContainText("--stratum");
 });
 
-// Regression (r13 paper R1): a table with no column of groups had every tool off, the agreement of two methods too
+// Regression: a table with no column of groups had every tool off, the agreement of two methods too
 test("a method comparison with no groups (one row per image, one column per method) is checked for agreement from Open a table…", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
   await login(page);
@@ -112,7 +112,7 @@ test("a method comparison with no groups (one row per image, one column per meth
   await expect(numbers.getByRole("row").filter({ hasText: "All samples" })).toContainText(/10.*\(.+ to .+\)/);
 });
 
-// Regression (r14 paper R2): a grouped table with one measure was told no column named its groups
+// Regression: a grouped table with one measure was told no column named its groups
 test("a grouped table with one measure opens with no notice, the group tools on, and a two-group trend and Agreement off with why", async ({ page }) => {
   await login(page);
   await page.keyboard.press("ControlOrMeta+k");
@@ -126,7 +126,7 @@ test("a grouped table with one measure opens with no notice, the group tools on,
   await expect(opened.getByRole("heading", { level: 1, name: "one_measure.csv" })).toBeVisible();
   await expect(opened.getByText(/Nothing to analyse yet|No groups to compare|No column names/)).toHaveCount(0);
   for (const name of ["Compare conditions…", "Make a figure…", "Plan sample size…", "Add another table's columns…"]) await expect(opened.getByRole("button", { name })).toBeEnabled();
-  // two groups (ctrl, treated) are no trend: greyed with its dialog's reason (r15 paper G7)
+  // two groups (ctrl, treated) are no trend: greyed with its dialog's reason
   await expect(opened.getByRole("button", { name: "Test a trend…" })).toBeDisabled();
   await expect(opened.getByRole("button", { name: "Test a trend…" })).toHaveAccessibleDescription("A trend needs 3 or more groups.");
   const agree = opened.getByRole("button", { name: "Agree with another measure…" });

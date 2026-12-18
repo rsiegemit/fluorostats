@@ -23,7 +23,7 @@ export const CONDITION_MEANS = "Condition means";
 /** The files each condition's time points are of, when a time-lapse's time points were counted as samples; null otherwise. */
 type TimeFiles = ReadonlyMap<string, number> | null;
 
-/** A count of what each mean is of: samples, or the time points of a time-lapse counted as samples (r14 corr M-C). */
+/** A count of what each mean is of: samples, or the time points of a time-lapse counted as samples. */
 const ofText = (n: number, timeFiles: TimeFiles) => (timeFiles ? `${n} time point${n === 1 ? "" : "s"}` : samplesText(n));
 
 /** The files every condition's time points are of, when they share one count ("2 files"); "" otherwise. */
@@ -36,23 +36,23 @@ function sharedFiles(timeFiles: TimeFiles): string {
 /** What the chart draws, in a few words ("Mean ± SD", "Mean ± SD of 3 samples each" when every condition has as many, "of 10 time
     points (2 files) each" for a time-lapse counted by time point). */
 export const spreadCaption = (spread: GroupSummary["spread"], median: boolean, each: number | null, timeFiles: TimeFiles = null) =>
-  // one sample each has no spread and no median but itself: its value, said so (design r3 R3-5)
+  // one sample each has no spread and no median but itself: its value, said so
   each === 1 ? `The value of ${ofText(1, timeFiles)}${sharedFiles(timeFiles)} each` : `Mean ± ${spread}${median ? " and median" : ""}${each === null ? "" : ` of ${ofText(each, timeFiles)}${sharedFiles(timeFiles)} each`}`;
 
-/** `spreadCaption`; how an SD worked back from the run's SEM was found is its tooltip (r10 aesthetic 18). */
+/** `spreadCaption`; how an SD worked back from the run's SEM was found is its tooltip. */
 function SpreadHelp({ spread, derived, median, each, timeFiles }: { spread: GroupSummary["spread"]; derived: boolean; median: boolean; each: number | null; timeFiles: TimeFiles }) {
   const text = spreadCaption(spread, median, each, timeFiles);
   return derived ? <span title="SD worked out as the run's SEM × √n">{text}</span> : <>{text}</>;
 }
 
-/** The sample count every condition shares, said once for the chart instead of on each row (r13 aes N11); null when they differ or one is unknown. */
+/** The sample count every condition shares, said once for the chart instead of on each row; null when they differ or one is unknown. */
 function sharedCount(summary: GroupSummary): number | null {
   const [first] = summary.points;
   return first && first.n !== null && summary.points.every((p) => p.n === first.n) ? first.n : null;
 }
 
 /** The one notation of a summary's means and spreads (`chartNumbers`): each mean as the board writes it, and its spread
-    (`of` its mean) at that mean's decimals, never more ("10.3 % ± 1.1", never "± 1.05": r14 walk-3 R14-6). */
+    (`of` its mean) at that mean's decimals, never more ("10.3 % ± 1.1", never "± 1.05"). */
 function summaryNumbers(summary: GroupSummary, m: MetricSpec) {
   const numbers = chartNumbers(summary.points.map((p) => ({ mean: p.mean, points: [] }) as unknown as StripGroup), m.format);
   const k = (m.format === "percent" ? 100 : 1) / numbers.div;
@@ -62,13 +62,13 @@ function summaryNumbers(summary: GroupSummary, m: MetricSpec) {
   };
 }
 
-/** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 injection N7). */
+/** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn. */
 const FLOORED: readonly MetricSpec["format"][] = ["percent", "fold"];
 
 /**
  * A condition's mean as a dot, ± its spread as a line (cut at 0 with a cap for a share), its median as a tick (when the
- * table has one), in `colour` (the board's colour of each condition: r13 aes X1). Every mean and spread in the one
- * notation and precision of the dots panels (`chartNumbers`: "6.8 % ± 1.1" beside "10.3 %", r13 aes N12); a spread without the unit, which follows its mean's.
+ * table has one), in `colour` (the board's colour of each condition). Every mean and spread in the one
+ * notation and precision of the dots panels (`chartNumbers`: "6.8 % ± 1.1" beside "10.3 %"); a spread without the unit, which follows its mean's.
  */
 export function summaryRows(summary: GroupSummary, m: MetricSpec, colour: (name: string) => string | undefined = () => undefined, timeFiles: TimeFiles = null): DotRow[] {
   const inChart = summaryNumbers(summary, m);
@@ -130,7 +130,7 @@ function SummaryChart({ summary: written, all, tool, onChoose, colour, timeFiles
   const summary = smallSampleSpread(written);
   const m = columnSpec(tool, summary.metric);
   // one sample each: its value, which has no spread and is its own median, so the chart and its key draw the value alone, as
-  // its caption says (design r3 R3-5)
+  // its caption says
   const single = sharedCount(summary) === 1;
   const drawn = summaryRows(summary, m, colour, timeFiles);
   const rows = single ? drawn.map((r) => ({ ...r, low: null, high: null, lowClipped: false, median: null })) : drawn;

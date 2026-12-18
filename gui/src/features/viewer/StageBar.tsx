@@ -39,8 +39,8 @@ interface StageBarProps {
 type Export = "project" | "render" | "validate";
 
 /** "Gel A 1.5%" and " · 2 of 5": the folder and where the stack sits in it (the tail, which stays whole where the folder's
-    name gives way, r38 app-real R3); and the stack after it (else before), to compare with. A dataset that opened past
-    its first stack says so, with why in `note` (r37 desktop-window O2). */
+    name gives way); and the stack after it (else before), to compare with. A dataset that opened past
+    its first stack says so, with why in `note`. */
 function usePlace(path: string): { folder: string; tail: string; neighbour: string | null; note: string | null } {
   const note = useApp((st) => (st.startNote?.stack === path ? st.startNote.text : null));
   const folder = dirname(path);

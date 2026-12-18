@@ -1,5 +1,5 @@
 // A secondary family is named as Methods names it: the analysis's own secondary measure, or one switched on for the run,
-// in the Comparisons tables and in a saved figure's caption (r13 walk-1 M-a, follow-up).
+// in the Comparisons tables and in a saved figure's caption.
 
 import { describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
@@ -20,7 +20,7 @@ describe("familyText", () => {
     expect(familyText("main")).toBe("Main (corrected together)");
     expect(familyText("other")).toBe("other");
   });
-  it("never says 'corrected together' of a family of one test (r15 paper T3)", () => {
+  it("never says 'corrected together' of a family of one test", () => {
     expect(familyText("main", undefined, "auc_normalized_0_200um", "none (single test; q = p)")).toBe("Main");
     expect(familyText("main", undefined, "auc_normalized_0_200um", "Benjamini-Hochberg FDR across 2 tests")).toBe("Main (corrected together)");
     const row = (name: string) => ({ correction: "none (single test; q = p)", metric: "lambda_um" })[name];

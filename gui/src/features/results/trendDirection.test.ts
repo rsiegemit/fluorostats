@@ -20,7 +20,7 @@ describe("a stats run on a depth table whose stacks reach different depths", () 
     expect(notComparable(null, [])).toEqual({});
   });
 
-  it("reads a full-depth test between two conditions whose stacks reach one depth, as the run does (r14 walk-6 N2)", () => {
+  it("reads a full-depth test between two conditions whose stacks reach one depth, as the run does", () => {
     const t = {
       columns: ["group", "auc_normalized_full", "window_covered_um_full", "voxel_z_um"],
       rows: [
@@ -40,14 +40,14 @@ describe("a stats run on a depth table whose stacks reach different depths", () 
 });
 
 describe("why a censored measure's trend was not tested", () => {
-  it("is its trend.csv row's reason, so the banner never says the λ trend rests on the measured samples (corr M6)", () => {
+  it("is its trend.csv row's reason, so the banner never says the λ trend rests on the measured samples", () => {
     const cols = ["metric", "test", "p", "reason"];
     const untested = { columns: cols, rows: [["lambda_um", "Spearman", null, "values in 2 of the 4 ordered groups"], ["auc_normalized_0_100um", "Spearman", 0.01, ""]], truncated: false };
     expect(censoredTrendReason(untested)).toBe("values in 2 of the 4 ordered groups");
     expect(censoredTrendReason({ ...untested, rows: [["lambda_um", "Spearman", 0.2, ""]] })).toBeNull();
     expect(censoredTrendReason(null)).toBeNull();
   });
-  it("reads the table API's empty cell (\"\") as no p, as the server sends it (r13 corr M6)", () => {
+  it("reads the table API's empty cell (\"\") as no p, as the server sends it", () => {
     const api = { columns: ["metric", "test", "p", "reason"], rows: [["lambda_um", "Spearman", "", "values in 2 of the 4 ordered groups: not a trend"], ["auc_normalized_0_100um", "Spearman", 0.01, ""]], truncated: false };
     expect(censoredTrendReason(api)).toBe("values in 2 of the 4 ordered groups");
   });
@@ -57,7 +57,7 @@ const base: Trend = { metric: "m", order: "4 h < 12 h < 24 h", n: 12, rho: 0.6, 
 
 describe("a trend's direction in the table under the answer", () => {
   it("is the ordered-trend test's sign when it is clear, else no clear trend", () => {
-    // Regression (aes trend wall, walk-5 L10): one row per measure in place of a sentence each
+    // Regression: one row per measure in place of a sentence each
     expect(trendDirection(base)).toBe("Rises");
     expect(trendDirection({ ...base, z: -2.5, rho: -0.6 })).toBe("Falls");
     expect(trendDirection({ ...base, jtQ: 0.3 })).toBe("No clear trend");
@@ -72,7 +72,7 @@ describe("a trend's direction in the table under the answer", () => {
   });
 });
 
-describe("the trend table's cells (r15 quant walk N-L3, N-L5)", () => {
+describe("the trend table's cells", () => {
   it("names each measure with its unit, as the chart's axis", () => {
     expect(trendRowLabel("network_length_um", "quant3d")).toMatch(/\(µm\)$/);
     expect(trendRowLabel("volume_fraction", "quant3d")).toMatch(/\(%\)$/);

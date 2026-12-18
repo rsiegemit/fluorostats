@@ -19,8 +19,8 @@ const stepOf = (key: string, at: number, n: number) => ({ ArrowRight: at + 1, Ar
 
 /**
  * The menu's choices: the colour the run draws the condition in when it is none of the slots (its step of an ordered series,
- * or its turn past the colours), named as it is drawn and ticked, so the menu never ticks a colour the dot is not (design r4
- * R4-6); then every slot, the one chosen ticked.
+ * or its turn past the colours), named as it is drawn and ticked, so the menu never ticks a colour the dot is not;
+ * then every slot, the one chosen ticked.
  */
 export function colourChoices(c: Pick<Condition, "color" | "colorChosen">, hex: string | undefined, slots: readonly string[], choose: (i: number) => void, auto: () => void): Choice[] {
   const drawn = hex?.toLowerCase();
@@ -41,7 +41,7 @@ function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSp
           role="radio"
           aria-checked={o.checked}
           // named by its title alone, the tooltip a pointer sees: a label beside it made the title its description too, read
-          // out twice ("Gold (automatic), Gold (automatic)": design r5 R5-6)
+          // out twice ("Gold (automatic), Gold (automatic)")
           title={o.name}
           tabIndex={o.checked ? 0 : -1}
           className={clsx(s.dotButton, s.swatch, o.checked && s.swatchOn)}
@@ -124,7 +124,7 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
         className={s.dotButton}
         data-mark
         style={{ "--dot": shown } as CSSProperties}
-        // named for the colour it is drawn in (a step of the ordered ramp, or its slot), never a slot it is not drawn in (desktop r46 AX-1)
+        // named for the colour it is drawn in (a step of the ordered ramp, or its slot), never a slot it is not drawn in
         aria-label={`${label}: ${(hex && colourName(hex)) || seriesName(c.color)}`}
         aria-haspopup="true"
         aria-expanded={open}

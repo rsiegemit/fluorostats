@@ -17,14 +17,14 @@ describe("a run of files with no pixel size", () => {
     expect(measuredInPixels(null)).toBe(false);
   });
 
-  it("reads which axes lack a size from the note's axes field, never its text (r37 walk F-3)", () => {
+  it("reads which axes lack a size from the note's axes field, never its text", () => {
     const files = { stacks: ["/d/A/a.tif", "/d/B/b.tif"] };
     const said = (file: string, axes: string[]) => ({ code: "uncalibrated", axes, text: `${file}: see the file` });
     expect(measuredInPixels({ notes: [said("A/a.tif", ["z", "y", "x"]), said("B/b.tif", ["y", "x"])], files_read: files })).toBe(true);
     expect(measuredInPixels({ notes: [said("A/a.tif", ["z"]), said("B/b.tif", ["z"])], files_read: files })).toBe(false);
   });
 
-  it("keeps the newest view's units when an older view lets go after it drew (cycle lib #10)", () => {
+  it("keeps the newest view's units when an older view lets go after it drew", () => {
     // a route change: the uncalibrated run's view draws, then the view it replaced unmounts
     holdPixelUnits("experiment", false);
     holdPixelUnits("run", true);
@@ -52,7 +52,7 @@ describe("a run of files with no pixel size", () => {
 const zNote = (file: string) => ({ code: "uncalibrated", axes: ["z"], text: `${file}: see the file` });
 
 describe("a depth analysis of files with their in-plane size and no z-step", () => {
-  it("is in slices from the axes a stack or a note says are missing, with or without the in-plane size (r33 real-data N-1, r37 walk F-3)", () => {
+  it("is in slices from the axes a stack or a note says are missing, with or without the in-plane size", () => {
     expect(depthUnitsOf(new Set(["z"]))).toBe("slices");
     expect(depthUnitsOf(new Set(["z", "y", "x"]))).toBe("slices");
     expect(depthUnitsOf(new Set(["x", "y"]))).toBe(false);
@@ -74,7 +74,7 @@ describe("a depth analysis of files with their in-plane size and no z-step", () 
     // a z-step given for the run leaves no z note on the files it covers: fewer files lack only z than were read
     expect(measuredInSlices({ notes: [zNote("A/a.tif")], files_read: files })).toBe(false);
     expect(measuredInSlices({ notes: [zNote("A/a.tif"), { code: "pixel_size_given", size_um: { z: 2 }, text: "B/b.tif: given" }], files_read: files })).toBe(false);
-    // an in-plane size given for the run is an in-plane size: the files still lack the z-step, so depth is in slices (r35 prep gaps)
+    // an in-plane size given for the run is an in-plane size: the files still lack the z-step, so depth is in slices
     const given = (file: string) => ({ code: "pixel_size_given", size_um: { y: 0.5, x: 0.5 }, text: `${file}: given` });
     const givenConfig = { notes: [given("A/a.tif"), zNote("A/a.tif"), given("B/b.tif"), zNote("B/b.tif")], files_read: files };
     expect(measuredInSlices(givenConfig)).toBe(true);

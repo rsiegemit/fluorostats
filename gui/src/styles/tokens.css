@@ -2,8 +2,7 @@
    elevation and motion. Components read only these variables.
    World: a dark, warm desktop workstation in the platform's own UI face. The image
    or the result is the content; everything else is quiet. Regions dock edge to
-   edge on hairlines; only things that float get a shadow.
-   Reference: .omc/redesign/design-spec.md, with its 2026-12-09 type-and-spacing override. */
+   edge on hairlines; only things that float get a shadow. */
 
 :root {
   color-scheme: dark;
@@ -95,7 +94,7 @@
      src/fluorostats/condition_colors.json, which the engine's figures read too; lib/conditionTokens.ts sets them on the
      root before the interface shows. */
   /* The control's greys as runs before the palettes changed wrote them into their files: the screen grey and the paper
-     grey (--fig-c-ctrl before its 2026-12 contrast check). Read from old run files to know a control, never drawn. */
+     grey (--fig-c-ctrl before its contrast check). Read from old run files to know a control, never drawn. */
   --legacy-control: #a39e95;
   --legacy-paper-grey: #5e5a54;
   /* Past 10 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES).
@@ -151,7 +150,7 @@
   --text-2xl: 28px; /* readout numbers (500, tabular); unit at 13 px secondary */
   --leading-2xl: 32px;
   --weight-regular: 400;
-  /* 13 px text has only regular and strong (L-8): "medium" reads as regular; 500 is for readout numbers only */
+  /* 13 px text has only regular and strong: "medium" reads as regular; 500 is for readout numbers only */
   --weight-medium: 400;
   --weight-readout: 500;
   --weight-strong: 600;

@@ -45,7 +45,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
   const series = orderedSeries(order, control);
   const along = series ?? order;
   // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile, and
-  // while an exact trend count is being made in the background, until it is (r13 corr M7)
+  // while an exact trend count is being made in the background, until it is
   const q = useQuery({
     queryKey: ["sweep", path, along, sweepJobs(jobs, path)],
     queryFn: () => api.sweep(path, along),
@@ -88,7 +88,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
       </div>
       {scoreMeasures(sw).length > 0 && <ScoresSweep sweep={sw} parentValue={parentValue} />}
       {sw.measures.filter((m) => !apart.includes(m)).map(one)}
-      {/* the run's secondary or switched-on measures, corrected in their own family: shown too, so a conclusion they reverse is seen (r14 walk-3 R14-1) */}
+      {/* the run's secondary or switched-on measures, corrected in their own family: shown too, so a conclusion they reverse is seen */}
       {apart.length > 0 && (
         <>
           <h2 className={s.leadTitle}>Tested separately</h2>

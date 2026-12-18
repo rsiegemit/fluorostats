@@ -32,7 +32,7 @@ _EULER_CONFIG = np.array(
 
 
 # Fraction of voxels that are foreground (``mask > 0``), in [0, 1] (not a percent): the
-# one foreground fraction (SIN-1), by its 3D name.
+# one foreground fraction, by its 3D name.
 volume_fraction = area_fraction
 
 

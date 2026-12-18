@@ -31,7 +31,7 @@ interface SettingsSectionProps {
   onReset: () => void;
   /** The values the stack gave (its channels, its depth): not the person's changes. */
   given?: GivenValues;
-  /** The stack's time points (1: not a time-lapse): how to read a time-lapse is offered only for one (r15 walk-6 L11). */
+  /** The stack's time points (1: not a time-lapse): how to read a time-lapse is offered only for one. */
   timePoints?: number;
   /** The stack's pixel size and z-step, so a size changed to the other unit keeps its meaning. */
   calibration?: Calibration | null;

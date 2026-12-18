@@ -20,7 +20,7 @@ describe("the fewest conditions of a trend", () => {
     expect(new Set(CATALOG.map((a) => a.trend_min_groups))).toEqual(new Set([trendMinGroups()]));
   });
 
-  it("is the one the catalog serves once it is read, wherever a view asks (r13 hc N5)", () => {
+  it("is the one the catalog serves once it is read, wherever a view asks", () => {
     const shipped = trendMinGroups();
     try {
       takeTrendMin([{ trend_min_groups: shipped + 1 }]);
@@ -47,7 +47,7 @@ describe("trendLeftOut", () => {
     truncated: false,
   };
 
-  it("never ticks a full depth over stacks of different depths (corr M2, paper M3), nor a copy of a measure (quant M12)", () => {
+  it("never ticks a full depth over stacks of different depths, nor a copy of a measure", () => {
     const measures = ["auc_normalized_0_100um", "auc_normalized_full", "n_objects", "n_components"];
     expect(trendLeftOut(measures, depths)).toEqual([
       { m: "auc_normalized_full", why: "depths" },
@@ -75,7 +75,7 @@ const depth: Table = {
 
 describe("trendDefaults", () => {
   it("ticks every measure but one with right-censored samples (the board's count and the dialog agree)", () => {
-    // Regression (corr L2, walk-5 L9): the board offered a trend "in all 2 measures" and the dialog ticked 1
+    // Regression: the board offered a trend "in all 2 measures" and the dialog ticked 1
     expect(trendDefaults(["auc_normalized_0_100um", "lambda_um"], depth)).toEqual(["auc_normalized_0_100um"]);
     expect(censoredMeasures(["auc_normalized_0_100um", "lambda_um"], depth)).toEqual(["lambda_um"]);
   });

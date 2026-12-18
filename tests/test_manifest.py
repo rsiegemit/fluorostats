@@ -267,7 +267,7 @@ def test_depth_manifest_with_a_non_object_group_is_reported(tmp_path):
 
 
 def test_check_groups_reports_a_repeated_numeric_label_zero(tmp_path):
-    # Regression (L5): repeats were found only among truthy values, so label 0 twice passed.
+    # Regression: repeats were found only among truthy values, so label 0 twice passed.
     ok = tmp_path / "a.tif"
     ok.write_bytes(b"")
     st = {"path": str(ok), "label": 0}

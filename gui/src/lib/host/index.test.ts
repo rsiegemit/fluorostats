@@ -13,7 +13,7 @@ describe("the host", () => {
   it("names the window after the open dataset", () => {
     expect(windowTitle("Gels 2026")).toBe("Gels 2026 — FluoroStats");
     expect(windowTitle("")).toBe("FluoroStats");
-    // a development build's own name, as its menus say (r13 desktop L4)
+    // a development build's own name, as its menus say
     expect(windowTitle("Gels 2026", "FluoroStats Dev")).toBe("Gels 2026 — FluoroStats Dev");
   });
 });

@@ -37,7 +37,7 @@ export function otherPlanesAnalysis<A extends Pick<Analysis, "planes" | "input" 
  * z-stacks (`planes` "3d"), a z-stack for an analysis of single 2D images ("2d"; no `planes`: either
  * shape), or a measured channel that holds one value everywhere (nothing to segment or normalise).
  * While what a file's unnamed planes are is still asked (`planesSaid` false), its shape is no reason: the answer
- * decides it, never a note stating it as fact beside the question (r15 walk N15).
+ * decides it, never a note stating it as fact beside the question.
  */
 export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined, planesSaid = true): Map<string, string> {
   const out = new Map<string, string>();

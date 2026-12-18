@@ -88,7 +88,7 @@ test("Score against a ground truth runs on the open label image and charts its s
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Score against a ground truth…" }).click();
   const dialog = page.getByRole("dialog", { name: "Score against ground truth" });
   await expect(dialog.getByText("None chosen")).toBeVisible();
-  // where it is saved, chosen as Experiment chooses it: the runs folder, or a folder (design r3 R3-15)
+  // where it is saved, chosen as Experiment chooses it: the runs folder, or a folder
   await expect(dialog.getByRole("radiogroup", { name: "Save this run in" }).getByRole("radio", { name: "A folder…" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
   const picker = dialog.getByRole("group", { name: "Ground truth" });
@@ -119,7 +119,7 @@ test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was
   // every stack is a z-stack, which 2D coverage cannot measure: Run waits (never Ready, then a failed run), saying
   // why, and offers the analysis of z-stacks
   const run = page.getByRole("button", { name: "Run the experiment" });
-  // several z-stacks are named with the reason said once (r13 walk-4 N6)
+  // several z-stacks are named with the reason said once
   await expect(page.getByText(/(is a z-stack of \d+ planes|are z-stacks \([\d, and]+ planes\)), and this analysis measures single 2D images/).first()).toBeVisible({ timeout: 15_000 });
   await expect(run).toBeDisabled();
   // offered on each condition's notice and beside Run: any one of them

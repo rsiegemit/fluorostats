@@ -1,4 +1,4 @@
-// A trend or test set up from the board corrects the run's secondary family apart, as the run did (r13 walk-1 M-c).
+// A trend or test set up from the board corrects the run's secondary family apart, as the run did.
 
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec } from "../summaryModel";

@@ -27,7 +27,7 @@ import { estimateText, methodName, signed } from "./estimates";
 import { agreementRows, agreementVerdict, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, type Agreement } from "./agreementModel";
 import { apByCondition, apRows, batchVerdict, pairingNote, isBatch, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, validationVerdict } from "./scoringModel";
 
-/** A chart's key: its dot, and its interval only when one is drawn (r15 quant walk S11). */
+/** A chart's key: its dot, and its interval only when one is drawn. */
 const IntervalKey = ({ value, interval = true }: { value: string; interval?: boolean }) => (
   <ul className={s.keys} aria-label="Key">
     <KeyItem mark="filled">{value}</KeyItem>

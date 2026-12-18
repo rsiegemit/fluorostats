@@ -45,7 +45,7 @@ const open = async (path: string) => {
 
 describe("opening a path the system handed over", () => {
   it("makes an opened dataset folder the one open, not only its first stack", async () => {
-    // Regression (r11 R3): File › Open Folder… opened the stack but left the folder open before, so the title,
+    // Regression: File › Open Folder… opened the stack but left the folder open before, so the title,
     // Experiment's dataset and the next launch all named the previous dataset
     await open("/data/Set B");
     expect(useApp.getState().stackPath).toBe("/data/Set B/Gel/b1.tif");
@@ -58,14 +58,14 @@ describe("opening a path the system handed over", () => {
     expect(useApp.getState().folderPath).toBe("/data/Set B/Gel");
   });
 
-  it("shows a folder with no stack in the library, and leaves no stack of the dataset before open behind it (r35 desktop-window F2)", async () => {
+  it("shows a folder with no stack in the library, and leaves no stack of the dataset before open behind it", async () => {
     await open("/data/Tables");
     expect(useApp.getState().stackPath).toBeNull();
     expect(useApp.getState().folderPath).toBe("/data/Tables");
   });
 });
 
-describe("while the system holds the read of an opened folder (r37 desktop-window N1)", () => {
+describe("while the system holds the read of an opened folder", () => {
   it("names the folder as being opened until it is open, and leaves nothing named after", async () => {
     let answer: (l: Listing) => void = () => undefined;
     api.files.mockImplementation((p: string) => (p === "/data/Set B" ? new Promise<Listing>((r) => (answer = r)) : Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] })));

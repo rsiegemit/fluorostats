@@ -27,12 +27,12 @@ describe("the metric dictionary", () => {
     // another table's stems: acronyms and dyes kept, short forms spelt out, the unit last in brackets
     expect(["nn_dist", "gfp_coverage", "dapi_mean", "nucleus_vol_um3_median"].map(humanise)).toEqual(["NN distance", "GFP coverage", "DAPI mean", "Nucleus volume median (µm³)"]);
     expect(humanise("density_per_mm3")).toBe("Density per mm³");
-    // a script's test column: the test's name as the catalog writes it, the user's own names as written (r29 real-data N-3)
+    // a script's test column: the test's name as the catalog writes it, the user's own names as written
     expect(humanise("mwu_allBeta_vs_AlphaXY_p")).toBe("MWU allBeta vs AlphaXY p");
     expect(humanise("mwu_allXY_vs_AlphaXY_p")).toBe("MWU allXY vs AlphaXY p");
     expect(humanise("spearman_q_BH")).toBe("Spearman q BH");
     expect(humanise("meanIntensity_mRNA")).toBe("MeanIntensity mRNA");
-    // a share's short form spelt out (r15 quant walk S9)
+    // a share's short form spelt out
     expect(humanise("condensed_nucleus_frac")).toBe("Condensed nucleus fraction");
     expect(humanise("pct")).toBe("%");
   });
@@ -96,7 +96,7 @@ describe("the metric dictionary", () => {
   it("puts labels inside a sentence, keeping acronyms", () => {
     expect(inProse("Penetration constant λ")).toBe("penetration constant λ");
     expect(inProse("AUC")).toBe("AUC");
-    // a label that is a place is named by its noun phrase (r14 hc R9)
+    // a label that is a place is named by its noun phrase
     expect(inProse("In the largest piece")).toBe("share of signal in the largest piece");
     expect(inProse(metricInfo("mean_domain").label)).toBe("intensity inside structures");
     expect(inProse("3D (removes)")).toBe("3D (removes)");
@@ -104,7 +104,7 @@ describe("the metric dictionary", () => {
 });
 
 describe("a measure named mid-sentence", () => {
-  it("is a noun phrase: a label that starts with a preposition gives its prose, which does not (r14 hc R9)", () => {
+  it("is a noun phrase: a label that starts with a preposition gives its prose, which does not", () => {
     const PREPOSITION = /^(in|inside|at|on|of|per|from|with|within|around|near|along|across|beyond|below|above|by|to|for|under|over|between|into|through|outside)\b/i;
     const measures = Object.values(measureTable.measures as Record<string, { label: string; prose?: string }>);
     expect(measures.filter((m) => PREPOSITION.test(m.label) && !m.prose).map((m) => m.label)).toEqual([]);

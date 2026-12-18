@@ -1,5 +1,4 @@
-"""A z-stack saved plane by plane (`plane_sequence`): one stack, never many samples
-(gen-engine M3)."""
+"""A z-stack saved plane by plane (`plane_sequence`): one stack, never many samples."""
 
 from __future__ import annotations
 

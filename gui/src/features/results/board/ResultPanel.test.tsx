@@ -33,18 +33,18 @@ function moreItems(): string[] {
 const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label: "Measure", unit: "", format: "number", help: "", ...over }) as MetricSpec;
 
 describe("a panel head's unit", () => {
-  it("is split out where labelWithUnit puts it, so it can be drawn in grey and the words stay one form (r10 aesthetic 12)", () => {
+  it("is split out where labelWithUnit puts it, so it can be drawn in grey and the words stay one form", () => {
     expect(unitParts("Normalised AUC, 0–200 µm", "µm")).toEqual(["Normalised AUC", " (µm)", ", 0–200 µm"]);
     expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area", ", %", ")"]);
     expect(unitParts("Network length", "µm")).toEqual(["Network length", " (µm)", ""]);
-    // an axis names the unit once: never "(by area) (%)" (walk-4 L1)
+    // an axis names the unit once: never "(by area) (%)"
     expect(withUnit("Viability (by area)", "percent")).toBe("Viability (by area, %)");
     expect(withUnit("Viability (by area, %)", "percent")).toBe("Viability (by area, %)");
     expect(unitParts("Structures found", "")).toEqual(["Structures found", "", ""]);
     expect(unitParts("Live cells per mm²", "/mm²")).toEqual(["Live cells per mm²", " (/mm²)", ""]);
   });
 
-  it("holds a range on one line, never broken after its dash, its words unchanged (r12 desktop X11)", () => {
+  it("holds a range on one line, never broken after its dash, its words unchanged", () => {
     const { container } = render(<NoBreakRanges text=", 0–100 µm and 3–4" />);
     expect(container.textContent).toBe(", 0–100 µm and 3–4");
     expect([...container.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["0–100 µm", "3–4"]);
@@ -57,7 +57,7 @@ describe("a board panel", () => {
     expect(screen.getByRole("img", { name: /^Texture direction\. Control: 3 samples, most between/ })).toBeInTheDocument();
   });
 
-  it("never ranks an angle highest or lowest, nor offers a test or trend of it (r13 corr M-new1)", () => {
+  it("never ranks an angle highest or lowest, nor offers a test or trend of it", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "texture_orientation_deg", label: "Texture direction", unit: "°", circular: 180 })} />, { wrapper: MemoryRouter });
     expect(screen.getAllByText(/An angle: not ranked or tested/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Highest|lowest/)).toBeNull();
@@ -83,22 +83,22 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), full depth$/);
   });
 
-  it("names its head with the measure as one plain text, never the drawn pieces an engine joins with a space (r14 desktop L5)", () => {
+  it("names its head with the measure as one plain text, never the drawn pieces an engine joins with a space", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_0_50um", label: "Normalised AUC, 0–50 µm", unit: "µm" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("heading", { level: 2 })).toHaveAttribute("aria-label", "Normalised AUC (µm), 0–50 µm");
   });
 
-  it("writes every unit in one pattern, the measure then its unit in brackets, as its axis does (r9 I2, P29, P52)", () => {
+  it("writes every unit in one pattern, the measure then its unit in brackets, as its axis does", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "lambda_um", label: "Penetration constant λ", unit: "µm" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);
   });
 
-  it("leaves 'not one of the main measures' to the results list's Not tested heading, never under each panel (aes N3)", () => {
+  it("leaves 'not one of the main measures' to the results list's Not tested heading, never under each panel", () => {
     render(<ResultPanel board={{ ...board(), testedNames: ["Volume fraction"] } as unknown as Board} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
     expect(screen.queryByText(/Not tested/)).toBeNull();
   });
 
-  it("says why a measure the run refused to test is untested, though no sample has a value to draw (r38 synthetic F2)", () => {
+  it("says why a measure the run refused to test is untested, though no sample has a value to draw", () => {
     const why = "the window ends inside the first 3 slices every profile is normalised to";
     const empty = (name: string) => ({ name, series: 0, n: 0, nPrimary: 3, nAux: 0, mean: NaN, points: [], missing: 3 }) as unknown as StripGroup;
     const test = { metric: "auc_normalized", window: "0_5um", a: "A", b: "B", nA: null, nB: null, p: null, q: null, delta: null, test: "", correction: "", reason: why };
@@ -125,13 +125,13 @@ describe("a board panel", () => {
     expect(screen.queryByRole("button", { name: /^Test the conditions on/ })).toBeNull();
   });
 
-  it("does not repeat on each card that every condition has one sample: the list's note says it once (r31 real-data F5)", () => {
+  it("does not repeat on each card that every condition has one sample: the list's note says it once", () => {
     const single = [group("A", 0, [1]), group("B", 1, [4])].map((g) => ({ ...g, nPrimary: 1 }));
     render(<ResultPanel board={{ ...board(), control: null, groupsOf: () => single } as unknown as Board} metric={metric({})} />, { wrapper: MemoryRouter });
     expect(screen.queryByText(/every condition has one sample/)).toBeNull();
   });
 
-  it("says the Kruskal–Wallis test across three or more conditions read with no control, in one line (r10 aesthetic 3)", () => {
+  it("says the Kruskal–Wallis test across three or more conditions read with no control, in one line", () => {
     const omnibus = { measure: "m", h: 21.84, df: 2, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 9, n_groups: 3, reason: "" };
     const three = [group("A", 0, [1, 2, 3]), group("B", 1, [4, 5, 6]), group("C", 2, [7, 8, 9])].map((g, i) => ({ ...g, nPrimary: 3, mean: 2 + 3 * i }));
     const tested = { ...board(), control: null, groupsOf: () => three, testsOf: () => [{ a: "C", b: "A", q: 0.2, p: 0.2, delta: 1 }], omnibusOf: () => omnibus } as unknown as Board;

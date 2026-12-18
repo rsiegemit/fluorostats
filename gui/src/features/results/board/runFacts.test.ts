@@ -16,7 +16,7 @@ describe("what a run's record says it read", () => {
   });
 });
 
-describe("a depth run with no blank (r9 OOD P31)", () => {
+describe("a depth run with no blank", () => {
   it("says λ is biased high only when some λ fit was accepted", () => {
     const config = { tool: "depth", resolved: { groups: [{ name: "A" }, { name: "B" }] } } as never;
     expect(blankWarnings(config, null, true)[0]!.summary).toBe("No blank: λ is biased high");
@@ -66,14 +66,14 @@ describe("what a run says about the stacks it counted and left out", () => {
       "2 samples looked like extra fields but were counted as samples: Gel B 1% dextran 3 better, Gel B 1.5% dextran 1_2.",
       "1 stack was left out: dextran 2_2.oib.",
     ]);
-    // a left-out file named like a stack the run kept is told from it by its folder (r33 real-data N-1)
+    // a left-out file named like a stack the run kept is told from it by its folder
     expect(stackNotes({ left_out: ["/d/Group A/Gel 14D top2.oib", "/d/x/other.oib"] }, "stack", ["/d/Group B/Gel 14D top2.oib", "/d/x/other2.oib"])).toEqual(["2 stacks were left out: Group A/Gel 14D top2.oib, other.oib."]);
     expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: a.tif, b.tif."]);
     expect(stackWarnings({ flagged: ["A a1", "A a2"], left_out: ["/x/a.tif"] })).toEqual([
       { summary: "2 possible extra fields counted as samples", detail: "A a1, A a2" },
       { summary: "1 stack left out", detail: ["a.tif"], chosen: true },
     ]);
-    // a stack that could not be read or measured is a warning with its reason; one left out by choice a plain note (r10 aesthetic 16)
+    // a stack that could not be read or measured is a warning with its reason; one left out by choice a plain note
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif"], skipped: ["/x/b.tif"] })).toEqual([
       { summary: "1 stack left out", detail: ["a.tif"], chosen: true },
       { summary: "1 file left out (could not be read or measured)", detail: ["b.tif"] },
@@ -86,7 +86,7 @@ describe("what a run says about the stacks it counted and left out", () => {
     ]);
     // a run opened from its record alone: the stacks are the record's reasons'
     expect(stackWarnings({ left_out_why: { "/x/a.tif": "left out by you" } })).toEqual([{ summary: "1 stack left out", detail: ["Left out by you:", "a.tif"], chosen: true }]);
-    // label images are counted as such, their names one a line; a run of single images counts images (r13 walk-4 N7)
+    // label images are counted as such, their names one a line; a run of single images counts images
     const labels = ["/d/A/labels_0.tif", "/d/A/labels_1.tif", "/d/B/labels_0.tif"];
     expect(stackWarnings({ left_out: labels, left_out_why: Object.fromEntries(labels.map((p) => [p, LABELS_WHY])) })).toEqual([{ summary: "3 label images left out", detail: ["A/labels_0.tif", "labels_1.tif", "B/labels_0.tif"], chosen: true }]);
     expect(stackWarnings({ skipped: ["/d/x.oif"] }, "image")).toEqual([{ summary: "1 file left out (could not be read or measured)", detail: ["x.oif"] }]);
@@ -103,7 +103,7 @@ describe("what a run says about the stacks it counted and left out", () => {
     expect(stackWarnings({ left_out: ["/x/b.tif"], skipped: ["/x/b.tif"], left_out_why: read })[0]!.summary).toBe("1 file left out (could not be read)");
     const measured = { "/x/s.png": "could not be measured: a single picture, not a z-stack" };
     expect(stackWarnings({ left_out: ["/x/s.png"], skipped: ["/x/s.png"], left_out_why: measured })[0]!.summary).toBe("1 file left out (could not be measured)");
-    // files left out because they could not be read or measured are files, never stacks (r14 walk-1 N-3)
+    // files left out because they could not be read or measured are files, never stacks
     const damaged = { "/x/corrupt.tif": "could not be read: cut short or damaged", "/x/snap.png": "could not be measured: a single picture, not a z-stack" };
     expect(stackWarnings({ left_out: Object.keys(damaged), left_out_why: damaged })[0]!.summary).toBe("2 files left out");
     expect(stackNotes({ left_out: Object.keys(damaged), left_out_why: damaged })).toEqual(["2 files were left out: corrupt.tif, snap.png."]);
@@ -113,7 +113,7 @@ describe("what a run says about the stacks it counted and left out", () => {
     expect(stackNotes({})).toEqual([]);
     // names alone; a name two stacks share keeps its folder
     expect(stackNotes({ left_out: ["/d/A/s1.tif", "/d/B/s1.tif", "/d/B/s2.tif"] })).toEqual(["3 stacks were left out: A/s1.tif, B/s1.tif, s2.tif."]);
-    // a picture saved again in another format is another file, never a second "g1/p" (r15 walk G-1)
+    // a picture saved again in another format is another file, never a second "g1/p"
     expect(stackNotes({ left_out: ["/d/g1/p.jpg", "/d/g1/p.png"] }, "image")).toEqual(["2 images were left out: p.jpg, p.png."]);
   });
 });
@@ -136,7 +136,7 @@ describe("the run's conditions", () => {
     expect(controlOf(null)).toBeNull();
     expect(conditionOrder(record())).toEqual(["Gel B 1%", "Gel A"]);
     expect(stackPaths(record()).get(stackKey("Gel A", "g1"))).toBe("/d/g1.tif");
-    // one label in two conditions is two stacks (r8 correctness M2): never the other condition's file
+    // one label in two conditions is two stacks: never the other condition's file
     const twice = { resolved: { groups: [{ name: "Cond 1", stacks: [{ label: "s1", path: "/d/1/s1.tif" }] }, { name: "Cond 4", stacks: [{ label: "s1", path: "/d/4/s1.tif" }] }] } };
     expect(stackPaths(twice).size).toBe(2);
     expect(stackPaths(twice).get(stackKey("Cond 1", "s1"))).toBe("/d/1/s1.tif");
@@ -178,7 +178,7 @@ describe("every command started from a run's table", () => {
       leftOut: [],
     });
     expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], chosen: {}, tool: null, leftOut: [] });
-    // the measures a mixed-unit run left out follow its table into every command's measure picker (r21 N2)
+    // the measures a mixed-unit run left out follow its table into every command's measure picker
     const mixed = { notes: [{ code: "mixed_units", text: "mixed", left_out: ["total_length_um"] }] };
     expect(parentRunOf({ path: "/runs/r3", config: mixed }).leftOut).toEqual(["total_length_um"]);
     // the data folder it read, where a command's second input is chosen from

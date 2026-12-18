@@ -1,5 +1,5 @@
 // Whether the folder a finished run read has moved since: said in its header as it opens, never only once Repeat
-// is pressed (r15 ood L20). The server answers what Repeat would find (`sweeps.folder_sweep`, `repeats.record_repeat`).
+// is pressed. The server answers what Repeat would find (`sweeps.folder_sweep`, `repeats.record_repeat`).
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";

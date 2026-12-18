@@ -1,4 +1,4 @@
-// r15 desktop M1: in a run of uncalibrated stacks, every depth window the run tested reads in pixels and stays on the
+// in a run of uncalibrated stacks, every depth window the run tested reads in pixels and stays on the
 // board, never "Normalised AUC (µm), 0–15 px" offered as untested under the further measures.
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";

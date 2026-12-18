@@ -38,7 +38,7 @@ export function effectRows(tests: readonly Contrast[], metrics: readonly MetricS
     sub: pairs ? `${t.a} vs ${t.b}` : undefined,
     value: t.p === null ? null : t.delta,
     mark: isClear(t.q) ? "filled" : "hollow",
-    // a measure tested in its own family says so, as its table row does (r14 walk-3 R13-10)
+    // a measure tested in its own family says so, as its table row does
     note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b, t.q, t.afterRun)}, ${qText(t.q)}${isSecondary(t) ? ` · ${SEPARATELY}` : ""}`,
   }));
 }
@@ -64,14 +64,14 @@ function sameAsOwn(ran: readonly Contrast[], own: readonly Contrast[]): Contrast
  */
 export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = [], own: readonly Contrast[] = [], table: readonly Contrast[] = tests): string {
   const ran = tests.filter((t) => t.q !== null).sort((x, y) => x.q! - y.q!);
-  // the tests BH corrected together: every one of the table with a q, read in the answer or not (r14 walk-6 N3)
+  // the tests BH corrected together: every one of the table with a q, read in the answer or not
   const family = Math.max(ran.length, table.filter((t) => t.q !== null).length);
   const unread = family - ran.length;
-  // tested rows the answer leaves out are never "could not be tested" above them (r14 walk-6 N2)
+  // tested rows the answer leaves out are never "could not be tested" above them
   if (ran.length === 0) return unread ? "None of these is answered here: full-depth values do not compare across stacks of different depths (see the table)." : "No comparison could be tested.";
   const notRead = unread ? ` (${unread} of them, ${unread === 1 ? "a full depth" : "full depths"} over stacks of different depths, ${unread === 1 ? "is" : "are"} not read here)` : "";
   // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only,
-  // unless the run made that very test itself, which is then said (r13 walk-3 L-e)
+  // unless the run made that very test itself, which is then said
   const again = afterRun ? sameAsOwn(ran, own) : null;
   const after = again
     ? ` The run tested ${ran.length === 1 ? "it" : "these"} itself${again.every((t) => t.family === SECONDARY) ? " (tested separately)" : ""}, with the same p: this repeats ${ran.length === 1 ? "that test" : "those tests"}.`
@@ -82,10 +82,10 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
   const across = overall.filter((o) => o.q !== null);
   const differ = across.filter((o) => isClear(o.q));
   const label = (metric: string) => metrics.find((m) => m.column === metric)?.label ?? metricInfo(metric).label;
-  // pairs that share the smallest q are counted, one named for them, never one alone as the closest (r15 quant walk N-L7)
+  // pairs that share the smallest q are counted, one named for them, never one alone as the closest
   const tied = ran.filter((t) => t.q === ran[0]!.q).length;
   const closest = tied > 1 ? `the closest: ${tied} pairs at ${qText(ran[0]!.q)}, e.g. ${testWords(ran[0]!, metrics)}` : `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
-  // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does (r9 S3)
+  // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does
   if (clear.length === 0 && differ.length) return `The groups differ overall ${inMeasures(overallWords(differ, label))}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
   const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${columnInProse(o.metric, label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
   if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; ${closest}).${kw}${after}`;
@@ -103,7 +103,7 @@ export interface OverallQ {
   q: number | null;
 }
 
-/** "area (Kruskal–Wallis q = 0.004)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)": named and worded as the board's headline (`overallText`, r13 walk-4 N5). */
+/** "area (Kruskal–Wallis q = 0.004)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)": named and worded as the board's headline (`overallText`). */
 const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) => overallText(differ.map((o) => ({ label: label(o.metric), column: o.metric, q: o.q })));
 
 /** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
@@ -173,7 +173,7 @@ export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
       low: lo,
       high: hi,
       // three significant figures with their trailing zeros, as the table and every other value: one precision for a
-      // fold and its interval ("0.787× (0.563× to 1.30×)", never 0.79 beside 1.30) (r13 corr L7, r14 paper L13)
+      // fold and its interval ("0.787× (0.563× to 1.30×)", never 0.79 beside 1.30)
       note: `${foldText(num(t, r, "fold_change_median"))} (${ci} interval ${foldText(lo)} to ${foldText(hi)})`,
     };
   });

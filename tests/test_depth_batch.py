@@ -286,12 +286,12 @@ def test_a_window_inside_the_normalisation_slices_has_no_normalised_auc(tmp_path
     assert np.isnan(res["auc"]["0_2um"]["normalized"])
     assert res["auc"]["0_2um"]["absolute"] > 0  # the signal there is still measured
     assert np.isfinite(res["auc"]["0_5um"]["normalized"])
-    # the slices that emptied it are kept, for the contrasts' reason (r37 synthetic F2)
+    # the slices that emptied it are kept, for the contrasts' reason
     assert [res["auc"][w]["inside_reference_slices"] for w in ("0_2um", "0_5um")] == [3, 0]
 
 
 def test_the_record_says_how_deep_the_primary_stacks_reach(tmp_path):
-    # FC4: Methods says how the AUC windows met the stacks, from the depths recorded here
+    # Methods says how the AUC windows met the stacks, from the depths recorded here
     for name, n_z in (("a", 16), ("b", 8), ("c", 30)):
         decay_stack(tmp_path / f"{name}.tif", n_z=n_z)
     out = tmp_path / "out"
@@ -353,12 +353,12 @@ def test_rerun_removes_stale_figures_and_writes_run_config_last(tmp_path, capsys
     monkeypatch.setattr(depth_batch, "analyse_stack", fail)
     with pytest.raises(RuntimeError, match="analysis failed"):
         depth_batch.run(mpath)
-    marker = {"tool": "depth", "status": "incomplete"}  # M3: still this tool's folder
+    marker = {"tool": "depth", "status": "incomplete"}  # still this tool's folder
     assert json.loads((out / "run_config.json").read_text()) == marker
 
 
 def test_an_interrupted_run_leaves_a_marker_and_the_rerun_is_accepted(tmp_path, monkeypatch):
-    # Regression (M3): a run killed after writing outputs left no run_config.json, so
+    # Regression: a run killed after writing outputs left no run_config.json, so
     # the next run of the same tool refused the folder.
     decay_stack(tmp_path / "s0.tif")
     m = {
@@ -405,7 +405,7 @@ def test_r2_threshold_decides_fit_ok(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Problems found only once a stack is read name the file (ERR-1)
+# Problems found only once a stack is read name the file
 # ---------------------------------------------------------------------------
 
 
@@ -459,7 +459,7 @@ def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(tmp_path, mo
 @pytest.mark.parametrize(
     "n_z,fit_offset,said",
     [
-        # one plane is no z-stack, said as quant3d says it (r15 walk-ood N21)
+        # one plane is no z-stack, said as quant3d says it
         (1, False, "a single 2D plane, not a z-stack"),
         (2, True, "has 2 z-slice.*needs at least 3"),
     ],
@@ -484,7 +484,7 @@ def test_non_positive_surface_reference_names_the_file(tmp_path):
 
 
 def test_load_blank_with_no_positive_slice_names_the_blank(tmp_path):
-    # Regression (D3): every slice <= 0 left an empty profile and numpy's bare
+    # Regression: every slice <= 0 left an empty profile and numpy's bare
     # "array of sample points is empty" later, naming no file.
     flat_stack(tmp_path / "b.tif", value=-5.0)
     with pytest.raises(ValueError, match="blank b.tif: no slice has a mean > 0"):
@@ -492,7 +492,7 @@ def test_load_blank_with_no_positive_slice_names_the_blank(tmp_path):
 
 
 def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
-    # Regression (M2): a clamped AUC sat in auc_per_stack.csv like a complete one.
+    # Regression: a clamped AUC sat in auc_per_stack.csv like a complete one.
     s0 = tmp_path / "s0.tif"
     decay_stack(s0, n_z=11)  # 0-10 µm
     cfg = {**_cfg(), "windows": [(0.0, 5.0), (5.0, 20.0)]}
@@ -509,7 +509,7 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
 
 
 def test_run_refuses_a_folder_holding_files_it_did_not_write(tmp_path):
-    # Regression (M1): a depth run replaced the user's contrasts.csv without notice;
+    # Regression: a depth run replaced the user's contrasts.csv without notice;
     # its own earlier tables were not removed before a rerun.
     s0 = tmp_path / "s0.tif"
     decay_stack(s0)
@@ -541,7 +541,7 @@ _UTF8_ONLY = (
 
 
 def test_run_names_utf8_for_every_text_file_it_reads_and_writes(tmp_path):
-    # Regression (W1): files were opened in the locale encoding, so a manifest or
+    # Regression: files were opened in the locale encoding, so a manifest or
     # labels with "µ" broke on Windows (cp1252). Run twice (the rerun reads its own
     # run_config.json) with every default-encoding open turned into an error.
     import os
@@ -566,7 +566,7 @@ def test_run_names_utf8_for_every_text_file_it_reads_and_writes(tmp_path):
 
 
 def test_run_config_records_the_absolute_paths_it_read(tmp_path, monkeypatch):
-    # Regression (C2): run_config.json kept only the manifest's text, so the folder did
+    # Regression: run_config.json kept only the manifest's text, so the folder did
     # not say which files were read. Relative paths resolve against the manifest's
     # folder, here the working directory (tests/test_manifest_paths.py for others).
     monkeypatch.chdir(tmp_path)
@@ -724,7 +724,7 @@ def test_figure_labels_say_the_default_signal_in_lower_case(
     monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
     cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "fit_offset": False}
     depth_run_figures.write_figures([], {}, {}, cfg, sig, tmp_path, [{"name": "A"}])
-    # the axis says the signal; no title over a saved figure (r14 paper L9)
+    # the axis says the signal; no title over a saved figure
     assert seen[0][0].startswith(mean) and seen[0][1] is None
     assert seen[1][0].startswith("Normalised intensity") and seen[1][1] is None
 
@@ -732,7 +732,7 @@ def test_figure_labels_say_the_default_signal_in_lower_case(
 @pytest.mark.parametrize(
     "groups, words",
     [
-        ([{"name": "A"}, {"name": "B"}], "(a.u.)"),  # P2: no blank, nothing subtracted
+        ([{"name": "A"}, {"name": "B"}], "(a.u.)"),  # no blank, nothing subtracted
         ([{"name": "A", "background": "b.tif"}], "(a.u., blank-subtracted)"),
         (
             [{"name": "A", "background": ["b.tif"]}, {"name": "B"}],
@@ -770,7 +770,6 @@ def test_figures_of_stacks_without_a_z_step_measure_depth_in_pixels(monkeypatch,
 
 
 def test_a_run_saves_a_figure_of_the_signal_left_at_each_depth_asked_for(monkeypatch, tmp_path):
-    # r14 paper L9
     seen = []
     for name in ("plot_depth_curves", "plot_auc", "plot_retention_multiwindow"):
         monkeypatch.setattr(depth_batch.depth_figures, name, lambda *a, **k: None)
@@ -865,7 +864,7 @@ def _two_channel(names):
     [(["DAPI", "FITC-dextran"], False), (["Hoechst", "Texas Red dextran"], True)],
 )
 def test_the_dye_channel_is_found_by_name_never_channel_0_silently(names, by_elimination):
-    # gen-engine M1: a DAPI + dextran stack measured DAPI's profile, with no note; r16 N7: a
+    # a DAPI + dextran stack measured DAPI's profile, with no note; a
     # channel left over once the nuclear stain is set aside is said too
     import warnings
 

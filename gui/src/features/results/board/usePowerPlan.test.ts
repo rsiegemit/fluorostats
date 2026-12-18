@@ -6,7 +6,7 @@ import { planCorrections, planNames, planSizes } from "./plan";
 import { canonicalPair, familyColumns, powerJob } from "./usePowerPlan";
 
 describe("the measures Plan's 'across measures' correction counts", () => {
-  it("are those of the measure's own family: the main ones, or those switched on for the run (r13 corr L13)", () => {
+  it("are those of the measure's own family: the main ones, or those switched on for the run", () => {
     const of = (metric: string, family = "main"): Contrast => ({ metric, window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.1, q: 0.2, delta: 1, test: "", correction: "", reason: "", family });
     const tests = [of("area_fraction"), of("n_components"), of("n_objects", "secondary")];
     const b = { tests, table: { columns: ["area_fraction", "n_components", "n_objects"], rows: [], truncated: false }, testsOf: (c: string) => tests.filter((t) => t.metric === c) };

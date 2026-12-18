@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
 import { columnLabel, columnOptions, limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, testUnfit, valuesToSend } from "./settingsModel";
 
-describe("testUnfit (r13 walk-3 L-h)", () => {
+describe("testUnfit", () => {
   const oneFactor = { columns: ["group", "area"], numeric: ["area"], groups: ["A", "B"], groupable: ["group"] };
   it("greys the tests a one-factor, two-group table cannot run, with why", () => {
     expect(testUnfit("omnibus", oneFactor, "group")).toBe("needs 3 or more groups; this table has 2");
@@ -46,7 +46,7 @@ describe("the columns a column setting offers", () => {
     expect(columnOptions({ name: "strata", kind: "columns" } as unknown as Param, table)).toEqual(["condition", "day"]);
   });
 
-  it("never offers the group column itself as a stratum or second factor (r14 walk-3 L-h)", () => {
+  it("never offers the group column itself as a stratum or second factor", () => {
     const named = { ...table, groupable: ["condition", "day", "batch"], columns: [...table.columns, "batch"] };
     expect(columnOptions({ name: "strata", kind: "columns" } as unknown as Param, named, { group: "condition" })).toEqual(["day", "batch"]);
     expect(columnOptions(p("factor", "column"), table, { group: "condition" })).toEqual(["day"]);

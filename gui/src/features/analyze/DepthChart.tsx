@@ -18,7 +18,7 @@ const normalisedTo = (nSurface: number | null | undefined) =>
   nSurface === 1 ? "first slice" : `mean of the first ${typeof nSurface === "number" && nSurface > 1 ? `${nSurface} ` : ""}slices`;
 
 /** The surface slices a profile is normalised to on a stack of `slices`: `nSurface`, or one fewer than the stack has
-    when it has no more, so a depth beyond the reference remains (as the engine and Methods take it: r15 ood L8). */
+    when it has no more, so a depth beyond the reference remains (as the engine and Methods take it). */
 export const surfaceSlicesUsed = (nSurface: number | null | undefined, slices: number | null | undefined) =>
   typeof nSurface !== "number" || typeof slices !== "number" || slices > nSurface ? nSurface : Math.max(1, slices - 1);
 
@@ -58,7 +58,7 @@ export function DepthChart({ points, nSurface }: { points: Point[]; nSurface?: n
           {point ? readoutText(point) : ""}
         </div>
       </div>
-      {/* one string: separate text nodes read with a stray space before the bracket in the macOS accessibility tree (desktop r46 AX-4) */}
+      {/* one string: separate text nodes read with a stray space before the bracket in the macOS accessibility tree */}
       <figcaption className={s.srOnly}>{`Normalised intensity (1 = ${normalisedTo(nSurface)}) against depth below the sample surface.`}</figcaption>
     </figure>
   );

@@ -37,7 +37,7 @@ DATA = F.DATA      # honours $FLUOROSTATS_DATA, like every other figure script
 # ----------------------------------------------------------------------------
 # Panel (b) data — computed LIVE: N=20 identical runs on one real BBBC024 volume
 # ----------------------------------------------------------------------------
-# exception DAT-3: determinism is a property of the reader's own run, so the
+# determinism is a property of the reader's own run, so the
 # repeated metric calls happen on the reader's machine, not in a stored table.
 N_RUNS = 20
 _b24 = sorted(glob.glob(str(F.require(DATA / "BBBC024") / "image-final_*.tif")))

@@ -127,10 +127,10 @@ describe("code reads values from the tokens or named constants", () => {
   it("writes no px length inside a string (CSS written from code reads the tokens)", () => {
     expect(offenders(code, /["'`][^"'`\n]*(?<![\w.-])\d+(\.\d+)?px\b[^"'`\n]*["'`]/)).toEqual([]);
   });
-  it("rounds to significant figures by SIG_FIGS and sig3 alone (lib/format.ts), never toPrecision(3) written out (r14 hc R7)", () => {
+  it("rounds to significant figures by SIG_FIGS and sig3 alone (lib/format.ts), never toPrecision(3) written out", () => {
     expect(offenders(code, /\.toPrecision\(\s*3\s*\)/)).toEqual([]);
   });
-  it("joins a trend's order by ORDER_SEP alone (lib/trendOrder.ts) (r14 hc R8)", () => {
+  it("joins a trend's order by ORDER_SEP alone (lib/trendOrder.ts)", () => {
     expect(offenders(code, /["'`] < ["'`]/).filter((o) => !o.startsWith(join("lib", "trendOrder.ts")))).toEqual([]);
   });
   it("gives no inline style a bare number of 2 or more", () => {
@@ -169,7 +169,7 @@ describe("words and levels have one home", () => {
   it("writes the interval level and the significance level only in lib/copy.ts (held to stats.py by tests/test_literals.py)", () => {
     expect(offenders(except(join("lib", "copy.ts")), /\b95 ?%|(<|&lt;|≥|>=|≤)\s*0\.05\b/)).toEqual([]);
   });
-  it("says how a dataset is laid out only through lib/copy.ts's DATASET_LAYOUT (hardcoded r13 N6)", () => {
+  it("says how a dataset is laid out only through lib/copy.ts's DATASET_LAYOUT", () => {
     expect(offenders(except(join("lib", "copy.ts")), /(sub-?folder|folder) per condition|named by condition \(/i)).toEqual([]);
   });
   it("names the app only through lib/appName.ts", () => {
@@ -191,14 +191,14 @@ describe("words and levels have one home", () => {
     expect([...where].filter(([, files]) => files.size > 1).map(([s, files]) => `${s}  (${[...files].join(", ")})`)).toEqual([]);
   });
   it("branches on no analysis by its id: what an analysis does is a catalog flag (lib/analyses.ts holds the ids)", () => {
-    // hardcoded H-K6 / r12 M1: `analysis === "depth"` decides what only the catalog should
+    // `analysis === "depth"` decides what only the catalog should
     const ids = Object.keys(ANALYSES).join("|");
     const branch = new RegExp(`(analysis|command|kind|tool|\\.id)\\)?\\s*[!=]==?\\s*["'](${ids})["']|["'](${ids})["']\\s*[!=]==?\\s*\\w*(analysis|command|kind|tool)`);
     expect(ids.split("|").length).toBeGreaterThan(2);
     expect(offenders(except(join("lib", "analyses.ts")), branch)).toEqual([]);
     expect(branch.test(`if (run.analysis === "${Object.keys(ANALYSES)[0]}") {`)).toBe(true);
   });
-  it("writes an analysis id only where a view is of that one analysis (hardcoded r12 M1)", () => {
+  it("writes an analysis id only where a view is of that one analysis", () => {
     const ids = Object.keys(ANALYSES).join("|");
     const literal = new RegExp(`["'\`](${ids})["'\`]`);
     const allowed = new Set([...ID_HOMES, ...ID_VIEWS].map((f) => join(...f.split("/"))));
@@ -228,7 +228,7 @@ const ID_VIEWS = [
   "features/results/spheroidModel.ts",
 ];
 
-describe("layout numbers in code are named (r15 hardcoded G10)", () => {
+describe("layout numbers in code are named", () => {
   it("names the caption slack and the rail's separator length", () => {
     const read = (p: string) => readFileSync(join(SRC, p), "utf8");
     expect(read("features/experiment/tileCaptions.ts")).not.toMatch(/sample\.length\)\) \+ \d/);
@@ -236,7 +236,7 @@ describe("layout numbers in code are named (r15 hardcoded G10)", () => {
   });
 });
 
-describe("an English list is joined in one place (r15 hardcoded G7)", () => {
+describe("an English list is joined in one place", () => {
   it("leaves the join of all but the last item to format.ts listed", () => {
     const own = code.filter((p) => !p.endsWith(join("lib", "format.ts")));
     expect(offenders(own, /slice\(0, -1\)\.join\(", "\)/)).toEqual([]);

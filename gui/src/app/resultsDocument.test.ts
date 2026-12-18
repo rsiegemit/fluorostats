@@ -29,7 +29,7 @@ describe("the Results title", () => {
     expect(resultsDocumentName(at("job=g"), derived)).toBe("Cells");
     expect(resultsDocumentName(at("job=x"), derived)).toBe("own"); // its own table: never loops
     expect(resultsDocumentName(at("job=s"), derived.slice(1))).toBe("viability_per_stack"); // the run is gone
-    // a score of a run reads the run's whole folder: named after its data, never "output" (r13 walk-4)
+    // a score of a run reads the run's whole folder: named after its data, never "output"
     const scored = [job("q", "quant3d", "/data/Nuclei 02.12.2026", "Run q", "/runs/q/output"), job("w", "validate", "/runs/q/output/", "Score", "/runs/w/output")];
     expect(resultsDocumentName(at("job=w"), scored)).toBe("Nuclei");
   });
@@ -43,17 +43,17 @@ describe("the Results title", () => {
     expect(resultsDocumentName(at("path=/disk/Old run 2025-01-02"), jobs)).toBe("Old run");
     expect(resultsDocumentName(at("job=a&tablePath=/runs/out/conditions.csv"), jobs)).toBe("conditions");
   });
-  it("names a results folder opened from disk by its record's title, never a script's folder name (r13 walk-1 M-k)", () => {
+  it("names a results folder opened from disk by its record's title, never a script's folder name", () => {
     const title = recordTitle({ tool: "depth", resolved: { title: " Dye penetration: Gel A vs Gel B " } });
     expect(resultsDocumentName(at("path=/disk/depth_surface_registered"), jobs, null, title)).toBe("Dye penetration: Gel A vs Gel B");
     expect(recordTitle({ title: "Top" })).toBe("Top");
-    // a record that names the stacks it read is named by their dataset, as its job's run is, though they moved since (r15 Live/Dead L-n)
+    // a record that names the stacks it read is named by their dataset, as its job's run is, though they moved since
     const read = recordDataFolder({ files_read: { stacks: ["/data/Copy LD/A/a1.tif", "/data/Copy LD/B/b1.tif"] } });
     expect(read).toBe("/data/Copy LD");
     expect(resultsDocumentName(at("path=/out/Copy run results"), jobs, null, "Copy run", read)).toBe("Copy LD");
     expect(resultsDocumentName(at("path=/out/Copy run results"), jobs, "/data/Copy LD", "Copy run", "/data/Copy LD/A")).toBe("Copy LD");
     expect(recordDataFolder({ files_read: {} })).toBeNull();
-    // a one-condition run: the stacks' common folder is the condition ("Ctrl"), the record's data_folder the dataset (r29 real-data L-n)
+    // a one-condition run: the stacks' common folder is the condition ("Ctrl"), the record's data_folder the dataset
     const one = { data_folder: "/data/Gel study", files_read: { stacks: ["/data/Gel study/Ctrl/a1.tif", "/data/Gel study/Ctrl/a2.tif"] } };
     expect(recordDataFolder(one)).toBe("/data/Gel study");
     expect(recordDataFolder({ files_read: one.files_read })).toBe("/data/Gel study/Ctrl");

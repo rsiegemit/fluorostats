@@ -35,7 +35,7 @@ const LISTED = new Set(
 );
 
 /** ⌘? in the Mac app: macOS keeps it for the Help menu's search (FluoroStats Help listed there), so the window never
-    sees it (r13 desktop X4); the browser and other systems open Help on it. */
+    sees it; the browser and other systems open Help on it. */
 const MAC_APP_HELP: Shortcut = { ...SHORTCUTS.help, label: "Search the Help menu" };
 
 /** One shortcut: what it does, then its keys (and the other key that does the same). */

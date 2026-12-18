@@ -77,7 +77,7 @@ def gpu() -> SimpleNamespace | None:
         return None
     try:
         name = cp.cuda.runtime.getDeviceProperties(0)["name"]
-    except Exception as e:  # exception ERR-2: CuPy's CUDA errors share no base class; kept, said
+    except Exception as e:  # CuPy's CUDA errors share no base class; kept, said
         _unusable = f"{type(e).__name__}: {e}"
         _LOG.warning("the GPU stack is installed but cannot be used: %s", _unusable)
         return None
@@ -120,7 +120,7 @@ def using(device: str) -> Iterator[str]:
     `resolve`; yields the resolved device. The device is the process's (its environment, which
     the workers inherit): one run per process, as the commands run, not one per thread."""
     resolved = resolve(device)
-    # exception CFG-3: worker processes inherit the run's device through the environment
+    # worker processes inherit the run's device through the environment
     before = os.environ.get(DEVICE_ENV)
     os.environ[DEVICE_ENV] = resolved
     try:
@@ -136,7 +136,7 @@ def on_gpu() -> bool:
     """Whether this block runs on the GPU (`using`): the device it was given is the GPU and
     there is one (`gpu`), so ``gpu`` set by hand where no command resolved it (render, project)
     never switches on a GPU that is not there."""
-    # exception CFG-3: worker processes inherit the run's device through the environment
+    # worker processes inherit the run's device through the environment
     return os.environ.get(DEVICE_ENV) == GPU and gpu() is not None
 
 

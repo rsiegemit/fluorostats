@@ -108,7 +108,7 @@ async function fail(res: Response): Promise<never> {
   } catch {
     /* not JSON */
   }
-  // the status line is the detail of the sentence only: under the server's own words it would say less, twice (r3 L7)
+  // the status line is the detail of the sentence only: under the server's own words it would say less, twice
   const said = message === httpWords(res.status) ? statusLine(res) : "";
   throw new ApiError(res.status, message, problems, reason, folder, outputs, said);
 }
@@ -131,7 +131,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** Asks the server to answer an expected refusal (HTTP 404 or 422) as HTTP 200 marked with this header, its status the
-    header's value (`gui/refusals.py`): the browser then logs no failed request for what is no fault (r14 walk-3 L-q). */
+    header's value (`gui/refusals.py`): the browser then logs no failed request for what is no fault. */
 const REFUSAL_HEADER = "X-Refusal-As-Answer";
 
 /** A response to a request sent with `REFUSAL_HEADER`: its body, or the refusal it carries thrown as the error it is. */
@@ -167,7 +167,7 @@ async function longPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** A request whose refusal is expected (a stack's header that cannot be read; a run asked to write into its data, asked
-    about first): an answer, thrown as its refusal, so the browser logs no failed request (r15 quant walk S4). */
+    about first): an answer, thrown as its refusal, so the browser logs no failed request. */
 const askGet = async <T,>(path: string, params: Record<string, string | number>): Promise<T> =>
   answered<T>(await fetch(`/api${path}?${q(params)}`, { credentials: "same-origin", headers: { [REFUSAL_HEADER]: "1" } }));
 
@@ -262,8 +262,8 @@ export const api = {
   /** A stack's small picture: its plane with the most contrast, as Explore draws planes, its longer side at most `maxDim`. */
   thumbUrl: (path: string, channel: number, maxDim: number) => imageUrl("/stack/thumb", { path, channel, max_dim: maxDim }),
   /** Every channel side by side, for a picture painted in the stage's colours (lib/thumbPicture); a PNG (a saved figure,
-      whose colour planes are no dyes) as its one grey plane, never its red, green and blue painted as channels (r12 walk-2 L15):
-      the plane of its brightest colour, so a green-only picture is not drawn from its empty red (r31 real-data F3). */
+      whose colour planes are no dyes) as its one grey plane, never its red, green and blue painted as channels:
+      the plane of its brightest colour, so a green-only picture is not drawn from its empty red. */
   pictureUrl: (path: string, maxDim: number) => imageUrl("/stack/thumb", { path, max_dim: maxDim, ...(/\.png$/i.test(path) ? { brightest: true } : { all_channels: true }) }),
   /** One channel's 8-bit volume; `onProgress` hears the bytes as they arrive. */
   async volume(path: string, channel: number, maxDim?: number, onProgress?: OnBytes): Promise<VolumeData> {
@@ -297,7 +297,7 @@ export const api = {
   /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
   checkDepth: (body: Record<string, unknown>) => longPost<{ problem: string | null }>("/preview/depth/check", body),
   /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. A stack that cannot be
-      read is an expected refusal, answered and thrown (r31 real-data G-3). */
+      read is an expected refusal, answered and thrown. */
   previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
     longPost<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),

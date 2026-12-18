@@ -25,7 +25,7 @@ function setSource(e: MouseEvent<HTMLElement>): ChartSource | null {
 /** Save buttons for the chart they sit in (any element marked `data-chart`), or with `set` for the whole set of small multiples: SVG as drawn, or PNG at twice the size. */
 export function ChartActions({ title, set = false }: { title: string; set?: boolean }) {
   const [error, setError] = useState<string | null>(null);
-  // saved under the run's name too, as its tables and figure files are (r14 desktop L12)
+  // saved under the run's name too, as its tables and figure files are
   const file = inRun(useRunSaveName(), title);
   const run = (e: MouseEvent<HTMLButtonElement>, save: (svg: SVGSVGElement | ChartSource) => void | Promise<void>) => {
     const svg = set ? setSource(e) : chartSvg(e);

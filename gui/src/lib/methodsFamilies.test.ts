@@ -1,4 +1,4 @@
-// Methods on a run's correction families and what it could not test or measure (round 12): the switched-on measures'
+// Methods on a run's correction families and what it could not test or measure: the switched-on measures'
 // own Kruskal–Wallis family, the full-depth comparisons refused because the stacks differ in depth, extra fields a run
 // could not measure, and files a Live/Dead or bright-region run skipped.
 
@@ -37,14 +37,14 @@ describe("the omnibus sentence corrects each family apart", () => {
     expect(text).not.toMatch(/corrected separately/);
   });
 
-  it("calls an analysis's built-in secondary measure what it is, never 'switched on for this run' (r13 walk-1 M-a)", () => {
+  it("calls an analysis's built-in secondary measure what it is, never 'switched on for this run'", () => {
     const own = { id: "domains", secondary_metrics: ["median_eq_diameter_um"], secondary_built_in: true } as unknown as Analysis;
     const text = omnibusSentence(omnibusOf([...rows.slice(0, 2), { metric: "median_eq_diameter_um", test: KW, p: 0.01, family: "secondary" }])!, "domains", own);
     expect(text).toContain("Typical diameter, the analysis's secondary measure, was tested across all conditions the same way, in a family of its own");
     expect(text).not.toMatch(/switched on/);
   });
 
-  it("names each switched-on measure in its analysis's words, as the pairs sentence does (r13 corr L11)", () => {
+  it("names each switched-on measure in its analysis's words, as the pairs sentence does", () => {
     const o = omnibusOf([...rows.slice(0, 2), { metric: "median_eq_diameter_um", test: KW, p: 0.01, family: "secondary" }])!;
     expect(omnibusSentence(o, "quant2d")).toContain("Typical object diameter (image median), the measure switched on for this run");
   });
@@ -55,15 +55,15 @@ describe("the omnibus sentence corrects each family apart", () => {
 });
 
 describe("the pairwise sentence lists the main measures once and names the switched-on family", () => {
-  // the switched-on family is read from the table's family column, never from its correction's wording (r13 hc L-a)
+  // the switched-on family is read from the table's family column, never from its correction's wording
   const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01, family: correction === more ? "secondary" : "main" });
   const main = "Benjamini-Hochberg FDR across all tested rows";
   const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
-  it("names every family by its measures, the switched-on one as such, never 'the 1 measure' (r13 corr R4)", () => {
+  it("names every family by its measures, the switched-on one as such, never 'the 1 measure'", () => {
     const tested = testedOf([row("volume_fraction", main), row("euler_number", main), row("n_objects", more), row("n_objects", more)]);
     const record = { tool: "quant3d", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
     const text = methodsParagraph(record, undefined, tested);
-    // the correction named once, and after a comma: a label's own parenthesis never closes the sentence's (r14 walk-4)
+    // the correction named once, and after a comma: a label's own parenthesis never closes the sentence's
     expect(text).toContain(
       "tests, with Benjamini–Hochberg false-discovery-rate correction across the 2 tests of volume fraction and Euler number and, separately, across the 2 tests of the measure switched on for this run, objects counted; effect sizes",
     );
@@ -84,9 +84,9 @@ describe("the pairwise sentence lists the main measures once and names the switc
   });
 });
 
-describe("a trend side run says which measure it corrected apart (r13 walk-1 M-c)", () => {
+describe("a trend side run says which measure it corrected apart", () => {
   const record = { tool: "stats", table: "/d/per_stack.csv", analyses: ["trend"], order: ["A", "B", "C"], metrics: ["volume_fraction", "median_eq_diameter_um"] };
-  // Regression (r14 paper T1): one measure in each family is a single test, q = p, as trend.csv says, never "corrected"
+  // Regression: one measure in each family is a single test, q = p, as trend.csv says, never "corrected"
   it("names the secondary measure's own family, and a single test in each as not corrected", () => {
     const text = methodsParagraph({ ...record, secondary: ["median_eq_diameter_um"] });
     expect(text).toContain("Typical diameter was tested in a family of its own, apart from the other measures, as in the run the table came from.");
@@ -99,7 +99,7 @@ describe("a trend side run says which measure it corrected apart (r13 walk-1 M-c
     expect(text).toContain("Typical diameter was tested in a family of its own");
     expect(methodsParagraph({ ...record, metrics: [...record.metrics, "n_objects"], secondary: ["median_eq_diameter_um", "n_objects"] })).toContain("were corrected in a family of their own");
   });
-  it("lists two windowed measures with 'and' alone, three or more apart by semicolons (r15 paper N22)", () => {
+  it("lists two windowed measures with 'and' alone, three or more apart by semicolons", () => {
     const two = methodsParagraph({ ...record, metrics: ["auc_normalized_0_200um", "retention_240um"] });
     expect(two).toContain("for normalised AUC, 0–200 µm and signal left at 240 µm:");
     const three = methodsParagraph({ ...record, metrics: ["auc_normalized_0_100um", "auc_normalized_0_200um", "retention_240um"] });
@@ -116,7 +116,7 @@ describe("a trend side run says which measure it corrected apart (r13 walk-1 M-c
   });
 });
 
-describe("the trend board says how q stands to p, from trend.csv (r14 paper T1)", () => {
+describe("the trend board says how q stands to p, from trend.csv", () => {
   const SINGLE = "none (single test; q = p)";
   const BH = "Benjamini-Hochberg FDR across 2 metrics";
   const table = (corrections: string[], family = false): Table => ({
@@ -147,7 +147,7 @@ describe("depth Methods states the same-depth rule and what it refused", () => {
     expect(tested?.depthsDiffer).toBe(2);
     const text = methodsParagraph(record, undefined, tested);
     expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step or 1 % of the deeper; the stacks reach 475–499 µm); 2 full-depth comparisons were not tested for that reason.");
-    // said once: never again as "tested for 1 of the 3 comparisons; the other 2 were not tested (depths differ)" (r13 walk-1 L-8)
+    // said once: never again as "tested for 1 of the 3 comparisons; the other 2 were not tested (depths differ)"
     expect(text).not.toMatch(/were not tested \(depths differ\)/);
     // an untested comparison for another reason is still said
     const few = testedOf([row("0_100um", null, "n<2"), row("full", null, "depths differ"), row("full", 0.2)]);
@@ -178,7 +178,7 @@ describe("Live/Dead Methods on extra fields and skipped files", () => {
     expect(text).not.toContain("analysed but excluded");
   });
 
-  it("says a channel refusal in plain words, never the engine's message with its setting (r13 corr L4)", () => {
+  it("says a channel refusal in plain words, never the engine's message with its setting", () => {
     const error = "no channel name identifies the dead channel among ['Ch A', 'Ch B'], and the channel left by position (Ch A) is not a dead dye; set dead_channel to choose it";
     const text = methodsParagraph(viability({ extra_fields_not_measured: [{ file: "x.oib", condition: "A", error }] }));
     expect(text).toContain("was recorded but could not be measured (no channel name identifies its dead dye).");

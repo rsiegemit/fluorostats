@@ -80,7 +80,7 @@ describe("Live/Dead channels, checked before the run", () => {
   });
 });
 
-// Regression (r19 N7): "has one channel, leave it out" beside the question about its planes, which would settle it
+// Regression: "has one channel, leave it out" beside the question about its planes, which would settle it
 describe("the channel counts before the planes are answered", () => {
   it("leave out the files whose unlabelled planes are still to be answered, and count the others", () => {
     const meta = (shape0: number, unlabelled_planes: number, planes: "z" | "channels" | null) => ({ shape: [shape0, 1, 8, 8] as [number, number, number, number], unlabelled_planes, planes });

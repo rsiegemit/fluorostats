@@ -6,7 +6,7 @@ name: Desktop app
 # test, a launch, the updater round trip, Windows' uninstall). A run on a pull request or by
 # hand uploads the installers as artifacts; a v* tag also publishes a GitHub Release with the
 # installers and latest.json, and an updates-v* pre-release with the updater's archives and
-# signatures (docs/RELEASING.md).
+# signatures.
 #
 # Signing switches on with its secrets and is skipped without them (the build still passes):
 # the updater's key (TAURI_SIGNING_PRIVATE_KEY[_PASSWORD]), a Developer ID with notarization
@@ -380,7 +380,7 @@ jobs:
           updates="updates-$TAG"
           python3 desktop/scripts/updater-manifest.py "$version" notes.md \
             "https://github.com/${{ github.repository }}/releases/download/$updates" dist >latest.json
-          # the release first: for v0.10.1 Zenodo archived the pre-release, which was published first
+          # the release first: Zenodo archives whichever release is published first
           gh release create "$TAG" dist/*.dmg dist/*-setup.exe latest.json --verify-tag \
             --title "FluoroStats $version" --notes-file notes.md
           gh release create "$updates" dist/*.app.tar.gz dist/*.sig dist/*-setup.exe --prerelease \

@@ -1,6 +1,6 @@
 // A stack open in Explore whose folder is renamed while another screen shows: coming back says it is missing, with the
 // ways on (the Library, or put it away), instead of drawing it from what was read before and failing in the panels beside
-// it. The one probe that finds out is the stack's meta; no picture of a stack that is gone is asked for (r35 prep L-q).
+// it. The one probe that finds out is the stack's meta; no picture of a stack that is gone is asked for.
 
 import { cpSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";

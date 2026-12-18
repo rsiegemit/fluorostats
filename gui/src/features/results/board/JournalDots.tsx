@@ -18,7 +18,7 @@ import s from "./JournalDots.module.css";
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
 
-/** A column's lines under its name, less the count the board's header says once for every panel (r13 aes N11). */
+/** A column's lines under its name, less the count the board's header says once for every panel. */
 const shownCounts = (lines: string[], options: DotOptions) => (options.countsSaid ? lines.filter((l) => !/^\d+ samples?$/.test(l)) : lines);
 /** The screen's options when the board says the count once for every panel. */
 export const COUNTS_SAID: DotOptions = { ...SCREEN, countsSaid: true };
@@ -91,7 +91,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
-  // a saved figure's top value label keeps a label's height of paper above it (r10 aesthetic 14)
+  // a saved figure's top value label keeps a label's height of paper above it
   const m: Margins = { top: (pair ? 3 * em : JOURNAL.topPlain) + (figure ? em : 0), ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
 }
@@ -160,7 +160,7 @@ interface Orientation {
   say: (chart: string, rows: boolean) => void;
 }
 
-/** The board's charts' one orientation (r13 aes X4); none outside a board (a figure, a tool's chart alone). */
+/** The board's charts' one orientation; none outside a board (a figure, a tool's chart alone). */
 export const BoardOrientation = createContext<Orientation | null>(null);
 
 /** The orientation a board gives its charts (`BoardOrientation`). */
@@ -182,7 +182,7 @@ export function JournalDots(props: Props) {
   // its place's width, measured here (the columns' own measure is gone while rows are drawn)
   const [ref, measured] = useWidth<HTMLDivElement>();
   const own = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, MIN_WIDTH.journal)) === "angled";
-  // on a board, rows when any of its charts draws rows: one orientation for every panel, a wide panel too (r13 aes X4)
+  // on a board, rows when any of its charts draws rows: one orientation for every panel, a wide panel too
   const board = useContext(BoardOrientation);
   const say = board?.say;
   const chart = useId();
@@ -198,7 +198,7 @@ export function JournalDots(props: Props) {
 
 /**
  * Whether the chart, laid out as it is drawn at its `width` (in columns, or in rows when its names would lean),
- * cuts any condition's name short: the figure sheet offers a wider figure only then (r9 S28).
+ * cuts any condition's name short: the figure sheet offers a wider figure only then.
  */
 export function namesCut(props: Props & { width: number }): boolean {
   const options = props.options ?? SCREEN;
@@ -358,7 +358,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
           g.points.map((p, i) => (
             <Dot key={`${p.label}-${i}`} p={p} x={cx + beside + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} summary={summary} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {/* its censored samples: one arrow up to the axis's top from the shallowest bound, their count under it (r12 aes N9), as rows draw them */}
+        {/* its censored samples: one arrow up to the axis's top from the shallowest bound, their count under it, as rows draw them */}
         {options.dots && arrow && <CensoredArrow g={g} bound={arrow.bound} from={arrow.bound === null ? null : sc.y(arrow.bound)} to={sc.y.range()[1]!} at={cx + beside} along="y" color={color} count={(g.censoredBounds ?? []).length} />}
         {/* one sample is its own mean: the dot alone, no bar over it */}
         {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} text={meanText(g, metric.format, sc.numbers)} cx={cx} y={sc.y} half={barHalf(band)} label={place.label} />}

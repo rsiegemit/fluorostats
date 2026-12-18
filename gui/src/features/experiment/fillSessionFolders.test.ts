@@ -1,4 +1,4 @@
-// Folders that are dates or batches, each holding the same file names (r29 N34): the fill says what the names read as.
+// Folders that are dates or batches, each holding the same file names: the fill says what the names read as.
 import type { Entry, Listing } from "@/api/types";
 import { conditionsFromFolders, noteHolds, splitByFileName } from "./fill";
 import { folderGroups } from "./manifest";
@@ -33,7 +33,7 @@ describe("session folders holding every condition's files", () => {
     expect(notesOf(["2026-03-01", "2026-03-08"], ["WT_1.tif", "WT_2.tif", "WT_3.tif"])).not.toContain("read as dates");
   });
 
-  // r33 real-data N3: a folder of one 4h and one 72 h stack, per plate, got no note and no split
+  // a folder of one 4h and one 72 h stack, per plate, got no note and no split
   it("are said to be, and split by file name, when each folder holds one stack of each name", () => {
     const { root, subs } = sessions(["Plate A", "Plate B"], ["4h_1.tif", "72 h (1).tif"]);
     const filled = conditionsFromFolders(root, subs);
@@ -43,7 +43,7 @@ describe("session folders holding every condition's files", () => {
     expect(notesOf(["Plate A", "Plate B"], ["4h_1.tif", "4h_2.tif"])).not.toContain("read as dates");
   });
 
-  // owner's decision: wells of several rows were pooled by row letter (as v0.10.2 did); each is its own condition
+  // wells of several rows are never pooled by row letter: each is its own condition
   it("say plate wells are each a condition of their own, and how to group a row or column", () => {
     const { root, subs } = sessions(["batch 1", "batch 2"], ["A1.tif", "A2.tif", "B1.tif"]);
     const filled = conditionsFromFolders(root, subs);
@@ -52,7 +52,7 @@ describe("session folders holding every condition's files", () => {
   });
 });
 
-describe("Split by file name (r29 real-data N34)", () => {
+describe("Split by file name", () => {
   const files = ["Ctrl_1.tif", "Ctrl_2.tif", "Drug_1.tif", "Drug_2.tif"];
   const filled = (names = ["2026-03-01", "2026-03-08"], held = files) => {
     const { root, subs } = sessions(names, held);
@@ -82,7 +82,7 @@ describe("Split by file name (r29 real-data N34)", () => {
     expect(splitByFileName(filled(undefined, [...files, "odd.tif"]).draft)!.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["Ctrl", 4], ["Drug", 4], ["odd", 2]]);
   });
 
-  it("labels same-named stacks of different folders apart, each with its folder, so no label repeats in a condition (r31 real-data G-1)", () => {
+  it("labels same-named stacks of different folders apart, each with its folder, so no label repeats in a condition", () => {
     // `2026-03-01/Ctrl_1` and `2026-03-08/Ctrl_1` meet in the condition Ctrl: both read "Ctrl_1", and Run was blocked
     const split = splitByFileName(filled().draft)!;
     const labels = folderGroups(split, ["#000000", "#111111"]).map((g) => g.stacks.map((st) => st.label));
@@ -108,7 +108,7 @@ describe("Split by file name (r29 real-data N34)", () => {
   });
 });
 
-// Regression (r33 synthetic N45): one stray file left its whole folder out of the note's count ("KO (2 stacks)" for 4)
+// Regression: one stray file left its whole folder out of the note's count ("KO (2 stacks)" for 4)
 describe("session folders with a file whose name is no condition", () => {
   const R = "/d/Imaging";
   const named = ["WT_1.tif", "WT_2.tif", "KO_1.tif", "KO_2.tif"];

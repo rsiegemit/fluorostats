@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Slider } from "./Slider";
 
-// r45 E45-1: a size converted past the track's end (the slider's range is narrower than what is accepted)
+// a size converted past the track's end (the slider's range is narrower than what is accepted)
 describe("a value past the track's end", () => {
   it("is shown and said as it is, never clamped to the track, with the thumb at the end", () => {
     const onChange = vi.fn();

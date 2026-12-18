@@ -44,7 +44,7 @@ const SPREAD = 0.26;
 const BRACKET_EM = { labelled: 1.8, bare: 1.2 } as const;
 /** On screen, room under the last line so it does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
-/** In ems: the edge kept between the text and the chart's sides; a saved figure keeps about 2 mm of paper round its text (r10 aesthetic 14, OOD P56). */
+/** In ems: the edge kept between the text and the chart's sides; a saved figure keeps about 2 mm of paper round its text. */
 const EDGE_EM = 0.5;
 const FIGURE_EDGE_EM = 1;
 
@@ -63,7 +63,7 @@ interface Props {
 }
 
 
-/** A row's censored samples as one arrow (walk-5 L18): from the shallowest bound any of them lies beyond, or the stack's end when none is known; null for none. */
+/** A row's censored samples as one arrow: from the shallowest bound any of them lies beyond, or the stack's end when none is known; null for none. */
 export function rowArrow(bounds: readonly (number | null)[]): { bound: number | null } | null {
   if (!bounds.length) return null;
   const known = bounds.filter((b): b is number => b !== null);
@@ -84,8 +84,8 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const numbers = chartNumbers(groups, metric.format);
   const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : meanText(g, metric.format, numbers))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
-  // on screen the bracket alone, its q in Compare's facts beside the chart (and on hover): the plot keeps its width
-  // (r10 injection N8); a figure writes the q beside its bracket
+  // on screen the bracket alone, its q in Compare's facts beside the chart (and on hover): the plot keeps its width;
+  // a figure writes the q beside its bracket
   const bracketW = pair && bracket !== null ? (figure ? bracket.length * CHAR_EM + BRACKET_EM.labelled : BRACKET_EM.bare) * em : 0;
   const row = ROW_EM * em;
   // the counts differ between rows (or some samples have no value): each row's own count beside its name, under "samples"
@@ -310,7 +310,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
           </text>
         )}
       </g>
-      {/* every row in one colour: a mark before each name tells nothing apart (r10 aesthetic N28) */}
+      {/* every row in one colour: a mark before each name tells nothing apart */}
       <RowLabel g={g} y={y} L={L} name={name} count={L.counts[i]} tip={`${g.name}: ${summary}`} color={figure || new Set(props.groups.map(colorOf)).size < 2 ? null : color} faded={faded} />
     </g>
   );

@@ -30,7 +30,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
   const [view, setView] = useState<ProfileView>("mean");
   const means = useTable(fileNamed(run.files, spec.profiles ?? "")?.path ?? null);
   const stacksFile = spec.stackProfiles ? fileNamed(run.files, spec.stackProfiles) : null;
-  // the stacks' own curves, also behind the means: where a condition's count drops with depth (r10 injection FA3)
+  // the stacks' own curves, also behind the means: where a condition's count drops with depth
   const stacks = useTable(stacksFile?.path ?? null);
   const source = view === "mean" ? means : stacks;
   return (
@@ -49,7 +49,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
               options={PROFILE_VIEWS}
             />
           )}
-          {/* with no blank subtracted there is no background-subtracted profile to offer (r10 OOD L2) */}
+          {/* with no blank subtracted there is no background-subtracted profile to offer */}
           {blankUse(run.config) !== "none" && (
             <Segmented
               label="Profile measure"
@@ -66,7 +66,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
       </div>
       <p className={s.lede}>
         {view === "mean"
-          ? "Mean of each condition's stacks at every depth." /* the band's key says "± SEM" (r13 aes X9) */
+          ? "Mean of each condition's stacks at every depth." /* the band's key says "± SEM" */
           : "One line per stack, coloured and patterned by condition, so a stack that behaves differently stands out."}
       </p>
       <div className={s.chartCard}>
@@ -118,7 +118,7 @@ function stepColour(order: readonly string[], control: string | null): (name: st
   return (name) => coloured.find((g) => g.name === name)?.color || undefined;
 }
 
-/** "3 of 12 stacks", the samples counted as Methods counts them, and the extra fields apart: "(and 1 of 3 extra fields)" (r13 walk-1 L-5). */
+/** "3 of 12 stacks", the samples counted as Methods counts them, and the extra fields apart: "(and 1 of 3 extra fields)". */
 export function ofStacks(some: readonly { aux: boolean }[], all: readonly { aux: boolean }[]): string {
   const [n, of] = [some.filter((r) => !r.aux).length, all.filter((r) => !r.aux).length];
   const [x, ofX] = [some.filter((r) => r.aux).length, all.filter((r) => r.aux).length];

@@ -15,7 +15,7 @@ export function chooserFor(mode: PickerMode["kind"], formats: FileFormat[]): { f
   return { folder: false, filter: { name: "Stacks", extensions: stackExtensions(formats) }, multiple: mode === "stacks" };
 }
 
-/** The word on the chooser's button for a folder to put results in: it is chosen, not opened (r13 desktop R17). */
+/** The word on the chooser's button for a folder to put results in: it is chosen, not opened. */
 const CHOOSE_PROMPT = "Choose";
 
 async function choose(title: string, mode: PickerMode, formats: FileFormat[], start: string | null | undefined): Promise<string[] | null> {

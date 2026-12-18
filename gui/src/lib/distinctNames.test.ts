@@ -11,7 +11,7 @@ describe("one name cut in the middle at a word", () => {
     expect(middleTruncate("Hollow tube 14 days region three", 20)).toBe("Hollow tube…three");
   });
 
-  it("never start the end in the middle of a word, whatever is left of the word before it (r29 R29-3)", () => {
+  it("never start the end in the middle of a word, whatever is left of the word before it", () => {
     // was "Assay r29…old Li (fainter structures)": "old" is the end of "threshold"
     expect(middleTruncate("Assay r29 main · Signal threshold Li (fainter structures)", 42, 20)).toBe("Assay r29…Li (fainter structures)");
     expect(middleTruncate("Gel 14D middle region 3", 14)).toBe("Gel 14D…3");

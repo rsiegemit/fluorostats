@@ -400,7 +400,7 @@ class JobManager:
         try:
             error = self._follow(job_id, proc, log)
         except Exception as e:
-            # exception ERR-2: whatever breaks the follow (e.g. a full disk), the job must
+            # whatever breaks the follow (e.g. a full disk), the job must
             # end recorded with the reason and its slot freed, never hang as "running"
             error = f"{APP_NAME} lost track of the analysis: {e}"
             _terminate(proc, _SIGKILL)

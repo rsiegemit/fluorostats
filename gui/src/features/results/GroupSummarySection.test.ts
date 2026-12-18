@@ -9,7 +9,7 @@ import type { MetricSpec } from "./summaryModel";
 const summary = (mean: number, spread: number): GroupSummary => ({ metric: "m", spread: "SD", points: [{ group: "A", series: 0, mean, spread, median: null, n: 3 }] }) as GroupSummary;
 const metric = (format: MetricSpec["format"]): MetricSpec => ({ column: "m", label: "Measure", unit: "", format, help: "" }) as MetricSpec;
 
-describe("condition means ± spread (r10 injection N7)", () => {
+describe("condition means ± spread", () => {
   it("never draws a share below 0: the interval stops there with a cap", () => {
     const [row] = summaryRows(summary(0.0508, 0.135), metric("percent"));
     expect(row).toMatchObject({ low: 0, lowClipped: true });
@@ -30,26 +30,26 @@ describe("condition means as the board draws them", () => {
   const means = (ns: (number | null)[], values = [0.0678, 0.0243, 0.103]): GroupSummary =>
     ({ metric: "m", spread: "SD", points: order.map((group, i) => ({ group, series: i, mean: values[i]!, spread: 0.0105, median: null, n: ns[i]! })) }) as GroupSummary;
 
-  it("colours an ordered series' means as the board colours its dots (r13 aes X1)", () => {
+  it("colours an ordered series' means as the board colours its dots", () => {
     const board = boardColours(order.map((name, i) => ({ name, series: i }) as StripGroup), order, null, {}, pick).map((x) => x.color);
     const rows = summaryRows(means([3, 3, 3]), metric("percent"), boardColour(order, null, {}, pick));
     expect(rows.map((r) => r.color)).toEqual(board);
     expect(new Set(board).size).toBe(3);
   });
 
-  it("writes every mean at the dots panels' precision (three figures, as the headline), and the sample count once when all agree (r13 aes N11, N12)", () => {
+  it("writes every mean at the dots panels' precision (three figures, as the headline), and the sample count once when all agree", () => {
     const rows = summaryRows(means([3, 3, 3]), metric("percent"));
     expect(rows.map((r) => r.note)).toEqual(["6.78\u00a0% ± 1.05", "2.43\u00a0% ± 1.05", "10.3\u00a0% ± 1.1"]);
-    // a spread never takes more decimals than its mean (r14 walk-3 R14-6)
+    // a spread never takes more decimals than its mean
     expect(summaryRows(means([3, 2, 3]), metric("percent"))[1]!.note).toMatch(/, 2 samples$/);
   });
 
-  it("counts a time-lapse counted by time point as time points of its files, never as samples (r14 corr M-C)", () => {
+  it("counts a time-lapse counted by time point as time points of its files, never as samples", () => {
     const files = new Map([["A", 2], ["B", 2]]);
     expect(spreadCaption("SD", true, 10, files)).toBe("Mean ± SD and median of 10 time points (2 files) each");
     expect(spreadCaption("SD", false, 10, new Map([["A", 2], ["B", 3]]))).toBe("Mean ± SD of 10 time points each");
     expect(spreadCaption("SEM", false, 3)).toBe("Mean ± SEM of 3 samples each");
-    // one sample each has no spread: never "± SD" of one (design r3 R3-5)
+    // one sample each has no spread: never "± SD" of one
     expect(spreadCaption("SD", true, 1)).toBe("The value of 1 sample each");
     expect(summaryRows(means([3, 2, 3]), metric("percent"), undefined, files)[1]!.note).toMatch(/, 2 time points$/);
   });

@@ -24,7 +24,7 @@ describe("colors", () => {
   it("reads the token hex values and names the CSS variable", () => {
     expect(seriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
     expect(seriesHex(null)).toEqual(Array(11).fill(""));
-    // a manifest gives matplotlib the board's colours: figures follow the screen (r15 desktop N5)
+    // a manifest gives matplotlib the board's colours: figures follow the screen
     expect(figureSeriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
     expect(seriesVar(7)).toBe("var(--c-7)");
     expect(seriesVar(10)).toBe("var(--c-10)");
@@ -39,7 +39,7 @@ describe("colors", () => {
     expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
   });
   it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats up to the tenth", () => {
-    // Regression (H1): condition 7 was drawn in the control's grey, 8 and 9 in the sky blue and green again.
+    // Regression: condition 7 was drawn in the control's grey, 8 and 9 in the sky blue and green again.
     const names = Array.from({ length: 10 }, (_, i) => `C${i + 1}`);
     const series = conditionSeries(names);
     expect(series).not.toContain(CONTROL_SERIES);
@@ -180,7 +180,7 @@ describe("the condition palette", () => {
       }
   });
 
-  it("holds no violet or indigo, on screen or in print: the web's default accent reads as generated (T1)", () => {
+  it("holds no violet or indigo, on screen or in print: the web's default accent reads as generated", () => {
     for (const hex of screen) {
       const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
       const h = ((Math.atan2(b!, a!) * 180) / Math.PI + 360) % 360;

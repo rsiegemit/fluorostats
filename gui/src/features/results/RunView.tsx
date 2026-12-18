@@ -98,7 +98,7 @@ function RunLayout({ runs, header, list, footer, children }: LayoutProps) {
 
 /** One run: live progress, the failure, or its results. */
 export function RunView({ job, path, runs }: { job: Job | null; path: string; runs: ReactNode }) {
-  // a run that measured all but some files wrote its tables: its results show, with the Incomplete notice (M2)
+  // a run that measured all but some files wrote its tables: its results show, with the Incomplete notice
   const finished = !job || job.status === "succeeded" || partialRun(job) !== null;
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
@@ -108,7 +108,7 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const catalog = useAnalyses();
   usePixelUnits(!run.data ? false : runUnits(run.data.config, !!catalog.data?.find((a) => a.id === tool)?.fits_windows));
   // Viewing a run never changes the window's open dataset: the top bar names the run's own (`resultsDocumentName`),
-  // and only an explicit open (Explore, the library, Fill from a folder) changes it (r14 walk-3 R13-8b).
+  // and only an explicit open (Explore, the library, Fill from a folder) changes it.
 
   const header = <RunHeader job={job} path={path} run={run.data ?? null} tool={tool} />;
   const layout = (children: ReactNode) => (
@@ -121,7 +121,7 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   if (run.isPending) return layout(<Loading />);
   if (run.isError) return layout(<RunError error={run.error} job={job} path={path} />);
   if (!run.data) return layout(null);
-  // every save in its view is named after the run, as its header names it, never its folder (r14 desktop X18)
+  // every save in its view is named after the run, as its header names it, never its folder
   return (
     <RunSaveName.Provider value={shownRunTitle(job, run.data, path, kindLabel)}>
       <Finished run={run.data} path={path} runs={runs} header={header} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />
@@ -145,7 +145,7 @@ function RunError({ error, job = null, path }: { error: Error; job?: Job | null;
       {gone && job ? (
         <MovedRun job={job} />
       ) : gone ? (
-        // a folder of tables a script wrote opens as its tables (r14 walk-1 M-l); any other is not a results folder
+        // a folder of tables a script wrote opens as its tables; any other is not a results folder
         <ScriptTables
           path={path}
           fallback={
@@ -165,7 +165,7 @@ function RunError({ error, job = null, path }: { error: Error; job?: Job | null;
 
 /**
  * A run this app ran whose results folder is no longer where it wrote it: said so, never "not a run", with the two
- * ways back: find the folder where it is now (opened from there), or run the job again from its own settings (r12 walk-2 M2).
+ * ways back: find the folder where it is now (opened from there), or run the job again from its own settings.
  */
 export function MovedRun({ job }: { job: Job }) {
   const navigate = useNavigate();
@@ -173,7 +173,7 @@ export function MovedRun({ job }: { job: Job }) {
   const [finding, setFinding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // the folder the run read, when it moved too: asked where it is now before anything starts (r13 walk-2 M1)
+  // the folder the run read, when it moved too: asked where it is now before anything starts
   const [moved, setMoved] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const { attempt, asking } = useDataAsk((e) => {
@@ -230,7 +230,7 @@ function useResultTab(): [Tab, (t: Tab) => void] {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = asked && TABS.includes(asked) ? asked : "summary";
-  // the chosen tab stays in view in its strip, which scrolls sideways at 400 % zoom (ood M8)
+  // the chosen tab stays in view in its strip, which scrolls sideways at 400 % zoom
   useEffect(() => {
     document.querySelector(`[role="tablist"][aria-label="Result views"] [role="tab"][aria-selected="true"]`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [tab]);
@@ -416,7 +416,7 @@ function TabLabel({ text, count }: { text: string; count: number | null }) {
 /** The figures of a score, test or trend: the figure files it wrote, then its charts, drawn as on its Summary, each with SVG and PNG to save. */
 function ChartedFigures({ run, command, files }: { run: Run; command: CommandId; files: RunFile[] }) {
   // the legend the figures go with: the run's Methods, as its record states it (`methodsCommands`); a test of a table
-  // (Compare groups, a trend) shows its charts only, its Methods on its Summary and Record, never a third time (S12)
+  // (Compare groups, a trend) shows its charts only, its Methods on its Summary and Record, never a third time
   const methods = methodsParagraph(run.config, useAnalyses().data);
   const legend = command === "stats" ? null : methods;
   return (

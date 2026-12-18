@@ -28,7 +28,7 @@ describe("borders cropped before measuring", () => {
 });
 
 describe("an empty channel beside channels that vary", () => {
-  it("is not a file with no contrast, and names the channel once (r14 ood N3)", () => {
+  it("is not a file with no contrast, and names the channel once", () => {
     const blue = (f: string) => ({ code: "empty_channel", text: `${f}: channel 3 holds 0 at every pixel; the file's other channels vary, so this says nothing of a measure of them.` });
     const rgb = { notes: [blue("Ctrl/a.png"), blue("Ctrl/b.png")] };
     expect(dataNoteWarnings(rgb)[0]!.summary).toBe("2 files with channel 3 holding one value everywhere, beside channels that vary");
@@ -40,7 +40,7 @@ describe("an empty channel beside channels that vary", () => {
 });
 
 describe("a picture with signal in only some channels", () => {
-  it("is one note per file, from its `signal` field, never one per empty channel (r33 real-data N4)", () => {
+  it("is one note per file, from its `signal` field, never one per empty channel", () => {
     const green = (f: string) => ({ code: "signal_channels", text: `${f}: only the green channel holds signal; …`, signal: [1], empty: [0, 2] });
     const files = { notes: [green("Ctrl/a.png"), green("Ctrl/b.png")] };
     expect(dataNoteWarnings(files)[0]!.summary).toBe("2 files with signal in only channel 2, the other channels holding one value everywhere");
@@ -85,7 +85,7 @@ describe("the notes of a channel found by elimination, a container's images and 
 });
 
 describe("several channels named for a green dye", () => {
-  // Regression (r23 N18): the header named one file for a note every file carried
+  // Regression: the header named one file for a note every file carried
   it("is one line for all the files that carry it, in the header and on the Record, the notes behind it", () => {
     const note = (f: string) => ({ code: "channel_first_of_several", text: `${f}: channels 2 and 3 (GFP, AF488) all name a green dye; measured channel 2, the first. Choose the channel to measure if that is not the signal.` });
     const run = { notes: ["Ctrl/Ctrl1.ome.tif", "Ctrl/Ctrl2.ome.tif", "Drug/Drug1.ome.tif"].map(note) };
@@ -176,7 +176,7 @@ describe("what a run noted about its data", () => {
   });
 });
 
-describe("planes read as nobody said (r15 correctness N2)", () => {
+describe("planes read as nobody said", () => {
   it("says on the board and in Methods what the unlabelled planes were read as", () => {
     const text = (f: string) => `${f}: the file does not say whether its 3 planes are z-slices or channels; they are read as z-slices of one stack (nothing said otherwise).`;
     const unsaid = { notes: [{ code: "planes_unsaid", text: text("A/a.tif") }, { code: "planes_unsaid", text: text("B/b.tif") }] };
@@ -185,7 +185,7 @@ describe("planes read as nobody said (r15 correctness N2)", () => {
   });
 });
 
-describe("the numbers a note carries as fields (cycle lib #15)", () => {
+describe("the numbers a note carries as fields", () => {
   // the number is read from its field, whatever the note's text words it; the tests above hold the text of older runs
   const reworded = (file: string, code: string, fields: Record<string, unknown>) => ({ code, text: `${file}: reworded.`, ...fields });
 
@@ -198,14 +198,14 @@ describe("the numbers a note carries as fields (cycle lib #15)", () => {
   });
 });
 
-// Regression (r19 N2): the board drew and offered to test the µm measures a mixed-units run left out
+// Regression: the board drew and offered to test the µm measures a mixed-units run left out
 describe("the measures a run of mixed units left out", () => {
   const note = { code: "mixed_units", text: "the files mix units", left_out: ["total_length_um", "mean_branch_length_um"] };
   it("are the columns its mixed_units note names", () => expect([...measuresLeftOut({ notes: [note] })]).toEqual(["total_length_um", "mean_branch_length_um"]));
   it("are none for a run whose files share one unit", () => expect(measuresLeftOut({ notes: [] }).size).toBe(0));
 });
 
-// Regression (r25 N22, N23): the board named one file of six for a note every file carries, and said "or its setting"
+// Regression: the board named one file of six for a note every file carries, and said "or its setting"
 describe("a channel of only two values, read as a mask", () => {
   const mask = (f: string) => ({
     code: "read_as_mask",
@@ -224,7 +224,7 @@ describe("a channel of only two values, read as a mask", () => {
   });
 });
 
-// Regression (r25 N24): a length unit no table reads was named in Explore and the record, not on the board
+// Regression: a length unit no table reads was named in Explore and the record, not on the board
 describe("files whose length unit the program does not read", () => {
   const bare = (f: string, unit: string) => ({
     code: "uncalibrated",
@@ -245,7 +245,7 @@ describe("files whose length unit the program does not read", () => {
   });
 });
 
-describe("what the run gave a size for (r37 synthetic F1)", () => {
+describe("what the run gave a size for", () => {
   const given = (file: string, size: Record<string, number>, axes: string) => ({ code: "pixel_size_given", text: `${file}: no ${axes} calibration in the file; using the size given for the run.`, size_um: size });
 
   it("says the z-step when only the z-step was typed, the pixel size when only y and x were, both for all three", () => {
@@ -266,7 +266,7 @@ describe("what the run gave a size for (r37 synthetic F1)", () => {
   });
 });
 
-describe("where the pixel size came from (r37 real-data N3)", () => {
+describe("where the pixel size came from", () => {
   const files = (n: number) => ({ files: Array.from({ length: n }, (_, i) => `/d/f${i}.tif`) });
   const given = (file: string, size: Record<string, number>) => ({ code: "pixel_size_given", text: `${file}: no calibration in the file; using the size given for the run.`, size_um: size });
 

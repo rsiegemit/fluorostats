@@ -5,7 +5,7 @@ const liveDead = { title: "Live/Dead viability", found_classes: ["live", "dead"]
 const other = { title: "3D network", found_classes: ["found"] } as Parameters<typeof dyeMismatch>[0];
 const auto = { live_channel: null, dead_channel: null };
 
-describe("a viability is never computed from stains that are none (r14 walk-2 L-c)", () => {
+describe("a viability is never computed from stains that are none", () => {
   it("says why on a stack whose named channels hold no dead stain", () => {
     expect(dyeMismatch(liveDead, "immuno.oib", ["Alexa Fluor 405", "Alexa Fluor 488", "Alexa Fluor 568"], auto)).toEqual({
       message: "No channel of immuno.oib is named for a dead stain (Alexa Fluor 405, Alexa Fluor 488, Alexa Fluor 568), so no viability is computed from it.",

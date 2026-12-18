@@ -18,16 +18,16 @@ const g = (name: string, values: number[], over: Partial<StripGroup> = {}): Stri
 });
 
 describe("the omnibus test beside the pairwise tests", () => {
-  it("is one short line, p and q as the caption gives them; H and how p was found on request (r9 aesthetic A3)", () => {
+  it("is one short line, p and q as the caption gives them; H and how p was found on request", () => {
     expect(omnibusText(o({}))).toBe("Kruskal–Wallis across 7 conditions · p = 0.0013 · q = 0.0041");
-    // one style a line: never "p = 3.0×10⁻⁵ · q = 0.00015" (r15 quant walk S12)
+    // one style a line: never "p = 3.0×10⁻⁵ · q = 0.00015"
     expect(omnibusText(o({ p: 3e-5, q: 1.5e-4 }))).toBe("Kruskal–Wallis across 7 conditions · p = 3.0×10⁻⁵ · q = 1.5×10⁻⁴");
     expect(omnibusHow(o({}))).toBe("Kruskal–Wallis H = 21.8 (df 6), permutation p, seeded; q corrected across the measures (Benjamini–Hochberg).");
     expect(omnibusHow(o({ n_groups: 3, df: 2, h: 7.2, p_method: "exact" }))).toContain("exact permutation p");
     expect(omnibusHow(o({ p_method: "chi-squared approximation" }))).toContain("χ² approximation");
   });
 
-  it("says a p no random arrangement reached as a bound, never as a value (r9 correctness 3.5)", () => {
+  it("says a p no random arrangement reached as a bound, never as a value", () => {
     const bound = o({ h: 21.77, p: 1 / 100001, q: 5 / 100001, p_bound: true });
     expect(omnibusText(bound)).toBe("Kruskal–Wallis across 7 conditions · p ≤ 1×10⁻⁵ · q ≤ 5×10⁻⁵");
     expect(omnibusHow(bound)).toContain("no one of 100,000 random arrangements reached H");
@@ -39,16 +39,16 @@ describe("the omnibus test beside the pairwise tests", () => {
     expect(omnibusText(o({ h: null, p: null, q: null, p_method: "", reason: "all values tied" }))).toBe("Kruskal–Wallis across 7 conditions: not tested (all values tied).");
   });
 
-  it("is not run on censored values, naming the conditions they are in (r9 correctness 3.4, OOD P6)", () => {
+  it("is not run on censored values, naming the conditions they are in", () => {
     const groups = [g("Cond 1", [10, 12]), g("Cond 2", [20, 22]), g("Cond 6", [], { nPrimary: 3, censoredAbove: 3 })];
     expect(omnibusRefusal(groups)).toBe("Kruskal–Wallis not tested: the values of Cond 6 lie beyond the depths sampled (censored), so they cannot be ranked.");
     expect(omnibusText(undefined, groups)).toBe("Kruskal–Wallis not tested: the values of Cond 6 lie beyond the depths sampled (censored), so they cannot be ranked.");
-    // a condition with only some samples beyond is said by its count, never as a whole (r10 correctness L1)
+    // a condition with only some samples beyond is said by its count, never as a whole
     const some = [g("Cond 1", [10, 12]), g("Cond 5", [88], { nPrimary: 3, censoredAbove: 2 }), g("Cond 6", [], { nPrimary: 3, censoredAbove: 3 })];
     expect(omnibusRefusal(some)).toBe("Kruskal–Wallis not tested: the values of 2 of 3 Cond 5 samples and Cond 6 lie beyond the depths sampled (censored), so they cannot be ranked.");
   });
 
-  it("is not run when each condition has one sample (r9 OOD P5)", () => {
+  it("is not run when each condition has one sample", () => {
     const ones = ["Alpha", "Beta", "Gamma"].map((n, i) => g(n, [i]));
     expect(omnibusRefusal(ones)).toBe("Kruskal–Wallis not tested: every condition has one sample.");
     const few = [g("A", [1]), g("B", [2]), g("C", [3, 4])];
@@ -77,7 +77,7 @@ describe("the omnibus test the run wrote (omnibus.csv)", () => {
     truncated: false,
   };
 
-  it("reads each measure's line as the run recorded it, so the screen equals the file (r9 correctness 3.2)", () => {
+  it("reads each measure's line as the run recorded it, so the screen equals the file", () => {
     const read = omnibusFromTable(table);
     expect(read.get("auc_0_100")).toEqual({ measure: "auc_0_100", h: 12.53, df: 5, p: 0.0004, q: 0.0008, p_method: "exact", p_bound: false, n: 18, n_groups: 6, reason: "" });
     expect(read.get("auc_full")).toMatchObject({ p_method: "permutation", p_bound: true });

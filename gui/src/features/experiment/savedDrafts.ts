@@ -58,8 +58,8 @@ export function draftToOffer(saved: SavedDrafts, folder: string | null, isLibrar
   return found && d ? { ...d, folder: found } : null;
 }
 
-/** "4 conditions, 26 stacks"; "5 images" for an analysis of single 2D images (`noun`: `sampleNoun`, r15 quant walk N-L4); the files that
-    cannot be read (`unreadable`, by path) are no stacks, as the Experiment's header counts (r35 real-data D-1). */
+/** "4 conditions, 26 stacks"; "5 images" for an analysis of single 2D images (`noun`: `sampleNoun`); the files that
+    cannot be read (`unreadable`, by path) are no stacks, as the Experiment's header counts. */
 export function draftSummary(draft: Draft, noun: "stack" | "image" = "stack", unreadable: ReadonlySet<string> = new Set()): string {
   const n = draft.conditions.length;
   const s = stackCount(draft, unreadable);

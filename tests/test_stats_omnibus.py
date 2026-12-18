@@ -56,7 +56,7 @@ def test_a_larger_small_design_is_sampled_with_a_seed_and_a_large_one_approximat
 
 
 def test_the_p_method_follows_the_smallest_group_and_the_arrangements():
-    # Regression (corr L12 / walk S19): 3 x 20 + one group of 3 is past 50 values but its
+    # Regression: 3 x 20 + one group of 3 is past 50 values but its
     # small group makes chi-squared unreliable: a seeded permutation p, not chi-squared
     rng = np.random.default_rng(5)
     small_group = [rng.normal(0.2 * i, 1, 20) for i in range(3)] + [rng.normal(1, 1, 3)]
@@ -184,7 +184,7 @@ def test_the_interface_tests_the_samples_its_board_draws(tmp_path):
     assert (vf["n"], vf["n_groups"], vf["df"]) == (9, 3, 2)
     assert flat["p"] is None and flat["q"] is None and flat["reason"] == "all values tied"
     assert client.post("/api/stats/omnibus", json={"measures": []}).json() == []
-    # Regression (r15 correctness N4): an older run's board sends a measure with another's
+    # Regression: an older run's board sends a measure with another's
     # very values: tested once, as a run's own omnibus.csv lists it, and out of the family
     other = {"measure": "m2", "groups": [[3, 1, 2], [6, 4, 5], [9, 8, 7]]}
     sent = [measures[0], {**measures[0], "measure": "copy"}, other]
@@ -218,7 +218,7 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
     # nothing tested: no correction, said as such (never "across 0 measures")
     none = stats_omnibus.omnibus_table(df, ["m1"], "condition", refused={"m1": "x"})
     assert set(none.correction) == {"none (no test had a p-value)"}
-    # Regression (corr L7, L3): a measure the test itself cannot run names its own reason
+    # Regression: a measure the test itself cannot run names its own reason
     # first, then the refusal's, so the file and the board say the same
     df["m3"] = np.where(df["condition"] == "c", np.nan, 1.0 + df["m1"])
     t = stats_omnibus.omnibus_table(df, ["m3"], "condition", refused={"m3": "c censored"})
@@ -226,7 +226,7 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
 
 
 def test_a_measure_identical_to_an_earlier_one_is_tested_once():
-    # Regression (ood L4, r15 correctness N4): a measure with the very values of an
+    # Regression: a measure with the very values of an
     # earlier one in every sample (a window the stacks fill alike, a count equal to
     # another) is the same test: named, not tested and left out of the BH family
     rng = np.random.default_rng(3)
@@ -266,7 +266,7 @@ def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
 
 
 def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
-    # Regression (paper 2, ld U-k): the main family's q unchanged; the switched-on
+    # Regression: the main family's q unchanged; the switched-on
     # measures corrected among themselves only, each row naming its family
     rng = np.random.default_rng(5)
     df = pd.DataFrame({"condition": np.repeat(list("abc"), 4)})
@@ -283,7 +283,7 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
     assert list(extra["metric"]) == ["x1", "x2", "x3"]
     assert np.allclose(extra["q"], alone["q"])
     # an analysis's own secondary measures are never called "switched-on"; those a run
-    # option added are (r14 walk-1 N-1)
+    # option added are
     assert set(extra["correction"]) == {"Benjamini-Hochberg FDR across 3 secondary measures"}
     opted = stats_omnibus.omnibus_table(
         df,
@@ -303,7 +303,7 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
     rows = df.rename(columns={"condition": "group"}).to_dict("records")
     assert stats_omnibus.write_omnibus_csv(tmp_path / "o.csv", rows, ["m1"], secondary=["x1"])
     assert list(pd.read_csv(tmp_path / "o.csv")["family"]) == ["main", "secondary"]
-    # Regression (r13 corr, r12 L5; r15 correctness N4): a switched-on measure with a main
+    # Regression: a switched-on measure with a main
     # one's very values names it and is not tested again: its family is the rest
     copy = df.assign(x1=df["m2"])
     named = stats_omnibus.omnibus_table(copy, ["m1", "m2"], "condition", secondary=["x1", "x2"])

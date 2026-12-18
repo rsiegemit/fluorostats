@@ -1,4 +1,4 @@
-"""Guards against a new hard-coded assumption (GEN-1/2/3, REU-5): each test fails when a
+"""Guards against a new hard-coded assumption: each test fails when a
 setting, format or default is added that assumes one lab's microscope, stain or numbers
 without saying so. The sets below are the reviewed exceptions, each with its reason; a
 new entry needs one too."""
@@ -56,7 +56,7 @@ _TIFF_NOT_READ = {
 
 
 def test_every_suffix_tifffile_reads_is_a_format_or_reviewed():
-    """A file tifffile opens is never called unreadable by accident (gen-engine S14)."""
+    """A file tifffile opens is never called unreadable by accident."""
     readable = {s.lstrip(".") for s in io.FORMATS}
     assert set(tifffile.TIFF.FILE_EXTENSIONS) - readable <= set(_TIFF_NOT_READ)
 
@@ -92,7 +92,7 @@ def _options(group: click.Group, prefix: str = ""):
 
 
 def test_every_result_changing_default_names_its_evidence():
-    """REU-5: a default that changes results is marked not benchmarked, or is reviewed here."""
+    """A default that changes results is marked not benchmarked, or is reviewed here."""
     unexplained = {
         f"{command} --{p.name}"
         for command, p in _options(cli)

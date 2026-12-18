@@ -1,8 +1,8 @@
-// Release regressions of the results board (review rounds 9 to 11): each test fails if its bug returns.
-//   D1  paper r9 H2, four r9 walks (H1, H2, H5): the headline and the rail said
+// Regressions of the results board: each test fails if its bug returns.
+//   - the headline and the rail said
 //       "every q >= 0.05" / "No clear difference" while Kruskal-Wallis q < 0.05
-//   D3  paper r9 H2, paper r10 H2: the measures the user switched on stayed "Not tested"
-//   D4  paper r9 H3, paper r10 H3: "Test these N" opened pairwise Compare, not the trend, for an ordered series
+//   - the measures the user switched on stayed "Not tested"
+//   - "Test these N" opened pairwise Compare, not the trend, for an ordered series
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -80,7 +80,7 @@ function board(over: Partial<Board>): Board {
 
 const conditions = ["A", "B", "C", "D"].map((name, i) => group(name, [i * 3 + 1, i * 3 + 2, i * 3 + 3]));
 
-describe("D1: the board's headline agrees with the test across all conditions", () => {
+describe("the board's headline agrees with the test across all conditions", () => {
   // three measures, 3 samples a condition: no pair can reach p below 0.1, yet each Kruskal-Wallis is clear (the case of the report)
   const measures = [SHARE, COUNT, LENGTH];
   const kw = new Map([[SHARE.column, 0.0034], [COUNT.column, 0.0076], [LENGTH.column, 0.0076]]);
@@ -122,11 +122,11 @@ describe("D1: the board's headline agrees with the test across all conditions", 
   });
 });
 
-describe("D3: a measure switched on for the run is tested, not 'Not tested'", () => {
+describe("a measure switched on for the run is tested, not 'Not tested'", () => {
   const sample = [group("Sample A", [0.4, 0.5, 0.6, 0.7]), group("Sample B", [0.1, 0.12, 0.14, 0.16])];
   const DEAD = metric("dead_coverage", "Dead coverage");
 
-  it("is listed with its verdict under Tested separately, never ranked with the main measures (lead decision 1)", () => {
+  it("is listed with its verdict under Tested separately, never ranked with the main measures", () => {
     const secondary = pair(DEAD.column, "Sample A", "Sample B", 0.03, "secondary");
     const main = pair(SHARE.column, "Sample A", "Sample B", 0.5);
     render(<ResultList board={board({ shown: [DEAD, SHARE], all: [DEAD, SHARE], optedIn: new Set([DEAD.column]), groupsOf: () => sample as never, testsOf: (c: string) => (c === DEAD.column ? [secondary] : [main]) })} onShow={vi.fn()} />);
@@ -146,7 +146,7 @@ describe("D3: a measure switched on for the run is tested, not 'Not tested'", ()
   });
 });
 
-describe("D4: 'Test these N' opens the trend for an ordered series, Compare groups otherwise", () => {
+describe("'Test these N' opens the trend for an ordered series, Compare groups otherwise", () => {
   const course = ["1 day", "2 days", "3 days"].map((n, i) => group(n, [i + 1, i + 2, i + 3]));
   const gels = [group("Gel A", [1, 2, 3]), group("Gel B", [2, 3, 4])];
   const given = () => JSON.parse(screen.getByTestId("dialog").textContent ?? "{}") as { command: string; given: Record<string, unknown> };
@@ -177,7 +177,7 @@ describe("D4: 'Test these N' opens the trend for an ordered series, Compare grou
     expect(setTrend).toHaveBeenCalledWith(EVERY_MEASURE);
   });
 
-  // Regression (r14 paper T2, time-course walk N1): a trend of other measures (the results list's) read as this offer's
+  // Regression: a trend of other measures (the results list's) read as this offer's
   it("leads to a trend tested before only when it tested the measures the bar's offer ticks", () => {
     const trend = { id: "t1", kind: "stats", label: "Trend: x", status: "succeeded", created: 1, started: 1, finished: 2, source: "/run/per_stack.csv", output_dir: "/run/trend" };
     const bar = () =>
@@ -199,7 +199,7 @@ describe("D4: 'Test these N' opens the trend for an ordered series, Compare grou
     done.runs = [];
   });
 
-  // r15 walk-6 N1: after its trend ran, the results list still offered "Test a trend in the 2 untested" alone
+  // after its trend ran, the results list still offered "Test a trend in the 2 untested" alone
   it("leads from the results list to the trend of the untested once tested, and offers it again quietly", () => {
     const trend = { id: "t2", kind: "stats", label: "Trend: x", status: "succeeded", created: 1, started: 1, finished: 2, source: "/run/per_stack.csv", output_dir: "/run/trend2" };
     done.jobs = [trend];

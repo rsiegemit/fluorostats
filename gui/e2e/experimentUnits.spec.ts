@@ -1,5 +1,5 @@
-// Images that record no pixel size: Experiment says their settings in µm in pixels, as Explore's inspector does (review r1b
-// M2: "0 px²" in Explore beside "0 µm²" in Experiment for the same setting).
+// Images that record no pixel size: Experiment says their settings in µm in pixels, as Explore's inspector does
+// (never "0 px²" in Explore beside "0 µm²" in Experiment for the same setting).
 
 import path from "node:path";
 import { dataRoot, expect, login, test } from "./fixtures";

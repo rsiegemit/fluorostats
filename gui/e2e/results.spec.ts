@@ -82,7 +82,7 @@ test.describe("a finished domains run", () => {
     const finding = share.getByText(/^(Control|Treated) higher · (samples overlap|no overlap) · not resolved, q\s[=<]\s\S+$/);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|clear|;/i);
-    // one phrase for samples that do not overlap with no clear q, on every card (S7)
+    // one phrase for samples that do not overlap with no clear q, on every card
     await expect(resultPanel(page).getByText(/^No difference in this run is clear/)).toBeVisible();
     // the statistics as a results-sheet line, on the lead's hover: never a second line saying its q again
     await expect(finding).toHaveAttribute("title", /^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /);
@@ -90,7 +90,7 @@ test.describe("a finished domains run", () => {
     // one action as a word, the rest in the "⋯" menu, both on the head's line
     const actions = share.getByRole("group", { name: "What to do with Share of material volume" });
     await expect(actions.getByRole("button")).toHaveText(["Compare", ""]);
-    // closing Compare, by Esc or by Close, hands focus back to its button (design r5 R5-4)
+    // closing Compare, by Esc or by Close, hands focus back to its button
     const compare = actions.getByRole("button", { name: /^Compare conditions on / });
     await compare.press("Enter");
     const tool = page.getByRole("region", { name: "Compare conditions" }).or(page.locator("section[aria-label^='Compare']")).first();
@@ -233,7 +233,7 @@ test.describe("a finished domains run", () => {
     await choose("compare conditions");
     const compare = resultPanel(page).getByRole("region", { name: "Compare conditions" });
     await expect(compare).toBeVisible();
-    // focus lands in the tool it asked for, never on the run's title (a11y R6)
+    // focus lands in the tool it asked for, never on the run's title
     await expect.poll(() => compare.evaluate((el) => el.contains(document.activeElement)), { message: "focus inside Compare" }).toBe(true);
     // on the board's strongest measure: the first of its results list ("Strongest first")
     const on = await resultPanel(page).getByRole("button", { name: /^Compare conditions on /, pressed: true }).getAttribute("aria-label");
@@ -275,7 +275,7 @@ test.describe("a finished domains run", () => {
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
     await sheet.getByRole("button", { name: "Export figure" }).click();
     await expect.poll(() => downloads.sort()).toEqual([expect.stringMatching(/^.+ — Share of material volume\.svg$/)]);
-    // the caption is copied, never a second download a browser may drop (r7 #27)
+    // the caption is copied, never a second download a browser may drop
     await expect(sheet.getByRole("button", { name: "Copy caption" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
@@ -291,7 +291,7 @@ test.describe("a finished domains run", () => {
     await expect(resultPanel(page).getByRole("heading", { name: "Every test in this run" })).toBeInViewport();
   });
 
-  test("the charts of one board row start on one line, however their leads wrap (r10 aesthetic N24)", async ({ page }) => {
+  test("the charts of one board row start on one line, however their leads wrap", async ({ page }) => {
     await page.setViewportSize({ width: 1680, height: 1050 });
     const panels = resultPanel(page).locator("section[id^='result-']");
     await expect(panels.first().locator("svg").first()).toBeVisible();

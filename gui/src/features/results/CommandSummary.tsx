@@ -76,7 +76,7 @@ function StatsView({ table: t, title, view, tool, conditions, overall = [], own 
     const metrics = [...new Set(tests.map((c) => c.metric))].map((m) => columnSpec(tool, m));
     return (
       <>
-        {/* the pairs' answer leads with the test across all groups when it says more (S3); never beside stratified tests */}
+        {/* the pairs' answer leads with the test across all groups when it says more; never beside stratified tests */}
         <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [], own, tests)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} caption={title} />
@@ -123,7 +123,7 @@ function StatsSummary({ run }: { run: Run }) {
   const omnibus = omnibusOut ? fileNamed(run.files, omnibusOut.file) : null;
   const conditions = useSourceConditions(run.config, run.path);
   const own = useOwnTests(run.config, tool, conditions.afterRun);
-  // the trend's own table, for why its λ was not tested (corr M6)
+  // the trend's own table, for why its λ was not tested
   const trendTests = sections.find((x) => x.view === "trend")?.file ?? null;
   if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (

@@ -99,7 +99,7 @@ export function otherPairs(groups: readonly StripGroup[], tests: readonly Contra
       const hiFirst = (t.delta ?? 0) >= 0;
       const [hi, lo] = hiFirst ? [ga, gb] : [gb, ga];
       const name = hiFirst ? t.a : t.b;
-      // "higher on average" only when the means agree with δ; Cliff's δ alone says its samples tend higher (r10 injection N2)
+      // "higher on average" only when the means agree with δ; Cliff's δ alone says its samples tend higher
       const meansAgree = !!hi && !!lo && hi.mean !== null && lo.mean !== null && hi.mean > lo.mean;
       const phrase = t.delta !== null && deltaSize(t.delta) === "negligible" ? "Little difference" : hi && lo && above(hi, lo) ? `${say(name)} higher in every sample` : meansAgree ? `${say(name)} higher on average` : `${say(name)} tends higher`;
       return { a: t.a, b: t.b, phrase, q: t.q };

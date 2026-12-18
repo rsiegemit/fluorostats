@@ -26,7 +26,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-describe("a folder of tables a script wrote (r14 walk-1 M-l)", () => {
+describe("a folder of tables a script wrote", () => {
   beforeAll(() => {
     Element.prototype.scrollIntoView = () => {};
   });

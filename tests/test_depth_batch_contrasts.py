@@ -1,5 +1,5 @@
 """Tests for the two-group contrasts that fluorostats.depth_batch.run prints and writes
-(Mann-Whitney by default, Welch only when the manifest asks for it; EXP-2)."""
+(Mann-Whitney by default, Welch only when the manifest asks for it)."""
 
 import json
 
@@ -38,7 +38,7 @@ def _two_group_manifest(tmp_path, **fields):
 
 
 def test_run_two_groups_prints_mann_whitney_contrasts_and_no_welch_by_default(tmp_path, capsys):
-    # Regression (EXP-2): a parametric Welch t-test was printed by default.
+    # Regression: a parametric Welch t-test was printed by default.
     out = depth_batch.run(_two_group_manifest(tmp_path))
     assert (out / "auc_per_stack.csv").exists()
     text = capsys.readouterr().out

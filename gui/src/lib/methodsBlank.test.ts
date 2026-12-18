@@ -12,7 +12,7 @@ const run = (groups: object[], surface?: string) => ({
 
 describe("blank subtraction, per condition", () => {
   it("names the conditions that had no blank, in Methods and on the run", () => {
-    // Regression (M1): Methods said every condition was blank-subtracted when one had no blank.
+    // Regression: Methods said every condition was blank-subtracted when one had no blank.
     const config = run([group("Glass", "/d/Glass/blank.oib"), group("Hollow")]);
     const text = methodsParagraph(config);
     expect(text).toContain("the condition's blank (no-fluorophore) stack was subtracted as background, except in Hollow, which had no blank stack and was not background-subtracted");

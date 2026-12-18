@@ -1,4 +1,4 @@
-// An exported figure's key for extra fields is drawn in the ink, never one condition's colour (r13 walk-1 L-12).
+// An exported figure's key for extra fields is drawn in the ink, never one condition's colour.
 
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

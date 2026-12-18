@@ -1,5 +1,5 @@
 // A measure whose values are, sample by sample, those of a measure before it is the same test: the run tests the first
-// only and lists the other not tested, its reason naming the first (`stats.SAME_VALUES_REASON`, r15 correctness N4).
+// only and lists the other not tested, its reason naming the first (`stats.SAME_VALUES_REASON`).
 // Every view says that reason in words, through here.
 
 import { inProse, metricInfo } from "./metrics";

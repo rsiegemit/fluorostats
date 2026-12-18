@@ -1,4 +1,4 @@
-// r33 real-data E-2: Explore takes the blank the run takes, however many stacks the condition holds.
+// Explore takes the blank the run takes, however many stacks the condition holds.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

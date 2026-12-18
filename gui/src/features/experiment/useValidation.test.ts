@@ -1,5 +1,5 @@
 // The server's check of an experiment is asked once per manifest: coming back to Experiment shows the answer at once,
-// never "Checking the experiment…" again with Run dimmed (r12 desktop X6); a recheck asks afresh.
+// never "Checking the experiment…" again with Run dimmed; a recheck asks afresh.
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,7 +11,7 @@ import { forgetValidations, useValidation } from "./useValidation";
 const manifest = { title: "T", groups: [{ name: "A", stacks: [{ label: "a", path: "/d/A/a.tif" }] }] };
 
 describe("the experiment's check", () => {
-  it("is shown at once when Experiment is opened again, and asked again quietly (r15 Live/Dead R15-9; r31 real-data R15-9)", async () => {
+  it("is shown at once when Experiment is opened again, and asked again quietly", async () => {
     validateManifest.mockResolvedValue({ ok: true, problems: [] });
     const first = renderHook(() => useValidation("depth", manifest, [], 0));
     await waitFor(() => expect(first.result.current.state).toBe("ok"));
@@ -46,7 +46,7 @@ describe("the experiment's check", () => {
     shown.unmount();
   });
 
-  it("is asked again, quietly, when the window comes back: a folder moved meanwhile is said at once (r15 Live/Dead R15-9)", async () => {
+  it("is asked again, quietly, when the window comes back: a folder moved meanwhile is said at once", async () => {
     validateManifest.mockResolvedValueOnce({ ok: true, problems: [] }).mockResolvedValueOnce({ ok: false, problems: ["group 'A': stack /d/A/a.tif does not exist"] });
     const moved = { ...manifest, title: "M" };
     const seen: string[] = [];

@@ -33,7 +33,7 @@ describe("a stack that may be an extra field", () => {
   });
 });
 
-describe("a condition with no stack to use (r15 ood N8)", () => {
+describe("a condition with no stack to use", () => {
   const stacks = [{ path: "/d/a.tif" }, { path: "/d/b.tif" }];
   it("says the files read but cannot be measured, when that is why", () => {
     expect(noneUsable(stacks, new Set(["/d/a.tif", "/d/b.tif"]))).toBe("No stack that can be measured");

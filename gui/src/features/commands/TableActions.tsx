@@ -20,7 +20,7 @@ import { columnLabel } from "@/lib/columnLabel";
 /** What can be run on a table: statistics (and a trend across ordered groups), sample-size planning, a figure,
     the agreement of two methods, a join; `given` starts the command's settings. `needs` is what each asks of the
     table's columns (how many hold numbers, how many name each row's group, the most groups one of them names): a
-    test, plan or per-sample figure needs groups to set apart, a trend `trendMinGroups` of them (r15 paper G7); the
+    test, plan or per-sample figure needs groups to set apart, a trend `trendMinGroups` of them; the
     agreement of two methods needs two measures of the same rows and no groups (one row per image, one column per
     method); a join needs only rows, its shared key chosen with the other table. */
 export const TABLE_COMMANDS: { id: CommandId; key: string; text: string; icon: ReactNode; given?: SettingValues; needs: (numbers: number, groups: number, levels: number) => boolean }[] = [
@@ -78,7 +78,7 @@ type TableCommand = (typeof TABLE_COMMANDS)[number];
 /** The table as read, or why it could not be. */
 function TableBody({ path }: { path: string }) {
   const table = useTable(path);
-  // the engine's words after its "cannot read <name>: ", which the title already says (r15 paper G5)
+  // the engine's words after its "cannot read <name>: ", which the title already says
   if (table.isError)
     return (
       <Notice tone="error" title={`${basename(path)} could not be read`}>
@@ -92,9 +92,9 @@ function TableBody({ path }: { path: string }) {
  * Why a table read cannot run every tool, in words, and the keys of the tools it can (each command's `needs`): an
  * empty table (no rows or no columns) runs none; one with no column of numbers only takes another table's columns;
  * one with no column naming each row's group (`groupingColumns`) can still check two measures' agreement. A column
- * numbering or naming each row (`tableContext` ids) is no measure (r14 paper G3). A table with groups and a single
- * measure runs all but the agreement of two, with no notice: `why` is empty and the button says why it is off
- * (r14 paper R2). Null when every tool can run on it.
+ * numbering or naming each row (`tableContext` ids) is no measure. A table with groups and a single
+ * measure runs all but the agreement of two, with no notice: `why` is empty and the button says why it is off.
+ * Null when every tool can run on it.
  */
 export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<string> } | null {
   if (table.columns.length === 0 || table.rows.length === 0) return { why: "This table is empty: it has no rows to analyse.", allowed: new Set() };
@@ -107,7 +107,7 @@ export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<
   if (allowed.size === TABLE_COMMANDS.length) return null;
   if (!numbers) return { why: "This table has no column of numbers, so there is nothing to test or draw. Add another table's columns, or open a table of measurements.", allowed };
   if (groups > 0) return { why: "", allowed };
-  // a column naming the one group every row is in does name the groups: there is one (r15 paper G6)
+  // a column naming the one group every row is in does name the groups: there is one
   const one = typeColumns(table).find((c) => c.type === "text" && !ids.has(c.name) && table.rows.length > 1 && distinct(table, c.index).length === 1);
   const noGroups = one
     ? `Every row is in one group (${distinct(table, one.index)[0]}): there is nothing to compare`
@@ -120,17 +120,17 @@ export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<
 
 /** Why a tool is off on a table that runs the others (it has groups): the agreement, short of a second measure; a trend,
     short of groups, in its dialog's words. Written under the buttons and named by each (`aria-describedby`), so a keyboard
-    or a touch reads it too (r33 app-real N6). */
+    or a touch reads it too. */
 const offWhy = (key: string): string | undefined =>
   key === "agreement" ? "Agreement needs two measures of the same rows" : key === "trend" ? `A trend needs ${trendMinGroups()} or more groups` : undefined;
 
-/** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15), nor where a notice
-    says what the table lacks (a column of numbers, a column of groups): never "One row per sample…" above "Nothing to analyse yet" (r14 ood L15). */
+/** The page's hint to check the table and choose what to do; none when nothing can be run on it, nor where a notice
+    says what the table lacks (a column of numbers, a column of groups): never "One row per sample…" above "Nothing to analyse yet". */
 function useTableHint(path: string): string | undefined {
   const read = useTable(path);
   const table = read.data;
   const problem = table ? tableProblem(table) : null;
-  // nor above a table that could not be read (r15 paper G5)
+  // nor above a table that could not be read
   return read.isError || (problem && (problem.allowed.size === 0 || problem.why)) ? undefined : TABLE_HINT;
 }
 

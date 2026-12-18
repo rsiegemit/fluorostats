@@ -357,7 +357,7 @@ def test_a_terminating_signal_cancels_the_analyses_and_stops_the_engine(settings
 
 
 def test_a_request_the_stop_cancels_is_not_logged_but_any_other_error_is(settings):
-    """r38 app-real Q1: only the cancellation of a request while the server is stopping is expected."""
+    """Only the cancellation of a request while the server is stopping is expected."""
     desktop.engine_server(create_app(settings))
     server = desktop.engine_server(create_app(settings))
     errors = logging.getLogger("uvicorn.error")
@@ -385,9 +385,9 @@ def test_leave_flushes_and_ends_the_process_whatever_threads_wait(monkeypatch):
 
 
 def test_a_stop_ends_the_engine_at_once_though_a_request_thread_is_blocked(tmp_path):
-    """r37 desktop-window N1: a request blocked in a worker thread (a folder listing macOS had
+    """A request blocked in a worker thread (a folder listing macOS had
     not yet allowed) kept the process alive for as long as it waited, past the app's quit.
-    r38 app-real Q1: and the quit that cancels that request writes nothing to stderr (it wrote
+    and the quit that cancels that request writes nothing to stderr (it wrote
     the ASGI traceback of the cancellation, which is expected, not a fault)."""
     marker = tmp_path / "blocked"
     script = (

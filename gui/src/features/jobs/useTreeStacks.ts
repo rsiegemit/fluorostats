@@ -19,8 +19,8 @@ import { folderStacks } from "@/lib/stacks";
 
 /** The dataset folder of a stack: the engine's (`useDataset`, the one rule: the nearest folder whose sub-folders are
     alike, never a parent of unlike datasets); while it is asked or if it cannot answer, the folder the user opened
-    that holds it (`openedHolding`), else (once the engine has failed to answer) the stack's own folder, else null (cycle
-    lib #9). The window's title, Experiment's "is open now" and the palette all name this one. */
+    that holds it (`openedHolding`), else (once the engine has failed to answer) the stack's own folder, else null.
+    The window's title, Experiment's "is open now" and the palette all name this one. */
 export function useDatasetOf(stack: string | null): string | null {
   const engine = useDataset(stack);
   if (!stack) return null;
@@ -39,9 +39,9 @@ export function useTreeStacks(): { root: string | null; paths: string[]; readabl
 }
 
 /** The stacks of one dataset folder, counted as a fill counts them (`listTree`: its own, and those of the folders under it
-    `NEST_LEVELS` deep, from the fill's own cached listing), so Explore and Experiment give one total for one folder (r29
-    app-real N7); `readable`, those a reader is installed for and that hold bytes (what the palette offers to open);
-    `pictures`, those of them that are single pictures (PNG, JPEG), which only an analysis of images measures (r31 real-data G-2);
+    `NEST_LEVELS` deep, from the fill's own cached listing), so Explore and Experiment give one total for one folder;
+    `readable`, those a reader is installed for and that hold bytes (what the palette offers to open);
+    `pictures`, those of them that are single pictures (PNG, JPEG), which only an analysis of images measures;
     `pending` while the listing is read; `deeper` when folders lie below the levels read (stacks may lie further down). */
 export function useStacksUnder(asked: string | null): { root: string | null; paths: string[]; readable: string[]; pictures: string[]; besideBlanks: Entry[]; pending: boolean; deeper: boolean } {
   // only a folder FluoroStats may read (a recent stack's dataset may lie above every allowed folder)

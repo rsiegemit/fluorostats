@@ -36,7 +36,7 @@
   padding-bottom: var(--space-4);
 }
 /* WebKit before Safari 18.2 ignores scrollbar-width: it kept its 10 px gutter from the global scrollbar rule, so the rail's names had
-   10 px less than the 88 px they are set in, and a word of 11 letters broke in two ("permabilit / y", r38 app-real F5) */
+   10 px less than the 88 px they are set in, and a word of 11 letters broke in two ("permabilit / y") */
 .scroll::-webkit-scrollbar {
   display: none;
 }
@@ -52,11 +52,11 @@
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-sm);
   text-align: center;
-  /* a folder name takes three lines before it is cut: "Glass H…" told nothing, nor did a word cut on a second line (r13 aes X20) */
+  /* a folder name takes three lines before it is cut: "Glass H…" told nothing, nor did a word cut on a second line */
   display: -webkit-box;
   /* at spaces and a name's own parts first (StackRail breakable); inside a word only when one alone is too wide */
   overflow-wrap: break-word;
-  /* never hyphenated: a name wraps at its spaces and parts (StackRail breakable); a word too wide alone breaks where it must, with no hyphen added (r37 desktop-window F5) */
+  /* never hyphenated: a name wraps at its spaces and parts (StackRail breakable); a word too wide alone breaks where it must, with no hyphen added */
   hyphens: manual;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -160,9 +160,9 @@
   max-width: 100%;
   overflow: hidden;
   /* break-word, not anywhere: a name wraps at its parts (StackRail breakable) and inside a part only when that alone is
-     too wide; WebKit broke "image-final_0000" inside "0000" under anywhere (r37 desktop-window F5) */
+     too wide; WebKit broke "image-final_0000" inside "0000" under anywhere */
   overflow-wrap: break-word;
-  /* its spaces as the file has them: two stay two (r15 walk-6 R15-5) */
+  /* its spaces as the file has them: two stay two */
   white-space: break-spaces;
   /* as the folder name above: no hyphen added inside a word ('Dex-tran', 'image-fi-nal') */
   hyphens: manual;

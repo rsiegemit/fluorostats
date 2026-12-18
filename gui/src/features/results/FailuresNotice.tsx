@@ -49,7 +49,7 @@ function auxNotMeasured(config: Run["config"]): Failure[] {
   });
 }
 
-/** An extra field the run could not measure, said on the board as the run's record says it (corr M4): the run is complete, its tests unchanged. */
+/** An extra field the run could not measure, said on the board as the run's record says it: the run is complete, its tests unchanged. */
 export function ExtraFieldsNotice({ run, className }: { run: Run; className?: string }) {
   const missed = auxNotMeasured(run.config);
   if (!missed.length) return null;

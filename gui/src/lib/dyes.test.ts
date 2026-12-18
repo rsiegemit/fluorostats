@@ -24,7 +24,7 @@ describe("channel names, as the shared cases read them", () => {
   it("choose Live/Dead only for a live dye's name and a dead dye's name", () => {
     for (const s of cases.stacks) expect([s.names, namesLiveDead(s.names)]).toEqual([s.names, s.live_dead]);
   });
-  it("name a channel by its place when its name only numbers it, by the engine's rule (cycle lib #6)", () => {
+  it("name a channel by its place when its name only numbers it, by the engine's rule", () => {
     expect(cases.placeholders.length).toBeGreaterThan(10);
     for (const c of cases.placeholders) expect([c.name, isPlaceholderChannel(c.name)]).toEqual([c.name, c.placeholder]);
   });

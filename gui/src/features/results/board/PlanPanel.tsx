@@ -32,7 +32,7 @@ function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (i
 export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
   const names = planNames(groups);
-  // the words name the conditions as the results list does (r14 desktop L3); the pickers keep them whole
+  // the words name the conditions as the results list does; the pickers keep them whole
   const listed = listedAs(groups);
   // the pair Compare was last on (or its default), so the plan is for the pair just compared
   const pair = board.pairOf(metric.column);
@@ -53,7 +53,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const left = (
     <>
       <p className={s.finding} title={whole}>
-        {/* one line; what "clear" means under the correction is said beside its setting (r12 aes N4) */}
+        {/* one line; what "clear" means under the correction is said beside its setting */}
         Chance of a clear result, by samples per condition, for {pair ? listed.as(pair.a) : "one condition"} against {pair ? listed.as(pair.b) : "another"}.
       </p>
       <PlanLeft plan={plan} target={target} upTo={upTo} />
@@ -119,7 +119,7 @@ export function PlanLeft({ plan, target, upTo = PLAN_UP_TO[0] }: { plan: PlanSta
   );
 }
 
-/** While the simulation waits its turn: the run it waits for, by name, and how long that has left (r13 walk-2 M2). */
+/** While the simulation waits its turn: the run it waits for, by name, and how long that has left. */
 function Waiting() {
   const running = (useJobs().data ?? []).find((j) => j.status === "running");
   const runLabel = useRunLabel();

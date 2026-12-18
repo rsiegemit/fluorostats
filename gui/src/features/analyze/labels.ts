@@ -215,7 +215,7 @@ export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
     });
 }
 
-/** λ in words: the value when the fit holds (as the readout over it gives it: r15 walk-6 L5), else why there is none. */
+/** λ in words: the value when the fit holds (as the readout over it gives it), else why there is none. */
 export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: string | null; explanation: string } {
   if (fit.fit_ok && fit.lambda_um !== null) {
     return {
@@ -253,7 +253,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
 const percent = (v: number | null) => fmtPercent(v).replace(" %", "");
 
 /** Why a detected surface's profile has a slice fewer than the stack below it (`surface_registered_profile`'s
-    `skip_surface_slice`): said beside the surface facts, never a slice gone without a word (r14 walk-6 L4). */
+    `skip_surface_slice`): said beside the surface facts, never a slice gone without a word. */
 export const SURFACE_SLICE_NOTE =
   "The slice the surface lies in is left out, as it is partly outside the sample: depth 0 is the first slice wholly inside it, so the profile has one slice fewer than the stack holds below its surface.";
 
@@ -270,7 +270,7 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
     },
     {
       key: "surface_censored_fraction",
-      // never "already inside the sample" beside the surface's own slice left out as partly outside it (r15 walk-6 L4)
+      // never "already inside the sample" beside the surface's own slice left out as partly outside it
       label: metricInfo("surface_censored_fraction", "depth").label,
       value: percent(surface.surface_censored_fraction),
       unit: "%",
@@ -337,7 +337,7 @@ function depthColumns(out: DepthOut): Record<string, Scalar> {
 export type SizeLimitNote = { min_size_px: number; removed: number; size_um3?: number; size_um2?: number };
 
 /** The size limit that removed most of what the threshold found, said beside the readout's numbers by the run's own rule
-    (its `size_limit` note; review r1b M1: 0 % and 0 pieces with no word of why): the limit as given (µm³, µm², or pixels) and
+    (its `size_limit` note; 0 % and 0 pieces with no word of why): the limit as given (µm³, µm², or pixels) and
     the share it removed, with the setting to lower. */
 export function sizeLimitSaid(note: SizeLimitNote, volume: boolean): string {
   const limit = note.size_um3 !== undefined ? `${pyG(note.size_um3)} ${shownUnits("µm³")}` : note.size_um2 !== undefined ? `${pyG(note.size_um2)} ${shownUnits("µm²")}` : `${note.min_size_px} ${volume ? "voxels" : "px"}`;
@@ -364,7 +364,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
       const row = statRow(column, values[column], kind);
       const domain = domainReason(column, values);
       if (domain) return { ...row, reason: domain };
-      // λ not measured says why (cells U2: a cell stack, a flat profile), from the server's words
+      // λ not measured says why (a cell stack, a flat profile), from the server's words
       const reason = column === "lambda_um" && depth && (!depth.fit.fit_ok || row.value === MISSING) ? depth.fit.reason : undefined;
       if (reason) return { ...row, reason: sentenceOf(reason) };
       // a number the stack gave none for: the analysis's own reason for the stack (no structure in the usable depth)

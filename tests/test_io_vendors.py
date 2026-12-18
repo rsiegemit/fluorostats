@@ -110,7 +110,7 @@ def _load_olympus(monkeypatch, tmp_path, mainfile, files=None):
     ],
 )
 def test_an_oif_copied_without_its_data_folder_says_so(monkeypatch, tmp_path, why, said):
-    # S17: the reader's "storage path not found" in words that say what to copy
+    # the reader's "storage path not found" in words that say what to copy
     fake = _make_fake_oiffile({})
 
     def refuse(self, path):
@@ -431,7 +431,7 @@ def test_lif_metadata_scale_none():
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0])
 def test_lif_metadata_ignores_a_non_finite_or_zero_scale(bad):
-    # Regression (L2): a NaN scale became a NaN voxel size, an infinite one 1.0 µm,
+    # Regression: a NaN scale became a NaN voxel size, an infinite one 1.0 µm,
     # both recorded as read from the file.
     class Img:
         scale = (2.0, 2.0, bad, None)
@@ -443,7 +443,7 @@ def test_lif_metadata_ignores_a_non_finite_or_zero_scale(bad):
 
 
 def test_olympus_axis_sizes_skips_an_axis_without_a_code():
-    # Regression (L1): an axis section without AxisCode raised TypeError.
+    # Regression: an axis section without AxisCode raised TypeError.
     main = {
         "Axis 0 Parameters Common": {"AxisCode": "X", "MaxSize": "512"},
         "Axis 3 Parameters Common": {"AxisCode": "Z", "MaxSize": "4"},
@@ -533,7 +533,7 @@ def _refusing_oiffile(monkeypatch, what):
 @pytest.mark.parametrize(
     "content, said",
     [
-        # r31 real-data G2: an empty file is said to be empty, never as the reader's jargon
+        # an empty file is said to be empty, never as the reader's jargon
         (b"", r"sample\.oib: the file is empty \(0 bytes\)"),
         (b"\x00" * 64, r"sample\.oib: not a valid \.oib file$"),
     ],
@@ -553,9 +553,9 @@ def test_an_oib_that_is_empty_or_not_an_oib_says_so_in_words(
 @pytest.mark.parametrize(
     "fault",
     [
-        "struct",  # r33 real-data R33-1: cut short
-        "not implemented",  # r35 synthetic N47: a damaged stream the reader has no reader for
-        "reader's own",  # r35 synthetic N47: the reader's own refusal (OifFileError)
+        "struct",  # cut short
+        "not implemented",  # a damaged stream the reader has no reader for
+        "reader's own",  # the reader's own refusal (OifFileError)
     ],
 )
 def test_a_truncated_or_damaged_oib_is_a_read_failure_said_in_words(

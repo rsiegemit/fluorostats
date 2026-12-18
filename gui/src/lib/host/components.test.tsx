@@ -105,7 +105,7 @@ describe("NativePicker", () => {
     expect(fake.notify).toHaveBeenCalledWith("“usb” is outside your home folder; FluoroStats can open files and folders only inside it.");
   });
 
-  it("says so when the engine does not answer, never cancelling without a word (r13 desktop N2)", async () => {
+  it("says so when the engine does not answer, never cancelling without a word", async () => {
     vi.useFakeTimers();
     try {
       grantRoots.mockRejectedValue(new TypeError("Load failed"));
@@ -125,7 +125,7 @@ describe("NativePicker", () => {
     }
   });
 
-  it("asks for a folder to put results in with a Choose button, and for one to open with the system's own (r13 desktop R17)", async () => {
+  it("asks for a folder to put results in with a Choose button, and for one to open with the system's own", async () => {
     fake.pickFolder.mockResolvedValueOnce(null);
     picker({ kind: "folder", action: "Save in", onPick: vi.fn() });
     await settle();

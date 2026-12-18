@@ -1,7 +1,7 @@
-// Release regressions of the Sweep tab and its Repeat dialog (review rounds 9 to 11): each test fails if its bug returns.
-//   D8   correctness r9 H1 (client half): the verdict said "the conclusion holds" over pseudo-replicated time points
-//   D9   usability desktop r11 R5b (client half): the verdict said "does not differ" for a repeat that failed
-//   D10  paper r9 CRITICAL (client half): the Repeat dialog named the setting's default as the run's own value
+// Regressions of the Sweep tab and its Repeat dialog: each test fails if its bug returns.
+//   - the verdict said "the conclusion holds" over pseudo-replicated time points
+//   - the verdict said "does not differ" for a repeat that failed
+//   - the Repeat dialog named the setting's default as the run's own value
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -68,7 +68,7 @@ beforeAll(() => {
   });
 });
 
-describe("D8: the Sweep verdict claims nothing over time points counted as samples", () => {
+describe("the Sweep verdict claims nothing over time points counted as samples", () => {
   const TIME_POINTS = "its time points were counted as samples, but they are repeated measures of one file";
 
   it("says a conclusion holds when every value's test is clear, as the control for the next test", async () => {
@@ -108,7 +108,7 @@ describe("a verdict every measure shares is said once, above them", () => {
   });
 });
 
-describe("D9: the Sweep verdict reads a repeat that failed as untested, never as 'the conditions do not differ'", () => {
+describe("the Sweep verdict reads a repeat that failed as untested, never as 'the conditions do not differ'", () => {
   // no pair is clear (q 0.2), the conditions differ overall at the values that finished; the repeat at 2 crashed and wrote no such test
   const unclear = SWEEP.contrasts.map((c) => ({ ...c, p: 0.2, q: 0.2 }));
   const kruskal = [1.3, 1.5].map((value) => ({ value, measure: "volume_fraction", h: 9, p: 0.01, q: 0.01 }));
@@ -132,7 +132,7 @@ describe("D9: the Sweep verdict reads a repeat that failed as untested, never as
   });
 });
 
-describe("D10: the Repeat dialog names the run's own value of the setting, not the setting's default", () => {
+describe("the Repeat dialog names the run's own value of the setting, not the setting's default", () => {
   // an Experiment run at a non-default threshold: its record holds the setting at the top and, in `resolved`, only its conditions
   const otsu = { path: "/runs/nuclei", tool: "quant2d", files: [], truncated: false, config: { tool: "quant2d", status: "complete", threshold: "otsu", resolved: { groups: [{ name: "A" }, { name: "B" }] } } } as unknown as Run;
 
@@ -149,7 +149,7 @@ describe("D10: the Repeat dialog names the run's own value of the setting, not t
   });
 });
 
-describe("r13 walk-6 M3: a folder chosen for the moved one that does not hold it is never a dead end", () => {
+describe("a folder chosen for the moved one that does not hold it is never a dead end", () => {
   const run = { path: "/runs/nuclei", tool: "quant2d", files: [], truncated: false, config: { tool: "quant2d", status: "complete" } } as unknown as Run;
   it("keeps the way to choose again, the picker opening beside the folder last chosen", async () => {
     api.recordRepeat.mockImplementation(async (_path: string, input?: string) =>

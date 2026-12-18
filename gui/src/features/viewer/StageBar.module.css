@@ -27,10 +27,10 @@
   line-height: var(--leading-xl);
   letter-spacing: var(--tracking-title);
   text-overflow: ellipsis;
-  /* its spaces as the file has them: two stay two, never collapsed to one (r29 real-data E4) */
+  /* its spaces as the file has them: two stay two, never collapsed to one */
   white-space: pre;
 }
-/* the folder's name gives way (an ellipsis) so where the stack sits, and why it is not the dataset's first, stay whole (r38 app-real R3) */
+/* the folder's name gives way (an ellipsis) so where the stack sits, and why it is not the dataset's first, stay whole */
 .place {
   display: flex;
   min-width: 0;

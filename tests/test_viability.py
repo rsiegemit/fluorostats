@@ -79,7 +79,7 @@ def _planted_masks():
 
 
 def test_live_dead_fractions_read_two_valued_channels_as_the_masks_they_are():
-    # Regression (r25 N20): a mask exported from another tool was blurred and thresholded
+    # Regression: a mask exported from another tool was blurred and thresholded
     # again, so the viability came out 1.0, NaN and 0.0 for 0.87, 0.25 and 0.18
     live_mask, dead_mask = _planted_masks()
     with warnings.catch_warnings(record=True) as caught:
@@ -108,9 +108,9 @@ def _label_channel(centres, radius=9, size=96) -> np.ndarray:
 
 
 def test_a_label_channel_is_read_as_the_mask_it_is_by_the_run_and_the_preview(monkeypatch):
-    # Regression (r27 N26): the batch cast every channel to float32 first, and a float was never
+    # Regression: the batch cast every channel to float32 first, and a float was never
     # a label image: live 0.0 for a true 0.18, no note, the preview the same. Asked for now
-    # (seg.live_is_labels, seg.dead_is_labels), never guessed (owner decision 2026-12-15)
+    # (seg.live_is_labels, seg.dead_is_labels), never guessed
     from fluorostats.notes import DataNote
 
     live, dead = _label_channel(LIVE_CELLS), _label_channel(DEAD_CELLS)
@@ -177,7 +177,7 @@ def _measured(monkeypatch, live, dead, seg):
 
 @pytest.mark.parametrize("label_side", ["live", "dead"])
 def test_a_label_channel_beside_a_photograph_is_measured_as_each_is(monkeypatch, label_side):
-    # Regression (r31 synthetic N38): one switch read both channels as labels, so a label Live beside a
+    # Regression: one switch read both channels as labels, so a label Live beside a
     # raw Dead photograph gave dead coverage 1.0 (its noise floor is above 0) and viability 0.097 for a true 0.84
     labels, photo = _label_channel(LIVE_CELLS), _photograph(DEAD_CELLS)
     live, dead = (
@@ -193,7 +193,7 @@ def test_a_label_channel_beside_a_photograph_is_measured_as_each_is(monkeypatch,
 
 
 def test_a_label_channel_counts_its_ids_and_a_mask_its_pieces():
-    # Regression (r31 R31-2): touching labels are one connected piece, so 43 labels were counted as 30
+    # Regression: touching labels are one connected piece, so 43 labels were counted as 30
     yy, xx = np.mgrid[:80, :80]
     squares = ((yy // 20) * 4 + xx // 20 + 1).astype(np.uint16)  # 16 squares, ids 1..16, no gap
     touching = np.pad(squares, 4)  # a 0 border: the background (no 0, the lowest id is it)
@@ -224,7 +224,7 @@ def test_the_one_label_switch_of_the_library_is_refused():
 def test_the_labels_switch_on_intensity_stacks_asks_whether_they_are_the_right_channels(
     monkeypatch,
 ):
-    # Regression (r31 R31-3): intensity stacks read as labels gave dead coverage 1.0
+    # Regression: intensity stacks read as labels gave dead coverage 1.0
     # and live 0.98 with only the generic note
     from fluorostats import notes
 
@@ -237,7 +237,7 @@ def test_the_labels_switch_on_intensity_stacks_asks_whether_they_are_the_right_c
 
 
 def test_a_label_looking_channel_is_hinted_with_its_own_switch(monkeypatch):
-    # Regression (r31 N40): the hint named --channel-is-labels, which a Live/Dead run has not
+    # Regression: the hint named --channel-is-labels, which a Live/Dead run has not
     from fluorostats import notes
 
     with notes.collecting() as caught:
@@ -246,13 +246,13 @@ def test_a_label_looking_channel_is_hinted_with_its_own_switch(monkeypatch):
     assert any("(seg.live_is_labels)" in s for s in said)
     assert any("(seg.dead_is_labels)" in s for s in said)
     assert not any("--channel-is-labels" in s for s in said)
-    # Regression (r33 synthetic N44): the board names the switch from the note's field, never its text
+    # Regression: the board names the switch from the note's field, never its text
     switches = {w.message.fields["switch"] for w in caught if w.message.code == "looks_like_labels"}
     assert switches == {"seg.live_is_labels", "seg.dead_is_labels"}
 
 
 def test_a_mask_note_names_the_file_it_is_about(monkeypatch):
-    # Regression (r29 N36): the note named no file, so six files with one text counted as one
+    # Regression: the note named no file, so six files with one text counted as one
     from pathlib import Path
 
     from fluorostats import notes
@@ -502,7 +502,7 @@ _FLAT_KEYS = {
 
 @pytest.mark.parametrize("method", ["all", "auto", *viability.COUNT_METHODS])
 def test_live_dead_by_count_has_one_flat_contract(method):
-    # Every mode returns the same flat keys of scalars/strings (MOD-5); what a mode
+    # Every mode returns the same flat keys of scalars/strings; what a mode
     # did not compute is NaN or "".
     live, dead = _two_channel_dots(12, 5)
     out = live_dead_by_count(live, dead, method=method)
@@ -600,7 +600,7 @@ def test_live_dead_channels_guess_by_role(names, expected):
 
 
 def test_live_dead_channels_one_channel_has_no_dead_channel():
-    # Regression (r19 newlab NL9): it warned "using channel 1" and then failed on "1 channels"
+    # Regression: it warned "using channel 1" and then failed on "1 channels"
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         with pytest.raises(
@@ -629,7 +629,7 @@ def test_live_dead_guesses_never_take_a_nuclear_stain_or_transmitted_light(names
 @pytest.mark.parametrize(
     "names, live, dead, role",
     [
-        # correctness-r9 5.4: only a nuclear stain is left for the dead guess: asked, never taken
+        # only a nuclear stain is left for the dead guess: asked, never taken
         (["DAPI", "Alexa Fluor 647"], None, None, "dead"),
         (["Hoechst 33342", "mCherry"], None, None, "dead"),
         (["DAPI", "FITC"], None, None, "dead"),
@@ -657,7 +657,7 @@ def test_live_dead_channels_asks_when_only_a_nuclear_stain_is_left(names, live, 
         (["SYTOX Green", "Calcein-AM"], None, None, {}),  # dye names
         (["Alexa Fluor 488", "PI"], None, None, {}),
         (["DAPI", "Ch2"], None, None, {}),  # no name shows a role: channel_note's
-        # P9: a fixed-cell stain is no live dye for its laser line; the next channel is
+        # a fixed-cell stain is no live dye for its laser line; the next channel is
         (["Phalloidin-488", "488 nm", "PI"], None, None, {"live": "488 nm"}),
     ],
 )
@@ -709,7 +709,7 @@ def test_viability_2d_vs_3d_no_warning_when_cells_survive():
 
 
 def test_live_only_calls_return_the_same_keys_with_nan_dead_values():
-    """One key set per function (MOD-5): without a dead channel the dead readouts
+    """One key set per function: without a dead channel the dead readouts
     are NaN, not missing."""
     live = _monolayer(3)
     dead = _monolayer(3)[::-1]
@@ -734,7 +734,7 @@ def test_live_only_calls_return_the_same_keys_with_nan_dead_values():
     ],
 )
 def test_channel_note_says_which_stain_no_name_shows(names, live, dead, missing):
-    # H2: a DAPI / far-red stack among Live/Dead stacks gets its channels by position;
+    # a DAPI / far-red stack among Live/Dead stacks gets its channels by position;
     # the note says so, and names the channels, so the run can flag it.
     note = viability.channel_note(names, live, dead)
     if missing is None:
@@ -781,7 +781,7 @@ def test_channel_note_of_a_one_channel_stack_is_unchanged():
 
 
 def test_shortcut_viability_refuses_without_a_dead_channel_or_mask():
-    # Regression (cycle engine #4): a bare AssertionError (and binarize(None) under -O).
+    # Regression: a bare AssertionError (and binarize(None) under -O).
     live = np.zeros((3, 8, 8))
     with pytest.raises(ValueError, match="needs the dead channel or dead_mask"):
         viability.shortcut_viability(live)
@@ -800,7 +800,7 @@ def _stacked_cells(centres_z, nz=12, size=40):
 
 
 def test_counting_uses_the_voxel_size_of_each_axis():
-    """gen-engine S9: at 0.6 µm xy / 5 µm z, two cells 10 µm apart in z are 2 slices apart:
+    """At 0.6 µm xy / 5 µm z, two cells 10 µm apart in z are 2 slices apart:
     a 3-voxel spacing on every axis (15 µm in z) merged them into one. (Each cell is one
     slice thick, so the masks are opened per slice.)"""
     live, dead = _stacked_cells([4, 6]), _stacked_cells([5])

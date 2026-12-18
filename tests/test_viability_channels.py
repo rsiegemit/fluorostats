@@ -52,7 +52,7 @@ def test_the_dye_vocabulary_is_read_from_its_one_file():
 
 
 def test_a_death_marker_is_never_taken_as_the_live_channel():
-    # Annexin V marks apoptotic cells: its FITC says nothing of a live cell (gen-engine M7)
+    # Annexin V marks apoptotic cells: its FITC says nothing of a live cell
     from fluorostats import notes
 
     note = viability_channels.channel_note(["Annexin V-FITC", "PI"])
@@ -63,7 +63,7 @@ def test_a_death_marker_is_never_taken_as_the_live_channel():
 
 
 def test_a_refused_channel_is_named_for_what_it_is():
-    """r16 N10: Annexin V-FITC was refused as "a nuclear stain or transmitted light"."""
+    """Annexin V-FITC was refused as "a nuclear stain or transmitted light"."""
     import re
 
     from fluorostats import notes

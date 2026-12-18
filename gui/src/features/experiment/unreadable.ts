@@ -35,7 +35,7 @@ export const unusable = (n: number, unfit: number) => (unfit === 0 ? "cannot be 
 const planesOf = (why: string) => (isZStackFor2d(why) ? Number(/z-stack of (\d+) planes/.exec(why)![1]) : null);
 
 /** Several files, each with why: those refused only for their shape (z-stacks under an analysis of single images, single
-    images under one of z-stacks) said once for all of them, never the same reason file by file (r13 walk-4 N6); the rest
+    images under one of z-stacks) said once for all of them, never the same reason file by file; the rest
     each by name with its own. */
 function whyEach(named: readonly { name: string; why: string }[]): string {
   const stacks = named.filter((f) => planesOf(f.why) !== null);

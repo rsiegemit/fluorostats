@@ -6,7 +6,7 @@ import type { AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 
-/** Whether two settings hold the same value under every name, in whatever order their names come (r3 L5). */
+/** Whether two settings hold the same value under every name, in whatever order their names come. */
 function sameSettings(a: SettingValues | undefined, b: SettingValues): boolean {
   if (!a) return false;
   const names = new Set([...Object.keys(a), ...Object.keys(b)]);

@@ -8,7 +8,7 @@ import { analysisUnfit } from "./requests";
 const meta = (shape: [number, number, number, number], planes: StackMeta["planes"] = null) =>
   ({ path: "/d/Ctrl_1.tif", name: "Ctrl_1.tif", shape, dtype: "uint16", voxel_size_um: [1, 1, 1], voxel_size_source: "file", channels: [], warnings: [], unlabelled_planes: 7, planes }) as StackMeta;
 
-// Regression (r15 ood N19): after "Channels of one image", 3D network stayed chosen and offered without "(needs a z-stack)"
+// Regression: after "Channels of one image", 3D network stayed chosen and offered without "(needs a z-stack)"
 describe("an answer about a stack's planes", () => {
   it("moves off an analysis the stack no longer fits, once it is read again as answered", () => {
     const choose = vi.fn();

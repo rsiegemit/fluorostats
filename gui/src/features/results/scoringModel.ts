@@ -89,7 +89,7 @@ export function summaryScoreRows(summary: Table): DotRow[] {
     const condition = str(summary, r, "condition");
     const [value, low, high] = [num(summary, r, "mean"), num(summary, r, "ci_low"), num(summary, r, "ci_high")];
     const n = num(summary, r, "n_images");
-    // why a mean has no interval is said once under the chart (`summaryNoInterval`), never on every row (r15 quant walk S11)
+    // why a mean has no interval is said once under the chart (`summaryNoInterval`), never on every row
     return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? MISSING}` };
   });
 }

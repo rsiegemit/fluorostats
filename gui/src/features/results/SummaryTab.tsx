@@ -35,10 +35,10 @@ const THREE_COLUMNS_W = 1320;
 /**
  * The columns panel `i` of `n` spans on a board of `cols`: one; the last takes every column its row leaves only when its
  * chart is drawn in rows (`wide`, many conditions), which fill any width. A chart of a few columns keeps one board
- * column, never a narrow chart in a stretched card (r10 cells A-d). A measure whose values can lie beyond the stack
+ * column, never a narrow chart in a stretched card. A measure whose values can lie beyond the stack
  * (`full`: λ, its bound and censored arrows) takes a whole row wherever it falls; the grid fills the gap it leaves.
  */
-/** Panels up to this many sit two a row on any width: four in three columns would leave a lone card beside a 2/3-wide hole (aes A18, ld A-d). */
+/** Panels up to this many sit two a row on any width: four in three columns would leave a lone card beside a 2/3-wide hole. */
 const TWO_ROWS_UP_TO = 4;
 
 /** The board's columns: three on a wide board of more than `TWO_ROWS_UP_TO` panels, else two. */
@@ -48,7 +48,7 @@ export const boardColumns = (width: number, panels: number) => (width >= THREE_C
  * The columns each panel spans on a board of `cols`, in the board's order (`full`: a measure whose values can lie
  * beyond the stack, λ, takes a whole row). The panels are placed as the grid places them (Board.module.css: dense, a
  * panel into the first free cell, a whole-row panel into the first empty row), and the last panel of any row left
- * short takes the rest of it: no row of the board ends in a hole (aes A18). A chart fills whatever width it is given.
+ * short takes the rest of it: no row of the board ends in a hole. A chart fills whatever width it is given.
  */
 export function boardSpans(full: readonly boolean[], cols: number): number[] {
   const rows: (number | null)[][] = [];
@@ -76,7 +76,7 @@ export function boardSpans(full: readonly boolean[], cols: number): number[] {
 /**
  * Each measure whose value equals that of a measure before it in every row of `table`, with that measure; first the one the
  * run itself tested in its place (`ranAs`, the column its tests name: `Contrast.sameAs`), so the board and the run's tables
- * name the same measure, whatever order the board lists them in (r15 correctness N4).
+ * name the same measure, whatever order the board lists them in.
  */
 export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[], ranAs: (column: string) => string | null = () => null): Map<string, MetricSpec> {
   const values = (column: string) => {
@@ -117,7 +117,7 @@ export function SummaryTab({ board }: { board: Board }) {
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn, (c) => board.testsOf(c).some(isSecondary));
   // the panels in the results list's order (strongest first), so the board and its index read alike; a measure no
-  // sample has a value for and no test is no panel (an empty card): its line in the results list says so (r10 ood L1)
+  // sample has a value for and no test is no panel (an empty card): its line in the results list says so
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
   const n = panels.length;
   const cols = boardColumns(boardW, n);
@@ -137,10 +137,10 @@ export function SummaryTab({ board }: { board: Board }) {
   return (
     <div className={s.page}>
       <BoardBar board={board} />
-      {/* the spatial statistics, when the run measured spread and clustering, right under the board's header: never behind 14 cards (paper 4) */}
+      {/* the spatial statistics, when the run measured spread and clustering, right under the board's header: never behind 14 cards */}
       <SpreadSection table={board.table} tool={board.tool} spec={board.spec} order={board.order} control={board.control} />
       {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
-      {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
+      {/* one sample per condition: nothing to test, so the values lead, side by side */}
       {n > 0 && single && <OneSampleTable metrics={oneSampleMeasures(panels, board, same)} groupsOf={board.groupsOf} anchors={alone} />}
       {alone && n > 0 ? null : n === 0 ? (
         <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
@@ -160,12 +160,12 @@ export function SummaryTab({ board }: { board: Board }) {
   );
 }
 
-/** The fewest samples a scatter of two measures says anything with: fewer are a dot or two, not a relation (design r4 R4-2). */
+/** The fewest samples a scatter of two measures says anything with: fewer are a dot or two, not a relation. */
 const SCATTER_MIN_SAMPLES = 3;
 
 /**
  * One sample in each condition (`single`): its values are the result, as a table, and its means are those values; with one
- * condition alone (`alone`), a chart per measure would be a lone dot each, so the table is the board (design r3 R3-5).
+ * condition alone (`alone`), a chart per measure would be a lone dot each, so the table is the board.
  */
 export function oneSampleDesign(board: Pick<Board, "groupsOf" | "spec">): { single: boolean; alone: boolean; samples: number } {
   const sampled = board.groupsOf(board.spec.labelColumn);
@@ -174,12 +174,12 @@ export function oneSampleDesign(board: Pick<Board, "groupsOf" | "spec">): { sing
 }
 
 /** The run's views beyond the board, each offered when it draws something for this analysis: one at a time behind a switch (MoreViews).
-    A run of one sample each has no Means view (the table above is its values) and no scatter of a dot or two (design r4 R4-2). */
+    A run of one sample each has no Means view (the table above is its values) and no scatter of a dot or two. */
 function moreViews(board: Board): MoreView[] {
   const { single, samples } = oneSampleDesign(board);
   const { run, tool, spec, table, order, control } = board;
   const all = [...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))];
-  // a time-lapse whose time points were counted as samples: the means are of time points, of so many files (r14 corr M-C)
+  // a time-lapse whose time points were counted as samples: the means are of time points, of so many files
   const timeFiles = countsTimePoints(run) ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
   return [
     { key: "profiles", label: "Depth profiles", node: spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} /> },

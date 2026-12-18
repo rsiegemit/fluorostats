@@ -1,5 +1,5 @@
 // Text beside the controls at a laptop window's size is whole, never cut mid-word: the run line's memory beside its button,
-// and where the stack sits in a long-named folder (r38 app-real R2 and R3).
+// and where the stack sits in a long-named folder.
 
 import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -26,7 +26,7 @@ async function expectFootWhole(page: Page): Promise<Locator> {
 }
 
 for (const [width, height] of [[1280, 800], [1100, 750]] as const) {
-  test(`the panel's foot shows its count and memory whole at ${width}x${height}, the memory's meaning in its sentence (r38 app-real R2)`, async ({ page }) => {
+  test(`the panel's foot shows its count and memory whole at ${width}x${height}, the memory's meaning in its sentence`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await login(page);
     await openStack(page, ["experiment", "Control"], "c1.tif");
@@ -36,7 +36,7 @@ for (const [width, height] of [[1280, 800], [1100, 750]] as const) {
     await expect(foot.locator(".visually-hidden")).toContainText(/this stack needs about [\d.,]+ (KB|MB|GB) of memory/);
   });
 
-  test(`the panel's foot shows a long time estimate whole at ${width}x${height} (r38 app-real R2)`, async ({ page }) => {
+  test(`the panel's foot shows a long time estimate whole at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     // 12.5 minutes a stack remembered from earlier runs: the folder's four stacks make "about 50 minutes", the longest a minutes line says
     await page.addInitScript(() => localStorage.setItem("fluorostats.durations", JSON.stringify({ "run-stack:depth": [750] })));
@@ -48,7 +48,7 @@ for (const [width, height] of [[1280, 800], [1100, 750]] as const) {
   });
 }
 
-test("where a stack sits in a long-named folder and why it is not the first stay whole, the folder's name giving way (r38 app-real R3)", async ({ page }, info) => {
+test("where a stack sits in a long-named folder and why it is not the first stay whole, the folder's name giving way", async ({ page }, info) => {
   // a dataset whose first stack is imaged with other channels than the rest opens on the next one, and says so beside its place
   const folder = path.join(dataRoot(), `Fourteen days of the middle regions of the new scans ${info.project.name} ${randomUUID().slice(0, 8)}`);
   const source = path.join(dataRoot(), "addon", "Day1");

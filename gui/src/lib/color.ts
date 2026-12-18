@@ -102,7 +102,7 @@ export const seriesHex = (root: Element | null = documentRoot()): string[] => SE
 /** The paper colour of series `i` (`figureSeriesHex` read once), repeating past the colours as `seriesVar` does. */
 export const figureHexOf = (paper: readonly string[], i: number): string => paper[slotOf(i)] ?? "";
 
-/** The hex value of every condition colour on paper, by slot: what a run's manifest gives matplotlib. The screen's: figures follow the screen (r15 desktop N5). */
+/** The hex value of every condition colour on paper, by slot: what a run's manifest gives matplotlib. The screen's: figures follow the screen. */
 export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => seriesHex(root);
 
 /** The stops of the ordered-series ramp (--ramp-1 to --ramp-4): gold, green, teal, blue. */
@@ -125,7 +125,7 @@ function labOf(hex: string): [number, number, number] {
 /**
  * The name of a colour as drawn: that of the named palette colour nearest it (the series' slots and the ramp's stops, read
  * from the tokens that paint them), so a condition drawn in a step of the ordered ramp is spoken "Green", never the name
- * of its series slot it is not drawn in (desktop r46 AX-1).
+ * of its series slot it is not drawn in.
  */
 export function colourName(hex: string, series: readonly string[] = seriesHex(), ramp: readonly string[] = rampStops()): string {
   const named = [...series.map((h, i) => [h, SERIES_NAMES[i]!] as const), ...ramp.map((h, i) => [h, RAMP_NAMES[i]!] as const)].filter(([h]) => HEX6.test(h));

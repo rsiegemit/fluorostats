@@ -39,11 +39,11 @@ export const numText = (v: number | null | undefined): string => (isFiniteNumber
 /** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
 export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
   if (!isFiniteNumber(v)) return MISSING;
-  // a measure with a unit is never a count: its whole values are rounded as any other (r13 walk-6 M6)
+  // a measure with a unit is never a count: its whole values are rounded as any other
   return withUnitText(sigText(metric.format === "percent" ? v * 100 : v, !!metric.unit), metric);
 }
 
-/** A mean in its measure's format, as `valueText` but never kept whole as a count is: "216,000" beside "210,000" (r13 corr L6). */
+/** A mean in its measure's format, as `valueText` but never kept whole as a count is: "216,000" beside "210,000". */
 export function meanText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">, decimals?: number): string {
   if (!isFiniteNumber(v)) return MISSING;
   return withUnitText(fmtSig(metric.format === "percent" ? v * 100 : v, decimals, false), metric);
@@ -58,8 +58,7 @@ export function withUnitText(n: string, metric: Pick<MetricSpec, "format" | "uni
 }
 
 /** A sample's name without its condition's, which the row already gives: "Gel B 1% dextran 1" of Gel B 1% → "dextran 1";
-    one rule whatever joins a number to it, the number as the Experiment's captions give it: "12 h (1)" and "4h_1" → "1"
-    (r15 walk-6 P15). */
+    one rule whatever joins a number to it, the number as the Experiment's captions give it: "12 h (1)" and "4h_1" → "1". */
 export function sampleName(label: string, group: string): string {
   // after a space anything; after "_" or "-" a number only ("Gel-like 1" of Gel is no Gel sample "like 1")
   const joined = label.startsWith(group) ? /^(?: +(.+)|[_-]+(\(?\d.*))$/.exec(label.slice(group.length)) : null;
@@ -73,8 +72,8 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
   return per && !metric.unit && metric.format === "number" && isFiniteNumber(v) ? `${valueText(v, metric)} ${per}` : valueText(v, metric);
 }
 
-/** One sample's value: a whole number as one ("72 pieces", never "72.0", r9 C6), a measure the dictionary gives its
-    decimals at them (a fit's R² "0.31", "0.00", never "−0.0000000536" beside "0.307": r15 ood L7), any other in
+/** One sample's value: a whole number as one ("72 pieces", never "72.0"), a measure the dictionary gives its
+    decimals at them (a fit's R² "0.31", "0.00", never "−0.0000000536" beside "0.307"), any other in
     `valueWithUnit`'s style. */
 export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label" | "digits">): string {
   if (metric.format === "number" && metric.digits !== undefined) return withUnitText(realMinus(fmtValue(v, metric.digits)), metric);
@@ -89,7 +88,7 @@ export function boundSpan(lo: number, hi: number | null | undefined, text: (v: n
 
 /**
  * The censored conditions as said: a condition with every sample beyond the depths sampled by its name, one with only
- * some by their count ("2 of 3 Cond 5"), never a whole condition for a part of it (r10 correctness L1).
+ * some by their count ("2 of 3 Cond 5"), never a whole condition for a part of it.
  */
 export const censoredWho = (groups: readonly StripGroup[], noun = ""): string[] =>
   groups
@@ -114,11 +113,11 @@ export function statCeil(v: number | null): string {
   // a bound rounded up to the clear level or past it while every value is below it takes one more digit
   // ("q ≤ 0.0492", never "q ≤ 0.05" for values that are all clear)
   if (belowAlpha(v) && up(step) >= ALPHA) return String(sig3(up(step / 10)));
-  // a rounded bound drops a trailing zero as the fixed form does: "≤ 1×10⁻⁵", never "≤ 1.0×10⁻⁵" (r13 aes X10)
+  // a rounded bound drops a trailing zero as the fixed form does: "≤ 1×10⁻⁵", never "≤ 1.0×10⁻⁵"
   return up(step) < P_SCI_BELOW ? sciText(up(step), 1, true) : statText(up(step));
 }
 
-/** A q as a chart's label and a panel's line write it: "q 0.0012", "q < 10⁻¹⁵", never "q" at a line's end (aes N10, r13 aes X7). */
+/** A q as a chart's label and a panel's line write it: "q 0.0012", "q < 10⁻¹⁵", never "q" at a line's end. */
 export const qLabel = (q: number | null) => `q\u00a0${statText(q)}`;
 
 /** "q = 0.094", "q = 7.6×10⁻¹¹" or "q < 10⁻¹⁵". */
@@ -128,7 +127,7 @@ export const qText = (q: number | null, name = "q") => {
 };
 
 /** A name and its statistics in one parenthesis: "NN distance (q = 0.01)", and "spacing pattern (Clark–Evans R; q = 0.029)"
-    for a name that ends in its own, never two side by side (r15 quant walk S9). */
+    for a name that ends in its own, never two side by side. */
 export const withFacts = (name: string, facts: string) => (name.endsWith(")") ? `${name.slice(0, -1)}; ${facts})` : `${name} (${facts})`);
 
 /** Cliff's δ signed to two decimals: "+1.00", "−0.33". */
@@ -138,7 +137,7 @@ export function deltaText(d: number | null): string {
   return d > 0 ? `+${t}` : d < 0 ? `${MINUS}${t}` : t;
 }
 
-/** Spearman's ρ in the one style for a signed statistic, as Cliff's δ: two decimals, signed ("+0.91", "−0.70"); every ρ on screen (hc M3). */
+/** Spearman's ρ in the one style for a signed statistic, as Cliff's δ: two decimals, signed ("+0.91", "−0.70"); every ρ on screen. */
 export const rhoText = deltaText;
 
 /** The one level below which a q (or p) is a clear result, everywhere a result is called clear. */

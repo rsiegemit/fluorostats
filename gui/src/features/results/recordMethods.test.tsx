@@ -1,7 +1,7 @@
-// Release regressions of a run's Record tab, its Methods paragraph (review rounds 9 to 11): each test fails if its bug returns.
-//   D1  paper r9 H2: Methods omitted the Kruskal-Wallis test across all conditions
-//   D5  walk r10 H3: an opened run's Methods claimed tests the run never saved (its contrasts.csv held a header alone)
-//   D6  walk r10 H2: a Compare groups run's Methods omitted the Kruskal-Wallis test its pairs analysis adds
+// Regressions of a run's Record tab, its Methods paragraph: each test fails if its bug returns.
+//   - Methods omitted the Kruskal-Wallis test across all conditions
+//   - an opened run's Methods claimed tests the run never saved (its contrasts.csv held a header alone)
+//   - a Compare groups run's Methods omitted the Kruskal-Wallis test its pairs analysis adds
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
@@ -67,7 +67,7 @@ function methods(run: Partial<Run> & { config: Record<string, unknown>; tool: st
   return parts.slice(0, -1).map((p) => p.textContent ?? "").join(" ");
 }
 
-describe("D5: Methods says which tests the run saved", () => {
+describe("Methods says which tests the run saved", () => {
   it("says no test was saved when the run's comparisons table holds a header alone, never the tests the analysis would run", () => {
     TABLES["/run/contrasts.csv"] = table(CONTRAST_HEAD, []);
     const text = methods({ tool: "depth", config: depth, files: [file("contrasts.csv")] });
@@ -85,7 +85,7 @@ describe("D5: Methods says which tests the run saved", () => {
   });
 });
 
-describe("D1: Methods names the Kruskal-Wallis test an image run saved across all its conditions", () => {
+describe("Methods names the Kruskal-Wallis test an image run saved across all its conditions", () => {
   const quant = { tool: "quant3d", input_dir: "/d", threshold: "otsu", status: "complete", _environment: env };
   const KW = "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)";
   const head = ["metric", "n", "n_groups", "h", "df", "p", "q", "p_method", "test", "correction", "reason"];
@@ -102,7 +102,7 @@ describe("D1: Methods names the Kruskal-Wallis test an image run saved across al
   });
 });
 
-describe("D6: a Compare groups run's Methods adds the Kruskal-Wallis test its pairs analysis writes with three or more groups", () => {
+describe("a Compare groups run's Methods adds the Kruskal-Wallis test its pairs analysis writes with three or more groups", () => {
   const stats = (groups: string[]) => ({ tool: "stats", table: "/runs/r/per_stack.csv", group: "group", metrics: ["volume_fraction"], analyses: ["pairs"], groups, rows_used: 12, status: "complete", _environment: env });
 
   it("describes the Kruskal-Wallis test beside the pairs for three groups", () => {

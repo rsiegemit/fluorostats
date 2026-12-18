@@ -1,5 +1,5 @@
 // A sweep's trend cell for a full-depth window over stacks of different depths says it was not tested, as the run's own
-// tests do, never a ρ and q across them (r13 walk-1 M-d).
+// tests do, never a ρ and q across them.
 
 import { describe, expect, it } from "vitest";
 import type { Sweep } from "@/api/types";

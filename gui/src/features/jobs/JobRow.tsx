@@ -49,7 +49,7 @@ export function JobRow({
   const label = useRunLabel()(job);
   const noun = useJobNoun()(job);
   const titleRef = useRef<HTMLButtonElement>(null);
-  // fitted by pixels to the row as drawn, so the box's own ellipsis never cuts the tail (r13 walk-3 L9)
+  // fitted by pixels to the row as drawn, so the box's own ellipsis never cuts the tail
   const title = useFittedText(titleRef, label.title, titleTail(label.title), rowTitle(label.title));
   const active = isActive(job.status);
   const p = progress(job);

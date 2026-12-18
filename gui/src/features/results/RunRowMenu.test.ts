@@ -19,7 +19,7 @@ const { saved } = vi.hoisted(() => ({ saved: [] as [string, string][] }));
 vi.mock("@/lib/download", async (orig) => ({ ...(await orig<typeof import("@/lib/download")>()), downloadUrl: (url: string, filename: string) => void saved.push([url, filename]) }));
 
 describe("a run's .zip", () => {
-  it("asks the server for one folder named as the file it saves (r15 desktop X18)", () => {
+  it("asks the server for one folder named as the file it saves", () => {
     runRowItems({ id: "j1", output_dir: "/out/run 1", status: "succeeded" }, "Gel run — Live/Dead: viability?", () => {}, null)
       .find((i) => i.key === "zip")!
       .run();

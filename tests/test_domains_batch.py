@@ -262,7 +262,7 @@ def test_cli_domains_runs_and_reports_manifest_errors(data, tmp_path):
     runner = CliRunner()
     good = runner.invoke(cli, ["domains", str(_manifest(data, tmp_path, figures=False))])
     assert good.exit_code == 0, good.output
-    # where the outputs went is said once, by the driver (r13 walk-2 L30)
+    # where the outputs went is said once, by the driver
     assert good.output.count("Outputs") == 1 and "Done." in good.output
     bad = runner.invoke(cli, ["domains", str(_manifest(data, tmp_path, surface="x"))])
     assert bad.exit_code == 1 and "surface must be one of" in bad.output
@@ -283,7 +283,7 @@ def test_safe_name():
     ],
 )
 def test_auto_downsample_follows_each_stacks_own_z_step_to_pixel_ratio(size_um, source, pooled):
-    """gen-engine S11: 2 was one microscope's z-step / pixel ratio."""
+    """2 was one microscope's z-step / pixel ratio."""
     meta = {"voxel_size_um": size_um, "voxel_size_source": source}
     assert domains_batch.auto_downsample(meta) == pooled
 
@@ -360,7 +360,7 @@ def test_figures_of_groups_that_share_a_stack_label_never_overwrite(data, tmp_pa
 
 
 def test_the_signal_channel_is_found_by_name_never_channel_0_silently(data):
-    # gen-engine M1: a DAPI + tracer stack segmented DAPI, with no note
+    # a DAPI + tracer stack segmented DAPI, with no note
     import warnings
 
     from fluorostats.io import load_volume
@@ -421,7 +421,7 @@ def _plane_file(path):
 
 
 def test_a_single_plane_is_refused_as_depth_refuses_it_naming_the_fix(tmp_path):
-    # Regression (r19 newlab NL7): a plane file, or a container's 2D overview, was measured as a
+    # Regression: a plane file, or a container's 2D overview, was measured as a
     # stack of one slice and entered the group's n and density
     plane = _plane_file(tmp_path / "Stack_Z001_C1.tif")
     with pytest.raises(
@@ -470,7 +470,7 @@ def _spheres_mask(ids) -> np.ndarray:
 def test_a_stack_that_is_a_mask_is_refused_with_the_fix_by_the_run_and_the_preview(
     tmp_path, ids, labels
 ):
-    # Regression (r27 N27): a mask was segmented as a picture of the material (wrong volume
+    # Regression: a mask was segmented as a picture of the material (wrong volume
     # fractions, no note)
     from fluorostats.io import load_volume
 

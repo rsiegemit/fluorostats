@@ -1,7 +1,7 @@
 // Seven and twelve conditions whose means sit among their own samples and whose neighbours
 // share their means: on every chart of the board, no mean value may sit on a dot, on a
 // mean bar or on another value; a value with no room is said by its bar's tooltip; a count
-// every chart shares is said once for the board (r12 aes N11), in one style.
+// every chart shares is said once for the board, in one style.
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";

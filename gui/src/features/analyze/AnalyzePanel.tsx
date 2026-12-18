@@ -172,10 +172,10 @@ function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath
   const setPendingRun = useApp((st) => st.setPendingRun);
   const setFillOnArrival = useApp((st) => st.setFillOnArrival);
   return () => {
-    // the 2D shortcuts left off are not carried: the experiment's stacks decide them (r14 paper L4)
+    // the 2D shortcuts left off are not carried: the experiment's stacks decide them
     const carried = carriedSettings(values, own);
     setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...carried, blank } : carried, stackPath, changed: movedFrom(values, own) });
-    // the button sets the experiment up: an empty one fills from the dataset at hand, not a choice of three (r13 walk-1 M-g)
+    // the button sets the experiment up: an empty one fills from the dataset at hand, not a choice of three
     setFillOnArrival(true);
     navigate("/experiment");
   };
@@ -201,10 +201,10 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const budget = usePreviewBudget(analysis, values, stackPath);
   // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
-  // else, until one is chosen, the folder's blanks that go with the stack, averaged as the Experiment's run of it would (r29 real-data E1)
+  // else, until one is chosen, the folder's blanks that go with the stack, averaged as the Experiment's run of it would
   const runBlanks = ofRun?.blanks ?? (averaged ? group : []);
   const shapeMismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0], meta.data?.picture);
-  // a viability of stains that are none is never computed: why is said instead (r14 walk-2 L-c)
+  // a viability of stains that are none is never computed: why is said instead
   const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
   const ownBlank = analysis.uses_blank && isBlankName(stackPath);
   const request = withRegion(blankSettled && budget.settled && folderDepth.settled && fitSettled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
@@ -214,28 +214,28 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
 
   const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
   const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, blanks: runBlanks, version: health.data?.version ?? null, result: preview.result, uncalibrated, missingAxes: meta.data ? [...missingAxesOf(meta.data)] : undefined, slices: meta.data?.shape[1] ?? null });
-  // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
+  // a stack of no more slices than the reference: its reference is shorter, as a run says
   const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null, channelsUsed: previewChannels(analysis, preview.result) });
   // a preview's notes hold the stack's own (the server seeds them from the stack's), less the kinds the analysis raised again in its own words:
   // the stack's beside them would say the calibration twice, once for a z-stack and once for the 2D image
-  // a stack gone missing keeps none of the notes of the one that was there (r35 real-data N4)
+  // a stack gone missing keeps none of the notes of the one that was there
   const warnings = meta.isError ? [] : uniqueWarnings(preview.result ? preview.result.out.warnings : meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), fitted ?? defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? blankWait : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : !fitSettled ? "Fitting the settings to the stack" : null;
-  // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one (r13 paper N20)
+  // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one
   const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), fitted?.[WINDOWS] ?? catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
   const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, fitted));
 
   return (
     <div className={s.panel}>
-      {/* tabIndex -1: not a tab stop of its own in Firefox; its controls are (a11y A12) */}
+      {/* tabIndex -1: not a tab stop of its own in Firefox; its controls are */}
       <div className={s.scroll} tabIndex={-1}>
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} picture={meta.data?.picture} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         <DatasetNote stackPath={stackPath} />
         <ExplorePlanes path={stackPath} meta={meta.data} analyses={analyses} analysis={analysis} choose={setAnalysis} />
-        {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
+        {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results */}
         {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />

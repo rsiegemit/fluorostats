@@ -74,7 +74,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.queryByText(/changed/)).toBeNull();
   });
 
-  it("offers the time-lapse setting only where a stack has time points (r14 walk-6 L11)", () => {
+  it("offers the time-lapse setting only where a stack has time points", () => {
     const TIME = { name: "time_points", label: "Time-lapse files", help: "", kind: "choice", choices: ["first", "max", "each"], default: "first", advanced: true };
     const ex = (timeLapse: boolean) => ({ ...experiment(vi.fn()), params: [TIME], settings: {}, timeLapse, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { rerender } = render(<RunPanel ex={ex(false)} onJump={() => {}} />);
@@ -83,7 +83,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByRole("combobox", { name: "Time-lapse files" })).toBeInTheDocument();
   });
 
-  it("offers no 2D shortcuts to compare when every file is a single plane (r15 ood L10)", () => {
+  it("offers no 2D shortcuts to compare when every file is a single plane", () => {
     const CUTS = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: true };
     const ex = (unavailable: Record<string, string>) => ({ ...experiment(vi.fn()), params: [CUTS], settings: {}, unavailable, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { rerender } = render(<RunPanel ex={ex({ shortcuts_2d: "Needs z-stacks: every image here is a single plane." })} onJump={() => {}} />);
@@ -92,7 +92,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByRole("switch", { name: "Compare 2D shortcuts with 3D" })).toBeInTheDocument();
   });
 
-  it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
+  it("says before any stack is added that the depth ranges are fitted to the stacks then", () => {
     const depth = (samples: number) =>
       ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, params: [WINDOWS], settings: {}, counts: { conditions: 1, suggestions: 0, samples }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={depth(0)} onJump={() => {}} />);
@@ -102,7 +102,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.queryByText(/fitted to the stacks once/)).toBeNull();
   });
 
-  it("says the depth ranges in slices while the stacks record no z-step and none is given, with or without a pixel size (r15 ood L4, r37 walk F-3)", () => {
+  it("says the depth ranges in slices while the stacks record no z-step and none is given, with or without a pixel size", () => {
     const depth = (source: string, settings: Record<string, unknown> = {}) =>
       ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: source } }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={depth("z:default,y:default,x:default")} onJump={() => {}} />);
@@ -115,7 +115,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
   });
 
-  it("says the depth ranges in slices, not px, when the z-step is missing: from the stack's missing_axes, never its text (r33 real-data N-1)", () => {
+  it("says the depth ranges in slices, not px, when the z-step is missing: from the stack's missing_axes, never its text", () => {
     const depth = (data: Record<string, unknown>) =>
       ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"] }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     // the source text would say every axis lacks a size; the field says only z
@@ -126,7 +126,7 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
   });
 
-  it("says the depth ranges in slices once a pixel size is given and no z-step: the settings' own fields, not the file's text (r35 prep gaps)", () => {
+  it("says the depth ranges in slices once a pixel size is given and no z-step: the settings' own fields, not the file's text", () => {
     const depth = (settings: Record<string, unknown>) => ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: "z:default,y:default,x:default", missing_axes: ["z", "y", "x"] } }, params: [WINDOWS_UM], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const pixel = render(<RunPanel ex={depth({ pixel_size_um: "0.5" })} onJump={() => {}} />);
     expect(screen.getByText("Ranges below the surface in slices.")).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe("RunPanel: standing notes", () => {
     expect(within(fold).getByText("First note.")).toBeInTheDocument();
   });
 
-  it("are notes on the images when every file is a single plane (r15 ood L10)", () => {
+  it("are notes on the images when every file is a single plane", () => {
     const ex = { ...experiment(vi.fn()), noun: "image", warning: "First note.", designNote: "Second note." } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText("2 notes on the images")).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("RunPanel: standing notes", () => {
 });
 
 describe("RunPanel", () => {
-  it("asks which channel to measure when no name says, before running (r15 ood L22)", async () => {
+  it("asks which channel to measure when no name says, before running", async () => {
     const run = vi.fn(() => Promise.resolve());
     const setSetting = vi.fn();
     const ask = { settings: [{ name: "channel", label: "Channel to measure", guess: 1 }], channels: [{ index: 0, name: "C1" }, { index: 1, name: "C2" }] };
@@ -263,7 +263,7 @@ describe("RunPanel", () => {
     expect(setTitleEdit).toHaveBeenLastCalledWith(null);
   });
 
-  it("says a run name typed for one dataset's stacks is carried into a fill from another (r12)", async () => {
+  it("says a run name typed for one dataset's stacks is carried into a fill from another", async () => {
     const setTitleEdit = vi.fn();
     const stacks = (folder: string) => ({ folder, control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [{ id: "s", path: `${folder}/A/a.tif`, label: null, role: "primary", suggestion: null }] }] });
     const base = { ...experiment(vi.fn(() => Promise.resolve()), stacks("/d/One")), setTitleEdit, titleEdit: null } as unknown as Experiment;
@@ -281,7 +281,7 @@ describe("RunPanel", () => {
     const leaveOut = vi.fn();
     const text = "The 0–200 µm window reaches past 2 stacks (a, b): their area covers only their own depth, so it is not comparable with deeper stacks.";
     const base = experiment(vi.fn(() => Promise.resolve()));
-    // with other notes folded beside it (r13 paper M6): the sentence and its remedy stay in view, never in the fold
+    // with other notes folded beside it: the sentence and its remedy stay in view, never in the fold
     const ex = { ...base, warning: "First note.", designNote: "Second note.", channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText("2 notes on the stacks")).toBeInTheDocument();
@@ -348,7 +348,7 @@ describe("RunPanel: files that cannot be read", () => {
     expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
   });
 
-  it("gives a condition with nothing to measure and files that cannot be read each their own notice and answer (r15 ood N9)", async () => {
+  it("gives a condition with nothing to measure and files that cannot be read each their own notice and answer", async () => {
     const leaveOut = vi.fn();
     const removeConditions = vi.fn();
     const draft = { conditions: [{ ...OK_DRAFT.conditions[0]!, id: "c1", name: "Good A" }, { id: "c2", name: "Only broken", color: 1, blanks: [], stacks: [stack("x")] }], folder: null, control: null };
@@ -382,7 +382,7 @@ describe("RunPanel: files that cannot be read", () => {
 });
 
 describe("RunPanel: notes on the stacks", () => {
-  it("shows them once the check is final, never one by one while it runs (r13 desktop X6)", () => {
+  it("shows them once the check is final, never one by one while it runs", () => {
     const base = { ...experiment(vi.fn(() => Promise.resolve())), warning: "Sizes are fitted to the pixels." } as unknown as Experiment;
     const { rerender } = render(<RunPanel ex={{ ...base, checking: true } as Experiment} onJump={() => {}} />);
     expect(screen.getByText("Checking the experiment…")).toBeInTheDocument();
@@ -480,7 +480,7 @@ describe("RunPanel: files that look like blanks", () => {
     expect(run).toHaveBeenCalledWith([], {});
   });
 
-  it("goes on from marking the extra fields to the blanks, and runs on the last answer: one Run (M4)", async () => {
+  it("goes on from marking the extra fields to the blanks, and runs on the last answer: one Run", async () => {
     const run = vi.fn(() => Promise.resolve());
     const dispatch = vi.fn();
     const ex = { ...experiment(run), dispatch, blankAsk: blankQuestion([{ path: "/d/blank.tif", condition: "Gel" }, { path: "/d/a.tif", condition: "Gel" }]) } as unknown as Experiment;
@@ -497,7 +497,7 @@ describe("RunPanel: files that look like blanks", () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
-  // W53: a blank copied into each condition, for an analysis that takes none: which are blanks comes before which copy to keep
+  // a blank copied into each condition, for an analysis that takes none: which are blanks comes before which copy to keep
   const copiedBlank = () => {
     const draft = {
       conditions: [

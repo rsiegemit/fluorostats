@@ -1,4 +1,4 @@
-// review r1b M1: Explore read 0 % and 0 pieces with no word of the size limit that removed what the threshold found.
+// Explore read 0 % and 0 pieces with no word of the size limit that removed what the threshold found.
 import { afterEach, describe, expect, it } from "vitest";
 import { setPixelUnits } from "@/lib/metrics";
 import { sizeLimitSaid } from "./labels";

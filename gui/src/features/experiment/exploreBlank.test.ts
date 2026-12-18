@@ -1,4 +1,4 @@
-// The blank Explore subtracted reaches Experiment's blank question even when the settings came over unchanged (r13 walk-1 M-h).
+// The blank Explore subtracted reaches Experiment's blank question even when the settings came over unchanged.
 
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";

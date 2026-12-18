@@ -1,4 +1,4 @@
-// The fit-quality notices count stacks as Methods does: the samples, extra fields apart (r13 walk-1 L-5).
+// The fit-quality notices count stacks as Methods does: the samples, extra fields apart.
 
 import { describe, expect, it } from "vitest";
 import { ofStacks } from "./DepthSections";

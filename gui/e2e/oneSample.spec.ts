@@ -1,4 +1,4 @@
-// A run of one condition with one stack (design r3 R3-5, R3-13, R3-14, R3-20): its values as a table, never a chart of one
+// A run of one condition with one stack: its values as a table, never a chart of one
 // dot per measure; its objects' sizes and centres from objects.csv; and a table cut at the pane's edge says more lies beyond.
 // Fixture: spheroid/Packed, one stack of touching nuclei.
 
@@ -15,7 +15,7 @@ test("one condition's one sample is a table of its values, with its objects' siz
   // the values, measures down, as the result: no card of one dot per measure
   const values = summary.getByRole("region", { name: "The sample’s values, every measure" });
   await expect(values).toBeVisible();
-  // no "1 sample" band above it: the table's line says so (design r5 R4-2)
+  // no "1 sample" band above it: the table's line says so
   await expect(summary.getByText("1 sample", { exact: true })).toHaveCount(0);
   await expect(summary.getByText("One sample, so nothing can be tested: these are its values as measured.")).toBeVisible();
   await expect(values.getByRole("columnheader")).toHaveText(["Measure", "Packed"]);
@@ -27,7 +27,7 @@ test("one condition's one sample is a table of its values, with its objects' siz
   await expect(list.getByText("One condition: no tests")).toBeVisible();
   await expect(list.getByText("Not tested", { exact: true })).toHaveCount(0);
 
-  // nothing charted under "nothing can be charted": no Means view of the values above, no scatter of one dot (design r4 R4-2)
+  // nothing charted under "nothing can be charted": no Means view of the values above, no scatter of one dot
   // the objects are the one view left, so it shows with no switch above it
   await expect(summary.getByRole("heading", { name: "Objects" })).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "More views" })).toHaveCount(0);

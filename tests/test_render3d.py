@@ -321,7 +321,7 @@ def _scalebar(ax):
     [((12, 40, 40), (2.0, 0.8, 0.8), 10.0), ((40, 200, 200), (10.0, 6.0, 6.0), 200.0)],
 )
 def test_the_scale_bar_stays_in_the_box_and_its_label_clear_of_the_ticks(shape, voxel, bar):
-    # r16 figure sweep: a 200 µm bar on a 32 µm volume ran off the frame, and on a real-size
+    # a 200 µm bar on a 32 µm volume ran off the frame, and on a real-size
     # volume its label sat on the "0" tick
     mask = np.zeros(shape, dtype=bool)
     mask[2:8, 10:20, 10:20] = True

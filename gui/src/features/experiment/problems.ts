@@ -106,7 +106,7 @@ function groupMissing(problems: MappedProblem[]): MappedProblem[] {
       continue;
     }
     const missing = [...same.missing!, ...p.missing!];
-    // each file by its own folder: "Ctrl_1 and Ctrl_2 (last seen in Gels › Ctrl); blank (last seen in Gels › blanks)" (r35 synthetic N50)
+    // each file by its own folder: "Ctrl_1 and Ctrl_2 (last seen in Gels › Ctrl); blank (last seen in Gels › blanks)"
     const named = [...new Set(missing.map(lastSeen))]
       .map((where) => `${listed(missing.filter((m) => lastSeen(m) === where).map(shownName))}${where ? ` (last seen in ${where})` : ""}`)
       .join("; ");

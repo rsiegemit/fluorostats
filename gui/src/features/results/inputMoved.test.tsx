@@ -12,7 +12,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider 
 const job = { id: "j1", status: "succeeded" } as Job;
 const run = { path: "/runs/a", config: { tool: "depth" } } as unknown as Run;
 
-// Regression (r15 ood L20): a run whose input folder moved said so only once Repeat was pressed
+// Regression: a run whose input folder moved said so only once Repeat was pressed
 describe("a run whose input folder moved", () => {
   it("says so in its header as it opens, for a job's run and a run opened from disk", async () => {
     api.sweepFolder.mockResolvedValue({ folder: null, why: null, refused: "the 6 stacks this run read are no longer there", missing: "/data/mv15_src" });

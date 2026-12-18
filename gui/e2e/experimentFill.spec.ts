@@ -1,4 +1,4 @@
-// What Experiment says of a filled folder before the run (r16 app F2, F3, depth D-4): it opens on the analysis the first
+// What Experiment says of a filled folder before the run: it opens on the analysis the first
 // stack's channel names suit, counts each image of a multi-image file as the run does, and asks about a file named
 // like a blank that sits beside the condition folders.
 
@@ -51,7 +51,7 @@ test("a file named like a blank beside the condition folders is left out until p
   await expect(page.getByText("4 stacks from loose, in two conditions. One stack is left out, listed below.")).toBeVisible();
 });
 
-test("fields saved one file per channel are said at fill, and one button per channel leaves that channel out of every condition (r19 N5, r21 N14)", async ({ page }) => {
+test("fields saved one file per channel are said at fill, and one button per channel leaves that channel out of every condition", async ({ page }) => {
   await login(page, folder("chfiles"));
   await page.getByRole("button", { name: /^Analysis: / }).click();
   await page.getByRole("menuitemradio", { name: "3D network and coverage" }).click();
@@ -67,7 +67,7 @@ test("fields saved one file per channel are said at fill, and one button per cha
 });
 
 test("filling a folder never shows another analysis, or a left-out list, before its own is known", async ({ page }) => {
-  // Regression (r33 real-data F1): the general analysis and the blanks it leaves out showed for seconds before Dye penetration took over.
+  // Regression: the general analysis and the blanks it leaves out showed for seconds before Dye penetration took over.
   // The first stack is read slowly, so the time before its analysis is known is long enough to sample; the page is sampled every
   // 50 ms from the moment the fill starts reading, for the analysis heading and for a "Left out of the run" list.
   await page.route("**/api/stack/meta**", async (route) => {
@@ -105,7 +105,7 @@ test("filling a folder never shows another analysis, or a left-out list, before 
   expect(seen.leftOut).toBe(0);
 });
 
-// r37 app-real N1: a depth fit that failed let Run go ahead on the catalog's windows, with nothing said; so did the
+// a depth fit that failed let Run go ahead on the catalog's windows, with nothing said; so did the
 // structure sizes' fit of Bright regions
 for (const [analysis, what] of [["Dye penetration with depth", "depth windows"], ["Bright regions in a material", "structure sizes"]] as const) {
   test.describe(`a fit of the ${what} that fails`, () => {

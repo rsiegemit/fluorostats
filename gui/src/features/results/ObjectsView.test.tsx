@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { ObjectsView } from "./ObjectsView";
 
-// design r4 R4-3: the menu must hold every measure objects.csv writes, the volume included
+// the menu must hold every measure objects.csv writes, the volume included
 describe("the Objects view's measure menu", () => {
   it("offers every numeric objects.csv column but those that name or number an object, each named from the dictionary", () => {
     const table: Table = {

@@ -40,9 +40,9 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
   const t = pair ? runTest(tests, pair.a, pair.b) : null;
-  // the pair's q alone: the verdict beside the chart says whether its samples overlap (r13 aes X7)
+  // the pair's q alone: the verdict beside the chart says whether its samples overlap
   const bracket = t ? qLabel(t.q) : null;
-  // the words name the conditions as the results list does (r14 desktop L3); the chart and the pickers keep them whole
+  // the words name the conditions as the results list does; the chart and the pickers keep them whole
   const listed = listedAs(groups, tests);
   const [first, second] = [a, b].map((g) => (g ? listed.groups[groups.indexOf(g)] : undefined));
   const said = first && second ? verdict(metric, first, second, listed.tests) : "Choose two conditions to compare.";
@@ -56,7 +56,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const left = (
     <>
       <p className={s.finding} title={longNames(groups, listed.groups)}>
-        {/* only where the means lie: the tool's verdict says how the pair compares, once (r13 aes X7) */}
+        {/* only where the means lie: the tool's verdict says how the pair compares, once */}
         {findingLead(metric, listed.groups, [])}
       </p>
       <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />

@@ -76,7 +76,6 @@ def test_a_time_lapse_run_keeps_its_reading_and_runs_again_from_its_file(tmp_pat
     record = json.loads((first / "run_config.json").read_text())
     assert "time_points" not in record and record["pixel_size_um"] == 0.25
     # and its experiment as recorded is the one that ran, so it runs again to these numbers
-    # (r15 correctness N5)
     assert "time_points" not in record["resolved"] and record["resolved"]["pixel_size_um"] == 0.25
 
 
@@ -102,7 +101,7 @@ def test_a_manifest_refuses_a_reading_it_cannot_take(tmp_path):
     assert ran.exit_code == 1 and "Error" in ran.output
 
 
-# r15 walk-6 R15-1: a run of every time point (each stack naming its time_point) kept
+# a run of every time point (each stack naming its time_point) kept
 # `time_points: "first"` from the form's default, so its record said "First time point"
 def test_a_run_of_each_time_point_says_so_in_its_file_and_record(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONPATH", os.path.abspath(SRC))  # the job imports this checkout

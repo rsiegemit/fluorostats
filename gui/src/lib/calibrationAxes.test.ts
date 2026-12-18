@@ -16,7 +16,7 @@ const zOnly = {
   ],
 };
 
-describe("what a file lacks of its voxel size, said by axis (r31 real-data F1)", () => {
+describe("what a file lacks of its voxel size, said by axis", () => {
   it("says a file with its in-plane size and no z-step lacks the z-step, never the pixel size", () => {
     const summary = dataNoteWarnings(zOnly)[0]!.summary;
     expect(summary).toBe(
@@ -30,7 +30,7 @@ describe("what a file lacks of its voxel size, said by axis (r31 real-data F1)",
     expect(methods).not.toContain("no pixel size");
   });
 
-  it("says the in-plane size was given when the user gave it for the run, never read (r35 real-data N1)", () => {
+  it("says the in-plane size was given when the user gave it for the run, never read", () => {
     const given = (size: number) =>
       note("a/s1.tif: no z calibration found in the file", { axes: ["z"], read_um: {}, given_um: { y: size, x: size } });
     expect(dataNoteWarnings({ notes: [given(0.5)] })[0]!.summary).toContain("(the in-plane size, 0.5 µm, was given)");
@@ -78,7 +78,7 @@ describe("what a file lacks of its voxel size, said by axis (r31 real-data F1)",
   });
 });
 
-describe("a stack left out beside its preview (r31 real-data F2, F4)", () => {
+describe("a stack left out beside its preview", () => {
   const why =
     "taken by its name for a preview of s.oib, which is measured instead";
   it("says the stack is measured instead only when it is not left out too", () => {

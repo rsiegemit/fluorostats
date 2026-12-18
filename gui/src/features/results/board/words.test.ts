@@ -14,8 +14,8 @@ describe("Mann–Whitney U", () => {
   });
 });
 
-describe("one number style (r10 aesthetic 10, cells A-b, walk-1 A4)", () => {
-  it("writes a large mean to three significant figures in full, never with an SI multiple beside full numbers (D7)", () => {
+describe("one number style", () => {
+  it("writes a large mean to three significant figures in full, never with an SI multiple beside full numbers", () => {
     expect(sigText(367_770.9)).toBe("368,000");
     expect(sigText(51_198.4)).toBe("51,200");
     expect(sigText(1_148_979.5)).toBe("1,150,000");
@@ -39,14 +39,14 @@ describe("one number style (r10 aesthetic 10, cells A-b, walk-1 A4)", () => {
   });
 });
 
-describe("a sample's value in its tooltip (r9 C6)", () => {
+describe("a sample's value in its tooltip", () => {
   it("writes a count as a whole number", () => {
     expect(sampleValue(72, { format: "number", unit: "", label: "Separate pieces" })).toBe("72");
     expect(sampleValue(71.6, { format: "number", unit: "", label: "Length" })).toBe("71.6");
     expect(sampleValue(0.5, { format: "percent", unit: "", label: "Share" })).toBe("50.0\u00a0%");
   });
 
-  it("rounds a whole value of a measure with a unit as any other, never as an exact count (r13 walk-6 M6)", () => {
+  it("rounds a whole value of a measure with a unit as any other, never as an exact count", () => {
     const auc = { format: "number", unit: "a.u. × µm", label: "Absolute AUC" } as const;
     expect(sampleValue(60087, auc)).toBe("60,100\u00a0a.u.\u00a0×\u00a0µm");
     expect(sampleValue(42417.8, auc)).toBe("42,400\u00a0a.u.\u00a0×\u00a0µm");
@@ -62,7 +62,7 @@ describe("a sample in a tooltip or table", () => {
     expect(sampleName("Gel B 1%", "Gel B 1%")).toBe("Gel B 1%");
   });
 
-  // r15 walk-6 P15: "(1), 12 h" beside "4h_1, 4h": one rule for every way a file adds its number
+  // "(1), 12 h" beside "4h_1, 4h": one rule for every way a file adds its number
   it("drops it whatever joins the number to it, and gives that number as the Experiment's captions do", () => {
     expect(sampleName("12 h (1)", "12 h")).toBe("1");
     expect(sampleName("4h_1", "4h")).toBe("1");
@@ -79,7 +79,7 @@ describe("a sample in a tooltip or table", () => {
   });
 });
 
-describe("a q on a chart or a panel's line (r13 aes X7)", () => {
+describe("a q on a chart or a panel's line", () => {
   it("is written one way, its value never parted from it", () => {
     expect(qLabel(0.0012)).toBe("q\u00a00.0012");
     expect(qLabel(0)).toBe("q\u00a0< 10⁻¹⁵");
@@ -87,7 +87,7 @@ describe("a q on a chart or a panel's line (r13 aes X7)", () => {
 });
 
 describe("a clear result", () => {
-  it("is q < 0.05: a q of exactly 0.05 (BH of p = 1/70, 7 measures, rank 2) is not clear, 0.0499 is, 0.0501 is not (r14 corr H-A)", () => {
+  it("is q < 0.05: a q of exactly 0.05 (BH of p = 1/70, 7 measures, rank 2) is not clear, 0.0499 is, 0.0501 is not", () => {
     const q = ((1 / 70) * 7) / 2;
     expect(isClear(q)).toBe(false);
     expect(isClear(0.0499)).toBe(true);

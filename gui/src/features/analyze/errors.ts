@@ -61,7 +61,7 @@ const GONE = /^(.+) does not exist$/;
 export const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2] ?? "");
 
 /** Only channels that are no live or dead dye left for a Live/Dead role (`viability_channels.NUCLEAR_LEFT`, `DEATH_LEFT`): the
-    channels left (`said`, joined by ", ") named one by one when the stack's names (`names`) make them several (r14 ood L11), else
+    channels left (`said`, joined by ", ") named one by one when the stack's names (`names`) make them several, else
     as one name, quoted when it holds a comma. Nuclear stains and transmitted light mark every cell or none; an apoptosis marker
     or a fixed-cell stain is no live dye, whatever dye it carries. */
 function nuclearLeft(role: string, names: readonly string[], said: string, marker: boolean): string {
@@ -112,7 +112,7 @@ function dataProblem(message: string, paths: readonly string[]): string | null {
     names the blank stack only when the preview has one (`paths`: the stack, then its blank). */
 function fixFor(err: ApiError, paths: readonly string[], params: readonly Param[]): string {
   if (SURFACE_SQUARES.test(err.message)) {
-    // the setting by the name the form gives it, never a vague "change the settings" (r15 ood L11)
+    // the setting by the name the form gives it, never a vague "change the settings"
     const surface = params.find((p) => p.name === "surface");
     return `Set ${surface?.label ?? "Sample surface"} to ${surface?.choice_labels?.first_slice ?? "First slice"}, then update the preview.`;
   }

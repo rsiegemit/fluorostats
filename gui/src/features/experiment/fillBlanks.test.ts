@@ -66,7 +66,7 @@ describe("a blank that reaches no deeper than the deepest blank there is", () =>
   const filled = conditionsFromFolders(listing("/d/short", ["B_1.tif", "B_2.tif", "B_3.tif", "B blank 8st.tif", "B blank 12st.tif"]), []);
   const read = (paths: Record<string, number>) => new Map(Object.entries(paths).map(([n, slices]) => [`/d/short/${n}.tif`, { slices, yx: [64, 64] as const }] as const));
 
-  it("is not said to reach the deepest stack, but to be the deepest blank (r33 real-data E-3)", () => {
+  it("is not said to reach the deepest stack, but to be the deepest blank", () => {
     const out = keepBlanksImagedLike(filled, read({ B_1: 8, B_2: 8, B_3: 20, "B blank 8st": 8, "B blank 12st": 12 }));
     expect(out.notes.at(-1)).toBe("“short” takes B blank 12st, which is the deepest blank (12 slices), shallower than its deepest stack (20 slices); B blank 8st was set aside.");
   });
@@ -102,7 +102,7 @@ describe("blanks moving with their stacks", () => {
   });
 });
 
-describe("a folder of blanks beside the condition folders (r33 real-data N2)", () => {
+describe("a folder of blanks beside the condition folders", () => {
   const entry = (path: string, name: string, kind: Entry["kind"]): Entry => ({ name, path: `${path}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
   const root = (): { root: Listing; subs: Listing[] } => ({
     root: { path: "/d/perCond", parent: null, entries: ["4h", "72 h", "blanks"].map((n) => entry("/d/perCond", n, "folder")) },
@@ -129,7 +129,7 @@ describe("a folder of blanks beside the condition folders (r33 real-data N2)", (
   });
 });
 
-// r35 synthetic N48: Explore offered only the blanks of the stack's own folder, a fill the sibling folder's too
+// Explore offered only the blanks of the stack's own folder, a fill the sibling folder's too
 describe("the blank files of a folder beside the condition folders", () => {
   const folder = (path: string): Entry => ({ name: path.split("/").pop()!, path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
   const root: Listing = { path: "/d", parent: null, entries: [folder("/d/Ctrl"), folder("/d/Drug"), folder("/d/blanks")] };

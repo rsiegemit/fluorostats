@@ -44,7 +44,7 @@ MANIFEST_FILE = "manifest.json"  # the manifest an analysis of one ran, kept bes
 
 
 def job_env(base: Mapping[str, str]) -> dict[str, str]:
-    """An analysis's environment: the user's (exception CFG-3: nothing here reads it), with
+    """An analysis's environment: the user's (nothing here reads it), with
     the folder holding this server's own fluorostats first on PYTHONPATH, so a job runs the
     code the server runs, never another installed copy. A frozen engine carries its own."""
     env = {**base, "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg"}

@@ -1,5 +1,5 @@
 // A time-lapse answer is the reading of the files it was given for: it goes with a run only while a stack has time
-// points, never carried to the stacks of another dataset (r15 Live/Dead R15-8).
+// points, never carried to the stacks of another dataset.
 
 import type { Imaging } from "@/api/types";
 import type { SettingValues } from "@/components";

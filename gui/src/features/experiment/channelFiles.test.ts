@@ -36,7 +36,7 @@ describe("fields saved one file per channel, as the server found them", () => {
     expect(p!.text).not.toMatch(/--|\(\)/); // no command-line flag in the words
   });
 
-  it("is one problem and one button per channel for fields in several conditions, each leaving out that channel in all of them (r21 N14)", () => {
+  it("is one problem and one button per channel for fields in several conditions, each leaving out that channel in all of them", () => {
     const problems = channelFileProblems(draft, acrossConditions);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatchObject({ conditionId: "a", conditionIds: ["a"] });

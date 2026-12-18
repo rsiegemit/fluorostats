@@ -49,7 +49,7 @@ describe("SettingsForm choices", () => {
 });
 
 describe("SettingsForm switch that cannot apply", () => {
-  it("is shown off and disabled, with why beside it (r14 walk-3 R14-4)", () => {
+  it("is shown off and disabled, with why beside it", () => {
     const SWITCH = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: false } as Param;
     render(<SettingsForm params={[SWITCH]} values={{ shortcuts_2d: true }} onChange={() => {}} unavailable={{ shortcuts_2d: "Needs z-stacks: every image here is a single plane." }} />);
     const sw = screen.getByRole("switch", { name: "Compare 2D shortcuts with 3D" });
@@ -297,7 +297,7 @@ describe("SettingsForm channel setting", () => {
     expect(seen).toEqual([null, "GFP"]);
   });
 
-  it("says the names are being read while they are, never a stand-in Channel 1 (r14 walk-1 N-4)", () => {
+  it("says the names are being read while they are, never a stand-in Channel 1", () => {
     for (const value of [0, null]) {
       const { unmount } = render(<SettingsForm params={[CHANNEL]} values={{ channel: value }} onChange={() => {}} channels={null} />);
       const box = screen.getByRole("combobox", { name: "Channel to measure" }) as HTMLSelectElement;
@@ -312,7 +312,7 @@ describe("SettingsForm second factor", () => {
   const FACTOR = { name: "factor", label: "Second factor", help: "", kind: "column", default: null, advanced: false } as unknown as Param;
   const GROUP = { name: "group", label: "Groups come from", help: "", kind: "column", default: "group", advanced: false } as unknown as Param;
   const table = { columns: ["group", "day"], numeric: [], groups: ["A", "B"], groupable: ["group", "day"], columnLabels: { group: "Condition" } };
-  it("never offers the group column, and says when nothing else is left (r15 Live/Dead R15-2)", () => {
+  it("never offers the group column, and says when nothing else is left", () => {
     const { rerender } = render(<SettingsForm params={[GROUP, FACTOR]} values={{ group: "group" }} onChange={() => {}} context={{ table }} />);
     const options = () => Array.from(screen.getByLabelText("Second factor").querySelectorAll("option")).map((o) => o.textContent);
     expect(options()).toEqual(["Not set", "day"]);
@@ -470,7 +470,7 @@ describe("a size set in two units", () => {
     expect(screen.getByLabelText("Background correction radius value")).toHaveValue("5");
   });
 
-  // r40 L1: a value off the track's step (1 on a 0.036 grid) was read out as the step it snapped to, 1.008
+  // a value off the track's step (1 on a 0.036 grid) was read out as the step it snapped to, 1.008
   it("reads out the value set, not the step its track snaps to", () => {
     const SCALE = { name: "threshold_scale", label: "Sensitivity", help: "", kind: "number", default: 1, min: 0, max: 3.6, advanced: false } as unknown as Param;
     render(<SettingsForm params={[SCALE]} values={{ threshold_scale: 1 }} onChange={() => {}} />);

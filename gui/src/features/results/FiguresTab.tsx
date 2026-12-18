@@ -36,7 +36,7 @@ export function FiguresTab({ files, names, order, note = "" }: { files: RunFile[
     setAt(next);
     list.current?.querySelectorAll<HTMLElement>("[data-figure]")[next]?.focus();
   };
-  // the switched-on measures the run drew no figure of, named above the figures (r15 quant walk S13)
+  // the switched-on measures the run drew no figure of, named above the figures
   return (
     <>
     {note && <p className={s.none}>{note}</p>}
@@ -192,11 +192,11 @@ const openPdf = (path: string) => (e: MouseEvent) => {
 };
 
 /**
- * A figure's file to save, named by its shown title ("Absolute AUC, 0–40 µm.png", r10 desktop L1): a button, as it acts
- * (the Save dialog in the desktop app, a download in a browser), never a link to nowhere (ud R18).
+ * A figure's file to save, named by its shown title ("Absolute AUC, 0–40 µm.png"): a button, as it acts
+ * (the Save dialog in the desktop app, a download in a browser), never a link to nowhere.
  */
 function DownloadLink({ file, title, label }: { file: RunFile; title: string; label: string }) {
-  // named after its run too, as its tables are, so two runs' figures never collide (r14 desktop L12)
+  // named after its run too, as its tables are, so two runs' figures never collide
   const name = inRun(useRunSaveName(), savedName(title, file.name));
   const save = () => void downloadUrl(api.rawUrl(file.path, true), name).catch((err: unknown) => void host.notify(`${name} could not be saved: ${err instanceof Error ? err.message : String(err)}`));
   return (

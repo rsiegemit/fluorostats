@@ -39,7 +39,7 @@ export interface RecordView {
   inputs: { label: string; paths: string[]; measured?: number }[];
   outputDir: string | null;
   /** A repeat of another run at another value of one setting: that setting and value in words ("Sensitivity 1.3"),
-      and the results folder of the run it repeats; null for any other run (r13 walk-3 R13-7). */
+      and the results folder of the run it repeats; null for any other run. */
   sweep: { at: string; parent: string | null } | null;
   packages: [string, string][];
   readers: [string, boolean][];

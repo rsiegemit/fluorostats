@@ -169,7 +169,7 @@ def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(
 def test_a_blank_named_file_the_conditions_leave_out_is_not_said_to_be_measured(
     tmp_path, cmd, maker
 ):
-    # Regression (r17 synthetic S3): the interface's conditions file leaves a blank-named file out of
+    # Regression: the interface's conditions file leaves a blank-named file out of
     # every condition, so the run does not measure it and its note must not say it did. A blank-named
     # file the conditions do name is measured, and still said.
     make_dataset(tmp_path / "in", maker)
@@ -287,7 +287,7 @@ def _spots(side: int) -> np.ndarray:
 
 
 def test_a_pixel_size_limit_that_removes_most_of_the_signal_is_noted():
-    """N6: at a low magnification a whole cell is a few pixels, under --min-size's 64, and
+    """At a low magnification a whole cell is a few pixels, under --min-size's 64, and
     the area went with no word; the note names the limit and what it removed."""
     seg = {**SEG2D, "sigma": 0.0}
     with notes.collecting() as got:

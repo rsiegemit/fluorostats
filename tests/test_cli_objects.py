@@ -1,7 +1,7 @@
 """quant2d / quant3d --count-objects and --split-min-distance-um: the object count the
 GUI runs (its settings through `gui.jobs.option_args`) is the benchmarks' count.
 
-The reference is the composition the benchmark producers use (EXP-3):
+The reference is the composition the benchmark producers use:
 `common.raw_otsu_cc` (Otsu on the raw image, objects below MIN_SIZE dropped,
 connected components; b_nuclei_size, b_clustering_curve) and the watershed of
 b_clustering_curve / b2_nuclei_methods_perimage (`objects.watershed_split` of that
@@ -82,7 +82,7 @@ def test_gui_object_counts_equal_the_benchmark_producers(tmp_path, kind, shape, 
         table = pd.read_csv(out / "objects.csv")
         assert list(table["object"]) == list(range(1, n + 1))
         assert np.allclose(table["eq_diameter_um"], diameters, rtol=1e-12)
-        # each object's size and centre, as the viewer's hover gives them (design r3 R3-14)
+        # each object's size and centre, as the viewer's hover gives them
         size = "volume_um3" if img.ndim == 3 else "area_um2"
         assert np.allclose(table[size], objects.object_volumes_voxels(labels), rtol=1e-12)
         axes = ["centroid_z_um", "centroid_y_um", "centroid_x_um"][-img.ndim :]

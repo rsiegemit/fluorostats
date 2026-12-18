@@ -182,7 +182,7 @@ describe("every run's Methods paragraph is true for the run", () => {
     expect(methodsParagraph(run.config)).toBe(methodsParagraph(run.config, undefined, null, run.skipped));
   });
 
-  it("keeps list items apart when they hold commas or an 'and' of their own (cycle lib #3)", () => {
+  it("keeps list items apart when they hold commas or an 'and' of their own", () => {
     const text = (name: string) => methodsParagraph(runs.find((r) => r.name === name)!.config);
     expect(text("stats-pairs")).toContain("correction across every measure and pair; and Welch's t-tests");
     expect(text("quant3d-sheet")).toContain("skeleton length and branching, and coverage uniformity");

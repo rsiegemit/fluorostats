@@ -104,7 +104,7 @@ interface StackTileProps {
   onKeep: () => void;
   onLabel: (label: string) => void;
   /** The file's name told apart from the other stacks of its condition (`namesApart`: the folder only where two share a
-      name), so each label field has its own name (r33 R33-3); the file's own name when not given. */
+      name), so each label field has its own name; the file's own name when not given. */
   fileName?: string;
   /** Leave this stack out of the run, in one click (the sheet offers Undo). */
   onLeaveOut: () => void;
@@ -129,7 +129,7 @@ export function StackTile({ stack, fileName, shortName, selected, lifted, slotBe
     field?.select();
   };
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
-  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${stack.label ? `${stack.label} (${file})` : file}. Double-click to open it in Explore, or Shift+F10 for its menu.`; // a label tells the folder apart (r31 real-data G-1)
+  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${stack.label ? `${stack.label} (${file})` : file}. Double-click to open it in Explore, or Shift+F10 for its menu.`; // a label tells the folder apart
   const actions = tileActions({ name, extra, usesExtras, openable: !mark || mark === "unmeasurable", onOpen, onRename: rename, onLeaveOut, onExtra });
   return (
     <div ref={box} className={clsx(s.tile, slotBefore && s.slotBefore, selected && s.tileSelected)} data-tile="" onContextMenu={(ev) => (ev.preventDefault(), setMenu(true))}>

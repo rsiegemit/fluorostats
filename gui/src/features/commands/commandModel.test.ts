@@ -99,7 +99,7 @@ describe("command forms", () => {
     expect(tableContext(many, null).continuous).toEqual(["stack_index", "area", "manual_count", "volume_fraction"]);
   });
 
-  it("offers an area once: by its calibrated twin, or by its pixel one in a run of uncalibrated files (r13 ood M4, r14 walk-4 G2)", () => {
+  it("offers an area once: by its calibrated twin, or by its pixel one in a run of uncalibrated files", () => {
     const areas: Table = {
       columns: ["condition", "mean_cluster_area_px", "mean_cluster_area_um2"],
       rows: [["A", 10, 10], ["A", 12, 12], ["B", 20, 20]],
@@ -143,7 +143,7 @@ describe("command forms", () => {
   });
 
   it("offers measures with values to test, and only columns that can name groups to group by", () => {
-    // Regression (walk-5 P40, ood P40): a column with one value was a measure, and measures, notes and
+    // Regression: a column with one value was a measure, and measures, notes and
     // per-sample reasons were offered as "Groups come from"
     const wide: Table = {
       columns: ["condition", "stack", "day", "area", "lone", "channel_note", "count_reason_live", "empty", "lambda_um", "n_slices"],
@@ -155,14 +155,14 @@ describe("command forms", () => {
     expect(ctx.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
     // groups: any text column of two or more values (13 conditions too), whole numbers of shared levels (a day);
     // never a measure, a note, a per-sample reason or an empty column
-    // never a column naming every row apart (a stack each): one sample per group is no grouping (walk S10)
+    // never a column naming every row apart (a stack each): one sample per group is no grouping
     expect(ctx.groupable).toEqual(["condition", "day"]);
-    // nor the record of each sample's file and imaging, shared by several samples as it may be (r14 walk-4)
+    // nor the record of each sample's file and imaging, shared by several samples as it may be
     const record = ["file", "shape", "voxel_size_um", "channel_used"];
     const imaged: Table = { ...wide, columns: [...wide.columns, ...record], rows: wide.rows.map((r, i) => [...r, `f${i % 2}.tif`, "(2, 64, 64)", "(1, 0.5, 0.5)", i % 2 ? "GFP" : "DAPI"]) };
     expect(tableContext(imaged, "condition").groupable).toEqual(["condition", "day"]);
-    // nor a sample-or-extra-field column, nor a check of the stack or the fit offered as a measure (r14 walk-1 L-19)
-    // nor how much of a depth window each stack covers (r15 paper N21), nor the fit's surface intensity (r15 walk-6 P40)
+    // nor a sample-or-extra-field column, nor a check of the stack or the fit offered as a measure
+    // nor how much of a depth window each stack covers, nor the fit's surface intensity
     const checks = ["role", "max_depth_um", "usable_depth_um", "usable_volume_mm3", "lambda_rmse", "window_covered_um_0_100um", "window_covered_um_full", "lambda_I0"];
     const run: Table = { ...wide, columns: [...wide.columns, ...checks], rows: wide.rows.map((r, i) => [...r, i % 3 ? "primary" : "aux", 300 + i, 200 + i, 0.1 * i, 5 + i, 100 - i, 400 + i, 4000 + i]) };
     const offered = tableContext(run, "condition");
@@ -173,7 +173,7 @@ describe("command forms", () => {
   it("offers whole numbers of many levels as the groups: a time course of days 0 to 20, three samples each (gen-gui 15)", () =>
     expect(tableContext({ columns: ["condition", "day", "area"], rows: Array.from({ length: 63 }, (_, i) => ["A", i % 21, 0.5 + i]), truncated: false }, "condition").groupable).toEqual(["condition", "day"]));
   it("never offers a count with no value, or a measured count as the groups", () => {
-    // Regression (walk S10): live and dead cells offered when every stack was counted as a whole,
+    // Regression: live and dead cells offered when every stack was counted as a whole,
     // and a hand-made table's "Nuclei count" offered as "Groups come from"
     const counts: Table = {
       columns: ["Formulation", "Sample", "n_live", "n_dead", "viability", "Nuclei count"],
@@ -189,7 +189,7 @@ describe("command forms", () => {
   });
 
   it("never starts a trend ticked on a measure with censored samples, and says so", () => {
-    // Regression (corr M1.2, walk-5 L10): λ beyond the stack was preselected beside the warning that its trend is not reliable
+    // Regression: λ beyond the stack was preselected beside the warning that its trend is not reliable
     const depth: Table = {
       columns: ["group", "role", "auc_normalized_0_100um", "lambda_um", "lambda_censored"],
       rows: [
@@ -210,7 +210,7 @@ describe("command forms", () => {
   });
 
   it("says why a full depth over stacks of different depths, or a copy of a measure, is not ticked", () => {
-    // Regression (corr M2, paper M3, quant M12): the trend ticked the full depth the board calls not comparable
+    // Regression: the trend ticked the full depth the board calls not comparable
     const t: Table = {
       columns: ["group", "auc_normalized_full", "window_covered_um_full", "voxel_z_um", "n_objects", "n_components"],
       rows: [
@@ -223,11 +223,11 @@ describe("command forms", () => {
     const start = trendGiven(t, asked);
     expect(start.metrics).toEqual(["n_objects"]);
     const note = untickedNote(asked, start, t)!;
-    expect(note).toMatch(/^Normalised AUC, full depth is not ticked: the stacks reach different depths, so full-depth values do not compare between samples\./); // its window named (r13 corr L2)
+    expect(note).toMatch(/^Normalised AUC, full depth is not ticked: the stacks reach different depths, so full-depth values do not compare between samples\./); // its window named
     expect(note).toMatch(/is not ticked: its values are the same as another measure's in every sample/);
   });
 
-  it("starts Compare groups without a full depth over stacks of different depths, and says which pairs it tests (r14 walk-6 N2)", () => {
+  it("starts Compare groups without a full depth over stacks of different depths, and says which pairs it tests", () => {
     const t: Table = {
       columns: ["group", "auc_absolute_0_100um", "auc_absolute_full", "window_covered_um_full", "voxel_z_um"],
       rows: [
@@ -379,7 +379,7 @@ describe("command forms", () => {
 
 describe("a trend's form", () => {
   it("never shows the Tests a trend dialog runs, and shows them to Compare groups", () => {
-    // Regression (table-trend review): the trend dialog offered a Tests field beside the trend it was opened to run
+    // Regression: the trend dialog offered a Tests field beside the trend it was opened to run
     const params = [param("analyses", "text"), param("metrics", "text")];
     expect(formFields(params, { analyses: ["trend"] }).map((p) => p.name)).toEqual(["metrics"]);
     expect(formFields(params, { analyses: ["pairs", "trend"] }).map((p) => p.name)).toEqual(["analyses", "metrics"]);
@@ -429,7 +429,7 @@ describe("a figure's colours from its run", () => {
   });
 
   it("colours groups outside a run, or not the run's conditions, as the board would (never the library's own palette); none for other commands", () => {
-    // Regression (M5): a figure started outside a run fell back on the library's palette
+    // Regression: a figure started outside a run fell back on the library's palette
     expect(runColorsStart(figure, ["Gel A"], undefined, paper)).toEqual({ colors: "Gel A=#111111" });
     expect(runColorsStart(figure, ["s1", "s2"], run, paper)).toEqual({ colors: "s1=#111111, s2=#222222" });
     expect(runColorsStart(figure, [], run, paper)).toEqual({});
@@ -473,12 +473,12 @@ describe("join columns", () => {
     const depth: Table = { columns: ["group", "role", "volume_fraction", "lambda_um", "lambda_fit_ok"], rows: [["A", "primary", 0.1, 80, 1], ["A", "aux", 0.2, null, 0]], truncated: false };
     expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
     expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, ylabel: "Volume fraction (%)" });
-    // Regression (walk S11, ud N11): the groups' axis is the group column's name in words, never a fixed "Condition"
+    // Regression: the groups' axis is the group column's name in words, never a fixed "Condition"
     expect(groupAxis(fig, { group: "formulation", xlabel: "" }, { formulation: "Formulation" })).toMatchObject({ xlabel: "Formulation" });
     expect(groupAxis(fig, { group: "Gel type" }, {})).toMatchObject({ xlabel: "Gel type" });
     expect(groupAxis(fig, { group: "group", xlabel: "Dose (mM)" }, { group: "Condition" })).toMatchObject({ xlabel: "Dose (mM)" });
     expect(groupAxis({ id: "stats" }, { group: "group" }, { group: "Condition" })).toEqual({ group: "group" });
-    // a table's own column names in words in the pickers and on the axis (ud N11: "formulation" raw)
+    // a table's own column names in words in the pickers and on the axis (never "formulation" raw)
     expect(shownLabels(["formulation", "gel_type", "pH", "group", "Ωmega"], { group: "Condition" })).toEqual({ formulation: "Formulation", gel_type: "Gel type", pH: "pH", group: "Condition", Ωmega: "Ωmega" });
     // the run's analysis names its measure as its board does
     expect(figureLook(fig, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
@@ -588,7 +588,7 @@ describe("listedMeasures", () => {
   const table = { columns: ["group", "viability_area", "channel_note", "n_live"], numeric: ["viability_area"], groups: ["A", "B"] };
   const params = [param("metrics", "metrics", [])];
 
-  it("sends the measures the list offers when none is ticked, never every numeric column (r13 walk-3 R13-2)", () => {
+  it("sends the measures the list offers when none is ticked, never every numeric column", () => {
     expect(listedMeasures(params, { metrics: [] }, table).metrics).toEqual(["viability_area"]);
   });
 

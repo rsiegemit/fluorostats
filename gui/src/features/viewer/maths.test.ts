@@ -88,12 +88,12 @@ describe("overlayIndex", () => {
     expect(overlayIndex("x", 3, 4, 64, 16)).toBe(0);
     expect(overlayIndex("x", 8, 4, 64, 16)).toBe(2);
   });
-  // Regression (r19 N1): "Channels of one image" leaves 1 z while the viewer rests on slice 2: a 400
+  // Regression: "Channels of one image" leaves 1 z while the viewer rests on slice 2: a 400
   it("stays on the stack: a slice past its last is its last, never a plane that is not there", () => {
     expect(overlayIndex("z", 1, 1, 1, 5)).toBe(0);
     expect(overlayIndex("y", 70, 2, 64, 32)).toBe(31);
   });
-  // Regression (r21 N1): back to z-slices, the stack has 2 z but the overlay on screen is of the earlier 1-plane reading: a 400
+  // Regression: back to z-slices, the stack has 2 z but the overlay on screen is of the earlier 1-plane reading: a 400
   it("stays on the overlay: the stack's second slice over a one-plane overlay is its plane 0", () => {
     expect(overlayIndex("z", 1, 1, 2, 1)).toBe(0);
     expect(overlayIndex("y", 40, 2, 64, 8)).toBe(7);

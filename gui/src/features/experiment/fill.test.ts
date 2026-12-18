@@ -105,13 +105,13 @@ describe("conditionsFromFolders", () => {
       ["B", ["/d/B/b no fluo.tif"]],
     ]);
     expect(out.notes).toEqual(["Empty has no stacks, so it was left out.", "stray.tif beside the condition folders was left out: it is in none of them."]);
-    // listed as left out with why, so the run's record and Methods say it (r37 newlab NL-V)
+    // listed as left out with why, so the run's record and Methods say it
     expect(out.draft.leftOut).toEqual(["/d/stray.tif"]);
     expect(out.draft.leftOutWhy).toEqual({ "/d/stray.tif": "beside the condition folders, so in no condition" });
     expect(out.draft.leftOutStacks?.map((l) => [l.stack.path, l.from])).toEqual([["/d/stray.tif", null]]);
   });
 
-  it("makes loose files beside one folder a condition of their own, as Explore counts them (r14 ood N5)", () => {
+  it("makes loose files beside one folder a condition of their own, as Explore counts them", () => {
     const pics = listing("/d/Pictures", ["Ctrl_1.png", "Ctrl_2.png", "Ctrl_3.png"]);
     const r: Listing = { ...pics, entries: [...pics.entries, e("/d/Pictures", "Scans", "folder")] };
     const out = conditionsFromFolders(r, [listing("/d/Pictures/Scans", ["s1.jpg", "s2.jpg"])]);
@@ -210,7 +210,7 @@ describe("conditionsFromFolders", () => {
     // one condition: the label images join it after their images, marked, so Run asks about them
     expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", [...finals, ...labels]]]);
     expect(out.draft.conditions[0]!.stacks.map((st) => !!st.labels)).toEqual([false, false, false, true, true, true]);
-    // files, as the fill's count names them apart from the stacks (r15 quant walk S6)
+    // files, as the fill's count names them apart from the stacks
     expect(out.notes).toContain("3 files are named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave them out.");
     expect(out.notes).toContain("image-labels_0009: label image of a file that is not a stack here: nothing to score against it, so it is left out without asking.");
   });
@@ -261,7 +261,7 @@ describe("fillSummary", () => {
     const one = listing("/data/one", ["a.oib", "b.oib"]);
     expect(fillSummary(conditionsFromFolders(one, []))).toBe("1 condition, 2 stacks");
     expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");
-    // a folder of pictures an analysis of stacks cannot read says what it holds (r15 Live/Dead R15-4)
+    // a folder of pictures an analysis of stacks cannot read says what it holds
     const pngs = listing("/data/png", ["Ctl_1.png", "Ctl_2.png", "Dead_1.png"], "image");
     expect(fillSummary(conditionsFromFolders(pngs, []))).toBe("3 single pictures (PNG, JPEG) here, and this analysis reads TIFF, OIB, CZI, LIF or ND2 files");
   });
@@ -297,7 +297,7 @@ describe("nested folders", () => {
     expect(nested).toBe("split");
     expect(notes).toContain("Control and Treated hold their stacks in sub-folders, so each sub-folder is a condition.");
     expect(fillSummary(filled)).toBe("4 conditions, 8 stacks");
-    // two conditions under Control: neither is guessed, both are named in the question (r14 ood M8)
+    // two conditions under Control: neither is guessed, both are named in the question
     const asked = controlQuestion(draft)!;
     expect(asked).toBe("Control › day 1 and Control › day 7 each look like a control. Choose one under Control condition, or leave none.");
     expect(noteHolds(asked, draft)).toBe(true);
@@ -414,7 +414,7 @@ describe("the planes of stacks saved plane by plane beside other images", () => 
   });
 });
 
-describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", () => {
+describe("a single picture among a z-stack analysis's stacks", () => {
   it("is listed as left out of its condition, with why, and said in the fill's notes: never dropped without a word", () => {
     const dir = `${ROOT}/Gel β`;
     const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel β", "folder"), e(ROOT, "Gel B", "folder")] };
@@ -432,7 +432,7 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     expect(as2d.draft.conditions.flatMap((c) => names(c.stacks))).toContain("snapshot.png");
   });
 
-  it("says a stack's preview or a picture's copy is left out, though no sample (r15 walk N1 (copies), paper G8)", () => {
+  it("says a stack's preview or a picture's copy is left out, though no sample", () => {
     const dir = `${ROOT}/Gel A`;
     const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
     const gel: Listing = { path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), { ...e(dir, "s1 MIP.png", "image"), derived: true }] };
@@ -441,7 +441,7 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     expect(draft.leftOut ?? []).toEqual([]); // the run records it itself, never twice
   });
 
-  it("names a preview two conditions share with its folder (r33 app-real N2)", () => {
+  it("names a preview two conditions share with its folder", () => {
     const folder = (name: string): Listing => {
       const dir = `${ROOT}/${name}`;
       return { path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), { ...e(dir, "s1 MIP.png", "image"), derived: true }, { ...e(dir, "s2 MIP.png", "image"), derived: true }] };
@@ -451,14 +451,14 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     expect(notes).toContain("4 pictures (Gel A/s1 MIP.png, Gel A/s2 MIP.png, Gel B/s1 MIP.png and Gel B/s2 MIP.png) are previews or copies of files beside them: left out of the run.");
   });
 
-  it("says a picture beside conditions made from names comes from none of them (r15 walk R15-2)", () => {
+  it("says a picture beside conditions made from names comes from none of them", () => {
     const top: Listing = { path: ROOT, parent: null, entries: [...["g1_1.tif", "g1_2.tif", "g2_1.tif", "g2_2.tif"].map((n) => e(ROOT, n)), e(ROOT, "pic.bmp", "image")] };
     const { draft } = conditionsFromFolders(top, []);
     expect(draft.conditions.length).toBeGreaterThan(0);
     expect(draft.leftOutStacks?.find((l) => l.stack.path === `${ROOT}/pic.bmp`)).toMatchObject({ from: null });
   });
 
-  it("names pictures of one name in two conditions with their folder (r15 walk R3)", () => {
+  it("names pictures of one name in two conditions with their folder", () => {
     const [a, b] = [`${ROOT}/A`, `${ROOT}/B`];
     const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "A", "folder"), e(ROOT, "B", "folder")] };
     const sub = (dir: string): Listing => ({ path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), e(dir, "pic.bmp", "image")] });

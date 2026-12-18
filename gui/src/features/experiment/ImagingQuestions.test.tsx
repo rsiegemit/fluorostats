@@ -67,7 +67,7 @@ describe("what the stacks' thumbnails say a run must ask", () => {
       ["b", im({ time_points: 7, calibrated: false, shape: [1, 1, 8, 8], unit: "furlong" })],
       ["c", im({})],
     ]);
-    // r27 N24: the unit a file's size is in that the program does not read goes with the question
+    // the unit a file's size is in that the program does not read goes with the question
     expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, xy: true, inPlane: [], paths: ["b"], others: 2, units: ["furlong"] } });
     expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, xy: false, inPlane: [], paths: [], others: 0, units: [] } });
   });
@@ -123,14 +123,14 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
   });
 
   it("does not ask for a pixel size the settings already give", async () => {
-    // files that lack only the pixel size (2D images, or stacks with a z-step); one that lacks the z-step too is still asked for it (r38 real-data N2)
+    // files that lack only the pixel size (2D images, or stacks with a z-step); one that lacks the z-step too is still asked for it
     const ex = experiment({ imagingAsks: { ...noLapse, uncalibrated: { ...noLapse.uncalibrated, z: false } }, settings: { pixel_size_um: "0.3" } });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).toHaveBeenCalledOnce();
   });
 
-  it("leaves the files out with the reason of the question, never as copies (r38 synthetic N1)", async () => {
+  it("leaves the files out with the reason of the question, never as copies", async () => {
     const zOnly = { ...noLapse, uncalibrated: { n: 3, z: true, xy: false, paths: ["/d/a.tif", "/d/b.tif", "/d/c.tif"], others: 6 } };
     const ex = experiment({ imagingAsks: zOnly });
     render(<RunPanel ex={ex} onJump={() => {}} />);
@@ -139,7 +139,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     expect(ex.leaveOutPaths).toHaveBeenCalledWith(["/d/a.tif", "/d/b.tif", "/d/c.tif"], "no z-step recorded or given");
   });
 
-  it("asks for the z-step of stacks that lack it too, beside a pixel size the settings give (r38 real-data N2)", async () => {
+  it("asks for the z-step of stacks that lack it too, beside a pixel size the settings give", async () => {
     const ex = experiment({ imagingAsks: noLapse, settings: { pixel_size_um: "0.3" } });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
@@ -202,7 +202,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     expect(ex.run).toHaveBeenCalledWith([], { time_points: "each" });
   });
 
-  it("a folder analysis on the experiment (single planes over time) makes time its condition too (r12 ood M12)", async () => {
+  it("a folder analysis on the experiment (single planes over time) makes time its condition too", async () => {
     const series = { ...asks, timeLapse: { n: 2, points: 4, byPath: { "/d/a.tif": 4, "/d/b.tif": 4 } }, uncalibrated: { n: 0, z: false, paths: [] } };
     const ex = experiment({ imagingAsks: series, manifestKind: null, sheetKind: "quant2d", kind: "quant2d" });
     render(<RunPanel ex={ex} onJump={() => {}} />);
@@ -226,7 +226,7 @@ describe("Run's question on time-lapses", () => {
 });
 
 describe("the button that measures in the units the files give", () => {
-  it("names the axes still missing: pixels, pixels and slices, or slices (r38 app-real N5)", () => {
+  it("names the axes still missing: pixels, pixels and slices, or slices", () => {
     const names = (props: { z: boolean; xy?: boolean }) => {
       const view = render(<CalibrationQuestion n={2} onGive={vi.fn()} onPixels={vi.fn()} {...props} />);
       const found = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => t?.startsWith("Measure in"));
@@ -239,7 +239,7 @@ describe("the button that measures in the units the files give", () => {
   });
 });
 
-// Regression (r19 N8): "Measure in pixels" beside calibrated files led to a run the engine refuses (the files mix units)
+// Regression: "Measure in pixels" beside calibrated files led to a run the engine refuses (the files mix units)
 describe("the pixel-size question when other files have one", () => {
   it("offers the size or leaving the files out, never a run in pixels beside files in µm", async () => {
     const onLeaveOut = vi.fn();

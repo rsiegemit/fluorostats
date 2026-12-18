@@ -30,7 +30,7 @@ const baseOf = (stem: string) => stem.split("/").pop() ?? stem;
 
 /**
  * A figure of one stack (a sample's image the run wrote, never a chart of the run's measures): one the run named after a
- * sample (`figure_labels`), or a per-stack live/dead image. Listed after the charts, by condition (aes 16, ud R19).
+ * sample (`figure_labels`), or a per-stack live/dead image. Listed after the charts, by condition.
  */
 const perStack = (stem: string, names: ReadonlyMap<string, string>) => names.has(baseOf(stem)) || LIVEDEAD.test(baseOf(stem));
 
@@ -73,7 +73,7 @@ const SUMMARY_TITLES: Record<string, string> = {
   depth_absolute: "Intensity against depth",
   depth_normalized: "Normalised intensity against depth",
   auc_retention_multiwindow: "Fraction retained per window",
-  // a scoring run's figure (cli_methods.VALIDATE_FIGURE), never its file name "Scores f1" (design r5 R5-3)
+  // a scoring run's figure (cli_methods.VALIDATE_FIGURE), never its file name "Scores f1"
   scores_f1: "F1 per image",
 };
 
@@ -91,7 +91,7 @@ export function figureTitle(stem: string): string {
   // two plots of one measure (a bar chart and a box plot) never share a name: the kind is said
   const of = kind ? `, ${KIND_WORDS[kind]}` : "";
   const measure = metricInfo(measureKey).label;
-  const named = SUMMARY_TITLES[key] ?? (kind || measure !== humanise(measureKey) ? measure : null); // a plotted column the catalog lacks, in words (r15 quant walk N-L6)
+  const named = SUMMARY_TITLES[key] ?? (kind || measure !== humanise(measureKey) ? measure : null); // a plotted column the catalog lacks, in words
   if (named) return `${named}${of}`;
   const liveDead = LIVEDEAD.test(key);
   const words = onceOver((kind ? measureKey : key).replace(LIVEDEAD, "").replace(/_/g, " ").trim());
@@ -259,8 +259,7 @@ export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<strin
 }
 
 /** What the Figures tab says of the measures switched on for the run that it drew no figure of (the run plots its own
-    measures only): their names, and where they are charted; "" when every one has a figure, or the run drew none at all
-    (r15 quant walk S13). */
+    measures only): their names, and where they are charted; "" when every one has a figure, or the run drew none at all. */
 export function unplottedNote(switchedOn: readonly { column: string; label: string }[], files: readonly RunFile[]): string {
   const stems = files.map((f) => fileStem(f.name.split("/").pop() ?? f.name));
   const missing = stems.length ? switchedOn.filter((m) => !stems.some((s) => s === m.column || s.startsWith(`${m.column}_`) || s.endsWith(`_${m.column}`))) : [];

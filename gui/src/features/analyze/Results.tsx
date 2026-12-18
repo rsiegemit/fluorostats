@@ -17,7 +17,7 @@ type FoundView = (props: { out: PreviewOut; meta: StackMeta | undefined }) => Re
 
 /** A preview result in its analysis's view; a depth profile has its own. */
 export function PreviewResults({ result, meta, nSurface }: { result: PreviewResult; meta: StackMeta | undefined; nSurface?: number | null }) {
-  // the slices the profile was normalised to on this stack: fewer than asked on a stack of no more (r15 ood L8)
+  // the slices the profile was normalised to on this stack: fewer than asked on a stack of no more
   if (isProfile(result.out)) return <DepthResults out={result.out} nSurface={surfaceSlicesUsed(nSurface, meta?.shape[1])} />;
   const View = FOUND_VIEWS[result.kind];
   return View ? <View out={result.out} meta={meta} /> : null;

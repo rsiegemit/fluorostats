@@ -14,7 +14,7 @@ const analysis = {
 } as unknown as Analysis;
 const run = (extra: Record<string, unknown>) => ({ tool: "quant2d", status: "complete", input_dir: "/d", files_read: { files: ["/d/A/1.tif", "/d/B/2.tif"] }, ...extra });
 
-describe("Methods on the comparison of the spatial statistics (r12 paper L19)", () => {
+describe("Methods on the comparison of the spatial statistics", () => {
   it("says what the statistics were compared by, and that the comparison is descriptive, for a run that measured both", () => {
     const text = methodsParagraph(run({ object_homogeneity: true, point_pattern: true }), [analysis], null, [], { conditions: [["A", 4], ["B", 4]] });
     expect(text).toMatch(/The spatial statistics were compared with one another over the samples with both values \(at least three\): Spearman's rank correlation \(ρ\) of each of .+ against .+, and of .+ against their consensus\. The consensus is each sample's mean z-score over the statistics, each turned so that higher is more clustered\./);

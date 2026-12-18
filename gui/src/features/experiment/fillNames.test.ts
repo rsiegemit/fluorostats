@@ -34,17 +34,17 @@ describe("a flat folder split by name", () => {
     expect(split(files).map(([n]) => n)).toEqual(conditions);
   });
 
-  it("keeps a name held by one stack a condition of its own, said, beside the names of two (r35 real-data N5)", () => {
+  it("keeps a name held by one stack a condition of its own, said, beside the names of two", () => {
     const files = ["4h_1.tif", "4h_2.tif", "72 h (1).tif", "72 h (2).tif", "12 h (2).tif"];
     const filled = conditionsFromFolders(listing("/d/Flat", files), [], "split", false, true);
     expect(filled.draft.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["4h", 2], ["12 h", 1], ["72 h", 2]]);
     expect(filled.notes.join("\n")).toContain("“12 h” holds one stack, so it is a condition of its own");
-    // leaving that condition out takes its note with it, and Undo brings it back (r37 walk L1)
+    // leaving that condition out takes its note with it, and Undo brings it back
     const stray = filled.notes.find((n) => n.includes("holds one stack"))!;
     const without = { ...filled.draft, conditions: filled.draft.conditions.filter((c) => c.name !== "12 h") };
     expect(noteHolds(stray, filled.draft)).toBe(true);
     expect(noteHolds(stray, without)).toBe(false);
-    // leaving out its lone stack alone empties the condition: the note goes the same, and Undo (the earlier draft) brings it back (r38 real-data N2)
+    // leaving out its lone stack alone empties the condition: the note goes the same, and Undo (the earlier draft) brings it back
     const lone = filled.draft.conditions.find((c) => c.name === "12 h")!.stacks[0]!;
     const emptied = editStacks(filled.draft, { type: "removeStacks", stackIds: [lone.id] });
     expect(emptied.conditions.find((c) => c.name === "12 h")!.stacks).toHaveLength(0);
@@ -89,7 +89,7 @@ describe("blanks in a fill", () => {
     expect(out.notes).toContain(
       "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks to use it as one.",
     );
-    // the analyses that take blanks named, so the note says which to choose (r15 walk-6 N6)
+    // the analyses that take blanks named, so the note says which to choose
     expect(conditionsFromFolders(flatRoot, [], "auto", false, false, ["Dye penetration with depth"]).notes).toContain(
       "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks (Dye penetration with depth) to use it as one.",
     );
@@ -104,11 +104,11 @@ describe("blanks in a fill", () => {
     expect([names(one.stacks.map((s) => s.path)), one.blanks]).toEqual([["blank.tif", "s1.tif"], []]);
   });
 
-  // r16 depth D-4: a file named like a blank beside the condition folders was only left out, never asked about
+  // a file named like a blank beside the condition folders was only left out, never asked about
   it("beside the condition folders are left out until put back, and said, not only counted among the stray files", () => {
     const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder"), e("/d", "B", "folder"), e("/d", "no TRITC 1.tif", "volume"), e("/d", "stray.tif", "volume")] };
     const out = conditionsFromFolders(r, [listing("/d/A", ["a1.tif"]), listing("/d/B", ["b1.tif"])]);
-    // the stray file is left out and listed too (r37 newlab NL-V), so the run's record says it
+    // the stray file is left out and listed too, so the run's record says it
     expect(out.draft.leftOut).toEqual(["/d/no TRITC 1.tif", "/d/stray.tif"]);
     expect(out.draft.leftOutStacks?.map((x) => [x.stack.path, x.from])).toEqual([["/d/no TRITC 1.tif", null], ["/d/stray.tif", null]]);
     expect(out.notes).toContain("stray.tif beside the condition folders was left out: it is in none of them.");

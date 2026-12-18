@@ -66,7 +66,7 @@ function Mosaic({ paths, waiting, results = false }: { paths: string[]; waiting:
     return (
       <span className={waiting ? s.markWaiting : s.mark} aria-hidden="true">
         {/* the folder's mark while its pictures are looked for too: a folder that never yields one (an edge case, a
-            file no reader opens) is never an empty square (r13 aes N22) */}
+            file no reader opens) is never an empty square */}
         {results ? <ChartColumn {...ICON_XL} className={s.folderGlyph} /> : <Folder {...ICON_XL} className={s.folderGlyph} />}
       </span>
     );
@@ -112,7 +112,7 @@ function FolderCard({ card, onBrowse, peek = true, location = false }: { card: R
   const inside = location ? [] : Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
   const first = location ? [] : stacks.slice(0, 4).map((e) => e.path);
   useThumbsOf(first);
-  // a folder since moved has no pictures to ask for: never a request for a stack that is gone (r14 walk-3 L-q)
+  // a folder since moved has no pictures to ask for: never a request for a stack that is gone
   const shown = gone || location ? [] : [...card.opened, ...first, ...inside];
   // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
   const pending = useAnyPending(shown);
@@ -130,7 +130,7 @@ function FolderCard({ card, onBrowse, peek = true, location = false }: { card: R
         <Mosaic paths={shown} waiting={waiting} results={!!data && isResultsFolder(data.entries)} />
         <span className={s.cardText}>
           <span className={s.cardName}>{middleTruncate(card.name, CARD_NAME_CHARS)}</span>
-          {/* a folder that moved says so on its tile, before it is clicked (r13 walk-3 R13-11) */}
+          {/* a folder that moved says so on its tile, before it is clicked */}
           <span className={s.cardDetail}>{[card.context, gone ? "Missing: moved or renamed" : data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
         </span>
       </button>
@@ -177,7 +177,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   const stacks = recent.slice(0, STACKS_SHOWN);
   useThumbsOf(stacks);
   return (
-    // tabIndex -1: Firefox makes a scrolling box a tab stop of its own; its links and buttons are the stops (a11y A12)
+    // tabIndex -1: Firefox makes a scrolling box a tab stop of its own; its links and buttons are the stops
     <div className={s.screen} tabIndex={-1}>
       {/* one name for the start screen, whatever it lists: the datasets to open; the way in on the same line
           (the top bar's mark already names the app: no second logo) */}

@@ -25,7 +25,7 @@ export interface Step {
 /** The scale bar's longest length on screen (px), and its longest share of the image's width shown. */
 const BAR_PX = 120;
 const BAR_SHARE = 0.3;
-/** The narrowest image on screen (px) that also shows the zoom: on a smaller one (a window at 200 %) the scale bar alone, never a badge over a third of it (r13 aes X19). */
+/** The narrowest image on screen (px) that also shows the zoom: on a smaller one (a window at 200 %) the scale bar alone, never a badge over a third of it. */
 const ZOOM_FROM_PX = 200;
 
 /** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. `corner`: the

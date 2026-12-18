@@ -47,7 +47,7 @@ describe("the caption of a box plot and of censored values", () => {
   });
 });
 
-describe("a figure as fold change (r9 paper main 6)", () => {
+describe("a figure as fold change", () => {
   it("divides every sample and mean by the control's mean, the axis named so", () => {
     const g = (name: string, values: number[]) => ({ name, series: 0, points: values.map((value) => ({ label: name, value, aux: false })), mean: values.reduce((a, b) => a + b, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
     const m = { column: "v", label: "Volume fraction", format: "percent", unit: "", help: "" } as const;
