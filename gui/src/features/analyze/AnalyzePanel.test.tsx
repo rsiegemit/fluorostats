@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import type { Analysis, Listing, PreviewOut, StackMeta } from "@/api/types";
@@ -119,6 +119,21 @@ describe("AnalyzePanel", () => {
     await waitFor(() => expect(screen.queryByText(/Couldn’t read the whole dataset/)).not.toBeInTheDocument());
     expect(api.dataset.mock.calls.length).toBeGreaterThan(asked);
     expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
+  });
+
+  // Retry found the stack's real dataset (a folder above its own): the same stack, so what was tuned on it is kept
+  it("keeps the settings tuned on the stack's folder when Retry finds its dataset", async () => {
+    api.dataset.mockRejectedValue(new ApiError(403, "FluoroStats may not read this folder."));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const note = await screen.findByText(/Couldn’t read the whole dataset/, {}, { timeout: 3000 });
+    await screen.findByRole("combobox", { name: /^Change analysis/ });
+    act(() => useAnalyze.getState().setValues("domains", { channel: 0, enrich: 2 }));
+    api.dataset.mockResolvedValue({ path: "/data" });
+    fireEvent.click(within(note).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data"));
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
+    expect(useAnalyze.getState().values.domains).toEqual({ channel: 0, enrich: 2 });
   });
 
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {

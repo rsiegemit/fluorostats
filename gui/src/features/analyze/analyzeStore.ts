@@ -37,6 +37,9 @@ interface AnalyzeState {
       never swaps it), else the one chosen for `dataset`, else `id` (the data's default, not remembered as a choice). A new
       dataset drops the settings tuned on the last one. */
   settleAnalysis: (dataset: string, id: AnalysisId | null) => void;
+  /** The dataset `from` stood in for is `to` (the stack's folder, shown while the engine could not say its dataset, and
+      the dataset it then said): what was shown and tuned is `to`'s, kept as it is, not settled anew. */
+  renameOwner: (from: string, to: string) => void;
   /** Settings per analysis, so switching back returns to what was set. */
   values: Partial<Record<AnalysisId, SettingValues>>;
   /** Whether the settings of each analysis were moved from the stack's own (a reset puts them back). */
@@ -75,6 +78,8 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
       if (!analysis) return s;
       return { analysis, owner: dataset, ...(s.owner !== null ? { values: {}, changed: {}, seeded: {}, fromRun: null } : {}) };
     }),
+  renameOwner: (from, to) =>
+    set((s) => (s.owner !== from ? s : { owner: to, chosenFor: from in s.chosenFor ? { ...s.chosenFor, [to]: s.chosenFor[from]! } : s.chosenFor })),
   values: {},
   changed: {},
   setValues: (id, v, changed = true) => set((s) => ({ values: { ...s.values, [id]: v }, changed: { ...s.changed, [id]: changed }, fromRun: null })),
