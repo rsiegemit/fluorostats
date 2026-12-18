@@ -34,6 +34,18 @@ def _thread_budget():
     return parallel._thread_budget
 
 
+def _native_threads():
+    return {v: os.environ.get(v) for v in parallel.NATIVE_THREADS}
+
+
+def _killed(x):
+    import signal
+
+    if x == 1:
+        os.kill(os.getpid(), signal.SIGKILL)  # as an outside watchdog or the OOM killer does
+    return x
+
+
 def _backend():
     import matplotlib
 
@@ -201,6 +213,26 @@ def test_workers_share_the_cores_out_as_thread_budgets():
     out = parallel.map_stacks(_thread_budget, [(), ()], 2, lambda i: None)
     assert out == [max(1, (os.cpu_count() or 1) // 2)] * 2
     assert parallel._thread_budget is None  # this process keeps every core
+
+
+def test_workers_native_thread_pools_keep_to_their_share_of_the_cores(monkeypatch):
+    # a worker's BLAS / OpenMP pool sized itself to every core (127 threads each on a 240-core
+    # box), so workers x cores threads ran, and a watchdog took the workers for runaways
+    for v in parallel.NATIVE_THREADS:
+        monkeypatch.delenv(v, raising=False)
+    share = str(max(1, (os.cpu_count() or 1) // 2))
+    out = parallel.map_stacks(_native_threads, [(), ()], 2, lambda i: None)
+    assert out == [dict.fromkeys(parallel.NATIVE_THREADS, share)] * 2
+    assert all(v not in os.environ for v in parallel.NATIVE_THREADS)  # this process: as it was
+    # a size the user set is theirs
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    got = parallel.map_stacks(_native_threads, [(), ()], 2, lambda i: None)[0]
+    assert got["OMP_NUM_THREADS"] == "1" and got["OPENBLAS_NUM_THREADS"] == share
+
+
+def test_a_worker_killed_from_outside_is_said_plainly():
+    with pytest.raises(parallel.WorkerLost, match="stopped from outside"):
+        parallel.map_stacks(_killed, [(0,), (1,), (2,)], 2, lambda i: None)
 
 
 def test_workers_draw_figures_to_files_with_the_agg_backend(monkeypatch):

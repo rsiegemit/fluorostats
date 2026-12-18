@@ -13,6 +13,7 @@ import tifffile
 from click.testing import CliRunner
 
 from cli_data import blob_2d, blob_3d, make_dataset
+from fluorostats import parallel
 from fluorostats.cli import cli, _parse_channel
 
 
@@ -751,7 +752,12 @@ def test_empty_files_are_left_out_up_front_and_recorded_under_several_workers(tm
 
 @pytest.mark.parametrize("kind", ["depth", "viability", "domains"])
 @pytest.mark.parametrize(
-    "error", [PermissionError(13, "Permission denied"), ImportError("no reader")]
+    "error",
+    [
+        PermissionError(13, "Permission denied"),
+        ImportError("no reader"),
+        parallel.WorkerLost("a worker process was stopped from outside"),
+    ],
 )
 def test_a_manifest_command_reports_an_unreadable_file_without_a_traceback(
     tmp_path, monkeypatch, kind, error
@@ -768,3 +774,23 @@ def test_a_manifest_command_reports_an_unreadable_file_without_a_traceback(
     res = CliRunner().invoke(cli, [kind, str(manifest)])
     assert res.exit_code == 1 and res.output.startswith("Error: ")
     assert str(error) in res.output and res.exception.__class__ is SystemExit
+
+
+def test_a_quant_run_whose_worker_was_killed_says_so_without_a_traceback(tmp_path, monkeypatch):
+    # a worker killed from outside (an out-of-memory killer, a watchdog) ended in a traceback
+    # the interface called "an error of its own"
+    from fluorostats import cli_measure
+
+    def lost(*_):
+        raise parallel.WorkerLost("a worker process was stopped from outside")
+
+    monkeypatch.setattr(cli_measure.parallel, "map_stacks", lost)
+    data = tmp_path / "in" / "A"
+    data.mkdir(parents=True)
+    for i in range(2):
+        tifffile.imwrite(data / f"s{i}.tif", np.full((4, 16, 16), 10 + i, np.uint16))
+    res = CliRunner().invoke(
+        cli, ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "out")]
+    )
+    assert res.exit_code == 1 and "Error: a worker process was stopped from outside" in res.output
+    assert res.exception.__class__ is SystemExit
