@@ -33,10 +33,21 @@ export function withThumb(thumbs: Thumbs, path: string, url: string, max = THUMB
   return Object.fromEntries([...rest, [path, url] as const].slice(-max));
 }
 
+/** Remove the pictures kept under an earlier `THUMBS_KEY`: nothing reads them, yet the desktop app's prefs file kept them. */
+export function dropOldThumbs(storage: Storage | undefined): void {
+  if (!storage) return;
+  const old = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k): k is string => !!k && /^fluorostats\.thumbs\.v\d+$/.test(k) && k !== THUMBS_KEY);
+  old.forEach((k) => storage.removeItem(k));
+}
+
 const listeners = new Set<() => void>();
 let snapshot: Thumbs | null = null;
 
-const current = () => (snapshot ??= readThumbs(safeLocalStorage()));
+const current = () => {
+  if (snapshot) return snapshot;
+  dropOldThumbs(safeLocalStorage());
+  return (snapshot = readThumbs(safeLocalStorage()));
+};
 
 export function saveThumb(path: string, url: string, storage: Pick<Storage, "setItem"> | undefined = safeLocalStorage()): void {
   snapshot = withThumb(current(), path, url);

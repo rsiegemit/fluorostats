@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { THUMBS_KEY, UNREADABLE_KEY, readThumbs, readUnreadable, requestThumb, saveThumb, useThumbFailed, useThumbPending, useThumbs, withThumb } from "./thumbs";
+import { THUMBS_KEY, UNREADABLE_KEY, dropOldThumbs, readThumbs, readUnreadable, requestThumb, saveThumb, useThumbFailed, useThumbPending, useThumbs, withThumb } from "./thumbs";
 
 const store = (raw: string | null) => ({ getItem: () => raw });
 
@@ -9,6 +9,21 @@ describe("readThumbs", () => {
     expect(readThumbs(store("[1]"))).toEqual({});
     expect(readThumbs(store("{not json"))).toEqual({});
     expect(readThumbs(undefined)).toEqual({});
+  });
+});
+
+describe("dropOldThumbs", () => {
+  it("removes the pictures of an earlier version, and nothing else, so a version bump never leaves them in the prefs", () => {
+    localStorage.setItem("fluorostats.thumbs.v2", "{}");
+    localStorage.setItem("fluorostats.thumbs.v1", "{}");
+    localStorage.setItem(THUMBS_KEY, "{}");
+    localStorage.setItem(UNREADABLE_KEY, "[]");
+    dropOldThumbs(localStorage);
+    expect(localStorage.getItem("fluorostats.thumbs.v2")).toBeNull();
+    expect(localStorage.getItem("fluorostats.thumbs.v1")).toBeNull();
+    expect(localStorage.getItem(THUMBS_KEY)).toBe("{}");
+    expect(localStorage.getItem(UNREADABLE_KEY)).toBe("[]");
+    localStorage.clear();
   });
 });
 
