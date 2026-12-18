@@ -9,7 +9,7 @@
     ],
     "rule": "guarded: mean/SEM of lambda over fit_ok hydrogels; else unguarded fit of stack #1"
   },
-  "git_commit": "7a487157",
+  "git_commit": "3b568524",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",

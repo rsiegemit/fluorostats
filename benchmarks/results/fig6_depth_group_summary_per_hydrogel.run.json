@@ -8,7 +8,7 @@
       "fig6_depth_auc_per_stack.csv"
     ]
   },
-  "git_commit": "7a487157",
+  "git_commit": "3b568524",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
