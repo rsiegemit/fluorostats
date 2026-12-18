@@ -129,11 +129,7 @@ export function SummaryTab({ board }: { board: Board }) {
   const same = sameAsEarlier(primaryOnly(board.table), panels, testedAs(board));
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
   const [view, setView] = useState<string | null>(null);
-  // one sample in each condition: its values are the result, as a table; with one condition alone, a chart per measure would
-  // be a lone dot each, so the table is the board (design r3 R3-5)
-  const sampled = board.groupsOf(board.spec.labelColumn);
-  const single = oneSampleRun(sampled);
-  const alone = single && sampled.filter((g) => g.nPrimary > 0).length === 1;
+  const { single, alone } = oneSampleDesign(board);
   const showTests = () => {
     setView("tests");
     requestAnimationFrame(() => document.getElementById("tests-title")?.scrollIntoView({ block: "start" }));
@@ -164,15 +160,30 @@ export function SummaryTab({ board }: { board: Board }) {
   );
 }
 
-/** The run's views beyond the board, each offered when it draws something for this analysis: one at a time behind a switch (MoreViews). */
+/** The fewest samples a scatter of two measures says anything with: fewer are a dot or two, not a relation (design r4 R4-2). */
+const SCATTER_MIN_SAMPLES = 3;
+
+/**
+ * One sample in each condition (`single`): its values are the result, as a table, and its means are those values; with one
+ * condition alone (`alone`), a chart per measure would be a lone dot each, so the table is the board (design r3 R3-5).
+ */
+export function oneSampleDesign(board: Pick<Board, "groupsOf" | "spec">): { single: boolean; alone: boolean; samples: number } {
+  const sampled = board.groupsOf(board.spec.labelColumn);
+  const single = oneSampleRun(sampled);
+  return { single, alone: single && sampled.filter((g) => g.nPrimary > 0).length === 1, samples: sampled.reduce((n, g) => n + g.nPrimary, 0) };
+}
+
+/** The run's views beyond the board, each offered when it draws something for this analysis: one at a time behind a switch (MoreViews).
+    A run of one sample each has no Means view (the table above is its values) and no scatter of a dot or two (design r4 R4-2). */
 function moreViews(board: Board): MoreView[] {
+  const { single, samples } = oneSampleDesign(board);
   const { run, tool, spec, table, order, control } = board;
   const all = [...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))];
   // a time-lapse whose time points were counted as samples: the means are of time points, of so many files (r14 corr M-C)
   const timeFiles = countsTimePoints(run) ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
   return [
     { key: "profiles", label: "Depth profiles", node: spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} /> },
-    { key: "means", label: "Means", node: <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} timeFiles={timeFiles} /> },
+    { key: "means", label: "Means", node: !single && <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} timeFiles={timeFiles} /> },
     { key: "fit", label: "Fit quality", node: <FitSection table={table} order={order} config={run.config} /> },
     { key: "sizes", label: "Structures", node: <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "partition", label: "Inside vs around", node: <PartitionSection run={run} spec={spec} order={order} control={control} /> },
@@ -184,7 +195,7 @@ function moreViews(board: Board): MoreView[] {
     {
       key: "pairs",
       label: "Two measures",
-      node: board.all.length >= 2 && (
+      node: board.all.length >= 2 && samples >= SCATTER_MIN_SAMPLES && (
         <section className={s.section} aria-label="Two measures per sample">
           <SampleScatter table={table} spec={spec} metrics={all} order={order} control={control} />
         </section>
