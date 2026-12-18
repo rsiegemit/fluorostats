@@ -1,13 +1,15 @@
 """The preset's values and the dense-nuclei hint's limits that docs/SEGMENTATION.md and the
-README print are the code's (`presets.PRESETS`, `dense_hint`): a retuned preset or limit fails
-here until the docs say it too."""
+README print, and the spheroid constants and columns that docs/spheroids.md prints, are the
+code's (`presets.PRESETS`, `dense_hint`, `spheroid`): a retuned value fails here until the
+docs say it too."""
 
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from fluorostats import dense_hint, presets
+from fluorostats import dense_hint, presets, spheroid
 from fluorostats.cli import cli
 
 ROOT = Path(__file__).parents[1]
@@ -153,3 +155,72 @@ def test_every_option_of_an_analysis_command_is_in_the_readmes_options(command):
         if o.startswith("--")
     }
     assert options - _documented(command) == set(), command
+
+
+SPHEROIDS = " ".join((ROOT / "docs" / "spheroids.md").read_text("utf-8").split())
+COUNT_WORDS = {2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six"}
+
+
+def test_the_spheroid_page_gives_the_outlines_constants():
+    assert spheroid.HULL_SCALE == 1.0  # the ball's radius is the larger distance itself
+    assert (
+        "a ball whose radius is the larger of the nuclei's median equivalent diameter" in SPHEROIDS
+    )
+    # the hull's grid is the median diameter (HULL_SCALE times it) over POOL_STEPS per voxel
+    assert spheroid.POOL_STEPS == 4
+    assert "a grid about a quarter of the median nucleus diameter per voxel" in SPHEROIDS
+    # `hull` pools to its resolution over POOL_STEPS, but never finer than the stack's own voxels
+    mask = np.zeros((8, 8, 8), bool)
+    mask[2:6, 2:6, 2:6] = True
+    assert spheroid.hull(mask, (1.0, 1.0, 1.0), 2.0, resolution_um=8.0)[1] == (2, 2, 2)
+    assert spheroid.hull(mask, (4.0, 4.0, 4.0), 2.0, resolution_um=8.0)[1] == (1, 1, 1)
+    assert f"fewer than {spheroid.ENCLOSED_MIN:.0%} of the nuclei" in SPHEROIDS
+
+
+def test_the_spheroid_page_gives_the_shell_and_band_counts():
+    assert spheroid.SHELLS == 5 and spheroid.DEPTH_BANDS == 5
+    shells = COUNT_WORDS[spheroid.SHELLS]
+    assert (
+        f"{shells} equal-width shells of it are numbered 1 (core) to {spheroid.SHELLS} (rim)"
+        in SPHEROIDS
+    )
+    assert f"{COUNT_WORDS[spheroid.DEPTH_BANDS]} equal bands run from the top" in SPHEROIDS
+    assert (
+        f"the equal-width shells and the {COUNT_WORDS[spheroid.SHELLS].lower()} bins" in SPHEROIDS
+    )
+    # shell 1 is the core and the last the rim, band 1 the top
+    assert list(spheroid._bins(np.array([0.0, 0.5, 1.0]), 1.0, spheroid.SHELLS)) == [1, 3, 5]
+    assert (
+        "density is its nuclei divided by its share of the spheroid's volume, per mm³" in SPHEROIDS
+    )
+    assert spheroid.UM3_PER_MM3 == 1e9
+
+
+def _spheroid_columns() -> dict[str, list[str]]:
+    """What `spheroid.geometry` gives for a few nuclei: its per-file, per-object and profile columns."""
+    labels = np.zeros((16, 40, 40), int)
+    for i, (z, y, x) in enumerate([(z, y, x) for z in (4, 10) for y in (10, 20, 30) for x in (10, 20, 30)], 1):  # fmt: skip
+        labels[z - 2 : z + 2, y - 2 : y + 3, x - 2 : x + 3] = i
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file"}
+    out = spheroid.geometry(labels, labels > 0, meta, (labels > 0).astype(float))
+    return {
+        "per_file.csv": [k for k in out if k.startswith("spheroid_") and k != spheroid.PROFILE],
+        "objects.csv": list(out[spheroid.OBJECTS]),
+        "spheroid_profile.csv": list(out[spheroid.PROFILE][0]),
+    }
+
+
+def test_the_spheroid_pages_columns_are_what_the_geometry_gives():
+    rows = {
+        m.group(1): m.group(2) for m in re.finditer(r"\| `([a-z_]+\.csv)` \| (.*?) \|", SPHEROIDS)
+    }
+    written = _spheroid_columns()
+    assert set(rows) == set(written)
+    for file, columns in written.items():
+        shown = re.findall(r"`([a-z0-9_]+)`", rows[file])
+        # the profile row names the two values its `profile` column takes
+        if file == "spheroid_profile.csv":
+            shown = [c for c in shown if c not in ("shell", "depth")]
+        assert sorted(shown) == sorted(columns), file
+    assert sorted(written["per_file.csv"]) == sorted(spheroid.PER_FILE)
+    assert written["objects.csv"] == list(spheroid.PER_OBJECT)
