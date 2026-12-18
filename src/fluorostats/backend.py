@@ -133,9 +133,11 @@ def using(device: str) -> Iterator[str]:
 
 
 def on_gpu() -> bool:
-    """Whether this block runs on the GPU (`using`)."""
+    """Whether this block runs on the GPU (`using`): the device it was given is the GPU and
+    there is one (`gpu`), so ``gpu`` set by hand where no command resolved it (render, project)
+    never switches on a GPU that is not there."""
     # exception CFG-3: worker processes inherit the run's device through the environment
-    return os.environ.get(DEVICE_ENV) == GPU
+    return os.environ.get(DEVICE_ENV) == GPU and gpu() is not None
 
 
 def to_host(a: Any) -> Any:
