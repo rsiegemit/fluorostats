@@ -34,10 +34,12 @@ test("Explore's preset fills the settings the preview takes, each stays editable
   await filled;
   // the note says how many of the 17 differ (the change sentence below counts the same), and where it was chosen is one click down
   await expect(panel.getByText(/^It fills 17 settings below, \d+ of them different from the defaults; each stays editable\./)).toBeVisible();
+  // the preview's change sentence lands above the settings when it is up to date and moves them down: opened after it,
+  // never under a pointer aimed before it
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   await panel.getByText("About this preset").click();
   await expect(panel.getByText(/^Tuned on CellTouch MaCS spheroids \(training and validation volumes\)\.$/)).toBeVisible();
   await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
-  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
   expect(await violations(page)).toEqual([]);
 
   // the groups say where the preset moved settings: Image preparation holds the radius it set
