@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -17,10 +18,14 @@ import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
 import { valueText } from "../board/words";
 import { fmtSig, sigFigureDecimals } from "@/lib/format";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import { commonVerdict, finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, unsharedNotes, verdict, waitingFor, spreadOf, sweepSpread, type Verdict } from "./sweepModel";
+import { ICON_SM } from "@/components/icon";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { orderedSeries } from "@/lib/series";
+
+/** A chart of this many values or fewer is drawn no wider than `--sweep-chart-max-w`. */
+const FEW_VALUES = 4;
 
 /** How often a sweep whose exact trend counts are still being made is read again. */
 const PENDING_POLL_MS = 3000;
@@ -60,26 +65,26 @@ export function SweepView({ path, order, control, jobs }: Props) {
   const parentValue = sw.runs.find((r) => r.parent)?.value ?? null;
   const ordered = series !== null;
   const apart = sw.separate ?? [];
-  const one = (m: string) => <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} />;
+  // one conclusion said by every measure is said once, over them
+  const judged = sw.measures.filter((m) => !unchangedBySetting(sw, m));
+  const common = commonVerdict(judged.map((m) => measureVerdict(sw, m, parentValue, ordered)));
+  const one = (m: string) => <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} said={!!common && judged.includes(m)} />;
   const jobOf = (p: string, id: string | null) => id ?? jobs.find((j) => j.output_dir === p)?.id ?? null;
   return (
     <div className={s.view}>
       <div className={s.lead}>
         <h2 className={s.leadTitle}>{sw.kind === "folder" ? `The same analysis on ${sw.runs.length} folders` : `${sw.runs.length} values of “${sw.label}”`}</h2>
-        <ul className={s.values} aria-label="The runs of this sweep">
-          {sw.runs.map((r) => {
-            const id = jobOf(r.path, r.job);
-            const text = runText(nameOf(sw, r.value), unit, r.parent);
-            return (
-              <li key={r.path}>
-                {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
-              </li>
-            );
-          })}
-        </ul>
+        <RunList sweep={sw} path={path} unit={unit} jobOf={jobOf} />
         {progress && <p className={s.note}>{progress}</p>}
         <RunMissing sweep={sw} parentJob={jobOf(sw.parent, null)} />
         <p className={s.note}>{SWEEP_CAVEAT}</p>
+        <UnsharedNotes sweep={sw} />
+        {common && (
+          <>
+            <p className={s.detail}>The same for each of the {judged.length} measures below:</p>
+            <VerdictBlock verdict={common} />
+          </>
+        )}
       </div>
       {scoreMeasures(sw).length > 0 && <ScoresSweep sweep={sw} parentValue={parentValue} />}
       {sw.measures.filter((m) => !apart.includes(m)).map(one)}
@@ -93,6 +98,39 @@ export function SweepView({ path, order, control, jobs }: Props) {
       )}
     </div>
   );
+}
+
+/** The runs of the sweep, a row each on hairlines: the one on screen in bold, the others links, and the run repeated tagged "original". */
+function RunList({ sweep, path, unit, jobOf }: { sweep: Sweep; path: string; unit: string; jobOf: (path: string, id: string | null) => string | null }) {
+  return (
+    <ul className={s.values} aria-label="The runs of this sweep">
+      {sweep.runs.map((r) => {
+        const id = jobOf(r.path, r.job);
+        const text = `${nameOf(sweep, r.value)}${unit}`;
+        return (
+          <li key={r.path}>
+            {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
+            {r.parent && (
+              <>
+                {" "}
+                <span className={s.origin}>original</span>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The measures some values did not make, said once per set of values that lack them. */
+function UnsharedNotes({ sweep }: { sweep: Sweep }) {
+  const label = (m: string) => metricInfo(m, isAnalysisId(sweep.tool) ? sweep.tool : null).label;
+  return unsharedNotes(sweep, label).map((text) => (
+    <p key={text} className={s.note}>
+      {text}
+    </p>
+  ));
 }
 
 /** "Run the missing values": the repeats that ended without results, started again at their own values (scored again when they were). */
@@ -135,14 +173,27 @@ interface MeasureProps {
   ordered: boolean;
   control: string | null;
   order: string[];
+  /** The verdict is said once above the measures, not under this one. */
+  said?: boolean;
+}
+
+/** Why a measure has no chart: a second value still running, or none other that measured it. */
+const chartWaitText = (rs: readonly { name: string }[], waiting: readonly string[]) =>
+  waiting.length || !rs.length ? "The chart appears once a second value has finished." : `No chart: only ${rs[0]!.name} measured it.`;
+
+/** A measure's verdict at the run's own value, null for a sweep that has none. */
+function measureVerdict(sweep: Sweep, measure: string, parentValue: number | null, ordered: boolean): Verdict | null {
+  if (parentValue === null) return null;
+  const unmeasured = sweep.unshared?.[measure]?.includes(parentValue);
+  return verdict(readings(sweep, measure), parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length, unmeasured });
 }
 
 /** One measure: its mean per condition against the setting, the verdict, and the values behind them. */
-function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: MeasureProps) {
+function MeasureSweep({ sweep, measure, parentValue, ordered, control, order, said }: MeasureProps) {
   const info = metricInfo(measure, isAnalysisId(sweep.tool) ? sweep.tool : null);
   const rs = readings(sweep, measure);
   const values = rs.map((r) => r.value);
-  const v = parentValue === null ? null : verdict(rs, parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length });
+  const v = said ? null : measureVerdict(sweep, measure, parentValue, ordered);
   const id = `sweep-${measure}`;
   // a measure the setting cannot change: said in one line, never a chart of flat lines and a table of the same rows
   if (unchangedBySetting(sweep, measure))
@@ -160,14 +211,42 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
       <h3 id={id} className={s.measureTitle}>
         {info.label}
       </h3>
-      {v && (
-        <p className={s.verdict} data-broken={v.broken}>
-          {v.sentence}
-        </p>
+      {v && <VerdictBlock verdict={v} />}
+      {values.length > 1 ? (
+        // a handful of values reads at a width of its own, not the pane's
+        <div className={values.length <= FEW_VALUES ? s.chartFew : undefined}>
+          <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} />
+        </div>
+      ) : (
+        <p className={s.note}>{chartWaitText(rs, waitingFor(sweep))}</p>
       )}
-      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
       <SweepTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
     </section>
+  );
+}
+
+/** A measure's verdict in parts: its one line (a small warn mark before it where a finished value breaks the conclusion, never
+    the paragraph in the warn colour), the reason at each value it fails as a list, and what else there is to say, muted. */
+function VerdictBlock({ verdict: v }: { verdict: Verdict }) {
+  return (
+    <div className={s.verdict} data-broken={v.broken}>
+      <p className={s.verdictLine}>
+        {v.broken && <TriangleAlert {...ICON_SM} className={s.warnMark} aria-hidden="true" />}
+        {v.lead}
+      </p>
+      {v.because.length > 0 && (
+        <ul className={s.because} aria-label="Where it fails, and why">
+          {v.because.map((why) => (
+            <li key={why}>{why}</li>
+          ))}
+        </ul>
+      )}
+      {v.notes.map((note) => (
+        <p key={note} className={s.detail}>
+          {note}
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -188,28 +267,30 @@ function sweepColors(conditions: readonly string[], order: readonly string[], or
   return conditions.map((c) => hex[all.indexOf(c)] ?? "");
 }
 
-/** A number setting's values as a line per condition; a choice's or folder's, which have no order between them, as dots with ± SEM. */
+/** A number setting's values as a line per condition; a choice's or folder's, which have no order between them, as dots;
+    each mean ± SD or ± SEM by the run's figures' rule (`sweepSpread`). */
 function MeasureChart({ sweep, measure, values, info, colours, hex }: ChartProps) {
   const format = info.format === "percent" ? "percent" : "number";
+  const kind = sweepSpread(sweep, measure);
   if (sweep.names?.length) {
-    const rows = categoryRows(sweep, measure, values, info, colours);
-    return <DotChart rows={rows} axis={{ title: `${axisTitle(info)}, mean ± SEM`, format }} ariaLabel={`${info.label} at each ${inSentence(sweep.label)}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />;
+    const rows = categoryRows(sweep, measure, values, info, colours, kind);
+    return <DotChart rows={rows} axis={{ title: `${axisTitle(info)}, mean ± ${kind}`, format }} ariaLabel={`${info.label} at each ${inSentence(sweep.label)}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />;
   }
   const series: ProfileSeries[] = sweep.conditions.map((c, i) => {
     const means = sweep.means.filter((mn) => mn.measure === measure && mn.condition === c && mn.mean !== null);
-    return { name: c, series: colours[i]!, ...(hex[i] && { color: hex[i] }), n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem, n: mn.n })) };
+    return { name: c, series: colours[i]!, ...(hex[i] && { color: hex[i] }), n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: spreadOf(mn, kind), n: mn.n })) };
   });
-  return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} />;
+  return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} spread={kind} />;
 }
 
-/** Each value and condition as a dot with ± SEM, grouped by value: the values a choice or folder sweep tried side by side. */
-function categoryRows(sweep: Sweep, measure: string, values: readonly number[], info: ChartProps["info"], colours: readonly number[]): DotRow[] {
+/** Each value and condition as a dot with its spread (`kind`), grouped by value: the values a choice or folder sweep tried side by side. */
+function categoryRows(sweep: Sweep, measure: string, values: readonly number[], info: ChartProps["info"], colours: readonly number[], kind: "SD" | "SEM"): DotRow[] {
   return values.flatMap((value) =>
     sweep.conditions.flatMap((c, i) => {
       const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
       if (!mn || mn.mean === null) return [];
-      const sem = mn.sem ?? null;
-      // its SEM at the mean's decimals, without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
+      const sem = spreadOf(mn, kind);
+      // its SEM (or SD) at the mean's decimals, without a share's unit, as the Means band writes them
       const k = info.format === "percent" ? 100 : 1;
       const spread = sem === null ? "" : ` ± ${fmtSig(sem * k, sigFigureDecimals(mn.mean * k))}`;
       return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${valueText(mn.mean, info)}${spread} (n = ${mn.n})` }];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { catalogEntry } from "@/test/catalog";
-import { buildManifest, detectKind, loadManifest, resolveKind } from "./manifest";
+import { buildManifest, detectKind, folderGroups, loadManifest, pathOrder, resolveKind } from "./manifest";
 import { CONDITION_COLOURS, CONTROL_SERIES, SERIES_COUNT, figureSeriesHex } from "@/lib/color";
 import { emptyDraft, reducer } from "./model";
 import type { Draft } from "./draft";
@@ -254,5 +254,15 @@ describe("the control", () => {
     const ramp = ["#000000", "#ffffff"];
     const series = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: many(4, (i) => `Day ${i + 1}`), settings: DOMAIN_SETTINGS, title: "T", colors: paper, ramp }).groups.map((g) => g.color);
     expect(series).toEqual([paper[CONTROL_SERIES], "#000000", "#808080", "#ffffff"]);
+  });
+});
+
+// the app numbered "x.oib" before "x (2).oib", the command line after it: one replicate order for both
+describe("a folder run's stacks", () => {
+  it("go in the command line's order (sorted paths), whatever order the sheet shows", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/A/x.oib", "/d/A/x (2).oib", "/d/A/s2.oib", "/d/A/s10.oib"] });
+    expect(folderGroups(d, COLORS)[0]!.stacks.map((s) => s.path.split("/").pop())).toEqual(["s10.oib", "s2.oib", "x (2).oib", "x.oib"]);
+    expect(pathOrder("/d/a/z.tif", "/d/a b/a.tif")).toBeLessThan(0); // folder by folder, as Python compares paths
   });
 });

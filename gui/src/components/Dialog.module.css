@@ -1,5 +1,5 @@
 .dialog {
-  width: min(560px, calc(100vw - var(--space-8)));
+  width: min(var(--dialog-w), calc(100vw - var(--space-8)));
   max-width: none;
   max-height: none;
   margin: 10vh auto 0;
@@ -10,7 +10,7 @@
   overflow: visible;
 }
 .wide {
-  width: min(720px, calc(100vw - var(--space-8)));
+  width: min(var(--dialog-w-lg), calc(100vw - var(--space-8)));
 }
 /* three columns a card wide each, with their gaps and the panel's padding */
 .three {
@@ -87,7 +87,7 @@
 .sheet {
   position: fixed;
   inset: var(--topbar-h) 0 0 auto;
-  width: min(var(--sheet-w, 720px), 100vw);
+  width: min(var(--sheet-w, var(--dialog-w-lg)), 100vw);
   height: auto;
   max-height: none;
   margin: 0;

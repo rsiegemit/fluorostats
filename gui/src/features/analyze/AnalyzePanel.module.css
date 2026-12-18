@@ -1,8 +1,45 @@
 /* The notebook: the analysis's name, what it found, what the last change did, then its settings. */
 .panel {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: 100%;
+  min-height: 0;
+}
+/* The notebook scrolls above its foot, never under it: a control cut by the foot's edge would be a target part covered by the
+   button (WCAG 2.5.8), whichever row the font put there. At 300 % and 400 % zoom the workspace scrolls as one column instead. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* a row passing the notebook's bottom edge fades out (`.scroll::after`): "more below" and never a row cut in half; a control
+     scrolled to stops clear of the fade */
+  scroll-padding-block-end: var(--space-6);
+}
+/* the fade: a strip glued to the list's bottom edge while it scrolls, from the page's colour to nothing, over the rows passing under it.
+   It is the list's last 24 px in the flow (so at the end only empty space fades), is no stacking context of the list (a mask is: it
+   put the menus drawn inside the list under the screen beside it) and takes no pointer. */
+.scroll::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: var(--space-6);
+  background: linear-gradient(to top, var(--paper), transparent);
+  pointer-events: none;
+}
+/* Firefox makes a scrolling region a tab stop of its own: its ring is drawn inside its edge, as the inspector's was */
+.scroll:focus-visible {
+  box-shadow: none;
+  outline: var(--stroke-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--stroke-w));
+}
+@media (max-width: 480px) {
+  .scroll {
+    overflow: visible;
+  }
+  .scroll::after {
+    display: none;
+  }
 }
 .pad {
   padding: var(--space-4);
@@ -17,6 +54,12 @@
 }
 .pad > .loading {
   padding: 0;
+}
+.loadingNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .top {
@@ -101,7 +144,7 @@
   left: 0;
   right: 0;
   bottom: calc(-1 * var(--space-half));
-  height: 2px;
+  height: var(--stroke-w);
   border-radius: 0;
 }
 
@@ -176,7 +219,7 @@
 .changeSentence {
   margin: var(--space-2) 0 0;
   padding-left: var(--space-3);
-  border-left: 2px solid var(--line);
+  border-left: var(--stroke-w) solid var(--line);
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -186,8 +229,8 @@
   margin-top: var(--space-2);
 }
 
-.blankSelect {
-  max-width: 168px;
+.blankRow {
+  padding-block: var(--space-2);
 }
 
 .results {
@@ -243,10 +286,26 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--paper);
   border-top: 1px solid var(--line-soft);
+}
+/* the help of the setting the keyboard is on, over the cost and the button, on a line of its own */
+.focusHelp {
+  flex: 1 0 100%;
+  order: -1;
+}
+/* no setting has the focus: a row of no height, and the gap it would leave under it taken back */
+.focusHelp:empty {
+  margin-bottom: calc(-1 * var(--space-3));
+}
+/* in a window this narrow (150 % zoom and up) the settings have little room already: the keyboard's help is the tooltip */
+@media (max-width: 999px) {
+  .focusHelp {
+    display: none;
+  }
 }
 .run {
   flex: none;
@@ -291,4 +350,42 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+
+/* A low window (a 1280 x 800 one at 150 % or 200 % zoom, 600 or 450 px tall): the analysis's name, its state and the numbers take
+   a line each, a number beside its label, so the settings under them keep room for rows instead of a strip. */
+@media (max-height: 699px) {
+  /* the whole sentence needs room a window this short does not have over its list: the help is the tooltip again */
+  .focusHelp {
+    display: none;
+  }
+  .top {
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+  }
+  .status {
+    margin-top: 0;
+    min-height: var(--control-xs);
+  }
+  .live {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin: 0;
+  }
+  .liveCell {
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0 var(--space-2);
+  }
+  .liveValue {
+    font-size: var(--text-xl);
+    line-height: var(--leading-xl);
+  }
+  /* a reason a number is not measured keeps its own line under the pair */
+  .liveReason {
+    flex-basis: 100%;
+  }
 }

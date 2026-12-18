@@ -47,7 +47,7 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")];
     expect(dots.map((d) => d.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1", "-1"]);
     // a whole number as one, never "10.0" (r10 injection L7)
-    expect(dots[0]!.getAttribute("aria-label")).toBe("1, Gel A: 10 per mm³");
+    expect(dots[0]!.getAttribute("aria-label")).toBe("Gel A 1, Gel A: 10 per mm³");
     dots[0]!.focus();
     fireEvent.keyDown(dots[0]!, { key: "ArrowRight" });
     expect(dots[1]!.getAttribute("tabindex")).toBe("0");

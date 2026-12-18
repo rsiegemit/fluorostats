@@ -199,6 +199,45 @@ def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
     assert {x["value"] for x in body["contrasts"]} == {0.8, 0.9}
 
 
+@pytest.mark.parametrize(
+    ("params", "setting", "value", "counted_by_parent"),
+    [
+        ({"split_min_distance_um": 1.0}, "split_min_distance_um", 0, True),  # split 1 -> 0
+        ({"split_seeds": "log", "seed_sigma_um": 2.0}, "split_seeds", "distance", True),
+        ({}, "split_min_distance_um", 1.0, False),  # split 0 -> 1: the repeat counts, the run not
+    ],
+)
+def test_a_sweep_whose_repeats_made_other_measures_compares_the_shared_ones(
+    env, params, setting, value, counted_by_parent
+):
+    """A repeat that counted no objects (counting turned off beside a run that
+    split) made the sweep unreadable ('n_objects'); its shared measures are compared, and
+    the others said, by the values that lack them."""
+    c, p = env["client"], env["paths"]
+    jobs = c.app.state.jobs
+    spec = {"kind": "quant3d", "label": "Split", "input_dir": str(env["root"])}
+    spec["params"] = {"leave_out": [p["blank"]], **params}
+    r = c.post("/api/jobs", json=spec)
+    assert r.status_code == 201, r.text
+    parent = jobs.wait(r.json()["id"], timeout=300)
+    assert parent.record
+    r = c.post(f"/api/jobs/{parent.id}/sweep", json={"setting": setting, "values": [value]})
+    assert r.status_code == 201, r.text
+    assert jobs.wait(r.json()[0]["id"], timeout=300).record
+    got = c.post("/api/sweep", json={"path": parent.output_dir})
+    assert got.status_code == 200, got.text
+    body = got.json()
+    child = next(run["value"] for run in body["runs"] if not run["parent"])
+    mine = next(run["value"] for run in body["runs"] if run["parent"])
+    counted, uncounted = (mine, child) if counted_by_parent else (child, mine)
+    assert body["unshared"]["n_objects"] == [uncounted]
+    # compared among the values that made it, never dropped from every value
+    assert "n_objects" in body["measures"] + body["separate"]
+    assert {m["value"] for m in body["means"] if m["measure"] == "n_objects"} == {counted}
+    assert "volume_fraction" in body["measures"]
+    assert len({m["value"] for m in body["means"] if m["measure"] == "volume_fraction"}) == 2
+
+
 def test_a_sweep_is_refused_with_the_reason(env):
     c = env["client"]
     jobs = c.app.state.jobs
@@ -311,6 +350,25 @@ def test_a_value_is_written_where_the_setting_lives():
     assert sweeps.with_value({"params": None}, nested, 2.0, "/p")["params"] == {"enrich": 2.0}
     assert sweeps.setting_value({"params": "bad"}, nested) == 1.5
     assert sweeps.setting_value({"params": {"enrich": 2}}, nested) == 2
+
+
+def test_a_repeat_at_another_preset_sets_what_that_preset_fills():
+    # a repeat at None kept every value the preset had filled, so it ran the preset again
+    from fluorostats.gui import sweep_start
+    from fluorostats.gui.catalog import analysis
+
+    defaults = {p.name: p.default for p in analysis("quant3d").params}
+    dense = sweep_start.with_preset("quant3d", {**defaults}, "dense_nuclei")
+    assert dense["bg_radius_um"] == 8.0 and dense["min_size_um3"] == 50.0
+    edited = {**dense, "preset": "dense_nuclei", "split_min_distance_um": 2.0}
+    none = sweep_start.with_preset("quant3d", edited, "none")
+    assert {k: v for k, v in none.items() if k != "preset"} == {
+        k: v for k, v in defaults.items() if k != "preset"
+    }
+    held = {"input_dir": "/d", "params": edited}
+    spec = sweep_start._repeat_spec("quant3d", held, sweeps.sweep_param("quant3d", "preset"), "none", "/p")  # fmt: skip
+    assert spec["params"]["preset"] == "none" and spec["params"]["bg_radius_um"] == 0.0
+    assert spec["sweep"] == {"setting": "preset", "value": "none", "parent": "/p"}
 
 
 def test_a_switch_the_catalog_marks_is_swept_off_and_on(tmp_path):

@@ -3,20 +3,23 @@
 ``--overwrite`` (every command that writes an output folder), the segmentation
 options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
 measures), the coverage-uniformity tiling of ``quant2d`` and ``quant3d``,
-``quant3d``'s ``--downsample-xy`` and ``--densities``, the look of their comparison plots, the figure theme options of
+``quant3d``'s ``--downsample-xy`` and ``--densities``, the ``--device`` every analysis
+command takes, the look of their comparison plots, the figure theme options of
 the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RRGGBB`` colours.
 """
 
 from __future__ import annotations
 
 import functools
+import inspect
 import re
 from pathlib import Path
 
 import click
 
-from . import ground_truth, pubfig, report, segment, spatial, stats
+from . import backend, ground_truth, preprocess, presets, pubfig, report, segment, spatial, stats
 from .items import split_items, split_pairs
+from .manifest import DEVICE_FIELD, reading_of_file
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
 overwrite_option = click.option(
@@ -25,6 +28,40 @@ overwrite_option = click.option(
     help="Replace files in the output folder that another tool or the user wrote "
     "(default: refuse; an earlier run of the same command is always replaced)",
 )
+
+
+def device_option(f):
+    """--device, which quant3d, quant2d and the manifest commands (depth, domains, viability)
+    take: the run (and its worker processes) computes on that device (`backend.using`).
+    Unset: the manifest's ``device`` (a command with a manifest only), else the
+    ``FLUOROSTATS_DEVICE`` environment variable (the interface's setting), else auto."""
+    # a command that takes a manifest reads its device there before the environment
+    unset = "the manifest's device, else " if "manifest" in inspect.signature(f).parameters else ""
+
+    @functools.wraps(f)
+    def run(*args, device, **kwargs):
+        source = click.get_current_context().get_parameter_source("device")
+        if source is not click.core.ParameterSource.COMMANDLINE and "manifest" in kwargs:
+            device = reading_of_file(kwargs["manifest"]).get(DEVICE_FIELD, device)
+        try:
+            resolved = backend.resolve(device or backend.AUTO)
+        except ValueError as e:
+            raise click.UsageError(str(e)) from e
+        with backend.using(resolved):
+            return f(*args, **kwargs)
+
+    return click.option(
+        "--device",
+        type=click.Choice(backend.DEVICES),
+        default=None,
+        envvar=backend.DEVICE_ENV,
+        help="Where the heavy image steps run: auto (an NVIDIA GPU when one is set up, else "
+        "the CPU), cpu, or gpu (refused without one). On the benchmark data the GPU's counts "
+        "and masks matched the CPU's and its measurements agreed to rounding, so a GPU run "
+        f"can differ in the last digits; cpu for the CPU's exactly. Unset: {unset}the "
+        f"{backend.DEVICE_ENV} environment variable, else auto",
+    )(run)
+
 
 # A label or class image is never recognised on a guess: the user says the channel is one
 # (quant2d, quant3d, render, project; the Live/Dead manifest's ``seg.channel_is_labels``).
@@ -38,8 +75,110 @@ channel_is_labels_option = click.option(
     f"{report.CHANGES_RESULTS}",
 )
 
+# The local threshold (`segment.segment_channel`'s local_block_um) of quant2d and quant3d.
+local_block_option = click.option(
+    "--local-block-um",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Adaptive threshold for uneven signal (dense or deep tissue): a voxel is signal "
+    "only if it is also brighter than the Gaussian-weighted mean of a block about this many µm "
+    "across around it (pixels on an uncalibrated image); 0 = off "
+    f"{report.CHANGES_RESULTS}",
+)
+
+# The noise guard (`cli_measure.segment_whole`'s noise_guard) of quant2d and quant3d.
+noise_guard_option = click.option(
+    "--noise-guard/--no-noise-guard",
+    default=False,
+    show_default=True,
+    help="Guard against a threshold in the noise of a mostly empty field: when the threshold "
+    f"lies within {segment.NOISE_CLOSE_SIGMA:g} pixel-noise level of the image's median (noise "
+    "from neighbouring pixels' differences) and cuts the field into more pieces than objects of "
+    f"the size limit could fill it with, or within {segment.NOISE_DETECT_SIGMA:g} level and "
+    f"into more than {segment.NOISE_PIECES:g} times that, it is raised in half noise levels to "
+    f"the first at which they could all be objects, and the run's notes say so "
+    f"{report.CHANGES_RESULTS}",
+)
+
+# The background radius in µm (`segment.segment_channel`'s bg_radius_um) of quant2d and quant3d.
+bg_radius_um_option = click.option(
+    "--bg-radius-um",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Background correction radius in µm, in place of --bg-radius in pixels: a white "
+    "top-hat of about this radius on each slice, converted with the pixel size (an ellipse "
+    "for pixels that are not square; pixels on an uncalibrated image); set it above the "
+    f"largest object's radius; 0 = off {report.CHANGES_RESULTS}",
+)
+
+# The size limit in µm³ (`segment.size_in_voxels`) of quant3d, render and project.
+min_size_um3_option = click.option(
+    "--min-size-um3",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Remove objects smaller than this volume in µm³, in place of --min-size in voxels "
+    "(converted with the voxel size, rounded up; voxels on an uncalibrated stack); 0 = use "
+    f"--min-size {report.CHANGES_RESULTS}",
+)
+
+
+# quant2d's size limit in µm² (`segment.size_in_voxels` of a 2D pixel size).
+min_size_um2_option = click.option(
+    "--min-size-um2",
+    type=click.FloatRange(min=0),
+    default=0.0,
+    show_default=True,
+    help="Remove objects smaller than this area in µm², in place of --min-size in pixels "
+    "(converted with the pixel size, rounded up; pixels on an uncalibrated image); 0 = use "
+    f"--min-size {report.CHANGES_RESULTS}",
+)
+
+# quant2d's salt-noise opening: a 2D image is opened with disk(1) or not at all.
+opening_2d_option = click.option(
+    "--opening",
+    type=click.Choice(["disk", "none"]),
+    default="disk",
+    show_default=True,
+    help=f"Salt-noise opening after thresholding: disk (radius 1 px) or none {report.CHANGES_RESULTS}",
+)
+
+
+def _fill_preset(command: str, ctx: click.Context, param: click.Parameter, name: str) -> str:
+    """--preset's callback, run before every other option (eager): its settings become the
+    command's defaults, so an option given as well still wins."""
+    if name != presets.NO_PRESET:
+        own = presets.PRESETS[name].settings[command]
+        ctx.default_map = {**(ctx.default_map or {}), **own}
+    return name
+
+
+def preset_option(command: str):
+    """``command``'s --preset: a named set of its settings (`presets`), which options given as
+    well override; recorded in run_config.json."""
+    named = presets.for_command(command)
+    words = "; ".join(
+        f"{n}: {p.label}, {p.evidence}"
+        + (f"; here {p.derived[command]}" if command in p.derived else "")
+        for n, p in named.items()
+    )
+    return click.option(
+        "--preset",
+        type=click.Choice([presets.NO_PRESET, *named]),
+        default=presets.NO_PRESET,
+        show_default=True,
+        is_eager=True,
+        callback=functools.partial(_fill_preset, command),
+        help=f"Fill the settings from a named preset ({words}); any option given as well "
+        f"overrides it {report.CHANGES_RESULTS}",
+    )
+
+
 # quant3d's segmentation, in its option order: --channel, --threshold,
-# --threshold-scale, --min-size, --sigma, --bg-radius, --opening, --channel-is-labels.
+# --threshold-scale, --min-size, --sigma, --bg-radius, --opening,
+# --attenuation-correction, --local-block-um, --channel-is-labels.
 _SEGMENTATION = (
     click.option(
         "--channel",
@@ -58,7 +197,7 @@ _SEGMENTATION = (
     click.option(
         "--threshold-scale",
         type=click.FloatRange(min=0, min_open=True),
-        default=0.9,
+        default=segment.DEFAULT_THRESHOLD_SCALE,
         show_default=True,
         help="Scale threshold by this factor; lower = more sensitive "
         f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
@@ -71,10 +210,11 @@ _SEGMENTATION = (
         help=f"Remove objects smaller than this, in voxels {report.CHANGES_RESULTS} "
         f"{report.NOT_BENCHMARKED}",
     ),
+    min_size_um3_option,
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
-        default=1.0,
+        default=segment.DEFAULT_SIGMA,
         show_default=True,
         help="Gaussian blur sigma in pixels, in-plane per z-slice "
         f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
@@ -84,8 +224,10 @@ _SEGMENTATION = (
         type=click.IntRange(min=0),
         default=0,
         show_default=True,
-        help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
+        help="Background correction: a white top-hat's disk radius in pixels; 0 = off "
+        f"{report.CHANGES_RESULTS}",
     ),
+    bg_radius_um_option,
     click.option(
         "--opening",
         type=click.Choice(list(segment.OPENINGS)),
@@ -94,6 +236,17 @@ _SEGMENTATION = (
         help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
         f"than 3 z-slices), disk (per z-slice), none {report.CHANGES_RESULTS}",
     ),
+    click.option(
+        "--attenuation-correction",
+        type=click.Choice(["none", *preprocess.ATTENUATION_REFERENCES]),
+        default="none",
+        show_default=True,
+        help="Correct the signal's fading with depth before thresholding: scale every "
+        "z-slice's mean to the brightest slice's (max), the first slice's (first) or the "
+        f"mean of all slices (mean); none = off {report.CHANGES_RESULTS}",
+    ),
+    local_block_option,
+    noise_guard_option,
     channel_is_labels_option,
 )
 
@@ -102,9 +255,14 @@ SEGMENTATION_KEYWORDS = (
     "threshold",
     "threshold_scale",
     "min_size",
+    "min_size_um3",
     "sigma",
     "bg_radius",
+    "bg_radius_um",
     "opening",
+    "attenuation_correction",
+    "local_block_um",
+    "noise_guard",
     "channel_is_labels",
 )
 

@@ -60,7 +60,8 @@ def test_a_refused_folder_tells_the_desktop_app_its_menu_and_a_browser_the_comma
     assert "Open Folder" in said and "--root" not in said and "fluorostats gui" not in said
     browser = client_for(settings).get(url).json()["detail"]
     assert "--root" in browser and "Open Folder" not in browser
-    assert "File › Open Folder…" in said
+    assert said.endswith("File › Open Folder…")  # its own mark ends it: no stop after the ellipsis
+    assert browser.endswith("with --root and that folder.") and ".." not in browser
 
 
 def test_app_data_dir_per_platform(tmp_path):
@@ -119,7 +120,8 @@ class FakeJobs:
     def list(self):
         return self.jobs
 
-    def cancel(self, job_id):
+    def cancel(self, job_id, closing=False):
+        assert closing  # the app closing, not the user stopping it
         self.cancelled.append(job_id)
 
 
@@ -127,6 +129,42 @@ def test_stop_jobs_cancels_only_unfinished():
     jobs = FakeJobs(["queued", "running", "succeeded", "failed"])
     desktop.stop_jobs(jobs)  # type: ignore[arg-type]
     assert jobs.cancelled == ["0", "1"]
+
+
+def test_a_run_the_app_closed_on_says_so_after_a_restart(tmp_path):
+    # quitting the engine mid-run said "You stopped this run" once it started again
+    from fluorostats.gui.jobs import JobManager
+
+    slow = tmp_path / "slow"
+    slow.write_text("#!/bin/sh\necho '  [A] s1.tif'\nexec sleep 30\n")
+    slow.chmod(0o755)
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=str(slow))
+    running = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")
+    queued = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "b")
+    deadline = time.time() + 10
+    while "s1.tif" not in jm.log(running.id)[0] and time.time() < deadline:  # mid-run
+        time.sleep(0.05)
+    desktop.stop_jobs(jm)  # the app quits
+    ended = jm.wait(running.id, timeout=20)
+    assert ended.status == "interrupted" and ended.returncode != 0
+    assert jm.get(queued.id).status == "interrupted"
+    again = JobManager(tmp_path / "w", python=sys.executable)  # the engine starts again
+    assert again.get(running.id).status == "interrupted"
+
+
+def test_a_run_waiting_for_one_the_app_closed_on_is_interrupted_with_it(tmp_path):
+    # a sweep repeat's scoring waits for the repeat: closing the app marked it "cancelled"
+    from fluorostats.gui.jobs import JobManager
+
+    slow = tmp_path / "slow"
+    slow.write_text("#!/bin/sh\nexec sleep 30\n")
+    slow.chmod(0o755)
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=str(slow))
+    running = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")
+    waiting = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "b", after=running.id)
+    jm.cancel(running.id, closing=True)  # the app closing reaches the running one first
+    jm.wait(running.id, timeout=20)
+    assert jm.get(waiting.id).status == "interrupted" and jm.get(waiting.id).error is None
 
 
 @pytest.mark.parametrize("lines", [["hello\n", "stop\n", "after\n"], ["hello\n"]])

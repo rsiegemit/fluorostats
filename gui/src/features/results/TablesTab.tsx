@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
-import { Columns3, Download } from "lucide-react";
+import { ChevronRight, Columns3, Download } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
@@ -8,7 +8,7 @@ import { SAVE_VERB } from "@/lib/download";
 import { useAnalyses, useTable } from "@/api/hooks";
 import type { Analysis, AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, conditionRows, liftedColumns, measureRows, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort, cellColumn, cellUnit, shortCorrection, shortFamily, meanDecimals } from "./tableModel";
+import { commandTarget, conditionRows, liftedColumns, correctionsByFamily, measureRows, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort, cellColumn, cellUnit, shortCorrection, shortFamily, meanDecimals } from "./tableModel";
 import { cellText, emptyColumns, fileLabel, quietColumns, shownScale, tableDecimals } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -17,7 +17,7 @@ import { useFileLabels, useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName, useRunSaveName } from "./runSaveName";
-import { dirname, MISSING, unitAfter } from "@/lib/format";
+import { dirname, MISSING, unitAfter, stopped } from "@/lib/format";
 import { columnLabel } from "@/lib/columnLabel";
 import type { ParentRun } from "@/features/commands/commandModel";
 import { MIN_COL_W, TableHead, widthStyle } from "./TableHead";
@@ -126,9 +126,10 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   // until the user sorts, the measures in the board's order (strongest first) and the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(measureRows(data, conditionRows(data, run?.order ?? []), measures), sort) : []), [data, sort, run?.order, measures]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
+  const byFamily = useMemo(() => correctionsByFamily(columns, data?.rows ?? []), [columns, data]);
   const hidden = useMemo(() => chosenHidden ?? hiddenAtFirst(columns, data?.rows ?? [], lifted), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
-  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool, undefined, (name) => data?.rows[0]?.[data.columns.indexOf(name)]));
+  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => (c.name === "correction" && byFamily ? perFamily(byFamily, columns, tool) : cellText(data?.rows[0]?.[c.index], c, tool, undefined, (name) => data?.rows[0]?.[data.columns.indexOf(name)])));
   const methodId = useId();
 
   return (
@@ -149,7 +150,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
       ) : table.isError ? (
         <div className={s.notice}>
           <Notice tone="error" title={`${file.name} could not be read`}>
-            {table.error.message}. Download it and open it in a spreadsheet to check the file.
+            {stopped(table.error.message)} Download it and open it in a spreadsheet to check the file.
           </Notice>
         </div>
       ) : columns.length === 0 ? (
@@ -179,6 +180,12 @@ const TEST_COLUMNS = new Set(["p", "q", "p_value", "q_value"]);
 /** What a table with no rows says: a table of tests with none in it, in words, as the board says it (r14 walk-1 N-5). */
 const noRowsText = (columns: readonly { name: string }[]) =>
   columns.some((c) => TEST_COLUMNS.has(c.name)) ? "This run saved no tests between conditions: the table has its columns and no rows." : "The table has a header but no rows.";
+
+/** Each family's correction in one line: "Main: Benjamini–Hochberg across 7 measures; Switched on: Benjamini–Hochberg across 2 measures". */
+function perFamily(byFamily: ReadonlyMap<Scalar, Scalar>, columns: readonly Column[], tool: AnalysisId | null): string {
+  const [correction, family] = ["correction", "family"].map((name) => columns.find((c) => c.name === name)!);
+  return [...byFamily].map(([fam, cor]) => `${shortFamily(cellText(fam, family!, tool))}: ${cellText(cor, correction!, tool)}`).join("; ");
+}
 
 /** The columns hidden until the user chooses: empty, quiet and lifted ones; none in a table with no rows, which shows every
     column it has, never "Columns 0 of 14" (r14 walk-1 N-5). */
@@ -269,8 +276,34 @@ interface GridProps {
   analysis?: Analysis;
 }
 
+/** Each column's width as dragged, by column name, so a width outlives hiding or sorting; a new file starts at natural widths. */
+function useColumnWidths(): [ReadonlyMap<string, number>, (name: string, w: number | null) => void] {
+  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const resize = (name: string, w: number | null) =>
+    setWidths((m) => {
+      const next = new Map(m);
+      if (w === null) next.delete(name);
+      else next.set(name, Math.max(MIN_COL_W, Math.round(w)));
+      return next;
+    });
+  return [widths, resize];
+}
+
+/** How far the chevron at the right edge scrolls, as a share of the visible width: a page, less a column to keep one's bearings. */
+const PAGE_ACROSS = 0.8;
+
+/** The chevron at a table's right edge while columns lie beyond it: a page across to them. */
+function ScrollRight({ box }: { box: HTMLDivElement | null }) {
+  const go = () => box?.scrollBy({ left: box.clientWidth * PAGE_ACROSS, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return (
+    <button type="button" className={s.scrollRight} aria-label="Scroll right to more columns" title="More columns to the right" onClick={go}>
+      <ChevronRight {...ICON} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The scroll box's right edge fades while columns lie beyond it, so a table cut at the window reads as one that scrolls (r13 aes A7). */
-function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => void] {
+function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => void, HTMLDivElement | null] {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [more, setMore] = useState(false);
   const check = useCallback(() => {
@@ -285,7 +318,7 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, [el, check]);
-  return [setEl, more, check];
+  return [setEl, more, check, el];
 }
 
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
@@ -293,10 +326,9 @@ const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, 
 
 /** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
 function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, onShowMore, columns, describedBy }: GridProps) {
-  // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
-  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const [widths, resize] = useColumnWidths();
   const metricAt = columns.find((c) => c.name === "metric" && c.type === "text")?.index ?? null;
-  const [scrollRef, moreRight, checkMore] = useMoreRight();
+  const [scrollRef, moreRight, checkMore, scroller] = useMoreRight();
   const indexOf = useMemo(() => new Map(columns.map((c) => [c.name, c.index])), [columns]);
   // named as the table chooser names it (a11y L5)
   const label = fileLabel(file.name, useFileLabels(tool));
@@ -314,15 +346,11 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
     return new Map([...values].map(([k, { at, vs }]) => [k, tableDecimals(vs, at, tool)]));
   }, [visible, rows, tool, metricAt]);
   const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
-  const resize = (name: string, w: number | null) =>
-    setWidths((m) => {
-      const next = new Map(m);
-      if (w === null) next.delete(name);
-      else next.set(name, Math.max(MIN_COL_W, Math.round(w)));
-      return next;
-    });
   return (
-    <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} role="region" aria-label={`${label} table`} onScroll={checkMore}>
+    // the right edge says more columns lie beyond it twice: it fades, and a chevron over the header scrolls on to them (design r3 R3-20)
+    <div className={s.gridWrap}>
+      {moreRight && <ScrollRight box={scroller} />}
+      <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} role="region" aria-label={`${label} table`} onScroll={checkMore}>
       <table className={s.table} aria-label={label} aria-describedby={describedBy}>
         <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
@@ -353,6 +381,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
           </Button>
         </div>
       )}
+      </div>
     </div>
   );
 }

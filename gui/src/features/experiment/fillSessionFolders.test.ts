@@ -42,6 +42,14 @@ describe("session folders holding every condition's files", () => {
     // a stack of one name only, or names that are all one condition, offer nothing
     expect(notesOf(["Plate A", "Plate B"], ["4h_1.tif", "4h_2.tif"])).not.toContain("read as dates");
   });
+
+  // owner's decision: wells of several rows were pooled by row letter (as v0.10.2 did); each is its own condition
+  it("say plate wells are each a condition of their own, and how to group a row or column", () => {
+    const { root, subs } = sessions(["batch 1", "batch 2"], ["A1.tif", "A2.tif", "B1.tif"]);
+    const filled = conditionsFromFolders(root, subs);
+    expect(filled.notes.join("\n")).toContain("A1 (2 stacks), A2 (2 stacks) and B1 (2 stacks) (each plate well a condition of its own; if a row or column of the plate is one condition, put its wells into one condition after the split).");
+    expect(splitByFileName(filled.draft)!.conditions.map((c) => [c.name, c.stacks.length])).toEqual([["A1", 2], ["A2", 2], ["B1", 2]]);
+  });
 });
 
 describe("Split by file name (r29 real-data N34)", () => {

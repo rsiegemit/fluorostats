@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tileCaptions } from "./tileCaptions";
+import { ownNames, tileCaptions } from "./tileCaptions";
 
 // Regression (r14 paper L18): full tiles cut long names to their shared start ("Dext…deep", "Dextra…(1)")
 describe("a condition's tile captions", () => {
@@ -30,5 +30,14 @@ describe("a condition's tile captions", () => {
     const shown = tileCaptions(["sample one very long name a", "sample two very long name b"], null, false);
     expect(shown.every((c) => c.length <= 14)).toBe(true);
     expect(new Set(shown).size).toBe(2);
+  });
+});
+
+describe("a condition's stack names without the condition's (design r3 R3-12)", () => {
+  it("drop the condition's name only where two or more stacks stay apart, so a lone stack keeps its whole name", () => {
+    expect(ownNames(["HT29_1024x_Speed400_Crop_3.tif"], "HT29")).toEqual(["HT29_1024x_Speed400_Crop_3.tif"]);
+    expect(ownNames(["4h_1", "4h_2"], "4h")).toEqual(["1", "2"]);
+    // what is left must still tell them apart
+    expect(ownNames(["Gel (1)", "Gel_1"], "Gel")).toEqual(["Gel (1)", "Gel_1"]);
   });
 });

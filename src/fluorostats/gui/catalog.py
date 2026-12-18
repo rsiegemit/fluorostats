@@ -11,6 +11,7 @@ from __future__ import annotations
 from ..cli import QUANT3D_TESTED
 from ..cli import cli as _cli
 from ..cli_quant import QUANT_OUTPUTS
+from .. import presets
 from ..point_patterns import MIN_POINTS
 from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS, SWITCHED_ON_TESTED
 from .budget import MAX_DOWNSAMPLE
@@ -22,6 +23,7 @@ from .catalog_model import (  # re-exported: callers import these from here
     click_bounds,
     click_defaults,
     in_images,
+    preset_entries,
 )
 from .forms import (
     SEGMENTATION_TEXT,
@@ -35,6 +37,12 @@ from .forms import (
 QUANT_TEXT: dict[str, Text] = {
     "condition_from": Text(
         "Condition comes from", "How samples are grouped into conditions.", labels=CONDITION_LABELS
+    ),
+    presets.SETTING: Text(
+        "Preset",
+        "Fills the settings below with values chosen for one kind of sample; each stays "
+        "editable. None keeps your own settings.",
+        labels={presets.NO_PRESET: "None", **{n: p.label for n, p in presets.PRESETS.items()}},
     ),
     **SEGMENTATION_TEXT,
     "auto_crop": Text(
@@ -55,11 +63,19 @@ QUANT_TEXT: dict[str, Text] = {
         "Skeleton analysis of the segmented network (slower).",
         invert=True,
     ),
+    # both only mean something while the branches are measured: the form draws them under that switch
     "prune": Text(
-        "Prune short spurs", "Field-standard branch counts, as Fiji AnalyzeSkeleton.", True
+        "Prune short spurs",
+        "Field-standard branch counts, as Fiji AnalyzeSkeleton.",
+        True,
+        needs="no_skeleton=true",
     ),
     "min_branch_length": Text(
-        "Shortest branch kept", "Spurs shorter than this are pruned.", True, unit="µm"
+        "Shortest branch kept",
+        "Spurs shorter than this are pruned.",
+        True,
+        unit="µm",
+        needs="no_skeleton=true",
     ),
     "count_objects": Text(
         "Count objects (for example nuclei)",
@@ -72,7 +88,75 @@ QUANT_TEXT: dict[str, Text] = {
         "counts, and counts objects even when that is off.",
         True,
         unit="µm",
+        needs="split_seeds=distance",  # Blobs and Bright peaks ignore it
         range=(0.0, 30.0, 0.5),
+    ),
+    "split_seeds": Text(
+        "Split from",
+        "Where each object starts when touching objects are split. Shape uses the narrow "
+        "necks between objects (the distance set by Split touching objects). Blobs and "
+        "Bright peaks use the signal itself and split dense nuclei whose outline has no "
+        "neck. Changes the counts, and counts objects.",
+        True,
+        labels={"distance": "Shape", "log": "Blobs", "hmax": "Bright peaks"},
+    ),
+    "seed_sigma_um": Text(
+        "Blob size",
+        "About a nucleus radius divided by 1.7. Without a calibration, in pixels. Changes "
+        "the counts.",
+        True,
+        unit="µm",
+        needs="split_seeds=log",
+        range=(0.5, 20.0, 0.5),
+    ),
+    "seed_h": Text(
+        "Peak height",
+        "How far a bright peak must rise above its surroundings to start an object, as a "
+        "share of the signal's range. Higher splits less. Changes the counts.",
+        True,
+        needs="split_seeds=hmax",
+        range=(0.01, 0.5, 0.01),
+    ),
+    "split_flood": Text(
+        "Draw objects by",
+        "How each split object's outline is drawn. Shape keeps the split as it is. Signal "
+        "grows each object from its core along the signal, so the cut between two nuclei "
+        "follows the dark gap between them. Changes the counts, and counts objects.",
+        True,
+        labels={"distance": "Shape", "intensity": "Signal"},
+    ),
+    "split_core_fraction": Text(
+        "Core size",
+        "Each object grows from its core: the part at least this share of its deepest "
+        "distance from its own edge. Lower starts from a larger core. Changes the counts.",
+        True,
+        needs="split_flood=intensity",
+        range=(0.0, 1.0, 0.05),
+    ),
+    "extent_local_otsu_um": Text(
+        "Local threshold margin",
+        "Adds, around each object, the signal above a threshold found in its box widened "
+        "by this much, so dim edges of a nucleus are kept. 0 keeps the mask as it is. "
+        "Without a calibration, in pixels. Changes the counts.",
+        True,
+        unit="µm",
+        needs="split_flood=intensity",
+        range=(0.0, 10.0, 0.5),
+    ),
+    "object_opening": Text(
+        "Smooth object outlines",
+        "Removes one-pixel spurs from each object, within each plane only. Changes the "
+        "counts, and counts objects.",
+        True,
+        labels={"none": "Off", "plane": "In each plane"},
+    ),
+    "z_trim": Text(
+        "Trim object tops and bottoms",
+        "Removes the slices of each object whose area is under this share of its largest "
+        "slice's, where the microscope's blur along z stretches it. 0 is off. Changes the "
+        "counts, and counts objects.",
+        True,
+        range=(0.0, 1.0, 0.05),
     ),
     "save_labels": Text(
         "Save the objects as label images",
@@ -118,6 +202,14 @@ QUANT_TEXT: dict[str, Text] = {
         "A second structure, such as vessels: how far each object sits from it. Counts objects.",
         True,
         kind="channel",
+    ),
+    "spheroid_geometry": Text(
+        "Spheroid shells and depth",
+        "Finds the spheroid's outline from the foreground, then counts the nuclei and their "
+        "density in shells from the core to the rim and in bands down from the top, and "
+        "lists every nucleus's size, position and depth. Needs a pixel size and z-step for "
+        "µm. Counts objects.",
+        True,
     ),
     "texture": Text(
         "Measure network texture",
@@ -175,6 +267,23 @@ QUANT2D_TEXT: dict[str, Text] = {
     "min_size": QUANT_TEXT["min_size"]._replace(
         help="Objects with fewer pixels are removed as noise.", unit="px"
     ),
+    # a blob's scale is its radius / √ndim: / √2 in an image (`objects.watershed_split`)
+    "seed_sigma_um": QUANT_TEXT["seed_sigma_um"]._replace(
+        help="About a nucleus radius divided by 1.4. Without a calibration, in pixels. Changes "
+        "the counts."
+    ),
+    "min_size_um2": QUANT_TEXT["min_size_um3"]._replace(
+        label="Ignore specks smaller than (area)",
+        help="Objects smaller than this are removed as noise: an area in the sample, so it holds "
+        "at any magnification, or a pixel count from the menu beside the value. Without a "
+        "calibration, in pixels. At 0 the limit in pixels applies.",
+        unit="µm²",
+        range=(0.0, 100.0, 1.0),
+    ),
+    "opening": QUANT_TEXT["opening"]._replace(
+        help="Clean-up after thresholding: removes specks one pixel across.",
+        labels={"disk": "Disk of 1 px", "none": "Off"},
+    ),
 }
 
 
@@ -216,6 +325,7 @@ def catalog() -> list[Analysis]:
             secondary_metrics=list(SWITCHED_ON_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant3d"),
+            presets=preset_entries("quant3d"),
         ),
         Analysis(
             id="quant2d",
@@ -233,6 +343,7 @@ def catalog() -> list[Analysis]:
             secondary_metrics=list(SWITCHED_ON_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
+            presets=preset_entries("quant2d"),
         ),
         viability_analysis(),
         depth_analysis(),

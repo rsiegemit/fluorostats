@@ -6,6 +6,9 @@ import { sampleNoun } from "@/lib/sampleNoun";
 import { create } from "zustand";
 import { type Analysis, type ChannelInfo, type Param, ROLE } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
+import { sizeReplaced } from "@/lib/recordCompute";
+import { rowLabel } from "@/lib/unitPairs";
+import type { Obj } from "@/lib/jsonValues";
 import { sharedStems, stackLabel, stackName } from "./model";
 import { draftColors } from "./draftColors";
 import type { Draft } from "./draft";
@@ -68,8 +71,10 @@ const switchedOn = (p: Param, v: unknown) => settingValue(p, v, []) === "On";
     switch that is on (a switch under "more settings", such as Live and dead by depth, is part of this run). */
 const settingRows = (params: readonly Param[], values: Record<string, unknown>, channels: readonly ChannelInfo[]): SettingRow[] =>
   params
-    .filter((p) => (!p.advanced && !p.needs) || changed(p, values[p.name]) || switchedOn(p, values[p.name]))
-    .map((p) => ({ label: p.label, value: settingValue(p, values[p.name], channels) }));
+    // the size limit a limit in µm³ (µm²) replaced is no setting of this run, as the Record has it
+    .filter((p) => ((!p.advanced && !p.needs) || changed(p, values[p.name]) || switchedOn(p, values[p.name])) && !sizeReplaced(values as Obj, p.name))
+    // a size in two units by its row's name, as the form and the Repeat menu have it, the value saying the unit
+    .map((p) => ({ label: rowLabel(p, params), value: settingValue(p, values[p.name], channels) }));
 
 interface PlanInput {
   jobId: string;

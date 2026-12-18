@@ -90,6 +90,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   chosen: chosenColors(run.config),
   tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
   leftOut: [...measuresLeftOut(run.config)],
+  read: typeof run.config?.input_dir === "string" ? run.config.input_dir : undefined,
 });
 
 /**
@@ -132,6 +133,15 @@ interface HeaderNote {
   chosen?: boolean;
 }
 
+/** A reason a file could not be used ("could not be read: …", "could not be measured: …"), as the experiment records it. */
+const UNUSABLE = /^could not be (read|measured)\b/;
+
+/** What the unusable files have in common, for the header: "could not be read", "could not be measured", or both. */
+function unusableWords(paths: readonly string[], why: Readonly<Record<string, string>>): string {
+  const kinds = new Set(paths.map((p) => UNUSABLE.exec(why[p] ?? "")?.[1] ?? "either"));
+  return kinds.size === 1 && !kinds.has("either") ? `could not be ${[...kinds][0]}` : "could not be read or measured";
+}
+
 /**
  * The same notes as one-line warnings for the run's header, each with the files it names to disclose, one a line: a
  * reason every one of them shares said once before them, else each with its own, those of one reason together. Files
@@ -139,9 +149,10 @@ interface HeaderNote {
  */
 export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, noun = "stack", kept: readonly string[] = []): HeaderNote[] {
   const flagged = job.flagged ?? [];
-  const skipped = job.skipped ?? [];
   // a run read from its record alone names its left-out stacks by their reasons
   const why = job.left_out_why ?? {};
+  // a file that could not be read or measured, unless its record says it was left out for another reason (in no condition)
+  const skipped = (job.skipped ?? []).filter((p) => why[p] === undefined || UNUSABLE.test(why[p]));
   const chosen = (job.left_out ?? Object.keys(why)).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
   // a file that could not be read or measured is no stack: called a file (r14 walk-1 N-3)
@@ -159,7 +170,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
     // left out by choice: a plain note, never the warning an unreadable file gets (r10 injection L5/I6)
     ...(chosen.length ? [{ summary: `${count(chosen)} left out`, detail: named(chosen), chosen: true }] : []),
     // left out because it could not be read or measured: the warning, with its reason
-    ...(skipped.length ? [{ summary: `${count(skipped, true)} left out (could not be read or measured)`, detail: named(skipped) }] : []),
+    ...(skipped.length ? [{ summary: `${count(skipped, true)} left out (${unusableWords(skipped, why)})`, detail: named(skipped) }] : []),
   ];
 }
 

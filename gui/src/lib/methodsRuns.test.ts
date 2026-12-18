@@ -47,6 +47,8 @@ function expectedConditions(run: (typeof runs)[number]): [string, number][] {
 /** Each check returns what is false in `text` for `run`, or nothing. */
 const CHECKS: [string, (run: (typeof runs)[number], text: string) => string | null][] = [
   ["writes no raw float, placeholder or JSON", (_, t) => /\d\.\d{5,}|undefined|NaN|\bnull\b|\[object|[{}"]/.exec(t)?.[0] ?? null],
+  // text meant for a manuscript names no file or folder of the user's computer or of the repository
+  ["names no path of the user's computer or the repository", (_, t) => /(?:^|[\s(])(?:\/[\w.-]+\/|~\/|[A-Za-z]:\\)|\b(?:Users|home)\/[\w.-]+|\bbenchmarks\/|\bfolder\d+\b/.exec(t)?.[0].trim() ?? null],
   [
     "says pixels, never micrometres, for a run measured in pixels",
     (run, t) => (measuredInPixels(run.config) && /µm|mm²|mm³/.test(t.replace(/\(1 µm per pixel( and per slice)? was assumed\)/, "")) ? "a length in µm" : null),

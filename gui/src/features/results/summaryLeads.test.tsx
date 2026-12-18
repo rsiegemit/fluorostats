@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { CommandOutput, Run, RunFile, Table } from "@/api/types";
 import { TEST_CATALOG } from "@/test/catalog";
+import served from "@/test/commandOutputs.json";
 import { CommandSummary } from "./CommandSummary";
 
 const TABLES: Record<string, Table> = {};
@@ -20,6 +21,8 @@ const OUTPUTS: Record<string, CommandOutput[]> = {
     { file: "extra.csv", title: "Extra", analysis: null },
     { file: "paired.csv", title: "Paired", analysis: null },
   ],
+  // a join's as the server serves them (commandOutputs.json is pinned to `GET /api/commands` by tests/test_gui_commands.py)
+  join: served.join as CommandOutput[],
   stats: [
     { file: "pairwise.csv", title: "Pairwise comparisons", analysis: "pairs" },
     { file: "omnibus.csv", title: "Across all conditions", analysis: "pairs" },
@@ -39,7 +42,7 @@ vi.mock("@/api/hooks", async (orig) => ({
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });
 const table = (columns: string[], rows: Table["rows"]): Table => ({ columns, rows, truncated: false });
 
-function summary(run: Partial<Run> & { tool: string; config: Record<string, unknown> }, tool: "stats" | "validate") {
+function summary(run: Partial<Run> & { tool: string; config: Record<string, unknown> }, tool: "stats" | "validate" | "join") {
   render(
     <MemoryRouter>
       <CommandSummary run={{ path: "/run", truncated: false, files: [], ...run } as Run} tool={tool} />
@@ -142,5 +145,29 @@ describe("D6: the Summary of Compare groups on a table leads with the test acros
     TABLES["/run/omnibus.csv"] = OMNIBUS(0.2);
     summary(run, "stats");
     expect(screen.getByText(/^No clear difference \(every q ≥ 0\.05; the closest: .*\)\. Kruskal–Wallis across all groups: none clear\.$/)).toBeInTheDocument();
+  });
+});
+
+describe("a join's Summary says what the join made", () => {
+  const JOINED_FILE = served.join[0]!.file;
+  const FIRST = table(["group", "stack", "count"], [["A", "s1", 4], ["A", "s2", 6]]);
+  const JOINED = table(["group", "stack", "count", "manual_count", "notes"], [["A", "s1", 4, 5, "ok"]]);
+  const joinRun = (config: Record<string, unknown>) => ({ tool: "join", config: { table: "/data/per_stack.csv", rows_matched: 13, rows_unmatched: 2, ...config }, files: [file(JOINED_FILE)] });
+
+  it("says the rows matched and left out and the columns added, never that there are no figures", () => {
+    TABLES["/data/per_stack.csv"] = FIRST;
+    TABLES[`/run/${JOINED_FILE}`] = JOINED;
+    summary(joinRun({}), "join");
+    expect(screen.getByText("Matched 13 rows; 2 rows without a match were left out.")).toBeInTheDocument();
+    expect(screen.getByText("Added the columns manual_count and notes.")).toBeInTheDocument();
+    expect(screen.queryByText("No figures here")).toBeNull();
+  });
+
+  it("says when no row was left out, and still says the matches when the first table cannot be read", () => {
+    delete TABLES["/data/per_stack.csv"];
+    TABLES[`/run/${JOINED_FILE}`] = JOINED;
+    summary(joinRun({ rows_matched: 1, rows_unmatched: 0 }), "join");
+    expect(screen.getByText("Matched 1 row; no row was left out for lack of a match.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Added the/)).toBeNull();
   });
 });

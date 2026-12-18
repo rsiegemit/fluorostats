@@ -125,13 +125,14 @@ def refusal(path: Path, allowed: tuple[Path, ...]) -> str:
     folders = ", ".join(f"“{root.name or root}”" for root in shown)
     return (
         f"“{path.name or path}” is outside the folders {APP_NAME} may read ({folders or 'none'}). "
-        f"To read it, {CLI_REMEDY}."
+        f"To read it, {CLI_REMEDY}"
     )
 
 
 # How a folder is made readable: a browser's server is started with it (it grants nothing
-# itself, `files.grant_roots`); the desktop app opens it from its menu (`without_cli_remedy`)
-CLI_REMEDY = "start fluorostats gui with --root and that folder"
+# itself, `files.grant_roots`); the desktop app opens it from its menu (`without_cli_remedy`).
+# Each ends the sentence it is in, with its own mark: a stop after the menu's ellipsis would be "…."
+CLI_REMEDY = "start fluorostats gui with --root and that folder."
 MENU_REMEDY = "open its folder with File › Open Folder…"
 
 

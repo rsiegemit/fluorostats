@@ -29,6 +29,13 @@ export function shortcutsUnavailable(params: readonly Param[], paths: readonly s
   return flat ? "Needs z-stacks: every image here is a single plane." : null;
 }
 
+/** Until the experiment has stacks, whether to compare the 2D shortcuts is theirs to say (stacks of several slices turn it on): said so,
+    never shown off beside Explore's on for its stack. Null once there are stacks, where the user has chosen, or Explore carried it on. */
+export function shortcutsWaiting(params: readonly Param[], paths: readonly string[], settings: SettingValues, overrides: SettingValues | undefined): string | null {
+  const open = params.some((p) => p.name === SHORTCUTS_2D) && paths.length === 0 && overrides?.[SHORTCUTS_2D] === undefined && settings[SHORTCUTS_2D] !== true;
+  return open ? "Set from the stacks once they are added." : null;
+}
+
 /** What the experiment's samples are called: "image" for an analysis of 2D images, or when every one of `paths` is known
     (`imaging`) to be a single plane; else "stack" (r15 Live/Dead R15-6). */
 export function samplesNoun(analysis: Pick<Analysis, "planes"> | null | undefined, paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): "image" | "stack" {
@@ -44,7 +51,7 @@ export function shortcutSettings(settings: SettingValues, params: readonly Param
 /** The settings as `shortcutSettings` gives them, and the shortcuts setting's reason by name where it cannot apply. */
 export function useShortcutSettings(settings: SettingValues, params: readonly Param[], overrides: SettingValues | undefined, paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): { settings: SettingValues; unavailable: Record<string, string> } {
   const shown = useMemo(() => shortcutSettings(settings, params, overrides, paths, imaging), [settings, params, overrides, paths.join("\n"), imaging]); // eslint-disable-line react-hooks/exhaustive-deps
-  const why = shortcutsUnavailable(params, paths, imaging);
+  const why = shortcutsUnavailable(params, paths, imaging) ?? shortcutsWaiting(params, paths, settings, overrides);
   return { settings: shown, unavailable: why ? { [SHORTCUTS_2D]: why } : {} };
 }
 

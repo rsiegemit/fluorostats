@@ -116,6 +116,18 @@ FOUND_2_RGB = tuple(int(FOUND_2_COLOR[i : i + 2], 16) for i in (1, 3, 5))
 # draws it in both inks, alternating pixel by pixel.
 LIVE_RGB = FOUND_2_RGB
 DEAD_RGB = FOUND_RGB
+# The objects an analysis counted, each in one of these inks, touching objects never in the
+# same one (`label_colours.distinct_colours`): `--object-1` to `--object-5` in tokens.css,
+# held equal by a test. Paul Tol's light blue, rose, olive and pink and Okabe-Ito's yellow:
+# light enough to read on a dark image, every two 14 or more CIEDE2000 ΔE (20 CIE76) apart as
+# seen and under simulated deuteranopia, protanopia and tritanopia (gui/src/styles/found.test.ts).
+OBJECT_COLORS = ("#77aadd", "#cc6677", "#999933", "#ffaabb", "#f0e442")
+OBJECT_RGB = tuple(tuple(int(c[i : i + 2], 16) for i in (1, 3, 5)) for c in OBJECT_COLORS)
+# How strongly the previews tint the inside of what was found and of each counted object
+# (0-255), under a solid outline: enough to tell the ink (an object's more, as it has its
+# own), little enough to see the signal through it.
+FOUND_FILL_ALPHA = 56
+OBJECT_FILL_ALPHA = 72
 
 # Dark render palette (presentation slides)
 DARK_PALETTE = {

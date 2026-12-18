@@ -7,6 +7,7 @@ import { beyondAxis, binCounts, binEdges, binTarget, histogramCount, type SizeGr
 import s from "./charts.module.css";
 import x from "./extras.module.css";
 import { AXIS, GRID, LEGEND, MIN_WIDTH, TICKS, frame } from "./chartMargins";
+import { wordCut } from "@/lib/runName";
 
 const ROW_H = 72;
 /** In a row (px from its top): the name's and the count's centres, the tallest bar's top; and its baseline's rise from the row's foot. */
@@ -20,6 +21,9 @@ const median = (vs: readonly number[]) => {
   const m = Math.floor(o.length / 2);
   return o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2;
 };
+
+/** A row's count ticks: 0, the middle and the tallest bar's count, whole numbers, none twice (0 and 1 for a row of single counts). */
+export const countTicks = (most: number): number[] => [...new Set([0, Math.round(Math.max(1, most) / 2), Math.max(1, most)])];
 
 const large = (g: SizeGroup, threshold: number | null) => (threshold === null ? null : g.values.filter((v) => v >= threshold).length);
 
@@ -50,11 +54,22 @@ function HistogramRow({ g, i, edges, xs, threshold, things }: { g: SizeGroup; i:
     .domain([0, Math.max(1, ...counts)])
     .range([top + ROW_H - ROW.base, top + ROW.barTop]);
   const nLarge = large(g, threshold);
+  const most = Math.max(0, ...counts);
   return (
     <g>
+      {/* the count axis: each row's own scale, 0, its middle (with a gridline) and its tallest bar's count (design r3 R3-13, r5 R4-7) */}
+      <line className={s.axis} x1={M.left} x2={M.left} y1={ys(0)} y2={ys(Math.max(1, most))} />
+      {countTicks(most).map((t, k, all) => (
+        <g key={t}>
+          {k > 0 && k < all.length - 1 && <line className={s.grid} x1={M.left} x2={xs(edges[edges.length - 1]!)} y1={ys(t)} y2={ys(t)} />}
+          <text className={s.tick} x={M.left - AXIS.yLabelGap} y={ys(t)} dy="0.32em" textAnchor="end">
+            {fmtNumber(t)}
+          </text>
+        </g>
+      ))}
       <circle className={s.swatch} cx={LEGEND.swatchX} cy={top + ROW.nameY} r={LEGEND.r} style={{ fill: seriesVar(g.series) }} />
       <text className={s.category} x={LEGEND.textX} y={top + ROW.nameY} dy="0.32em">
-        {g.name.length > 20 ? `${g.name.slice(0, 19)}…` : g.name}
+        {wordCut(g.name, 20)}
       </text>
       <text className={s.n} x={LEGEND.textX} y={top + ROW.countY} dy="0.32em">
         {histogramCount(g.values.length, nLarge, things)}
@@ -130,6 +145,10 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
             </text>
           </g>
         )}
+        {/* what the bars count, over the count axis */}
+        <text className={s.axisLabel} x={M.left - AXIS.yLabelGap} y={M.top - AXIS.titleInset} textAnchor="end">
+          {`${words.things.charAt(0).toUpperCase()}${words.things.slice(1)} per bar`}
+        </text>
         <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={h - AXIS.titleInset} textAnchor="middle">
           {unit ? `${words.measure} (${unit})` : words.measure}
         </text>

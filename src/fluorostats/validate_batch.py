@@ -25,6 +25,8 @@ LABEL_SUFFIXES = (".tif", ".tiff", ".png")
 NAME_TAGS = ground_truth.NAME_TAGS
 # The per-image scores summarised, in reading order.
 MEASURES = ("dice", "f1", "precision", "recall", "mAP")
+# --strict-f1's column: the F1 averaged over IoU 0.5-0.9 (`validate.mean_f1_over_iou`).
+STRICT_F1 = "f1_iou50_90"
 # The condition of the summary rows over every image.
 ALL_IMAGES = "all"
 N_BOOT = 5000
@@ -217,12 +219,23 @@ def _match_names(pred_root: Path, truth_root: Path) -> tuple[Pairs, list[Path], 
     return pairs, unmatched_p, unmatched_t
 
 
-def score(pred: np.ndarray, truth: np.ndarray, iou: float) -> tuple[dict, dict]:
+def score(
+    pred: np.ndarray, truth: np.ndarray, iou: float, strict: bool = False
+) -> tuple[dict, dict]:
     """One image's scores, as `fluorostats validate` reports them: ``(row, average
-    precision per IoU threshold)``."""
+    precision per IoU threshold)``; with ``strict``, the row ends with the strict mean F1
+    (`STRICT_F1`, `validate.mean_f1_over_iou`)."""
     f1 = validate.instance_f1(pred, truth, iou)
     ap = validate.average_precision(pred, truth)
-    return {"dice": validate.dice(pred, truth), **f1, "mAP": ap["mAP"]}, ap["per_threshold"]
+    row = {"dice": validate.dice(pred, truth), **f1, "mAP": ap["mAP"]}
+    if strict:
+        row[STRICT_F1] = validate.mean_f1_over_iou(pred, truth)
+    return row, ap["per_threshold"]
+
+
+def measures(scores: pd.DataFrame) -> tuple[str, ...]:
+    """The measures a score table holds: `MEASURES`, and the strict mean F1 when scored."""
+    return MEASURES + ((STRICT_F1,) if STRICT_F1 in scores else ())
 
 
 def _interval(values: np.ndarray) -> dict:
@@ -247,7 +260,7 @@ def summary(scores: pd.DataFrame) -> pd.DataFrame:
     rows = [
         {"condition": c, "measure": m, "n_images": len(g), **_interval(g[m].to_numpy(float))}
         for c, g in groups
-        for m in MEASURES
+        for m in measures(scores)
     ]
     return _note_last(pd.DataFrame(rows).assign(ci=table_stats.CI, n_boot=N_BOOT, seed=SEED))
 
@@ -274,7 +287,7 @@ def paired(scores: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
     if both.empty:
         raise ValueError("the two segmentations share no scored ground truth image")
     rows = []
-    for m in MEASURES:
+    for m in measures(scores):
         diff = both[m].to_numpy(float) - both[f"{m}_other"].to_numpy(float)
         rows.append(
             {

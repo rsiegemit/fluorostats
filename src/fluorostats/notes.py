@@ -68,6 +68,8 @@ CODES = (
     "planes_unsaid",  # unlabelled planes read as z-slices (a volume) or channels (an image), unasked
     "read_as_2d",  # a file that could not be read as a stack, read as one 2D image
     "size_limit",  # a size limit in pixels removed most of a channel's signal (low magnification)
+    "um_in_pixels",  # settings in µm measured along an uncalibrated axis (1 µm per pixel or slice)
+    "spheroid",  # --spheroid-geometry's limits: no voxel size, or a spheroid cut by the stack
 )
 
 

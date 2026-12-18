@@ -2,9 +2,10 @@
 .hintScope {
   min-width: 0;
 }
+/* a control under its label sits 4 px from it: nearer than any row above, so the eye pairs them */
 .field {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 /* An inspector row (Figma's properties, Final Cut's inspector, macOS Settings): the label and
@@ -70,21 +71,25 @@
   justify-content: flex-start;
 }
 
-/* Inputs: a sunk well with a hairline; selects: a pop-up button */
+/* Inputs and selects are one kind of control: the same flat raised fill, height and radius; a field's edge shows when
+   the pointer is on it or it is being typed in (and always under forced colours, which draw no fills) */
 .number,
 .text {
   display: inline-flex;
   align-items: center;
   height: var(--control);
-  border: 1px solid var(--line-input);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--sunk);
+  background: var(--raise);
   font-size: var(--text-md);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .number:hover,
 .text:hover {
-  border-color: var(--ink-2);
+  border-color: var(--line-input);
+  background: var(--press);
 }
 .number:focus-within,
 .text:focus {
@@ -130,7 +135,7 @@
 /* A bare number: the slider's value, plain text until hovered or focused */
 /* its field is 24 px inside its 1 px edges (WCAG 2.5.8); the extra 2 px overhang the row */
 .bare {
-  height: calc(var(--hit-min) + 2px);
+  height: calc(var(--hit-min) + var(--stroke-w));
   margin-block: -1px;
   border-color: transparent;
   background: transparent;
@@ -196,8 +201,16 @@
   white-space: nowrap;
   pointer-events: none;
 }
+/* what a menu that cannot be used says ("Reading the channel names…") is still words to read: the text keeps its contrast, the
+   chevron and the missing hover say it is off */
 .select select:disabled + .shown {
+  color: var(--ink-2);
+}
+.select select:disabled ~ .chev {
   color: var(--ink-off);
+}
+.select:has(select:disabled):hover {
+  background: var(--raise);
 }
 .select select:focus-visible {
   box-shadow: none;
@@ -253,6 +266,16 @@
   row-gap: var(--space-half);
   padding: var(--space-1) 0;
 }
+/* a slider another setting replaced: why, in its track's place and as tall */
+.sliderWhy {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit-min);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
 .sliderHead {
   display: flex;
   align-items: center;
@@ -264,12 +287,26 @@
 .sliderLabel {
   min-width: 0;
   overflow-wrap: break-word;
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
-.sliderHead > .number {
+.sliderHead > .number,
+.valueUnit {
   flex: none;
+}
+/* the value and a menu to choose its unit with, side by side as one value and its unit are */
+.valueUnit {
+  display: inline-flex;
+  align-items: center;
+  margin-right: calc(-1 * var(--space-1));
+}
+.valueUnit > .bare {
+  margin-right: 0;
+}
+.unitMenu .shown {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 .range {
   --pct: 50%;
@@ -280,24 +317,24 @@
   background: transparent;
 }
 .range::-webkit-slider-runnable-track {
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: linear-gradient(to right, var(--accent) var(--pct), var(--press) var(--pct));
 }
 .range::-moz-range-track {
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: var(--press);
 }
 .range::-moz-range-progress {
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: var(--accent);
 }
 .range::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: var(--knob-size);
+  height: var(--knob-size);
   margin-top: calc(-1 * var(--space-1));
   border: 0;
   border-radius: var(--radius-round);
@@ -305,8 +342,8 @@
   box-shadow: var(--knob-shadow);
 }
 .range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: var(--knob-size);
+  height: var(--knob-size);
   border: 0;
   border-radius: var(--radius-round);
   background: var(--knob);
@@ -395,16 +432,19 @@
   background: transparent;
   color: var(--ink-2);
   font-size: var(--text-md);
+  /* a segment's words stay on one line: the Tables picker measures its natural width to decide between segments and a menu, and a
+     squeezed, wrapped control measures as narrow as the room it was squeezed into (Per / condition at 200 % zoom) */
+  white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
 .seg_md .segment {
-  height: calc(var(--control) - 4px);
+  height: calc(var(--control) - var(--space-1));
   padding: 0 var(--space-3);
 }
 .seg_sm .segment {
-  height: calc(var(--control-sm) - 4px);
+  height: calc(var(--control-sm) - var(--space-1));
   padding: 0 var(--space-2);
 }
 .segment:hover {
@@ -431,6 +471,13 @@
 }
 
 @media (forced-colors: active) {
+  .number,
+  .text {
+    border-color: CanvasText;
+  }
+  .bare {
+    border-color: transparent;
+  }
   /* forced colours would paint the native choice over .shown's copy: keep it hidden, let .shown take CanvasText */
   .select select {
     forced-color-adjust: none;

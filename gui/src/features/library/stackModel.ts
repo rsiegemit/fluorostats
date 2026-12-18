@@ -3,7 +3,7 @@
 // the folders opened before.
 
 import type { Entry } from "@/api/types";
-import { basename, dirname, listed } from "@/lib/format";
+import { basename, count, dirname, listed } from "@/lib/format";
 import { isTableName } from "./libraryModel";
 import { looksLikeBlank, naturalCompare } from "@/lib/names";
 import { countsAsStack } from "@/lib/stacks";
@@ -38,19 +38,19 @@ export function positionText(index: number, count: number): string {
   return count === 1 ? "" : `${index + 1} of ${count}`;
 }
 
-/** How many stacks a folder holds, as a sentence fragment: "6 stacks", "one stack". */
-export const stacksText = (n: number) => (n === 1 ? "one stack" : `${n} stacks`);
+/** How many stacks a folder holds, as a sentence fragment: "6 stacks", "1 stack", in digits as a run's line counts them (design r4 R4-10). */
+export const stacksText = (n: number) => count(n, "stack");
 
 /** Whether a folder holds a run's results: tables or a run's record, and no volumes or folders (its pictures are the
     run's figures). */
 export const isResultsFolder = (entries: readonly Entry[]) =>
   entries.some((e) => e.kind === "run" || isTableName(e.name)) && !entries.some((e) => e.kind === "volume" || e.kind === "folder");
 
-const counted = (n: number, one: string, many: string) => (n === 1 ? `one ${one}` : `${n} ${many}`);
+const counted = (n: number, one: string, many: string) => count(n, one, many);
 
 /**
  * What a folder holds, in words, its blanks counted apart as the rail lists them: "26 stacks and 6 blanks", "3 folders",
- * "one folder, one stack and one blank"; "Results" for a folder of a run's tables and records (never "no stacks");
+ * "1 folder, 1 stack and 1 blank"; "Results" for a folder of a run's tables and records (never "no stacks");
  * else "no stacks".
  */
 export function contentsText(entries: readonly Entry[]): string {

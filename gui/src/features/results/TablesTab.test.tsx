@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { RunFile, Table } from "@/api/types";
@@ -25,6 +25,7 @@ vi.mock("@/api/hooks", () => ({
   useTable: (path: string) => ({ data: TABLES[path], isPending: false, isError: false, error: null }),
   useAnalyses: () => ({ data: TEST_CATALOG, isPending: false }),
   useCommandCatalog: () => ({ data: [], isPending: false }),
+  useRoots: () => ({ data: { roots: ["/run"] } }),
 }));
 
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });
@@ -70,6 +71,26 @@ describe("a table's column widths", () => {
     await userEvent.keyboard("{Alt>}{Home}{/Alt}");
     expect(head.closest("th")!.style.width).toBe("");
     expect(head.closest("th")!.querySelector("[aria-live='polite']")).toHaveTextContent("Own width");
+  });
+
+  it("never sorts on the click that ends a drag of an edge, wherever it lands (Firefox: the next heading)", () => {
+    render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
+    const ths = screen.getAllByRole("columnheader");
+    const edge = ths[0]!.querySelector<HTMLElement>("[title^='Drag to resize']")!;
+    edge.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(edge, { pointerId: 1, clientX: 100 });
+    fireEvent.pointerMove(edge, { pointerId: 1, clientX: 180 });
+    fireEvent.pointerUp(edge, { pointerId: 1, clientX: 180 });
+    fireEvent.click(within(ths[1]!).getByRole("button"));
+    expect(ths[1]).toHaveAttribute("aria-sort", "none");
+    // a click after the drag has ended sorts as ever
+    return new Promise<void>((done) =>
+      setTimeout(() => {
+        fireEvent.click(within(ths[1]!).getByRole("button"));
+        expect(ths[1]).toHaveAttribute("aria-sort", "ascending");
+        done();
+      }),
+    );
   });
 });
 
@@ -132,6 +153,24 @@ describe("TablesTab", () => {
     expect(screen.getByText("2 rows · 5 columns")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: /Test/ })).toBeNull();
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+  });
+
+  // each family's correction down its rows, in a column cut at the pane's edge
+  it("says each family's correction once above the table, and keeps the short family column", () => {
+    const tests: Table = {
+      columns: ["metric", "group_a", "q", "family", "correction"],
+      rows: [
+        ["volume_fraction", "A", 0.1, "main", "Benjamini-Hochberg FDR across 7 measures"],
+        ["volume_fraction", "B", 0.2, "main", "Benjamini-Hochberg FDR across 7 measures"],
+        ["euler_number", "A", 0.3, "secondary", "Benjamini-Hochberg FDR across 2 measures"],
+      ],
+      truncated: false,
+    };
+    TABLES["/run/families.csv"] = tests;
+    render(<TablesTab files={[file("families.csv")]} tool="domains" />);
+    expect(screen.queryByRole("columnheader", { name: /Correction/ })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /Family/ })).toBeInTheDocument();
+    expect(screen.getByText(/Benjamini–Hochberg FDR across 7 measures; .*Benjamini–Hochberg FDR across 2 measures/)).toBeInTheDocument();
   });
 
   // r15 walk-6 N7: the cell is the smaller U, the file's U is of the first condition: the heading says which

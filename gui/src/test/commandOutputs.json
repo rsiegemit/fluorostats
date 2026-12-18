@@ -1,0 +1,125 @@
+{
+ "stats": [
+  {
+   "file": "pairwise.csv",
+   "title": "Every pair of conditions",
+   "analysis": "pairs"
+  },
+  {
+   "file": "omnibus.csv",
+   "title": "Across all conditions",
+   "analysis": "pairs"
+  },
+  {
+   "file": "welch.csv",
+   "title": "Welch t-test (parametric)",
+   "analysis": "welch"
+  },
+  {
+   "file": "stratified.csv",
+   "title": "Within each stratum",
+   "analysis": "stratified"
+  },
+  {
+   "file": "stouffer.csv",
+   "title": "Pooled across strata (Stouffer)",
+   "analysis": "stratified"
+  },
+  {
+   "file": "scheirer_ray_hare.csv",
+   "title": "Two factors (Scheirer–Ray–Hare)",
+   "analysis": "srh"
+  },
+  {
+   "file": "bootstrap_fold_change.csv",
+   "title": "Fold change of the medians, with 95% bootstrap intervals",
+   "analysis": "bootstrap"
+  },
+  {
+   "file": "bootstrap_mean.csv",
+   "title": "Group means, with 95% bootstrap intervals",
+   "analysis": "bootstrap"
+  },
+  {
+   "file": "trend.csv",
+   "title": "Trend across the ordered groups",
+   "analysis": "trend"
+  },
+  {
+   "file": "trend_means.csv",
+   "title": "Group means in the order",
+   "analysis": "trend"
+  }
+ ],
+ "power": [
+  {
+   "file": "power_curve.csv",
+   "title": "Power curve",
+   "analysis": null
+  },
+  {
+   "file": "power_summary.csv",
+   "title": "Samples needed",
+   "analysis": null
+  }
+ ],
+ "figure": [],
+ "agreement": [
+  {
+   "file": "agreement.csv",
+   "title": "Agreement of the two methods",
+   "analysis": null
+  },
+  {
+   "file": "agreement_points.csv",
+   "title": "Each sample's two values",
+   "analysis": null
+  },
+  {
+   "file": "agreement_ranking.csv",
+   "title": "Methods ranked against the reference",
+   "analysis": null
+  },
+  {
+   "file": "agreement_ratio.csv",
+   "title": "Agreement as ratios",
+   "analysis": null
+  }
+ ],
+ "join": [
+  {
+   "file": "joined.csv",
+   "title": "The two tables, joined",
+   "analysis": null
+  }
+ ],
+ "validate": [
+  {
+   "file": "validation.csv",
+   "title": "Segmentation scores",
+   "analysis": null
+  },
+  {
+   "file": "validation_ap.csv",
+   "title": "Average precision by overlap",
+   "analysis": null
+  },
+  {
+   "file": "validation_summary.csv",
+   "title": "Mean scores, with 95% intervals",
+   "analysis": null
+  },
+  {
+   "file": "validation_against.csv",
+   "title": "The other segmentation's scores",
+   "analysis": null
+  },
+  {
+   "file": "validation_paired.csv",
+   "title": "Difference from the other segmentation",
+   "analysis": null
+  }
+ ],
+ "project": [],
+ "render": []
+}

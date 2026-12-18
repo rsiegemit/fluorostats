@@ -73,6 +73,8 @@ const SUMMARY_TITLES: Record<string, string> = {
   depth_absolute: "Intensity against depth",
   depth_normalized: "Normalised intensity against depth",
   auc_retention_multiwindow: "Fraction retained per window",
+  // a scoring run's figure (cli_methods.VALIDATE_FIGURE), never its file name "Scores f1" (design r5 R5-3)
+  scores_f1: "F1 per image",
 };
 
 /**

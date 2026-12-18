@@ -71,10 +71,22 @@ function ResizeEdge({ width, onResize }: { width: number | undefined; onResize: 
     const [x0, w0] = [e.clientX, current()];
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => onResize(w0 + m.clientX - x0);
+    let dragged = false;
+    const move = (m: PointerEvent) => {
+      dragged = true;
+      onResize(w0 + m.clientX - x0);
+    };
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      if (!dragged) return;
+      // the click that ends a drag lands where the pointer is (Firefox: on the next heading, which it would sort): never a sort
+      const swallow = (c: MouseEvent) => {
+        c.stopPropagation();
+        c.preventDefault();
+      };
+      window.addEventListener("click", swallow, true);
+      window.setTimeout(() => window.removeEventListener("click", swallow, true));
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);

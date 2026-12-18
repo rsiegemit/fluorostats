@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, login, runJob, test } from "./fixtures";
+import { dataRoot, expect, fileRow, login, resultPanel, runJob, test, violations } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const summary = (page: Page) => page.getByRole("tabpanel", { name: "summary" });
@@ -29,7 +29,7 @@ test.describe("a 2D run that saved its objects as label images", () => {
     await expect(dialog.getByText("Choose “Ground truth” before running.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
     // never into a data folder: an empty output keeps it with FluoroStats's runs, or beside the run
-    await expect(dialog.getByRole("textbox", { name: "Save in" })).not.toHaveValue(new RegExp(`^${dataRoot()}`));
+    await expect(dialog.getByRole("radio", { name: "FluoroStats runs" })).toBeChecked();
     await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
     const picker = dialog.getByRole("group", { name: "Ground truth" });
     await fileRow(picker.getByRole("listbox"), "cells2d truth").dblclick();
@@ -51,6 +51,11 @@ test.describe("a 2D run that saved its objects as label images", () => {
     await expect(perImage.getByRole("columnheader", { name: "True objects" })).toBeVisible();
     await expect(perImage.getByRole("row")).toHaveCount(7); // header + 6 images
     await expect(perImage).not.toContainText("n_gt");
+    // its wide table scrolls from the keyboard (design r5 R5-2): axe finds nothing, the figure is titled by what it shows
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("tab", { name: /^Figures/ }).click();
+    await expect(resultPanel(page).getByText("F1 per image", { exact: true }).first()).toBeVisible();
+    expect(await violations(page)).toEqual([]);
   });
 });
 

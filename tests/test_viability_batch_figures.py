@@ -11,7 +11,7 @@ import pytest
 
 from fluorostats import report, viability, viability_batch, viability_figures
 from fluorostats.pubfig import scalebar_length
-from test_viability_batch import _manifest
+from viability_data import two_group_manifest as _manifest
 
 
 def _with(tmp_path, **extra):

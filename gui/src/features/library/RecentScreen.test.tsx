@@ -79,7 +79,8 @@ describe("RecentScreen", () => {
     expect(onBrowse).toHaveBeenLastCalledWith(null);
   });
 
-  it("pictures a folder of datasets with the first stacks two folders down, not a lone folder glyph", async () => {
+  // a location's tile was a deep stack's picture, the same image as a Recent dataset's beside it
+  it("marks a location with the folder, never a stack picked from deep inside it", async () => {
     const deep: Record<string, Listing> = {
       "/lab": { path: "/lab", parent: null, entries: [entry("/lab", "depth", "folder"), entry("/lab", "quant", "folder")] },
       "/lab/depth": { path: "/lab/depth", parent: "/lab", entries: [entry("/lab/depth", "A", "folder"), entry("/lab/depth", "B", "folder")] },
@@ -88,22 +89,21 @@ describe("RecentScreen", () => {
     api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work" });
     api.files.mockImplementation((p: string) => Promise.resolve(deep[p] ?? { path: p, parent: null, entries: [] }));
     wrap(<RecentScreen onBrowse={() => {}} />);
-    await vi.waitFor(() => expect(api.pictureUrl).toHaveBeenCalledWith("/lab/depth/A/s1.tif", expect.any(Number)));
-    expect(api.pictureUrl).toHaveBeenCalledWith("/lab/depth/A/s2.tif", expect.any(Number));
-    expect(api.pictureUrl).not.toHaveBeenCalledWith("/lab/depth/A/blank.tif", expect.any(Number));
+    const places = await screen.findByRole("list", { name: /folders/i });
+    expect(await within(places).findByText(/2 folders/)).toBeInTheDocument();
+    expect(places.querySelector("img")).toBeNull();
+    expect(api.pictureUrl).not.toHaveBeenCalled();
+    // nor does it read the folders below its own to look for one
+    expect(api.files).not.toHaveBeenCalledWith("/lab/depth");
   });
 
-  it("pictures a place of grouped datasets with a stack three folders down", async () => {
-    const deep: Record<string, Listing> = {
-      "/place": { path: "/place", parent: null, entries: [entry("/place", "dyes", "folder")] },
-      "/place/dyes": { path: "/place/dyes", parent: "/place", entries: [entry("/place/dyes", "two dyes", "folder")] },
-      "/place/dyes/two dyes": { path: "/place/dyes/two dyes", parent: "/place/dyes", entries: [entry("/place/dyes/two dyes", "X", "folder")] },
-      "/place/dyes/two dyes/X": { path: "/place/dyes/two dyes/X", parent: "/place/dyes/two dyes", entries: [entry("/place/dyes/two dyes/X", "x1.tif")] },
-    };
-    api.roots.mockResolvedValue({ roots: ["/place"], workdir: "/work" });
-    api.files.mockImplementation((p: string) => Promise.resolve(deep[p] ?? { path: p, parent: null, entries: [] }));
+  it("marks a place of stacks of its own with the folder as well", async () => {
+    api.roots.mockResolvedValue({ roots: ["/data/Gels"], workdir: "/work" });
     wrap(<RecentScreen onBrowse={() => {}} />);
-    await vi.waitFor(() => expect(api.pictureUrl).toHaveBeenCalledWith("/place/dyes/two dyes/X/x1.tif", expect.any(Number)));
+    const places = await screen.findByRole("list", { name: /folders/i });
+    expect(await within(places).findByText(/3 stacks/)).toBeInTheDocument();
+    expect(places.querySelector("img")).toBeNull();
+    expect(api.pictureUrl).not.toHaveBeenCalled();
   });
 
   it("lists stacks opened in two conditions as their one dataset", async () => {

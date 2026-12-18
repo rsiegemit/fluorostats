@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { Axis } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -45,25 +46,32 @@ const clear = (tickAt: number, markerAt: number, r: Room) => {
   return y + r.half <= r.from || y - r.half >= r.to;
 };
 
+/** The plane on screen: its place in the stack, its depth and what was found in it (how many structures each plane cuts through,
+    depth only), in the scale bar's unit: px for an axis the file gives no size, nm or mm at the ends of the range. */
+export function useDepthWords({ axis, length, umPerStep, pixels = false, slices = false }: Step) {
+  const value = Math.min(useApp((st) => st.index[axis]), length - 1);
+  const counts = useApp((st) => (axis === "z" ? st.overlay?.perSlice : null));
+  const found = counts && counts.length === length ? counts : null;
+  const { unit, per } = depthUnit((length - 1) * umPerStep, pixels, slices);
+  return { value, found, unit, per, depth: `${fmtNumber(value * umPerStep * per, 1)} ${unit}`, plane: `slice ${value + 1}`, foundText: found ? `${fmtNumber(found[value] ?? 0, 0)} found` : null };
+}
+
 /** The column beside the image: depth runs down, structures found at each depth run right, and the
-    marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. */
-export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, slices = false }, height }: { step: Step; height: number }) {
+    marker is the plane on screen. Click or drag to move; the keys (↑ ↓ , . Shift, Home, End) are the viewer's. As a `strip`
+    (a narrow stage) it is the plot alone, from the image's top to its bottom: the marker's words are on the line under the image
+    (`PointerLine`), never over it. */
+export function DepthColumn({ step, height, strip = false }: { step: Step; height: number; strip?: boolean }) {
+  const { axis, length, umPerStep } = step;
   const track = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLSpanElement>(null);
-  const value = Math.min(useApp((st) => st.index[axis]), length - 1);
+  const { value, found, unit, per, depth: here, plane, foundText } = useDepthWords(step);
   const setIndex = useApp((st) => st.setIndex);
   const onChange = (i: number) => setIndex(axis, i);
-  // how many structures each plane cuts through (depth only), drawn as an area
-  const counts = useApp((st) => (axis === "z" ? st.overlay?.perSlice : null));
   // or a depth preview's signal per slice (dye penetration): the profile beside the image
   const signal = useApp((st) => (axis === "z" ? st.signal : null));
-  const found = counts && counts.length === length ? counts : null;
   const shown = found ?? (signal && signal.length === length ? signal : null);
   const area = shown ? countsPath(shown, AREA_W, AREA_H) : null;
   const at = planeFraction(value, length);
-  // in the scale bar's unit: px for an axis the file gives no size, nm or mm at the ends of the range
-  const { unit, per } = depthUnit((length - 1) * umPerStep, pixels, slices);
-  const here = `${fmtNumber(value * umPerStep * per, 1)} ${unit}`;
   const span = (length - 1) * umPerStep * per || 1;
   const room = useRoom(track, words, found ? 3 : 2);
   const ticks = depthTicks((length - 1) * umPerStep * per).filter((t) => !room || clear(t / span, at, room));
@@ -75,7 +83,7 @@ export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, s
   };
 
   return (
-    <div className={s.column} style={{ height }}>
+    <div className={clsx(s.column, strip && s.strip)} style={{ height }}>
       <p className={s.head}>{found ? "Found per depth" : shown ? "Signal per depth" : NAMES[axis]}</p>
       <div
         ref={track}
@@ -105,22 +113,25 @@ export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, s
             {fmtNumber(t, 0)} {unit}
           </span>
         ))}
-        <Marker words={words} at={at} depth={here} plane={`slice ${value + 1}`} found={found ? `${found[value]} in this slice` : null} />
+        <Marker words={words} at={at} depth={here} plane={plane} found={foundText} strip={strip} />
       </div>
     </div>
   );
 }
 
-/** The plane on screen: a brass rule out from the axis, its depth and slice to the right. */
-function Marker({ words, at, depth, plane, found }: { words: RefObject<HTMLSpanElement>; at: number; depth: string; plane: string; found: string | null }) {
+/** The plane on screen: a brass rule out from the axis, its depth and slice to the right; in a strip the rule alone, its words
+    on the line under the image. */
+function Marker({ words, at, depth, plane, found, strip }: { words: RefObject<HTMLSpanElement>; at: number; depth: string; plane: string; found: string | null; strip: boolean }) {
   return (
     <span className={s.marker} style={{ top: `${at * 100}%` }} aria-hidden="true">
       <span className={s.markerLine} />
-      <span ref={words} className={s.markerText}>
-        <span className={s.markerValue}>{depth}</span>
-        <span className={s.markerPlane}>{plane}</span>
-        {found && <span className={s.markerPlane}>{found}</span>}
-      </span>
+      {!strip && (
+        <span ref={words} className={s.markerText}>
+          <span className={s.markerValue}>{depth}</span>
+          <span className={s.markerPlane}>{plane}</span>
+          {found && <span className={`${s.markerPlane} ${s.markerFound}`}>{found}</span>}
+        </span>
+      )}
     </span>
   );
 }

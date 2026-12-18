@@ -122,11 +122,15 @@ export function withoutSharedWords(names: readonly string[]): string[] {
 export const inCondition = (name: string, condition: string): string =>
   !condition.trim() || withoutCondition(name, condition) !== name ? name : `${condition.trim()} ${name}`;
 
-/** About as many characters of a condition's name as its header shows beside its dot and remove button (15 px strong). */
+/** About as many characters of a condition's name as a closed menu shows beside its chevron (15 px strong). */
 const CONDITION_NAME_CHARS = 16;
 
-/** The conditions' names as shown where they are cut (a condition's header, a closed menu): each cut so it
+/** About as many characters of a condition's name as its header shows beside its dot and remove button when the name
+    column is at its widest (`--name-col-max`, 15 px strong): a name cut here is whole in the box a narrower window gives it. */
+export const HEADER_NAME_CHARS = 26;
+
+/** The conditions' names as shown where they are cut (a condition's header, a closed menu), each to `max` characters: each cut so it
     stays apart from the others ("Primary…vehicle", "Primary…per mL"), never two alike; short names whole; the start
     every name shares ("_immuno_14D › ") goes first, as the folder it came from says it. */
-export const shownConditionNames = (names: readonly string[]): string[] =>
-  distinctNames(names.length > 1 && names.every((n) => n.includes(NEST_SEPARATOR)) ? withoutSharedPrefix(names) : names, CONDITION_NAME_CHARS);
+export const shownConditionNames = (names: readonly string[], max = CONDITION_NAME_CHARS): string[] =>
+  distinctNames(names.length > 1 && names.every((n) => n.includes(NEST_SEPARATOR)) ? withoutSharedPrefix(names) : names, max);

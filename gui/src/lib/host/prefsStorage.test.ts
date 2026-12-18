@@ -56,6 +56,19 @@ describe("PrefsStorage", () => {
     await store.flush(); // nothing left once it was saved
     expect(send).toHaveBeenCalledTimes(3);
   });
+
+  // a reload aborted a save in flight, and WebKit raised it as a page error
+  it("warns of no save the page dropped as it went, and keeps its changes", async () => {
+    const send = vi.fn(async (_: Record<string, string | null>): Promise<unknown> => Promise.reject(new DOMException("The operation was aborted.", "AbortError")));
+    const onFail = vi.fn();
+    const store = new PrefsStorage({}, send, onFail);
+    store.setItem("a", "1");
+    await store.flush();
+    expect(onFail).not.toHaveBeenCalled();
+    send.mockResolvedValueOnce(undefined);
+    await store.flush();
+    expect(send).toHaveBeenLastCalledWith({ a: "1" });
+  });
 });
 
 describe("loading and sending", () => {

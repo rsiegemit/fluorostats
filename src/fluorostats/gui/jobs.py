@@ -30,6 +30,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from .. import backend
 from ..gui_defaults import APP_NAME
 from ..report import (
     LABELS_DIR,
@@ -41,6 +42,7 @@ from ..report import (
 )
 from ..run_record import read_record
 from .commands import COMMAND_KINDS
+from .device import chosen_device
 from .job_spec import (  # re-exported: callers import these from here
     GROUPED_KINDS,
     MANIFEST_FILE,
@@ -284,16 +286,19 @@ class JobManager:
             data = fh.read()
         return data.decode("utf-8", errors="replace"), offset + len(data)
 
-    def cancel(self, job_id: str) -> Job | None:
+    def cancel(self, job_id: str, closing: bool = False) -> Job | None:
+        """Stop job ``job_id``: ``cancelled`` when the user stops it, ``interrupted`` when the
+        app is ``closing`` (the run says so after a restart, never "you stopped it")."""
+        status: Status = "interrupted" if closing else "cancelled"
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None or job.status in FINAL:
                 return job
             proc = self._procs.get(job_id)
             if proc is None:  # still queued
-                self._save(job.model_copy(update={"status": "cancelled", "finished": time.time()}))
+                self._save(job.model_copy(update={"status": status, "finished": time.time()}))
             else:  # it keeps its slot until the process has exited (`_finish`)
-                self._save(job.model_copy(update={"status": "cancelled"}))
+                self._save(job.model_copy(update={"status": status}))
                 _terminate(proc)
                 timer = threading.Timer(KILL_AFTER, _kill, args=(proc,))
                 timer.daemon = True
@@ -319,7 +324,8 @@ class JobManager:
         """Start queued jobs, oldest first, while a slot is free. Every job with a
         process (a cancelled one too, until it has exited) occupies a slot. A job
         waiting for another (`Job.after`) starts once that one has ended, and is
-        cancelled when that one was cancelled or interrupted (or is gone)."""
+        cancelled when that one was cancelled (or is gone), interrupted with it when the app
+        closed on it."""
         with self._lock:
             queued = sorted(
                 (j for j in self._jobs.values() if j.status == "queued"), key=lambda j: j.created
@@ -327,10 +333,13 @@ class JobManager:
             for job in queued:
                 first = self._jobs.get(job.after) if job.after else None
                 if job.after and (first is None or first.status in ("cancelled", "interrupted")):
-                    error = "the run it waited for did not finish"
+                    # the app closing stopped the run it waited for: interrupted with it
+                    closed = first is not None and first.status == "interrupted"
+                    status: Status = "interrupted" if closed else "cancelled"
+                    error = None if closed else "the run it waited for did not finish"
                     self._save(
                         job.model_copy(
-                            update={"status": "cancelled", "finished": time.time(), "error": error}
+                            update={"status": status, "finished": time.time(), "error": error}
                         )
                     )
                     continue
@@ -354,7 +363,8 @@ class JobManager:
                 "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
                 *args,
             ]
-            env = job_env(os.environ)
+            # the device chosen in Settings, which the analysis's --device reads
+            env = {**job_env(os.environ), backend.DEVICE_ENV: chosen_device(self.root.parent)}
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, **_GROUP
             )
@@ -432,7 +442,7 @@ class JobManager:
             status: Status = (
                 "succeeded"
                 if code == 0
-                else ("cancelled" if job.status == "cancelled" else "failed")
+                else (job.status if job.status in ("cancelled", "interrupted") else "failed")
             )
             error = None if status != "failed" else (error or f"exited with status {code}")
             out = Path(job.output_dir)
@@ -490,9 +500,12 @@ _GROUP: dict[str, Any] = (
 
 
 def _terminate(proc: subprocess.Popen, sig: int = signal.SIGTERM) -> None:
-    """Stop a job's whole process group (the CLI and anything it started)."""
+    """Stop a job's whole process group (the CLI and anything it started), never once
+    the job has been reaped: its pid, and so its group id, may then be another process's."""
     if os.name == "nt":  # pragma: no cover — Windows only
         proc.terminate()  # TerminateProcess: already forceful
+        return
+    if proc.returncode is not None:  # reaped (until then the pid stays the job's)
         return
     try:
         os.killpg(proc.pid, sig)

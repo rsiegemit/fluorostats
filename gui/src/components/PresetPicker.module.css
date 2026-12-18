@@ -1,0 +1,23 @@
+/* the preset menu heads the settings: a hairline under it sets it apart from what it fills. Its menu is a row of the
+   settings form below, so the note sits 8 px under it. */
+.preset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+.about > summary {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.about[open] > summary {
+  margin-bottom: var(--space-1);
+}
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}

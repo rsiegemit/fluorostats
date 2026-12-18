@@ -6,7 +6,7 @@ import type { MetricSpec, StripGroup, StripPoint } from "../summaryModel";
 import type { Tip } from "./DotTip";
 import { JOURNAL, censoredText } from "./dotScales";
 import { DOT_R } from "./meanLabels";
-import { sampleName, sampleValue } from "./words";
+import { sampleValue } from "./words";
 import s from "./JournalDots.module.css";
 
 const R = DOT_R;
@@ -62,7 +62,8 @@ export function Dot({ p, x, y, color, series, group, summary, metric, pointer, o
           role="button"
           tabIndex={index === roving.focus ? 0 : -1}
           data-dot={index}
-          aria-label={`${sampleName(p.label, group)}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${sampleValue(p.value, metric)}`}
+          // the whole file name: a screen reader hears what the tooltip shows, never a name cut to what tells it from others (design r3 R3-12)
+          aria-label={`${p.label}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${sampleValue(p.value, metric)}`}
           onMouseEnter={() => tip(false)}
           onFocus={() => tip(false)}
           onClick={() => tip(true)}

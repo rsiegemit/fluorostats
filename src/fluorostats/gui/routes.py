@@ -164,7 +164,7 @@ class JobIn(BaseModel):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
     # the folder the experiment was filled from: the run's dataset when it holds every
-    # stack, though they all lie in one condition's folder (r15 Live/Dead R15-11)
+    # stack, though they all lie in one condition's folder
     dataset: str | None = None
 
 
@@ -369,8 +369,8 @@ def moved_inputs(
 ) -> dict:
     """A job's ``spec`` with what it read inside a folder since moved read from
     ``input_dir`` (`relocate.relocated`); HTTP 409 ``inputs_moved`` naming that folder
-    when it is gone and ``input_dir`` is not given, so the user says where it is now
-    (r13 walk-2 M1); ValueError when files are still missing there."""
+    when it is gone and ``input_dir`` is not given, so the user says where it is now;
+    ValueError when files are still missing there."""
     try:
         if kind in MANIFEST_KINDS:
             return {**spec, "manifest": relocated(spec["manifest"], readable, input_dir)}

@@ -6,9 +6,10 @@ import { Button, Dialog, Field, Notice, Select, Switch, TextInput } from "@/comp
 import { useDataAsk } from "@/features/commands/useDataAsk";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { basename, dirname } from "@/lib/format";
+import { groupedSettings } from "@/lib/settingGroups";
 import { lastSeen, readsFrom } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
-import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
+import { choiceName, exampleValues, optionLabel, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { naturalCompare } from "@/lib/names";
 
@@ -101,7 +102,7 @@ function useValuesCheck(check: Props["check"], setting: string, values: readonly
 }
 
 export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, relocated = null, truth, onClose, onStart, check }: Props) {
-  const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
+  const params = [...sweepable(analysis, resolved), ...(folder ? [FOLDER_PARAM] : [])];
   const notSwept = notSweptText(analysis);
   const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");
@@ -145,10 +146,10 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
       ) : (
         <div className={s.form}>
           {relocated && <p className={s.note}>{readsFrom(relocated.folder, relocated.stacks)}</p>}
-          <SettingField params={params} setting={setting} onSetting={choose} />
+          <SettingField params={params} all={analysis?.params ?? []} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {notSwept && <p className={s.note}>{notSwept}</p>}
-          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} error={text.trim() !== "" ? problem : null} />}
+          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} param={param} error={text.trim() !== "" ? problem : null} />}
           {kind === "choice" && param && <Picks legend="Choices" options={(param.choices ?? []).filter((c) => c !== current)} name={(c) => choiceName(param, c)} ticked={ticked} onTicked={setTicked} />}
           {kind === "folder" && <FolderValues siblings={siblings} ticked={ticked} onTicked={setTicked} />}
           <p className={s.note} aria-live="polite">
@@ -194,28 +195,42 @@ function NotRepeatable({ refused, missing, onRelocate }: { refused: string | nul
   return <Notice title="Nothing to vary">This analysis has no setting to repeat it at.</Notice>;
 }
 
-function SettingField({ params, setting, onSetting }: { params: Param[]; setting: string; onSetting: (name: string) => void }) {
+/** The label of the menu's first section: the settings a form shows before its groups. */
+const MAIN_SETTINGS = "Main settings";
+
+/** `all`: every setting of the analysis, for a size's name, which its other unit's setting (left out of `params`) gives. */
+function SettingField({ params, all, setting, onSetting }: { params: Param[]; all: readonly Param[]; setting: string; onSetting: (name: string) => void }) {
   const id = useId();
+  const option = (p: Param) => (
+    <option key={p.name} value={p.name}>
+      {p.kind === "folder" ? "Folder (the same analysis on other folders)" : optionLabel(p, all)}
+    </option>
+  );
+  // the settings form's own sections: the settings it shows first, then its labelled groups of the rest
+  const sections = [{ id: "main", label: MAIN_SETTINGS, params: params.filter((p) => !p.advanced) }, ...groupedSettings(params.filter((p) => p.advanced))].filter((sec) => sec.params.length > 0);
   return (
-    <Field label="Setting" htmlFor={id}>
+    // under its label, as the values field is: both start at the dialog's one left edge
+    <Field label="Setting" htmlFor={id} inline={false}>
       <Select id={id} value={setting} onChange={(e) => onSetting(e.target.value)}>
-        {params.map((p) => (
-          <option key={p.name} value={p.name}>
-            {p.kind === "folder" ? "Folder (the same analysis on other folders)" : p.label}
-          </option>
-        ))}
+        {sections.length > 1
+          ? sections.map((sec) => (
+              <optgroup key={sec.id} label={sec.label}>
+                {sec.params.map(option)}
+              </optgroup>
+            ))
+          : params.map(option)}
       </Select>
     </Field>
   );
 }
 
 /** The values typed; while they cannot run, why is the field's description as well as its hint, so a screen reader ties it to the field. */
-function NumberValues({ text, onText, current, error }: { text: string; onText: (t: string) => void; current: number | null; error: string | null }) {
+function NumberValues({ text, onText, current, param, error }: { text: string; onText: (t: string) => void; current: number | null; param?: Param; error: string | null }) {
   const id = useId();
-  const example = current !== null ? `e.g. ${valueText(current * 0.8)}, ${valueText(current)}, ${valueText(current * 1.3)}` : "e.g. 1, 2, 3";
+  const example = `e.g. ${exampleValues(current, param).map(valueText).join(", ")}`;
   const hint = "Numbers separated by commas or spaces.";
   return (
-    <Field label="Values" htmlFor={id} help={error ? `${error} ${hint}` : hint}>
+    <Field label="Values" htmlFor={id} help={error ? `${error} ${hint}` : hint} inline={false}>
       <TextInput id={id} value={text} onChange={onText} placeholder={example} aria-invalid={!!error} />
     </Field>
   );
@@ -228,10 +243,11 @@ function Picks({ legend, options, name, ticked, onTicked }: { legend: string; op
     <fieldset className={s.picks}>
       <legend className={s.legend}>{legend}</legend>
       {options.map((o) => (
-        // a switch each, as every other list of things to tick in a sheet (Compare's measures, Agree's "Also rank"): r13 aes X18
-        <div key={o} className={s.pick} title={o}>
-          <Switch label={name(o)} showLabel checked={ticked.includes(o)} onChange={(on) => toggle(o, on)} />
-        </div>
+        // a checkbox each: the hint says "tick", and a value to run is ticked, never switched on (a switch is for a setting)
+        <label key={o} className={s.pick} title={o}>
+          <input type="checkbox" checked={ticked.includes(o)} onChange={(e) => toggle(o, e.target.checked)} />
+          <span>{name(o)}</span>
+        </label>
       ))}
     </fieldset>
   );

@@ -20,6 +20,24 @@ describe("the Running screen of a run set up elsewhere", () => {
     expect(rows.map((r) => r.textContent)).toEqual(["StackConditionState", "a 1Gel AMeasured", "b 2Gel BMeasured", "The next stackMeasuring"]);
   });
 
+  // a one-stack run, as the desktop app wrote its log: the stack's own note, then its line, then the tables take minutes. The row is
+  // that stack's, measured; the run is writing, so no "next stack" is under way
+  it("lists a one-stack run's stack as measured and no next stack once every stack is named, while the tables are written", () => {
+    const log = "Reading HT29 (1 stack)\nnote: background removed from 139 of 180 planes\n  [HT-29] HT29 spheroid\n";
+    const writing = run({ job: job({ total: 1, done: 1 }), log, progress: { done: 1, total: 1, fraction: 1 } });
+    render(<RunningView run={writing} onBack={() => {}} onResults={() => {}} />);
+    const rows = within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual(["StackConditionState", "HT29 spheroidHT-29Measured"]);
+  });
+
+  it("lists the next stack under way while the log has named fewer than the run's total, and the first before any is named", () => {
+    const { unmount } = render(<RunningView run={run({ job: job({ total: 2, done: 0 }), log: "Reading\n", progress: { done: 0, total: 2, fraction: 0 } })} onBack={() => {}} onResults={() => {}} />);
+    expect(within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row").map((r) => r.textContent)).toEqual(["StackConditionState", "The first stackMeasuring"]);
+    unmount();
+    render(<RunningView run={run({ job: job({ total: 2, done: 1 }), log: "  [HT-29] HT29 a\n", progress: { done: 1, total: 2, fraction: 0.5 } })} onBack={() => {}} onResults={() => {}} />);
+    expect(within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row").map((r) => r.textContent)).toEqual(["StackConditionState", "HT29 aHT-29Measured", "The next stackMeasuring"]);
+  });
+
   // Regression (r25 N21): the log names a file it then could not measure; the table said "Measured" with a check
   it("shows a file the run could not measure as failed, with why, never as measured", () => {
     const error = "1 of 3 file(s) could not be measured (failures.csv):\nCtrl/Ctrl3.tif: the measured region is too small: 100 of the 9216 pixels hold a number";

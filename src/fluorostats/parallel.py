@@ -19,10 +19,12 @@ import multiprocessing
 import os
 import pickle
 import signal
+import sys
 import threading
 import warnings
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any
 
@@ -131,28 +133,68 @@ def _windows_memory_bytes() -> int | None:
     return int(status.total)
 
 
+# The native thread pools a worker sizes from these when its libraries load (OpenBLAS, MKL,
+# OpenMP): unset, each takes every core, so workers x cores threads would run.
+NATIVE_THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+class WorkerLost(RuntimeError):
+    """A worker process was stopped from outside (killed, or out of memory) mid-run."""
+
+
+# Held while a pool's workers start with the share `_native_threads` sets: callers of
+# `map_stacks` in several threads each start theirs with their own share.
+_STARTING = threading.Lock()
+
+
+@contextlib.contextmanager
+def _native_threads(threads: int) -> Iterator[None]:
+    """While a pool starts its workers, their native thread pools are ``threads`` each (one
+    the user set is left as set); this process's environment is then as it was. One caller
+    at a time (`_STARTING`), and only while its workers start."""
+    with _STARTING:
+        given = [v for v in NATIVE_THREADS if v not in os.environ]
+        # exception CFG-3: spawned workers read the size from the environment they start with
+        os.environ.update(dict.fromkeys(given, str(threads)))
+        try:
+            yield
+        finally:
+            for v in given:
+                os.environ.pop(v, None)
+
+
 def map_stacks(
     fn: Callable[..., Any],
     args: Sequence[tuple],
     workers: int,
     announce: Callable[[int], None],
+    *,
+    after: bool | None = None,
 ) -> list:
     """``[fn(*a) for a in args]``, in ``workers`` processes when more than 1.
 
-    ``announce(i)`` is called (in this process) as item ``i`` starts with one
-    worker, or as it finishes with several. With one worker everything runs here,
-    in order, exactly as a plain loop. With several, ``fn`` must be a module-level
+    ``announce(i)`` is called (in this process) as item ``i`` finishes with several
+    workers. With one it is called as the item starts when a terminal is read (which
+    stack is being measured now), and as it finishes when the output is a pipe or a file
+    (the GUI's log, which counts a stack measured when its line is written), as with
+    several: ``after`` says which, ``None`` by the output. With one worker everything
+    runs here, in order, exactly as a plain loop. With several, ``fn`` must be a module-level
     function (processes are spawned, as on Windows and macOS); warnings raised in a
     worker are re-issued here in input order (a repeat from the same line shown once,
     as the default warning filter shows it in one process), and the first item in input order
     that raised has its error raised here (items after it are cancelled if not
-    started; their results are discarded).
+    started; their results are discarded). Each worker's native thread pools keep to its
+    share of the cores (`NATIVE_THREADS`); a worker stopped from outside raises `WorkerLost`.
     """
     if workers <= 1 or len(args) <= 1:
+        late = after if after is not None else not sys.stdout.isatty()
         out = []
         for i, a in enumerate(args):
-            announce(i)
+            if not late:
+                announce(i)
             out.append(fn(*a))
+            if late:
+                announce(i)
         return out
     threads = max(1, (os.cpu_count() or 1) // workers)
     context = multiprocessing.get_context("spawn")
@@ -162,8 +204,17 @@ def map_stacks(
             workers, mp_context=context, initializer=init_worker, initargs=(threads,)
         ) as pool,
     ):
-        futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
-        _follow(futures, announce)
+        with _native_threads(threads):  # the workers start as the items are submitted
+            futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
+        try:
+            _follow(futures, announce)
+        except BrokenProcessPool as e:
+            raise WorkerLost(
+                "a worker process was stopped from outside before it finished (killed, or "
+                "the computer ran out of memory); no table was written; overlays or labels of "
+                "finished stacks may exist. Run it again, with "
+                "fewer stacks at a time (--workers) if it happens again"
+            ) from e
     registry: dict = {}  # what the warning filters have shown, across the items
     return [_unwrap(f, registry) for f in futures]
 
@@ -227,7 +278,7 @@ def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any,
 def portable(caught: list[warnings.WarningMessage]) -> list[warnings.WarningMessage]:
     """``caught`` as a worker process can send it back: each warning's message, category
     and place, never its ``source`` or ``file`` (an unclosed file's ResourceWarning holds
-    the open file, which cannot be pickled: one would fail the whole run, r14 corr H-B),
+    the open file, which cannot be pickled: one would fail the whole run),
     and a message that cannot be pickled as its text."""
     out = []
     for w in caught:

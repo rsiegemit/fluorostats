@@ -38,7 +38,7 @@ describe("a measure with the very values of one before it, tested once (r15 corr
     expect(tested.families.map((f) => f.n)).toEqual([6]);
     const text = methodsParagraph({ tool: "quant3d", status: "complete", condition_from: "parent", files_read: { files: ["/d/KO1/a.tif", "/d/KO2/b.tif", "/d/WT/c.tif"] } }, undefined, tested);
     expect(text).toContain("across the 6 tests");
-    expect(text).toMatch(/was not tested \(the same values as .+ in every sample, which is tested in its place\)\./);
+    expect(text).toMatch(/were not tested \(the same values as .+ in every sample, which is tested in its place\)\./);
     expect(text).not.toContain("same values as n_junctions");
   });
 

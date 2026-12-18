@@ -5,9 +5,10 @@ import { Button, Notice, NoticeActions } from "@/components";
 import { BulkBar } from "./BulkBar";
 import { FillChoices } from "./FillChoices";
 import { listed } from "@/lib/format";
-import { differentSamples, eachSampleACondition, noteHolds, noteIn, splitByFileName } from "./fill";
+import { differentSamples, eachSampleACondition, noteHolds, noteIn, splitByFileName, withoutBlankOffer } from "./fill";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
+import { ControlRow } from "./ControlRow";
 import type { AnalysisId } from "@/api/types";
 import { usesExtras } from "./manifest";
 import { useSelection } from "./selection";
@@ -52,7 +53,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 
   return (
     <>
-      <SheetNotices ex={ex} noBlank={noBlank} />
+      <SheetHead ex={ex} noBlank={noBlank} />
       <div className={s.rows}>
         {draft.conditions.map((c, i) => (
           <ConditionRow
@@ -91,11 +92,22 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
   );
 }
 
+/** Over the conditions: what the fill left to say, and under it which condition is the control (the notes ask for one). */
+function SheetHead({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
+  return (
+    <>
+      <SheetNotices ex={ex} noBlank={noBlank} />
+      {/* one condition is read against nothing: no control to choose */}
+      {ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
+    </>
+  );
+}
+
 /** What the fill left to say: the folder's notes, and extra fields this analysis does not have. */
 function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
   const { ignoredExtras, analysis, nesting } = ex;
   // what the fill said, as long as it still holds: never a split note after a rename, nor the control question once one is chosen
-  const notes = ex.notes.filter((n) => noteHolds(n, ex.draft)).map((n) => noteIn(n, ex.draft, ex.noun));
+  const notes = ex.notes.filter((n) => noteHolds(n, ex.draft)).map((n) => withoutBlankOffer(noteIn(n, ex.draft, ex.noun), ex.blanksUsed));
   // one condition of stacks named apart: likely different samples pooled, one click makes each its own
   const mixed = differentSamples(ex.draft);
   // folders named like dates or batches, whose files read as conditions (the fill's note): one click reads them so

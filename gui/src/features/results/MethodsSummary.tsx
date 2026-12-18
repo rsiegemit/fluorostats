@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TableScroll } from "./TableScroll";
 import { useAnalyses, useCommandOutputs, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, Run, RunFile, Table } from "@/api/types";
 import { tableTool } from "@/lib/analyses";
@@ -51,7 +52,7 @@ function limitLines(all: Agreement | undefined): ReferenceLine[] {
 function AgreementTable({ rows }: { rows: Agreement[] }) {
   const heads = ["Samples", "n", "Bias", "Lower limit", "Upper limit", "Lin's CCC", "ICC(A,1)"];
   return (
-    <div className={ct.scroll}>
+    <TableScroll label={`Agreement, with ${CI_WORDS} confidence intervals`}>
       <table className={ct.table} aria-label={`Agreement, with ${CI_WORDS} confidence intervals`}>
         <thead>
           <tr>
@@ -75,7 +76,7 @@ function AgreementTable({ rows }: { rows: Agreement[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 

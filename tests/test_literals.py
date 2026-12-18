@@ -169,7 +169,12 @@ def test_the_interfaces_test_limits_are_the_catalogs():
     limits = [a.test_limits for a in catalog()]
     assert {tuple(t.values()) for t in limits} == {engine}
     # the SD-or-SEM rule of the board and the run's figures is the engine's alone
-    for path in ("lib/copy.ts", "lib/methods.ts", "features/results/chartModel.ts"):
+    for path in (
+        "lib/copy.ts",
+        "lib/methods.ts",
+        "lib/methodsTests.ts",
+        "features/results/chartModel.ts",
+    ):
         assert "SD_BELOW_N = " not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
     for path in ("components/settingsModel.ts", "features/results/board/omnibus.ts"):
         assert "_MIN = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
@@ -187,7 +192,10 @@ def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
     # one constant held equal here
     from fluorostats import plots
 
-    methods = (REPO / "gui/src/lib/methods.ts").read_text(encoding="utf-8")
+    methods = "".join(
+        (REPO / "gui/src/lib" / f).read_text(encoding="utf-8")
+        for f in ("methods.ts", "methodsTests.ts")
+    )
     sem = re.search(r"const SEM_MIN_N = (\d+);", methods)
     assert sem is not None and int(sem[1]) == plots.SEM_MIN_N
     assert "EXACT_MAX_N = " not in methods
@@ -198,7 +206,7 @@ def test_the_methods_box_plot_minimum_is_the_engines():
     # hardcoded r15 G6: Methods says below how many samples a box plot draws them and their mean
     from fluorostats import plots
 
-    methods = (REPO / "gui/src/lib/methods.ts").read_text(encoding="utf-8")
+    methods = (REPO / "gui/src/lib/methodsLiveDead.ts").read_text(encoding="utf-8")
     box = re.search(r"const BOX_MIN_N = (\d+);", methods)
     assert box is not None and int(box[1]) == plots._BOX_MIN_N
     assert "fewer than 5 " not in methods

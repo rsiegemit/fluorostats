@@ -20,7 +20,9 @@ describe("a count's tied conditions (r13 paper N13)", () => {
     const cv: MetricSpec = { column: "cv", label: "CV", format: "number", help: "" };
     expect(findingLead(cv, [group("A", 0, [1.141, 1.141]), group("B", 1, [1.139, 1.139]), group("C", 2, [0.5, 0.5])], [])).toMatch(/^Highest in A \(1\.14\), with B close, lowest in C/);
     // one condition's whole count, whole
-    expect(findingSentence(count, [group("A", 0, [31])], [])).toMatch(/^Mean 31 in A,/);
+    expect(findingSentence(count, [group("A", 0, [31, 31])], [])).toMatch(/^Mean 31 in A,/);
+    // one sample: its value, never the mean "from 1 sample" (design r3 R3-5)
+    expect(findingSentence(count, [group("A", 0, [6639])], [])).toBe("6,639 in A (one sample).");
   });
 
   it("give the means of one sentence one precision (r15 ood L3)", () => {

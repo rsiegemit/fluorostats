@@ -57,7 +57,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
         </header>
         <FailureNotes job={job} partial={partial} />
         {/* a run not set up here (run again from its results) has no plan: the stacks its log has named so far */}
-        {stacks.length === 0 && <LoggedStacks log={log} error={job.error} active={job.status === "running" || job.status === "queued"} />}
+        {stacks.length === 0 && <LoggedStacks log={log} error={job.error} active={job.status === "running" || job.status === "queued"} total={run.progress.total} />}
         {stacks.length > 0 && (
           <StackTable
             stacks={stacks}
@@ -74,9 +74,11 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
   );
 }
 
-/** Each stack the log has named, with its condition (measured, unless the run's error says it could not be), and the next under way while the run goes. */
-function LoggedStacks({ log, error, active }: { log: string; error: string | null; active: boolean }) {
+/** Each stack the log has named, with its condition (measured, unless the run's error says it could not be), and the next under way
+    while the run goes: none once every stack of the run (`total`, where it is known) is named, the run then writing its tables. */
+function LoggedStacks({ log, error, active, total }: { log: string; error: string | null; active: boolean; total: number | null }) {
   const seen = announced(log);
+  const next = active && (total === null || seen.length < total);
   const failed = failedReasons(error);
   const refused = refusal(error);
   if (!seen.length && !active) return null;
@@ -107,7 +109,7 @@ function LoggedStacks({ log, error, active }: { log: string; error: string | nul
             </td>
           </tr>
         ))}
-        {active && (
+        {next && (
           <tr className={s.active}>
             <td colSpan={2}>{seen.length ? "The next stack" : "The first stack"}</td>
             <td>

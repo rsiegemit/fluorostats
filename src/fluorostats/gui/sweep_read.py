@@ -154,7 +154,7 @@ def measures_of(tool: str, columns: list[str]) -> list[str]:
 def separate_of(folder: Path, tool: str, columns: list[str], main: list[str]) -> list[str]:
     """The run's measures tested in a family of their own (its comparisons table's
     ``secondary`` rows: an analysis's secondary measure, or one switched on for the run),
-    as per-sample columns: a conclusion they reverse is shown too (r14 walk-3 R14-1)."""
+    as per-sample columns: a conclusion they reverse is shown too."""
     f = folder / analysis(tool).outputs["comparisons"]
     tests = pd.read_csv(f, keep_default_na=False) if f.is_file() else pd.DataFrame()
     rows = tests[tests["family"] == "secondary"] if "family" in tests else tests.iloc[0:0]
@@ -265,9 +265,9 @@ def _kept_trend(
 ) -> dict:
     """`_batch_trend`, kept in ``cache`` (a folder of the app's own, never a run's or the
     data's) under a hash of the samples and the count's budget, so a sweep opened again
-    after the app restarts is not counted again (corr M7: ~50 s cold for a 7-condition
+    after the app restarts is not counted again (~50 s cold for a 7-condition
     sweep). An unreadable or unwritable cache only costs the count. With ``background``
-    a count not yet kept is made in the background (r13 corr M7: a first open took
+    a count not yet kept is made in the background (a first open took
     minutes): meanwhile the trend is a preview's (`SPEARMAN_MAX_WORK`), marked
     ``pending`` when its p came from random arrangements; any other p is the batch
     count's own (an exact count within a preview's budget, or the t approximation)."""
@@ -323,7 +323,7 @@ def read_run(
     means, trends, differ = [], [], set()
     for m in measures:
         rows = _samples(per_sample, m)
-        # a deeper stack sums more: its full-depth values do not compare (r13 walk-1 M-d)
+        # a deeper stack sums more: its full-depth values do not compare
         if depths_differ(rows[rows[col].astype(str).isin(order)], m):
             differ.add(m)
         by = [

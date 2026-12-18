@@ -25,8 +25,8 @@ import { folderStacks } from "@/lib/stacks";
 type OpenTarget =
   | { kind: "stack" | "folder" | "run"; path: string }
   /** outside the readable folders; refused by the system (macOS privacy settings); its folder could not be
-      listed; or listed, but neither a stack, a folder nor a run */
-  | { kind: "outside" | "denied" | "unreadable" | "unsupported"; path: string };
+      listed; never answered (`unanswered`); or listed, but neither a stack, a folder nor a run */
+  | { kind: "outside" | "denied" | "unreadable" | "unanswered" | "unsupported"; path: string };
 
 /** The engine did not answer a request to make chosen paths readable (it was restarting, say); its message says so. */
 export class GrantUnanswered extends Error {}
@@ -71,7 +71,27 @@ export function useGrantChosen() {
   );
 }
 
-const failure = (e: unknown): "denied" | "unreadable" => (e instanceof ApiError && e.reason === "permission" ? "denied" : "unreadable");
+/** No answer at all, not a refusal: the window gave up waiting (WebKit drops a request at 60 s, as one macOS holds while
+    its permission prompt is up), or the engine could not be reached. */
+const unanswered = (e: unknown) => !(e instanceof ApiError);
+
+/** Asks for one read of an opened path: one the window gave up on is asked again, so a folder macOS holds for minutes opens
+    once it is allowed (r38 tccsim: held 135 s, given up on twice). */
+const ASKS = 4;
+
+/** `read`, asked again while it gets no answer at all (`unanswered`), `ASKS` times in all. */
+export async function patiently<T>(read: () => Promise<T>, asks = ASKS): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await read();
+    } catch (e) {
+      if (!unanswered(e) || i >= asks) throw e;
+    }
+  }
+}
+
+const failure = (e: unknown): "denied" | "unreadable" | "unanswered" =>
+  unanswered(e) ? "unanswered" : e instanceof ApiError && e.reason === "permission" ? "denied" : "unreadable";
 
 /** What a folder is by its own listing: a stack held as a folder, a run's, or a folder. */
 function ownKind(listing: Listing): OpenTarget["kind"] {
@@ -184,6 +204,7 @@ export function refusal(target: OpenTarget, roots: string[]): string | null {
   if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder ${APP_NAME} can open.`;
   if (target.kind === "unreadable") return `“${basename(target.path)}” could not be read. Check that it is still there, then open it again.`;
   if (target.kind === "denied") return deniedHelp(target.path, host.platform, host.desktop).message;
+  if (target.kind === "unanswered") return unansweredText(target.path);
   return null;
 }
 
@@ -237,19 +258,46 @@ export async function firstStackOf(folder: string, list: (folder: string) => Pro
 /** Why a dataset did not open on its first stack by name, said beside the stack's place in its folder (r37 desktop-window O2). */
 export const startNoteText = (skipped: string) => `“${fileStem(basename(skipped))}” was passed over as the first stack: it was imaged with other channels than most of this folder's stacks.`;
 
+/** What is said of a path whose reads were never answered, however often asked. */
+const unansweredText = (path: string) =>
+  `${APP_NAME} could not read “${basename(path)}” in time: ${host.platform === "mac" ? "macOS" : "the system"} did not let it, or ${APP_NAME} did not answer. If it asked, allow it, then try again.`;
+
+/** Said of a path never answered, with a Retry (the person may have allowed it meanwhile): whether to read it again. */
+async function offerRetry(path: string): Promise<boolean> {
+  const text = unansweredText(path);
+  const again = await host.confirm({ title: `${APP_NAME} could not read “${basename(path)}”`, message: text, ok: "Retry", cancel: "Cancel" });
+  if (again === null) await host.notify(text);
+  return !!again;
+}
+
+const UNANSWERED = Symbol("unanswered");
+
+/** A folder listed for opening, asked again while it gets no answer (`patiently`). */
+const listPatiently = (folder: string) => patiently(() => api.files(folder));
+
+/** `read`, while the window can say what it waits for (`opening`, OpeningNotice); never left up after a way out. */
+async function namedOpening<T>(path: string | null, read: () => Promise<T>): Promise<T> {
+  const { setOpening } = useApp.getState();
+  setOpening(path);
+  try {
+    return await read();
+  } finally {
+    if (useApp.getState().opening === path) setOpening(null);
+  }
+}
+
 /** Open paths from the system: the first that can be opened, or say why none can. */
 export function useOpenPaths() {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
   const setFolderPath = useApp((st) => st.setFolderPath);
-  const setOpening = useApp((st) => st.setOpening);
   const setStartNote = useApp((st) => st.setStartNote);
   const roots = useRoots().data?.roots;
   const grant = useGrantChosen();
 
   // Opens what can be opened; what cannot is said by the function it returns, which runs once the window has stopped saying it waits.
   const openIt = useCallback(
-    async (paths: string[]): Promise<(() => unknown) | void> => {
+    async (paths: string[]): Promise<(() => unknown) | OpenTarget | void> => {
       // what the user chose here is theirs to open, wherever it is: the app makes it readable first
       let rootList: string[];
       try {
@@ -258,9 +306,10 @@ export function useOpenPaths() {
         if (!(e instanceof GrantUnanswered)) throw e;
         return () => host.notify(e.message);
       }
-      const target = chooseTarget(await Promise.all(paths.map((p) => targetOf(p, rootList, api.files))));
+      const target = chooseTarget(await Promise.all(paths.map((p) => targetOf(p, rootList, listPatiently))));
       if (!target) return;
       if (target.kind === "denied") return () => explainDenied(target.path);
+      if (target.kind === "unanswered") return target;
       const refused = refusal(target, rootList);
       if (refused) return () => host.notify(refused);
       // what was opened is the folder open now (the title's, Experiment's, the next launch's), never the one before
@@ -275,7 +324,9 @@ export function useOpenPaths() {
         const storage = safeLocalStorage();
         writeRecent(storage, withRecent(readRecent(storage, RECENT_DATASETS_KEY), target.path), RECENT_DATASETS_KEY);
         let skipped: string | null = null;
-        const stack = await firstStackOf(target.path, api.files, api.stackHeaders, (e) => (skipped ??= e.path)).catch(() => null);
+        // never answered: said, with a Retry, never the library on a folder that was not read
+        const stack = await firstStackOf(target.path, listPatiently, api.stackHeaders, (e) => (skipped ??= e.path)).catch((e: unknown) => (unanswered(e) ? UNANSWERED : null));
+        if (stack === UNANSWERED) return { kind: "unanswered", path: target.path };
         setStartNote(stack && skipped ? { stack, text: startNoteText(skipped) } : null);
         setFolderPath(target.path);
         // with no stack to open, the dataset open before leaves nothing behind the library (its rail, its date, its preview)
@@ -289,18 +340,13 @@ export function useOpenPaths() {
 
   return useCallback(
     async (paths: string[]) => {
-      // while the engine reads it, the window can say what it waits for (OpeningNotice); never left up after a way out
-      const first = paths[0] ?? null;
-      setOpening(first);
-      let say: (() => unknown) | void;
-      try {
-        say = await openIt(paths);
-      } finally {
-        if (useApp.getState().opening === first) setOpening(null);
+      for (;;) {
+        const say = await namedOpening(paths[0] ?? null, () => openIt(paths));
+        if (typeof say !== "object") return void (await say?.());
+        if (!(await offerRetry(say.path))) return;
       }
-      await say?.();
     },
-    [openIt, setOpening],
+    [openIt],
   );
 }
 

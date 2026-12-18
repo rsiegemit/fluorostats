@@ -38,7 +38,9 @@ export function runNotes(d: Draft, unusable: readonly string[] = []): RunNotes {
   const flagged = d.conditions.flatMap((c) => c.stacks.filter((s) => s.suggestion && s.role === ROLE.primary).map((s) => stackLabel(c, s, shared)));
   const left_out = [...(d.leftOut ?? [])];
   const why = (p: string) => d.leftOutWhy?.[p] ?? (unusable.includes(p) ? UNUSABLE_WHY : LEFT_OUT_BY_YOU);
-  return { flagged, left_out, skipped: left_out.filter((p) => unusable.includes(p)), left_out_why: Object.fromEntries(left_out.map((p) => [p, why(p)])), ...(d.folder ? { dataset: d.folder } : {}) };
+  // unusable, and left out for that: a file left out for a reason of its own (in no condition) is not skipped
+  const skipped = left_out.filter((p) => unusable.includes(p) && (d.leftOutWhy?.[p] === undefined || /^could not be /.test(d.leftOutWhy[p]!)));
+  return { flagged, left_out, skipped, left_out_why: Object.fromEntries(left_out.map((p) => [p, why(p)])), ...(d.folder ? { dataset: d.folder } : {}) };
 }
 
 /** The draft with each time-lapse stack (`points`: its time points, by path) as one stack per time point, each a
@@ -134,6 +136,8 @@ type DraftAction =
   | { type: "addCondition"; name?: string }
   | { type: "renameCondition"; id: string; name: string }
   | { type: "setColor"; id: string; color: number }
+  /** Back to the colour the run gives it (its step of an ordered series, or its turn): the user's choice forgotten. */
+  | { type: "autoColor"; id: string }
   | { type: "removeCondition"; id: string }
   | { type: "moveCondition"; id: string; delta: -1 | 1 }
   /** Dragged by its grip: to before the condition at `index` (past the last, to the end). */
@@ -266,6 +270,8 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
       return mapCondition(d, a.id, (c) => ({ ...c, name: a.name }));
     case "setColor":
       return mapCondition(d, a.id, (c) => ({ ...c, color: a.color, colorChosen: true }));
+    case "autoColor":
+      return mapCondition(d, a.id, (c) => ({ ...c, colorChosen: false }));
     case "removeCondition":
       return { ...d, control: d.control === a.id ? null : d.control, conditions: d.conditions.filter((c) => c.id !== a.id) };
     case "moveCondition":

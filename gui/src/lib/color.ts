@@ -111,6 +111,30 @@ export const RAMP_TOKENS = ["--ramp-1", "--ramp-2", "--ramp-3", "--ramp-4"] as c
 /** The ramp's stops, read from the live stylesheet. */
 export const rampStops = (root: Element | null = documentRoot()): string[] => RAMP_TOKENS.map((name) => cssVar(name, root).toLowerCase());
 
+/** Each ramp stop's name, in `RAMP_TOKENS`' order. */
+export const RAMP_NAMES = ["Gold", "Green", "Teal", "Blue"] as const;
+
+/** CIELAB (D65) of a ``#rrggbb`` colour. */
+function labOf(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  const xyz = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883];
+  const [x, y, z] = xyz.map((t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)) as [number, number, number];
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+/**
+ * The name of a colour as drawn: that of the named palette colour nearest it (the series' slots and the ramp's stops, read
+ * from the tokens that paint them), so a condition drawn in a step of the ordered ramp is spoken "Green", never the name
+ * of its series slot it is not drawn in (desktop r46 AX-1).
+ */
+export function colourName(hex: string, series: readonly string[] = seriesHex(), ramp: readonly string[] = rampStops()): string {
+  const named = [...series.map((h, i) => [h, SERIES_NAMES[i]!] as const), ...ramp.map((h, i) => [h, RAMP_NAMES[i]!] as const)].filter(([h]) => HEX6.test(h));
+  if (!HEX6.test(hex) || named.length === 0) return "";
+  const at = labOf(hex);
+  const far = (h: string) => Math.hypot(...labOf(h).map((v, k) => v - at[k]!));
+  return named.reduce((best, n) => (far(n[0]) < far(best[0]) ? n : best))[1];
+}
+
 /** The ramp's stops a manifest or a figure command gives matplotlib: the screen's (figures follow the screen). */
 export const figureRampStops = (root: Element | null = documentRoot()): string[] => rampStops(root);
 

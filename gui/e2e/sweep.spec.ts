@@ -33,14 +33,14 @@ test("a run repeated at two other values shows each measure against the setting"
   const panel = tabPanel(page);
   await expect(panel.getByRole("heading", { name: "3 values of “Brighter than surroundings by”" })).toBeVisible();
   const runs = panel.getByRole("list", { name: "The runs of this sweep" });
-  await expect(runs.getByRole("listitem")).toHaveText(["1.3 ×", "1.5 × (the original run)", "2 ×"]);
+  await expect(runs.getByRole("listitem")).toHaveText(["1.3 ×", "1.5 × original", "2 ×"]);
   await expect(panel.getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: 300_000 });
   const share = panel.getByRole("region", { name: "Share of material volume" });
   await expect(share.getByRole("img", { name: /against “Brighter than surroundings by” for Control, Treated/ })).toBeVisible();
   await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No pair of conditions differs clearly/)).toBeVisible();
   // Regression (corr L8, L9.1): a value with no clear pair states its Kruskal–Wallis q, or has none to state (two conditions)
   const noPair = share.getByText(/^No pair of conditions differs clearly/);
-  if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \((the two conditions|the highest mean against the lowest), q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^;)]+)?\)/);
+  if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \((the two conditions|the highest mean against the lowest|.+ against .+), q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^;)]+)?\)/);
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
   // as wide as its numbers, never spread over the panel (r13 walk-3 N7)
@@ -67,6 +67,17 @@ test("a run repeated at two other values shows each measure against the setting"
     await expect(row).toHaveText(new RegExp(`by ${value.replace(".", "\\.")}$`));
     expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+});
+
+// Regression (design review v0.11): the dialog was drawn by the footer's button, which goes with the run index when the
+// window is narrow (1100 px, 200 % zoom): the Record's own button then opened nothing
+test("the Record's Repeat button opens its dialog when the run index has folded away", async ({ page }) => {
+  test.setTimeout(240_000);
+  const jobId = await runExperimentJob(`${LABEL} narrow`, 150_000);
+  await page.setViewportSize({ width: 1100, height: 750 });
+  await login(page, `/results?job=${jobId}&tab=record`);
+  await tabPanel(page).getByRole("button", { name: "Repeat at other values…" }).click();
+  await expect(page.getByRole("dialog", { name: `Repeat “${LABEL} narrow” at other values` })).toBeVisible();
 });
 
 test("a sweep of many conditions reads each value's test across all of them", async ({ page }) => {

@@ -22,6 +22,10 @@ describe("what each condition's count counts", () => {
   it("names samples, then on short lines of their own the control, the extra fields and the samples without a value", () => {
     expect(countLines(g(3), false)).toEqual(["3 samples"]);
     expect(countLines(g(3), true)).toEqual(["control", "3 samples"]);
+    // a condition whose name is the word says it once, as the name
+    expect(countLines({ ...g(3), name: "Control" }, true)).toEqual(["3 samples"]);
+    expect(countLines({ ...g(3), name: " control " }, true)).toEqual(["3 samples"]);
+    expect(countLines({ ...g(3), name: "Control, 0.5 %" }, true)).toEqual(["control", "3 samples"]);
     expect(countLines(g(3, 1), false)).toEqual(["3 samples", "+1 extra"]);
     expect(countLines(g(4, 0, 1), false)).toEqual(["4 of 5 samples", "1 no value"]);
     expect(countLines(g(1, 2, 2), false, "no accepted fit")).toEqual(["1 of 3 samples", "+2 extra", "2 no accepted fit"]);

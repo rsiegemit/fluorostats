@@ -5,6 +5,7 @@ import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { shownUnits } from "@/lib/metrics";
+import { withinShare } from "./chartModel";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
@@ -65,7 +66,7 @@ interface ProfileGeometry {
   yTicks: number[];
   yDecimals: number;
   /** Each series' last point with its y position, top to bottom. */
-  ends: { sr: ProfileSeries; last: Pt; y: number }[];
+  ends: { sr: ProfileSeries; last: Pt; y: number; at: number }[];
   labelsFit: boolean;
   path: Line<Pt>;
   band: Area<Pt>;
@@ -78,11 +79,15 @@ const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi
 /** The lowest a band reaches: a share never below 0 (r10 injection N7); any other measure its mean − SEM. */
 const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
 
-/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0). */
+/** The highest a band reaches: a share never above 100 %, any other measure its mean + SEM. */
+const bandHigh = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.min(1, p.mean + (p.sem ?? 0)) : p.mean + (p.sem ?? 0));
+
+/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0 to at most 100 %). */
 export function profileDomains(series: readonly ProfileSeries[], format: ValueFormat = "number"): Domains {
   const pts = series.flatMap((sr) => sr.points);
+  const y = withHeadroom(Math.min(0, ...pts.map((p) => bandLow(p, format))), Math.max(...pts.map((p) => bandHigh(p, format))));
   return {
-    y: withHeadroom(Math.min(0, ...pts.map((p) => bandLow(p, format))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
+    y: format === "percent" ? withinShare(y, pts.map((p) => p.mean)) : y,
     x: [0, Math.max(...pts.map((p) => p.depth))],
   };
 }
@@ -93,6 +98,21 @@ interface Domains {
   x: [number, number];
 }
 
+/** The least distance between two end labels' centres (px): a line of the label's text. */
+const LABEL_PITCH = 14;
+
+/**
+ * End labels sorted top to bottom, each at its line's end (`y`) unless that is within `LABEL_PITCH` of the one above, then
+ * just under it (`at`); a stack pushed past the plot's foot moves up as one, so none leaves `[top, bottom]`.
+ */
+export function endLabels<E extends { y: number }>(ends: readonly E[], [top, bottom]: [number, number]): (E & { at: number })[] {
+  const sorted = [...ends].sort((a, b) => a.y - b.y);
+  const at: number[] = [];
+  sorted.forEach((e, i) => at.push(i === 0 ? Math.max(top, e.y) : Math.max(e.y, at[i - 1]! + LABEL_PITCH)));
+  const over = Math.max(0, (at[at.length - 1] ?? bottom) - bottom);
+  return sorted.map((e, i) => ({ ...e, at: Math.max(top + i * LABEL_PITCH, at[i]! - over) }));
+}
+
 /** The scales, ticks and path generators for a plot `w` px wide. */
 function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat, domains: Domains): ProfileGeometry {
   const y = scaleLinear()
@@ -101,13 +121,16 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .nice();
   const yTicks = y.ticks(TICKS.value);
   const yDecimals = tickDecimals(yTicks, format === "percent" ? 100 : 1);
-  // Direct end labels (up to four lines), kept only if they do not collide.
-  const ends = series
-    .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
-    .filter((e): e is { sr: ProfileSeries; last: Pt } => !!e.last)
-    .map((e) => ({ ...e, y: y(e.last.mean) }))
-    .sort((a, b) => a.y - b.y);
-  const labelsFit = series.length <= 4 && ends.every((e, i) => i === 0 || e.y - ends[i - 1]!.y >= 14);
+  // Direct end labels (up to four lines), moved apart where lines end close together, so each line keeps its name even
+  // where two run on top of each other (a sweep's conditions: design r3 R3-21)
+  const ends = endLabels(
+    series
+      .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
+      .filter((e): e is { sr: ProfileSeries; last: Pt } => !!e.last)
+      .map((e) => ({ ...e, y: y(e.last.mean) })),
+    [M.top, H - M.bottom],
+  );
+  const labelsFit = series.length <= 4;
   const right = labelsFit ? LABEL_W : M.right;
 
   const x = scaleLinear()
@@ -122,7 +145,7 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .defined((p) => p.n !== 1)
     .x((p) => x(p.depth))
     .y0((p) => y(bandLow(p, format)))
-    .y1((p) => y(p.mean + (p.sem ?? 0)));
+    .y1((p) => y(bandHigh(p, format)));
   return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band, format };
 }
 
@@ -147,7 +170,7 @@ const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fm
  * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
  * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains, drops }: ProfileChartProps & { drops?: ReadonlyMap<string, string> }) {
+export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains, drops, spread = "SEM" }: ProfileChartProps & { drops?: ReadonlyMap<string, string>; spread?: "SEM" | "SD" }) {
   // a run of files with no pixel size: depth in px, as every unit of its view
   const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -174,7 +197,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   return (
     <div className={s.profile} data-chart="" data-multiple={multiple}>
       <div className={s.head}>
-        <ProfileLegend items={items} banded={banded} />
+        <ProfileLegend items={items} banded={banded} spread={spread} />
         {!domains && <ChartActions title={`${axis} against ${xAxis.noun}`} />}
       </div>
       <div ref={ref} className={s.plot}>
@@ -209,7 +232,7 @@ function LegendKey({ series, color: own, dash }: { series: number; color?: strin
   );
 }
 
-function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean }) {
+function ProfileLegend({ items, banded, spread }: { items: LegendItem[]; banded: boolean; spread: "SEM" | "SD" }) {
   return (
     <ul className={s.legend} aria-label="Legend">
       {items.map((it) => (
@@ -219,7 +242,8 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
           {it.n !== undefined && <span className={s.legendN}>{it.drop ? `${samplesText(it.n)} → ${it.drop}` : samplesText(it.n)}</span>}
         </li>
       ))}
-      {banded && <li className={s.legendNote}>Shaded: ± SEM</li>}
+      {/* the band each point's `sem` draws: its SEM, or its SD by the small-sample rule (a sweep: `sweepSpread`) */}
+      {banded && <li className={s.legendNote}>Shaded: ± {spread}</li>}
     </ul>
   );
 }
@@ -289,7 +313,7 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
         ends.map((e) => (
           <g key={`e-${e.sr.name}`}>
             <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={MARK_R.point} style={{ fill: colorOf(e.sr) }} />
-            <text className={s.endLabel} x={x(e.last.depth) + MARK_R.point + LABEL_GAP} y={e.y} dy="0.32em">
+            <text className={s.endLabel} x={x(e.last.depth) + MARK_R.point + LABEL_GAP} y={e.at} dy="0.32em">
               {e.sr.name.length > 14 ? `${e.sr.name.slice(0, 13)}…` : e.sr.name}
             </text>
           </g>

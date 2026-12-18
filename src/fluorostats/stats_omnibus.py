@@ -197,7 +197,7 @@ def omnibus_table(
 
 # How the correction of a secondary family names its measures: an analysis's own secondary
 # measures, tested in every run (never "switched-on": the user switched nothing on), and
-# those a run option added (r14 walk-1 N-1).
+# those a run option added.
 SECONDARY_NOUN = "secondary measure"
 SWITCHED_ON_NOUN = "switched-on measure"
 

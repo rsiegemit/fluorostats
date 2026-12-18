@@ -4,6 +4,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { TAB_CONTROLS } from "../src/lib/webkitTab";
 import { dataRoot, expect, experimentManifest, fileRow, focusShows, image, libraryList, login, openStack, runExperimentJob, runJob, test, violations } from "./fixtures";
@@ -25,6 +26,17 @@ test.describe("axe", () => {
   test("Experiment, filled from a folder, has no serious violations", async ({ page }) => {
     await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
     await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
+    expect(await violations(page)).toEqual([]);
+    // a stack left out: "Put back" starts its name, so a voice-control user saying it reaches it
+    const tile = page.getByRole("region", { name: /^Condition / }).first().locator("[data-stack] [role='button']").first();
+    const name = (await tile.getAttribute("aria-label"))!;
+    await tile.hover();
+    await page.getByRole("button", { name: `Leave out ${name}` }).click();
+    const left = page.getByRole("region", { name: /^Left out of the run/ });
+    await expect(left.getByRole("button", { name: new RegExp(`^Put back ${name} in `) })).toBeVisible();
+    // an experimental axe rule, off by default: asked for by name
+    const { violations: mismatched } = await new AxeBuilder({ page }).include("main").withRules(["label-content-name-mismatch"]).analyze();
+    expect(mismatched.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
     expect(await violations(page)).toEqual([]);
   });
 
@@ -101,14 +113,14 @@ test.describe("the keyboard", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Library" })).toHaveCount(0);
     const image = page.locator("[aria-roledescription='image']");
-    await expect(image).toHaveAccessibleName(/^b1\.tif\./);
+    await expect(image).toHaveAccessibleName("b1.tif");
     await expect(image).toBeFocused();
     // the palette's stacks do the same
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill("b2");
     await palette.getByRole("option", { name: /b2\.tif/ }).first().click();
-    await expect(image).toHaveAccessibleName(/^b2\.tif\./);
+    await expect(image).toHaveAccessibleName("b2.tif");
     await expect(image).toBeFocused();
   });
 

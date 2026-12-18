@@ -185,8 +185,8 @@
 }
 .current .thumb {
   opacity: 1;
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: var(--stroke-w) solid var(--accent);
+  outline-offset: var(--ring-offset);
 }
 /* Beside the open stack in the comparison: a thinner ring of the same accent */
 .compared:not(.current) {
@@ -195,7 +195,7 @@
 .compared:not(.current) .thumb {
   opacity: 1;
   outline: 1px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: var(--ring-offset);
 }
 .othersBox {
   margin-top: var(--space-4);

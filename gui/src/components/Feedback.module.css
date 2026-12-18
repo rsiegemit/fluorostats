@@ -46,8 +46,8 @@
   white-space: nowrap;
 }
 .mark {
-  width: 7px;
-  height: 7px;
+  width: var(--state-dot);
+  height: var(--state-dot);
   border-radius: var(--radius-round);
   flex: none;
 }
@@ -66,15 +66,11 @@
 .found {
   background: var(--found);
 }
-.info {
-  background: var(--ink-3);
-}
-
 /* The one tag: "Extra field" */
 .tag {
   display: inline-flex;
   align-items: center;
-  height: 20px;
+  height: var(--chip-h);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -101,20 +97,30 @@ button.tag {
 /* A problem in place: a mark, then a sentence in body colour */
 .notice {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
   column-gap: var(--space-2);
   align-items: start;
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
+.plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* a note alone, with no warning or error beside it to line up with, takes no mark column at all */
+.notice:has(> .noMark):not(.notice + .notice):not(:has(+ .notice)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notice:has(> .noMark):not(.notice + .notice):not(:has(+ .notice)) > .noMark {
+  display: none;
+}
 .warnMark {
   margin-top: var(--space-half);
   color: var(--warn);
 }
 .dotMark {
-  width: 7px;
-  height: 7px;
+  width: var(--state-dot);
+  height: var(--state-dot);
   margin: var(--space-2) 0 0 var(--space-1);
   border-radius: var(--radius-round);
 }

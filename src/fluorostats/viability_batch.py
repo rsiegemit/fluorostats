@@ -47,7 +47,12 @@ Manifest schema (all fields except groups/stacks optional)::
       "seg": {"method": "otsu", "min_diameter_um": 6.8},  # segment.binarize kwargs:
                                   # method, min_diameter_um (µm) or min_size
                                   # (pixels), threshold_scale, opening (see
-                                  # "Segmentation"), live_is_labels and dead_is_labels
+                                  # "Segmentation"), local_block_um (µm, 0 = off: a
+                                  # local threshold too, `segment.binarize`'s
+                                  # local_block at the stack's voxel size),
+                                  # bg_radius_um (µm, 0 = off: a white top-hat of
+                                  # about that radius before thresholding),
+                                  # live_is_labels and dead_is_labels
                                   # (true: that channel is a label or class image, every
                                   # value above 0 is a cell and each id is one cell
                                   # counted; the old single channel_is_labels is read as
@@ -161,6 +166,7 @@ from __future__ import annotations
 import csv
 import math
 import tempfile
+from typing import Any
 from pathlib import Path
 
 import numpy as np
@@ -172,6 +178,8 @@ from .colors import manifest_colors
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
 from . import notes, parallel, report
 from . import viability as viab
+from . import preprocess, segment
+from .cli_units import note_um_in_pixels
 from .segment import SIZE_LIMIT_KEPT
 from .viability_manifest import (  # re-exported: the GUI and tests read them from here
     BOUNDS,  # noqa: F401
@@ -286,6 +294,7 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     names = meta["channel_names"]
     li, di = viab.live_dead_channels(names, cfg["live_channel"], cfg["dead_channel"])
     live, dead = (_channel(vol[i], cfg.get("attenuation_correction")) for i in (li, di))
+    note_um_in_pixels(meta, cfg["seg"], "seg", viab.AREA_MIN_SIZE)
     seg = resolved_seg(cfg["seg"], meta)
 
     # surface culture -> analyse the maximum-intensity projection (quasi-monolayer)
@@ -297,7 +306,7 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     # live_dead_by_count's `method` is the COUNT mode; the threshold goes as `threshold`
     seg_count = {k: v for k, v in seg.items() if k != "method"}
     area = viab.live_dead_fractions(live_mip, dead_mip, **seg)  # area / coverage
-    _note_size_limit(live_mip, dead_mip, seg, area, py * px)
+    _note_size_limit(live_mip, dead_mip, seg, area, py * px, meta)
     counts = viab.live_dead_by_count(
         live_mip,
         dead_mip,
@@ -347,9 +356,13 @@ def _analyse_stack(path: Path, cfg: dict) -> dict:
     return row
 
 
-def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float) -> None:
+def _note_size_limit(
+    live_mip, dead_mip, seg: dict, area: dict, px_area_um2: float, meta: dict
+) -> None:
     """Note (``size_limit``) when the size limit removed most of the live or dead signal of
-    the projections: at a low magnification a whole cell is fewer pixels than the limit."""
+    the projections: at a low magnification a whole cell is fewer pixels than the limit.
+    On a stack whose ``meta`` gives its pixel size, its size in the sample is recorded too
+    (``across_um``)."""
     whole = viab.live_dead_fractions(live_mip, dead_mip, **{**seg, "min_size": 0})
     kept = SIZE_LIMIT_KEPT
     lost = [c for c in ("live", "dead") if area[f"{c}_fraction"] < kept * whole[f"{c}_fraction"]]
@@ -357,6 +370,9 @@ def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: flo
         return
     n = seg.get("min_size", viab.AREA_MIN_SIZE)
     across = 2 * math.sqrt(n * px_area_um2 / math.pi)
+    in_sample: dict[str, Any] = {}
+    if axis_sources(meta).get("x") != "default":
+        in_sample["across_um"] = round(across, 1)
     notes.note(
         f"objects under {n} px ({across:.1f} µm across at this pixel size) were dropped, and "
         f"that removed most of the {' and '.join(lost)} signal; if the cells are that small "
@@ -365,14 +381,28 @@ def _note_size_limit(live_mip, dead_mip, seg: dict, area: dict, px_area_um2: flo
         "size_limit",
         min_size_px=n,
         channels=lost,
+        **in_sample,
     )
 
 
 def resolved_seg(seg: dict, meta: dict) -> dict:
-    """``seg`` with ``min_diameter_um`` turned into ``min_size``: the pixels of a disk of
+    """``seg`` with ``local_block_um`` turned into `segment.binarize`'s ``local_block``
+    (voxels per (z, y, x) axis at the stack's voxel size, `segment.local_block`),
+    ``bg_radius_um`` into `viability`'s ``bg_radius`` (pixels on y and x,
+    `preprocess.background_radii`; both dropped at 0) and ``min_diameter_um`` into
+    ``min_size``: the pixels of a disk of
     that diameter at the stack's y/x pixel size (``meta``), so a cell is kept or dropped
     by its size in the sample whatever the magnification. An uncalibrated stack takes
     `viability.AREA_MIN_SIZE` pixels; a ``seg`` without ``min_diameter_um`` is returned as is."""
+    for key, resolve, name in (
+        ("local_block_um", segment.local_block, "local_block"),
+        ("bg_radius_um", preprocess.background_radii, "bg_radius"),
+    ):
+        if key in seg:
+            size = seg[key]
+            seg = {k: v for k, v in seg.items() if k != key}
+            vs = tuple(float(v) for v in meta["voxel_size_um"]) if size > 0 else ()
+            seg = {**seg, name: resolve(size, vs)} if size > 0 else seg
     if "min_diameter_um" not in seg:
         return seg
     rest = {k: v for k, v in seg.items() if k != "min_diameter_um"}

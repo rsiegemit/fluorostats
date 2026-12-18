@@ -177,8 +177,10 @@ describe("a board panel", () => {
     const actions = screen.getByRole("group", { name: "What to do with Measure" });
     expect([...actions.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Compare conditions on Measure", "More for Measure"]);
     expect(moreItems()).toEqual(["Plan sample size", "Make a figure…", "Agree with another measure…", "Show samples", "Download values as CSV"]);
-    // no row of actions under the chart: the caption is the panel's last line
-    expect(screen.getByRole("region").lastElementChild?.tagName).toBe("P");
+    // no row of actions under the chart: the caption is the panel's last line, in the foot block that pins it to the bottom
+    const foot = screen.getByRole("region").lastElementChild;
+    expect(foot?.className).toMatch(/foot/);
+    expect(foot?.lastElementChild?.tagName).toBe("P");
   });
 
   it("never repeats a unit in its heading, a depth window's own µm included", () => {

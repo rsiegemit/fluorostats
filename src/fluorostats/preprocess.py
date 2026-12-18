@@ -1,20 +1,25 @@
-"""Preprocessing: channel selection, denoising, background subtraction, auto-crop."""
+"""Preprocessing: channel selection, denoising, background subtraction, auto-crop,
+depth-attenuation correction."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
 import shutil
 import tempfile
+import time
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
 from skimage.filters import gaussian
-from skimage.morphology import dilation, disk, erosion, white_tophat
+from skimage.morphology import dilation, disk, ellipse, erosion
 
-from . import notes
+from . import backend, notes
 
 
 # `auto_crop`: an edge row or column is padding only when its intensity SD is below this
@@ -28,6 +33,28 @@ AUTO_CROP_FLAT_FRACTION = 0.1
 # background clipped to 0), which padding cannot be told from. Random dark texture (a
 # 15 %-occupied 8-bit sample) holds no such square; the gaps between cells do. Hand-set.
 AUTO_CROP_SAMPLE_PATCH = 9
+
+# `background_subtract` of a stack says how far it has got about this often (seconds), in
+# the run's log: a large radius on a large stack takes minutes before the stack is done.
+PROGRESS_SECONDS = 10.0
+
+# Where a long step says how far it has got (`reporting`): nowhere unless the caller asks, so a
+# library call or the interface's preview writes nothing of its own.
+_progress: ContextVar[Callable[[str], None] | None] = ContextVar(
+    "preprocess_progress", default=None
+)
+
+
+@contextlib.contextmanager
+def reporting(say: Callable[[str], None]) -> Iterator[None]:
+    """Long steps in the block (`background_subtract` of a stack) tell ``say`` how far they
+    have got, about every `PROGRESS_SECONDS`: a command passes a line printer."""
+    token = _progress.set(say)
+    try:
+        yield
+    finally:
+        _progress.reset(token)
+
 
 # A denoised stack larger than this many bytes is kept in an unnamed temporary file
 # that the system pages in and out (`scratch_array`), not in memory: a real-size
@@ -179,6 +206,8 @@ def _blur(arr: np.ndarray, sigma: float) -> np.ndarray:
             f"denoise expects a 2D (Y, X) image or a 3D (Z, Y, X) stack, got "
             f"shape {arr.shape}; pass one channel of a (C, Z, Y, X) volume"
         )
+    if (out := backend.offload(_blur_gpu, arr, sigma)) is not None:
+        return out
     if arr.ndim == 2:
         return gaussian(arr, sigma=sigma, preserve_range=True)
 
@@ -187,6 +216,16 @@ def _blur(arr: np.ndarray, sigma: float) -> np.ndarray:
     for z in range(arr.shape[0]):
         out[z] = gaussian(arr[z], sigma=sigma, preserve_range=True)
     return out
+
+
+def _blur_gpu(g, arr: np.ndarray, sigma: float) -> np.ndarray:
+    """`_blur` on the GPU: the whole stack at once, blurred in-plane only, in the float type
+    skimage blurs ``arr`` in (float32 for float16/32, else float64)."""
+    single = arr.dtype in (np.float16, np.float32)
+    a = g.xp.asarray(arr, dtype=np.float32 if single else np.float64)
+    sig = sigma if arr.ndim == 2 else (0, sigma, sigma)
+    out = backend.to_host(g.ski.filters.gaussian(a, sigma=sig, preserve_range=True))
+    return out if arr.ndim == 2 else out.astype(np.float64, copy=False)
 
 
 def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
@@ -205,7 +244,7 @@ def scratch_array(shape: tuple[int, ...], dtype) -> np.ndarray:
 
 
 def background_subtract(
-    arr: np.ndarray, radius: int = 15, valid: np.ndarray | None = None
+    arr: np.ndarray, radius: int | tuple[int, int] = 15, valid: np.ndarray | None = None
 ) -> np.ndarray:
     """White top-hat background subtraction.
 
@@ -213,19 +252,37 @@ def background_subtract(
     for 3D data to handle confocal z-dependent intensity.
 
     ``radius`` is the disk structuring-element (footprint) radius in pixels
-    for the white top-hat; it should exceed the largest foreground feature.
+    for the white top-hat; it should exceed the largest foreground feature. A
+    ``(ry, rx)`` pair of unequal radii is an ellipse (pixels that are not square,
+    `background_radii`); an equal pair is the disk.
     ``valid`` is the measured region (`segment.finite_region`): the voxels outside it are
     neutral to the opening, as the image border is, so its edge is not read as dark.
     """
-    selem = disk(radius)
+    ry, rx = (radius, radius) if isinstance(radius, int) else radius
+    selem = disk(ry) if ry == rx else ellipse(rx, ry)
+    if (out := backend.offload(_background_gpu, arr, selem, valid)) is not None:
+        return out
 
     if arr.ndim == 2:
         return _tophat(arr, selem, valid)
 
     out = scratch_array(arr.shape, arr.dtype)
+    said = time.monotonic()
     for z in range(arr.shape[0]):
         out[z] = _tophat(arr[z], selem, None if valid is None else valid[z])
+        say = _progress.get()
+        if say and time.monotonic() - said > PROGRESS_SECONDS:  # a long stack shows it is moving
+            say(notes.labelled(f"background removed from {z + 1} of {len(arr)} planes"))
+            said = time.monotonic()
     return out
+
+
+def background_radii(radius_um: float, voxel_size_um: tuple[float, ...]) -> tuple[int, int]:
+    """A `background_subtract` ``radius`` of about ``radius_um`` µm on the y and x axes of
+    ``voxel_size_um`` (its last two entries): per axis ``round(radius_um / size)``, at least 1.
+    For square pixels, the disk of ``round(radius_um / pixel)`` pixels."""
+    ry, rx = (max(1, round(radius_um / float(s))) for s in tuple(voxel_size_um)[-2:])
+    return ry, rx
 
 
 def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
@@ -233,9 +290,52 @@ def _tophat(plane: np.ndarray, selem: np.ndarray, valid: np.ndarray | None) -> n
     as the plane's highest value and the dilation as its lowest, so neither takes anything
     from them (the same as at the image border)."""
     if valid is None:
-        return white_tophat(plane, footprint=selem)
-    eroded = erosion(np.where(valid, plane, plane.max()), footprint=selem)
-    return plane - dilation(np.where(valid, eroded, plane.min()), footprint=selem)
+        return plane - _flat(_flat(plane, selem, np.minimum), selem, np.maximum)
+    eroded = _flat(np.where(valid, plane, plane.max()), selem, np.minimum)
+    return plane - _flat(np.where(valid, eroded, plane.min()), selem, np.maximum)
+
+
+def _flat(plane: np.ndarray, selem: np.ndarray, op) -> np.ndarray:
+    """The erosion (``op`` `np.minimum`) or dilation (`np.maximum`) of ``plane`` by a
+    footprint whose rows are each one centred run (a disk or ellipse), with the image's
+    border reflected: exactly skimage's `erosion` / `dilation` (mode "reflect"), but as the
+    minimum or maximum of one 1D running filter per row width, shifted over the rows, so it
+    costs the footprint's height, not its area: for a 65-pixel disk on a 1024 × 1024 float
+    plane, about 20× faster (0.24 s against 5.3 s; 6× for a 17-pixel disk)."""
+    half, h = selem.shape[0] // 2, plane.shape[0]
+    if 2 * half >= h or selem.shape[1] > plane.shape[1]:
+        # a footprint wider than the plane is reflected more than once, which ndimage's 2D
+        # filters do differently from its 1D ones: there, skimage itself (a small plane)
+        return (erosion if op is np.minimum else dilation)(plane, footprint=selem)
+    filt = ndimage.minimum_filter1d if op is np.minimum else ndimage.maximum_filter1d
+    padded = np.pad(plane, ((half, half), (0, 0)), mode="symmetric")  # ndimage's "reflect"
+    widths = selem.sum(axis=1)
+    out: np.ndarray | None = None
+    for w in np.unique(widths[widths > 0]):
+        line = filt(padded, size=int(w), axis=1, mode="reflect")
+        for dy in np.flatnonzero(widths == w):
+            rows = line[dy : dy + h]
+            out = rows.copy() if out is None else op(out, rows, out=out)
+    assert out is not None  # a footprint has at least its centre
+    return out
+
+
+def _background_gpu(g, arr: np.ndarray, selem: np.ndarray, valid) -> np.ndarray:
+    """`background_subtract` on the GPU: every plane at once (a footprint one plane deep),
+    each as `_tophat` does it."""
+    xp, morph = g.xp, g.ski.morphology
+    a = xp.asarray(arr if arr.ndim == 3 else arr[None])
+    fp = xp.asarray(selem[None])
+    if valid is None:
+        out = morph.white_tophat(a, footprint=fp)
+    else:
+        v = xp.asarray(valid if arr.ndim == 3 else valid[None])
+        top = a.max(axis=(1, 2), keepdims=True)
+        eroded = morph.erosion(xp.where(v, a, top), footprint=fp)
+        out = a - morph.dilation(
+            xp.where(v, eroded, a.min(axis=(1, 2), keepdims=True)), footprint=fp
+        )
+    return backend.to_host(out).reshape(arr.shape)
 
 
 def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:
@@ -334,3 +434,41 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
     if has_channel:
         return arr[:, y0:y1, x0:x1], (y0, y1, x0, x1)
     return arr[y0:y1, x0:x1], (y0, y1, x0, x1)
+
+
+# The reference slices `attenuation_correct` can scale every slice to.
+ATTENUATION_REFERENCES = ("max", "first", "mean")
+
+
+def attenuation_correct(
+    volume: np.ndarray,
+    z_axis: int = 0,
+    *,
+    reference: str = "max",
+) -> np.ndarray:
+    """Per-z intensity normalisation to compensate depth attenuation.
+
+    Each z slice is scaled so its mean matches a reference slice (the brightest
+    slice by default, i.e. shallow, least-attenuated). Signal that then *stays*
+    low with depth reflects genuine biology, not optical decay — use before
+    `viability.viability_depth_profile` to check a death gradient is real, or before
+    thresholding a deep stack (`segment.segment_channel`).
+
+    ``reference`` is ``"max"``, ``"first"`` (the first slice) or ``"mean"`` (the
+    mean of the slice means). Returns a new float array; the input is not modified.
+    """
+    if reference not in ATTENUATION_REFERENCES:
+        raise ValueError(f"reference must be one of {ATTENUATION_REFERENCES}, got {reference!r}")
+    vol = volume.astype(np.float32)
+    axes = tuple(a for a in range(vol.ndim) if a != z_axis)
+    slice_means: np.ndarray = vol.mean(axis=axes)
+    if reference == "max":
+        ref = slice_means.max()
+    elif reference == "first":
+        ref = slice_means.flat[0]
+    else:  # "mean"
+        ref = slice_means.mean()
+    scale = np.divide(ref, slice_means, out=np.ones_like(slice_means), where=slice_means > 0)
+    shape = [1] * vol.ndim
+    shape[z_axis] = -1
+    return vol * scale.reshape(shape)

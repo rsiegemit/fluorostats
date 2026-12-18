@@ -126,11 +126,11 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
               </span>
               <span className={l.leftOutFrom}>{[home ? `from ${home}` : "not in any condition", reasonAmong(draft.leftOutWhy?.[stack.path], left)].filter(Boolean).join(" · ")}</span>
               {home ? (
-                <Button variant="quiet" size="sm" onClick={() => onPutBack(stack.path)} aria-label={`Put ${name} back in ${home}`}>
+                <Button variant="quiet" size="sm" onClick={() => onPutBack(stack.path)} aria-label={`Put back ${name} in ${home}`}>
                   Put back
                 </Button>
               ) : (
-                <ActionMenu label={`Put ${name} in a condition`} text="Put in…" items={choices(stack.path)} />
+                <ActionMenu label={`Put in a condition: ${name}`} text="Put in…" items={choices(stack.path)} />
               )}
             </li>
           );

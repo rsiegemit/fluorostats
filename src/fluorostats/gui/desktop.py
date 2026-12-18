@@ -73,10 +73,11 @@ def ready_line(port: int, token: str) -> str:
 
 
 def stop_jobs(jobs: JobManager) -> None:
-    """Cancel every queued or running analysis."""
+    """Stop every queued or running analysis as the app closes: each is ``interrupted``,
+    which the run says after a restart (never "you stopped this run")."""
     for job in jobs.list():
         if job.status not in FINAL:
-            jobs.cancel(job.id)
+            jobs.cancel(job.id, closing=True)
 
 
 def watch_stdin(stream: Iterable[str], on_stop: Callable[[], None]) -> threading.Thread:
@@ -162,8 +163,8 @@ def serve_desktop(settings: GuiSettings, out: TextIO, stdin: Iterable[str]) -> N
 def leave(code: int) -> None:
     """End the process now, once the server has stopped. A request blocked in a worker
     thread (a folder listing macOS has not yet allowed) would hold the interpreter's
-    exit for as long as it waits, and the app kills a quit that takes too long (r37
-    desktop-window N1); the analyses are already cancelled and the streams flushed."""
+    exit for as long as it waits, and the app kills a quit that takes too long;
+    the analyses are already cancelled and the streams flushed."""
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(code)

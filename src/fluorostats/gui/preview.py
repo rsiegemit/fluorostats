@@ -14,31 +14,28 @@ from __future__ import annotations
 
 import inspect
 import time
-from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .. import cli_units
 from .. import (
     cli_measure,
+    cli_objects,
     cli_options,
-    depth_batch,
     domains_batch,
     preprocess,
-    qc,
     segment,
-    surface,
+    report,
+    split_refine,
     viability_batch,
 )
 from .. import viability as viab
-from ..depth import lambda_reason, parse_window, window_label, window_title
-from ..io import value_range
-from ..manifest import DEPTH_BOUNDS, depth_reducer_problems, window_problems
 from ..report import OBJECT_DIAMETERS
 from . import budget
-from .catalog import GUI_AUC_WINDOWS, click_bounds, click_defaults
+from .catalog import click_bounds, click_defaults
 from .preview_read import (  # re-exported: callers import clean and found_per_slice from here
     PreviewOut,
     Reading,
@@ -46,6 +43,7 @@ from .preview_read import (  # re-exported: callers import clean and found_per_s
     blank_value,
     bounded,
     clean,
+    size_limit_of,
     found_per_slice,
     given_path,
     read_stack,
@@ -59,6 +57,7 @@ from .preview_store import (
     PreviewStore,
     Result,
 )  # re-exported: callers import these from here
+from .preview_depth import DepthIn  # re-exported: the depth preview's request
 from .refusals import RefusalRoute
 
 # a stack the analysis cannot read is said in words under the preview: an answer, never a failed request
@@ -77,6 +76,13 @@ class Quant3DIn(Reading):
     sigma: float = bounded(_Q3["sigma"], _Q3B["sigma"])
     bg_radius: int = bounded(_Q3["bg_radius"], _Q3B["bg_radius"])
     opening: str = _Q3["opening"]
+    attenuation_correction: Literal["none", *preprocess.ATTENUATION_REFERENCES] = _Q3[  # type: ignore[valid-type]
+        "attenuation_correction"
+    ]
+    local_block_um: float = bounded(_Q3["local_block_um"], _Q3B["local_block_um"])
+    noise_guard: bool = _Q3["noise_guard"]
+    bg_radius_um: float = bounded(_Q3["bg_radius_um"], _Q3B["bg_radius_um"])
+    min_size_um3: float = bounded(_Q3["min_size_um3"], _Q3B["min_size_um3"])
     channel_is_labels: bool = _Q3["channel_is_labels"]
     measure_skeleton: bool = False  # a preview skips the slow skeleton unless asked
     prune: bool = _Q3["prune"]
@@ -85,26 +91,62 @@ class Quant3DIn(Reading):
     region: Region | None = None  # a central region of the stack only (`budget.central_region`)
     count_objects: bool = _Q3["count_objects"]
     split_min_distance_um: float = Field(_Q3["split_min_distance_um"], ge=0)
+    split_seeds: Literal[*cli_objects.SPLIT_SEEDS] = _Q3["split_seeds"]  # type: ignore[valid-type]
+    seed_sigma_um: float = bounded(_Q3["seed_sigma_um"], _Q3B["seed_sigma_um"])
+    seed_h: float = bounded(_Q3["seed_h"], _Q3B["seed_h"])
+    split_flood: Literal[*split_refine.FLOODS] = _Q3["split_flood"]  # type: ignore[valid-type]
+    extent_local_otsu_um: float = bounded(_Q3["extent_local_otsu_um"], _Q3B["extent_local_otsu_um"])
+    split_core_fraction: float = bounded(_Q3["split_core_fraction"], _Q3B["split_core_fraction"])
+    object_opening: Literal[*split_refine.OBJECT_OPENINGS] = _Q3["object_opening"]  # type: ignore[valid-type]
+    z_trim: float = bounded(_Q3["z_trim"], _Q3B["z_trim"])
     exclude_border_objects: bool = _Q3["exclude_border_objects"]
     tile_grid: str = _Q3["tile_grid"]
     tile_reducer: Literal["mean", "median"] = _Q3["tile_reducer"]
     densities: bool = _Q3["densities"]
 
 
+def _seeds(body: Quant3DIn | Quant2DIn) -> str:
+    """The run's `objects.watershed_split` seeds for the preview's settings."""
+    return cli_objects.seeds_spec(body.split_seeds, body.seed_sigma_um, body.seed_h)
+
+
+def _refine(body: Quant3DIn | Quant2DIn) -> split_refine.Refine:
+    """The run's `split_refine.Refine` for the preview's settings."""
+    return cli_objects.refine_of(body.model_dump())
+
+
 def _counted(
-    mask: np.ndarray, valid: np.ndarray | None, meta: dict, body: Quant3DIn
-) -> dict[str, Any]:
-    """quant3d's object count of the previewed mask (`cli_measure.object_metrics`), as
-    the run counts it (a split distance counts objects too); {} when it is not asked for.
-    The per-object list (objects.csv) is the run's alone."""
-    if not (body.count_objects or body.split_min_distance_um > 0 or body.exclude_border_objects):
-        return {}
+    mask: np.ndarray,
+    valid: np.ndarray | None,
+    meta: dict,
+    body: Quant3DIn | Quant2DIn,
+    image: np.ndarray,
+    whole: np.ndarray,
+    exclude_border: bool = False,
+) -> tuple[dict[str, Any], np.ndarray | None]:
+    """The object count of the previewed mask (`cli_measure.object_metrics`) cut from
+    ``image`` (``whole``: the threshold's mask, which a refined split floods into), as the
+    run counts it (a split or a refinement counts objects too), and the objects counted,
+    which the viewer shows; ({}, None) when it is not asked for. The per-object list
+    (objects.csv) is the run's alone."""
+    split = cli_objects.splits(body.split_min_distance_um, body.split_seeds)
+    if not (body.count_objects or split or _refine(body).active or exclude_border):
+        return {}, None
+    size_um = getattr(body, "min_size_um3", 0.0) or getattr(body, "min_size_um2", 0.0)
     found = cli_measure.object_labels(
-        mask, meta, body.split_min_distance_um, body.min_size, body.exclude_border_objects
+        mask,
+        meta,
+        body.split_min_distance_um,
+        cli_units.min_size_voxels(body.min_size, size_um, meta["voxel_size_um"]),
+        exclude_border,
+        seeds=_seeds(body),
+        image=image,
+        refine=_refine(body),
+        threshold_mask=whole,
     )
     counted = cli_measure.object_metrics(mask, meta, *found, valid)
     counted.pop(OBJECT_DIAMETERS)
-    return counted
+    return counted, found[0]
 
 
 def _region(data: np.ndarray, region: Region | None, factor: int):
@@ -131,10 +173,11 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
     st = read_stack(request, body)
     t0 = time.perf_counter()
     notes = list(st.warnings)
+    coded: list[dict[str, Any]] = []
     f = body.downsample_xy
     data, region, origin = _region(st.data, body.region, f)
     data, meta = cli_measure.pooled_volume(data, st.meta, f)
-    metrics, _vol, mask, valid = run_analysis(
+    metrics, vol, mask, valid, whole = run_analysis(
         cli_measure.measure_loaded_volume,
         data,
         meta,
@@ -145,20 +188,35 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         tile_grid=run_analysis(cli_options.parse_tile_grid, body.tile_grid),
         tile_reducer=body.tile_reducer,
         densities=body.densities,
+        split_um=cli_units.um_split_settings(
+            body.split_min_distance_um, _seeds(body), _refine(body)
+        ),
         sigma=body.sigma,
         bg_radius=body.bg_radius,
         threshold=body.threshold,
         threshold_scale=body.threshold_scale,
         min_size=body.min_size,
         opening=body.opening,
+        attenuation_correction=body.attenuation_correction,
+        local_block_um=body.local_block_um,
+        noise_guard=body.noise_guard,
+        bg_radius_um=body.bg_radius_um,
+        min_size_um3=body.min_size_um3,
         channel_is_labels=body.channel_is_labels,
         notes=notes,
         again=st,
+        coded=coded,
     )
-    metrics = {**metrics, **run_analysis(_counted, mask, valid, meta, body)}
+    counted, labels = run_analysis(
+        _counted, mask, valid, meta, body, vol, whole, body.exclude_border_objects
+    )
+    metrics = {**metrics, **counted}
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     grid = None if region is None else _grid(st.data, f)
-    result = Result(mask, (vs[0], vs[1], vs[2]), f, origin, grid)
+    calibrated = not report.missing_axes(meta.get("voxel_size_source", ""))
+    result = Result(
+        mask, (vs[0], vs[1], vs[2]), f, origin, grid, objects=labels, calibrated=calibrated
+    )
     key = request.app.state.previews.put(result)
     return PreviewOut(
         id=key,
@@ -167,8 +225,10 @@ def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
         shape=result.shape,
         summary=clean(metrics),
         warnings=notes,
+        size_limit=size_limit_of(coded),
         per_slice=found_per_slice(mask),
         region=region,
+        objects=None if labels is None else int(labels.max(initial=0)),
     )
 
 
@@ -183,25 +243,49 @@ class Quant2DIn(Reading):
     min_size: int = bounded(_Q2["min_size"], _Q2B["min_size"])
     sigma: float = bounded(_Q2["sigma"], _Q2B["sigma"])
     bg_radius: int = bounded(_Q2["bg_radius"], _Q2B["bg_radius"])
+    local_block_um: float = bounded(_Q2["local_block_um"], _Q2B["local_block_um"])
+    noise_guard: bool = _Q2["noise_guard"]
+    bg_radius_um: float = bounded(_Q2["bg_radius_um"], _Q2B["bg_radius_um"])
+    min_size_um2: float = bounded(_Q2["min_size_um2"], _Q2B["min_size_um2"])
+    opening: Literal["disk", "none"] = _Q2["opening"]
     channel_is_labels: bool = _Q2["channel_is_labels"]
     auto_crop: bool = _Q2["auto_crop"]
     count_objects: bool = _Q2["count_objects"]
     split_min_distance_um: float = bounded(
         _Q2["split_min_distance_um"], _Q2B["split_min_distance_um"]
     )
+    split_seeds: Literal[*cli_objects.SPLIT_SEEDS] = _Q2["split_seeds"]  # type: ignore[valid-type]
+    seed_sigma_um: float = bounded(_Q2["seed_sigma_um"], _Q2B["seed_sigma_um"])
+    seed_h: float = bounded(_Q2["seed_h"], _Q2B["seed_h"])
+    split_flood: Literal[*split_refine.FLOODS] = _Q2["split_flood"]  # type: ignore[valid-type]
+    extent_local_otsu_um: float = bounded(_Q2["extent_local_otsu_um"], _Q2B["extent_local_otsu_um"])
+    split_core_fraction: float = bounded(_Q2["split_core_fraction"], _Q2B["split_core_fraction"])
+    object_opening: Literal[*split_refine.OBJECT_OPENINGS] = _Q2["object_opening"]  # type: ignore[valid-type]
 
 
-def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> np.ndarray:
+def _quant2d_mask(
+    data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict
+) -> tuple[np.ndarray, np.ndarray | None]:
     """The mask quant2d measures, on the full image (the cropped borders empty), for
-    the overlay: the same crop, channel rule and segmentation as `measure_image`."""
+    the overlay: the same crop, channel rule and segmentation as `measure_image`; and the
+    objects it counts there (`_counted`), None when it counts none."""
     arr = data[:, 0]
     y0, y1, x0, x1 = 0, arr.shape[1], 0, arr.shape[2]
     if body.auto_crop:
         arr, (y0, y1, x0, x1) = preprocess.auto_crop(arr)
     ch = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], body.channel)
     full = np.zeros(data.shape[1:], bool)
-    full[0, y0:y1, x0:x1] = cli_measure.segment_with_options(arr[ch], **seg)[1]
-    return full
+    vs = meta["voxel_size_um"]
+    img, mask, whole = cli_measure.segment_whole(arr[ch], voxel_size_um=vs, **seg)
+    full[0, y0:y1, x0:x1] = mask
+    # counted on the image plane, as `measure_image` counts it: its (y, x) pixel size only
+    plane = {**meta, "voxel_size_um": tuple(vs)[-2:]}
+    labels = _counted(mask, None, plane, body, img, whole)[1]
+    if labels is None:
+        return full, None
+    objects = np.zeros(full.shape, labels.dtype)
+    objects[0, y0:y1, x0:x1] = labels
+    return full, objects
 
 
 @router.post("/quant2d", response_model=PreviewOut)
@@ -212,7 +296,8 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         raise HTTPException(422, f"{st.path.name} has {n} slices; 2D coverage measures 2D images")
     t0 = time.perf_counter()
     notes = list(st.warnings)
-    seg = body.model_dump(include=set(cli_options.SEGMENTATION_KEYWORDS))
+    coded: list[dict[str, Any]] = []
+    seg = body.model_dump(include={*cli_options.SEGMENTATION_KEYWORDS, "min_size_um2"})
     metrics = run_on_file(
         request,
         st,
@@ -222,15 +307,22 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         auto_crop=body.auto_crop,
         overlay_dir=None,
         input_root=None,
-        # as `cli.quant2d`: a split distance counts objects
-        count_objects=body.count_objects or body.split_min_distance_um > 0,
+        # as `cli.quant2d`: a split counts objects
+        count_objects=body.count_objects
+        or cli_objects.splits(body.split_min_distance_um, body.split_seeds)
+        or _refine(body).active,
         split_min_distance_um=body.split_min_distance_um,
+        split_seeds=_seeds(body),
+        refine=_refine(body),
         notes=notes,
+        coded=coded,
         **seg,
     )
-    mask = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
+    mask, labels = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
-    result = Result(mask, (vs[0], vs[1], vs[2]), 1)
+    # an image has no z-step to give: calibrated when its pixel size is known, as the command saves it
+    calibrated = not (report.missing_axes(st.meta.get("voxel_size_source", "")) - {"z"})
+    result = Result(mask, (vs[0], vs[1], vs[2]), 1, objects=labels, calibrated=calibrated)
     key = request.app.state.previews.put(result)
     return PreviewOut(
         id=key,
@@ -239,6 +331,8 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
         shape=result.shape,
         summary=clean(metrics),
         warnings=notes,
+        size_limit=size_limit_of(coded),
+        objects=None if labels is None else int(labels.max(initial=0)),
     )
 
 
@@ -340,144 +434,6 @@ def preview_estimate(request: Request, body: EstimateIn) -> budget.Estimate | No
     return budget.estimate(body.kind, (c, z, y, x), st.data.itemsize, factor)
 
 
-_DEPTH = depth_batch.DEFAULTS
-
-
-class DepthIn(Reading):
-    blank: str | None = None
-    # a run's replicate blanks (one condition's), averaged slice by slice as the run does;
-    # given, they replace ``blank``, so a stack opened from a run previews as it was measured
-    blanks: list[str] = []
-    channel: int | None = bounded(_DEPTH["channel"], DEPTH_BOUNDS["channel"])
-    surface: Literal["detect", "first_slice"] = _DEPTH["surface"]
-    n_surface: int = bounded(_DEPTH["n_surface"], DEPTH_BOUNDS["n_surface"])
-    reducer: Literal["mean", "median"] = _DEPTH["reducer"]
-    windows: list[list[float] | str] = GUI_AUC_WINDOWS  # the Experiment default
-    fit_offset: bool = _DEPTH["fit_offset"]
-    fit_r2_threshold: float = bounded(_DEPTH["fit_r2_threshold"], DEPTH_BOUNDS["fit_r2_threshold"])
-
-
-class Window(BaseModel):
-    label: str  # `depth.window_label`: the key of ``auc`` (and of the run's AUC columns)
-    title: str  # `depth.window_title`: the window in words
-
-
-class DepthOut(BaseModel):
-    seconds: float
-    profile: dict[str, Any]
-    auc: dict[str, Any]
-    fit: dict[str, Any]
-    surface: dict[str, Any]
-    r2_threshold: float  # the fit is accepted (``fit_ok``) at this R² or above
-    windows: list[Window]  # the AUC windows computed, in request order
-    warnings: list[str] = []
-    # the one value every voxel of the channel holds (no signal to measure), else None
-    constant: float | None = None
-    # the channel it measured, as a run records it (``channel_used``), for Methods to name
-    channel_used: str
-
-
-@router.post("/depth", response_model=DepthOut)
-def preview_depth(request: Request, body: DepthIn) -> DepthOut:
-    problems = depth_reducer_problems(body.surface, body.reducer) + window_problems(body.windows)
-    if problems:
-        raise HTTPException(422, "; ".join(problems))
-    st = z_stack(read_stack(request, body), "dye penetration with depth")
-    windows = [parse_window(w) for w in body.windows]
-    cfg = {
-        **body.model_dump(
-            include={"channel", "surface", "n_surface", "reducer", "fit_offset", "fit_r2_threshold"}
-        ),
-        "windows": windows,
-    }
-    given: list[str | None] = [*body.blanks] or [body.blank]
-    paths = [p for p in (given_path(request, b) for b in given) if p is not None]
-    t0 = time.perf_counter()
-    notes = list(st.warnings)
-    blank = None
-    if paths:
-        bg: str | list[str] = [str(p) for p in paths] if len(paths) > 1 else str(paths[0])
-        # the replicates after the first, with their times, keep one mean apart from another
-        others = tuple((str(p), p.stat().st_mtime_ns) for p in paths[1:])
-        blank, blank_notes = blank_value(
-            request,
-            paths[0],
-            ("depth", body.channel, body.reducer, *others),
-            lambda n: run_analysis(depth_batch.load_blank, bg, cfg, notes=n),
-        )
-        notes += blank_notes
-    r = run_analysis(
-        depth_batch.analyse_volume,
-        st.data,
-        st.meta,
-        blank,
-        cfg,
-        st.path.name,
-        notes=notes,
-        again=st,
-    )
-    if tilted := surface.tilt_note(st.data[r["channel"]], st.meta):  # r15 walk-6 L3
-        notes.append(tilted)
-    fit = r["fit"]
-    lo, hi = value_range(st.data[r["channel"]])
-    return DepthOut(
-        seconds=time.perf_counter() - t0,
-        profile=clean({k: r[k] for k in ("depth_um", "raw_mean", "bg_subtracted", "normalized")}),
-        auc=clean(r["auc"]),
-        fit=clean(
-            {
-                "lambda_um": fit.lambda_um,
-                "I0": fit.I0,
-                "r_squared": fit.r_squared,
-                "fit_ok": fit.fit_ok,
-                # why λ is out of range ("above": right-censored, past the stack), as the run says
-                "censored": fit.censored,
-                "bound_um": fit.bound_um,
-                # why no λ is accepted, in words (empty when one is), for the readout
-                "reason": lambda_reason(fit, cfg["fit_r2_threshold"]),
-            }
-        ),
-        # starts_above_surface: measured from the first slice, whether it seems to start above
-        # the sample (`depth.starts_above_surface`); None for a detected surface
-        surface=clean(
-            {
-                k: r.get(k)
-                for k in (
-                    "surface_mode",
-                    "surface_offset_um",
-                    "surface_censored_fraction",
-                    "starts_above_surface",
-                )
-            }
-        ),
-        r2_threshold=cfg["fit_r2_threshold"],
-        windows=[Window(label=window_label(w), title=window_title(w)) for w in windows],
-        warnings=notes,
-        constant=lo if lo == hi else None,
-        channel_used=r["channel_used"],
-    )
-
-
-class CheckOut(BaseModel):
-    # why a run with these settings could not analyse the stack (a profile with no signal
-    # at its surface once its blank is subtracted), without its file's name; None when it can
-    problem: str | None
-
-
-@router.post("/depth/check", response_model=CheckOut)
-def check_depth(request: Request, body: DepthIn) -> CheckOut:
-    """Whether a depth run would analyse this stack with its blanks and settings: the
-    preview it would compute, kept to the answer. A stack the run would skip is said
-    before the run, never as a refused request (HTTP 200 either way)."""
-    try:
-        preview_depth(request, body)
-    except HTTPException as e:
-        if e.status_code != 422:
-            raise
-        return CheckOut(problem=str(e.detail).removeprefix(f"{Path(body.path).name}: "))
-    return CheckOut(problem=None)
-
-
 _BIN = inspect.signature(segment.binarize).parameters
 _VIAB_BOUNDS = viability_batch.BOUNDS
 
@@ -492,6 +448,8 @@ class ViabilityIn(Reading):
         _BIN["threshold_scale"].default, _VIAB_BOUNDS["threshold_scale"]
     )
     opening: str = _BIN["opening"].default
+    local_block_um: float = bounded(0.0, _VIAB_BOUNDS["local_block_um"])
+    bg_radius_um: float = bounded(0.0, _VIAB_BOUNDS["bg_radius_um"])
     live_is_labels: bool = False
     dead_is_labels: bool = False
     attenuation_correction: str | None = None
@@ -516,21 +474,12 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         ch = data[c].astype(np.float32)
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
-    seg = {
-        k: v
-        for k, v in viability_batch.resolved_seg(cfg["seg"], meta).items()
-        if k not in viab.LABEL_SWITCHES.values()
-    }
+    # each channel segmented as the run segments it: a mask as given, the background
+    # corrected, then thresholded (never `segment.binarize` with settings it does not take)
+    seg = viability_batch.resolved_seg(cfg["seg"], meta)
 
-    def found(
-        c: int, side: str
-    ) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
-        p = projected(c)
-        labels = cfg["seg"].get(viab.LABEL_SWITCHES[side], False)
-        mask = qc.read_as_mask(
-            p, channel_is_labels=labels, switch=f"seg.{viab.LABEL_SWITCHES[side]}"
-        )
-        return segment.binarize(p, **seg) if mask is None else mask
+    def found(c: int, side: str) -> np.ndarray:
+        return viab.channel_mask(projected(c), seg, side)
 
     live, dead = found(li, "live"), found(di, "dead")
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
@@ -577,6 +526,8 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
             "min_diameter_um",
             "threshold_scale",
             "opening",
+            "local_block_um",
+            "bg_radius_um",
             *viab.LABEL_SWITCHES.values(),
         }
     )
@@ -607,6 +558,7 @@ __all__ = [
     "THIN_SLICES",
     "Memo",
     "PreviewStore",
+    "DepthIn",
     "Result",
     "clean",
     "found_per_slice",

@@ -55,7 +55,7 @@ describe("a stack too large to preview whole", () => {
     expect(screen.getByText("Previewing the central 2,600 × 1,948 pixels.")).toBeInTheDocument();
     expect(screen.getByText(/^The whole stack would need about 34 GB of memory, more than the 24 GB this computer allows\. Set Pool pixels across to 2 or more/)).toBeInTheDocument();
     // the run line, beside its button: short, with the whole sentence (the open stack's, "for this stack") its description (r38 app-real R2)
-    expect(screen.getByText("34 GB, too big")).toBeInTheDocument();
+    expect(screen.getByText("34 GB of memory, too big")).toBeInTheDocument();
     expect(screen.getAllByText(/^This stack needs about 34 GB of memory/)[0]).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview the whole stack" }));

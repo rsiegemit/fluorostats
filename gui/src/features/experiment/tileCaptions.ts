@@ -2,7 +2,7 @@
 
 import { distinctNames, fitNames } from "@/lib/distinctNames";
 import { textMeasurer } from "@/lib/textFit";
-import { withoutSharedWords } from "./naming";
+import { withoutCondition, withoutSharedWords } from "./naming";
 
 /** The room a caption has: its px and the font it is drawn in (null before the tiles are laid out). */
 type Room = { width: number; font: string } | null;
@@ -17,6 +17,13 @@ function wholeFit(names: readonly string[], room: Room): boolean {
   if (!room || !ctx) return names.every((n) => n.length <= TILE_CHARS);
   ctx.font = room.font;
   return names.every((n) => ctx.measureText(n).width <= room.width);
+}
+
+/** A condition's stack names without the condition's name in front, as the row's header already says it, only where that
+    still tells two or more stacks apart: a lone stack keeps its whole name, never "1024x_S…" for "HT29_1024x_…" (design r3 R3-12). */
+export function ownNames(names: readonly string[], condition: string): string[] {
+  const own = names.map((n) => withoutCondition(n, condition));
+  return names.length >= 2 && new Set(own).size === new Set(names).size ? own : [...names];
 }
 
 /** The tiles' captions, cut by the px each draws so none is cut again by its box's ellipsis (long, unicode and numeric

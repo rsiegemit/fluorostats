@@ -34,6 +34,18 @@ def _thread_budget():
     return parallel._thread_budget
 
 
+def _native_threads():
+    return {v: os.environ.get(v) for v in parallel.NATIVE_THREADS}
+
+
+def _killed(x):
+    import signal
+
+    if x == 1:
+        os.kill(os.getpid(), signal.SIGKILL)  # as an outside watchdog or the OOM killer does
+    return x
+
+
 def _backend():
     import matplotlib
 
@@ -132,16 +144,55 @@ def test_windows_memory_comes_from_global_memory_status(monkeypatch):
     assert parallel.physical_memory_bytes() is None
 
 
-def test_one_worker_is_a_plain_loop_announcing_each_item_as_it_starts():
+def test_one_worker_is_a_plain_loop_announcing_each_item_as_it_starts_on_a_terminal():
     seen = []
 
     def fn(x):
         seen.append(("run", x))
         return -x
 
-    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("start", i)))
+    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("start", i)), after=False)
     assert out == [-1, -2]
     assert seen == [("start", 0), ("run", 1), ("start", 1), ("run", 2)]
+
+
+# a stack's line counts it measured to whoever reads the log (the GUI's: its progress, its rows, its time left): with one worker
+# it came as the stack started, so a one-stack run was "1 of 1 stacks measured" while it measured, and a note the stack wrote
+# ("background removed from 139 of 180 planes") read as a later one's
+def test_one_worker_announces_each_item_as_it_finishes_when_the_output_is_a_pipe():
+    seen = []
+
+    def fn(x):
+        seen.append(("run", x))
+        return -x
+
+    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("done", i)), after=True)
+    assert out == [-1, -2]
+    assert seen == [("run", 1), ("done", 0), ("run", 2), ("done", 1)]
+    # by the output when it is not said: pytest's is not a terminal
+    seen.clear()
+    parallel.map_stacks(fn, [(3,)], 1, lambda i: seen.append(("done", i)))
+    assert seen == [("run", 3), ("done", 0)]
+
+
+def test_one_worker_announces_as_it_starts_where_the_output_is_a_terminal(monkeypatch):
+    seen = []
+    monkeypatch.setattr(parallel.sys.stdout, "isatty", lambda: True, raising=False)
+    parallel.map_stacks(
+        lambda x: seen.append(("run", x)), [(1,)], 1, lambda i: seen.append(("start", i))
+    )
+    assert seen == [("start", 0), ("run", 1)]
+
+
+def test_a_stack_that_raises_is_not_announced_either_way():
+    seen = []
+
+    def fn(x):
+        raise ValueError("no")
+
+    with pytest.raises(ValueError):
+        parallel.map_stacks(fn, [(1,)], 1, seen.append, after=True)
+    assert seen == []
 
 
 def test_workers_return_results_in_input_order_and_announce_each():
@@ -201,6 +252,52 @@ def test_workers_share_the_cores_out_as_thread_budgets():
     out = parallel.map_stacks(_thread_budget, [(), ()], 2, lambda i: None)
     assert out == [max(1, (os.cpu_count() or 1) // 2)] * 2
     assert parallel._thread_budget is None  # this process keeps every core
+
+
+def test_workers_native_thread_pools_keep_to_their_share_of_the_cores(monkeypatch):
+    # a worker's BLAS / OpenMP pool sized itself to every core (127 threads each on a 240-core
+    # box), so workers x cores threads ran, and a watchdog took the workers for runaways
+    for v in parallel.NATIVE_THREADS:
+        monkeypatch.delenv(v, raising=False)
+    share = str(max(1, (os.cpu_count() or 1) // 2))
+    out = parallel.map_stacks(_native_threads, [(), ()], 2, lambda i: None)
+    assert out == [dict.fromkeys(parallel.NATIVE_THREADS, share)] * 2
+    assert all(v not in os.environ for v in parallel.NATIVE_THREADS)  # this process: as it was
+    # a size the user set is theirs
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    got = parallel.map_stacks(_native_threads, [(), ()], 2, lambda i: None)[0]
+    assert got["OMP_NUM_THREADS"] == "1" and got["OPENBLAS_NUM_THREADS"] == share
+
+
+def test_a_worker_killed_from_outside_is_said_plainly():
+    # the tables are written after every stack; overlays and labels of finished stacks may be there
+    with pytest.raises(parallel.WorkerLost, match="stopped from outside") as e:
+        parallel.map_stacks(_killed, [(0,), (1,), (2,)], 2, lambda i: None)
+    assert "no table was written; overlays or labels of finished stacks may exist" in str(e.value)
+    assert "nothing was written" not in str(e.value)
+
+
+def test_callers_in_threads_each_give_their_workers_their_own_share(monkeypatch):
+    # the share was set in this process's environment and taken back by whichever caller ended
+    # first: a second caller's workers could start with its share, or with none
+    import threading
+
+    for v in parallel.NATIVE_THREADS:
+        monkeypatch.delenv(v, raising=False)
+    cpus = os.cpu_count() or 1
+    got: dict = {}
+
+    def call(workers):
+        out = parallel.map_stacks(_native_threads, [()] * (workers + 1), workers, lambda i: None)
+        got[workers] = {o["OPENBLAS_NUM_THREADS"] for o in out}
+
+    threads = [threading.Thread(target=call, args=(w,)) for w in (2, 3, 4, 5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert got == {w: {str(max(1, cpus // w))} for w in (2, 3, 4, 5)}
+    assert all(v not in os.environ for v in parallel.NATIVE_THREADS)
 
 
 def test_workers_draw_figures_to_files_with_the_agg_backend(monkeypatch):

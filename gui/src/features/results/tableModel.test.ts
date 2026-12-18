@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { conditionRows, formatCell, formatNumber, measureRows, nextSort, sortRows, typeColumns, shortCorrection, shortFamily } from "./tableModel";
+import { conditionRows, formatCell, formatNumber, measureRows, nextSort, sortRows, typeColumns, shortCorrection, shortFamily, liftedColumns, correctionsByFamily } from "./tableModel";
 
 const table: Table = {
   columns: ["group", "n", "volume_fraction", "truncated", "empty"],
@@ -131,5 +131,32 @@ describe("a correction and its family in a word, whole on hover (r13 aes A7)", (
   it("names a family by its first words", () => {
     expect(shortFamily("Main (corrected together)")).toBe("Main");
     expect(shortFamily("Switched on (tested separately)")).toBe("Switched on");
+  });
+});
+
+// the Comparisons table repeated each family's correction down 13 rows, in a column cut at the pane's edge
+describe("a correction each family has once", () => {
+  const BH7 = "Benjamini–Hochberg across 7 measures";
+  const BH2 = "Benjamini–Hochberg across 2 measures";
+  const comparisons = (rows: [string, string, string][]): Table => ({ columns: ["metric", "family", "correction"], rows, truncated: false });
+  const families = comparisons([["area", "main", BH7], ["count", "main", BH7], ["share", "secondary", BH2]]);
+
+  it("is lifted from its column to the caption, family by family", () => {
+    expect(correctionsByFamily(typeColumns(families), families.rows)).toEqual(new Map([["main", BH7], ["secondary", BH2]]));
+    expect(liftedColumns(typeColumns(families), families.rows).map((c) => c.name)).toEqual(["correction"]);
+  });
+
+  it("stays a column when a family has two corrections, or there is no family column to tell them by", () => {
+    const mixed = comparisons([["area", "main", BH7], ["count", "main", BH2], ["share", "secondary", BH2]]);
+    expect(correctionsByFamily(typeColumns(mixed), mixed.rows)).toBeNull();
+    expect(liftedColumns(typeColumns(mixed), mixed.rows)).toEqual([]);
+    const bare: Table = { columns: ["metric", "correction"], rows: [["area", BH7], ["share", BH2]], truncated: false };
+    expect(liftedColumns(typeColumns(bare), bare.rows)).toEqual([]);
+  });
+
+  it("leaves one family's constant correction to the rule for any method column", () => {
+    const one = comparisons([["area", "main", BH7], ["count", "main", BH7]]);
+    expect(correctionsByFamily(typeColumns(one), one.rows)).toBeNull();
+    expect(liftedColumns(typeColumns(one), one.rows).map((c) => c.name)).toEqual(["family", "correction"]);
   });
 });

@@ -562,7 +562,7 @@
    "prose": "number of separate pieces",
    "format": "number",
    "digits": 0,
-   "help": "Separate connected objects found."
+   "help": "Connected regions of signal, counted before touching objects are split."
   },
   "largest_component_fraction": {
    "label": "In the largest piece",
@@ -961,6 +961,87 @@
    "unit": "µm",
    "format": "number",
    "help": "Diameter of a sphere with the object's volume."
+  },
+  "spheroid_volume_um3": {
+   "label": "Spheroid volume",
+   "unit": "µm³",
+   "format": "number",
+   "help": "Volume inside the spheroid's outline, a smoothed hull of the foreground."
+  },
+  "spheroid_eq_diameter_um": {
+   "label": "Spheroid diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Diameter of a sphere with the spheroid's volume."
+  },
+  "spheroid_core_density_per_mm3": {
+   "label": "Nuclei per mm³ in the core",
+   "format": "number",
+   "help": "Nuclei in the innermost of 5 shells of the spheroid, per cubic millimetre of that shell."
+  },
+  "spheroid_rim_density_per_mm3": {
+   "label": "Nuclei per mm³ at the rim",
+   "format": "number",
+   "help": "Nuclei in the outermost of 5 shells of the spheroid, per cubic millimetre of that shell."
+  },
+  "quant2d:area_um2": {
+   "label": "Area",
+   "unit": "µm²",
+   "format": "number",
+   "help": "Area of the object."
+  },
+  "quant3d:volume_um3": {
+   "label": "Volume",
+   "unit": "µm³",
+   "format": "number",
+   "help": "Volume of the object."
+  },
+  "centroid_z_um": {
+   "label": "Centre, z",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth of the object's centre below the stack's first slice."
+  },
+  "centroid_y_um": {
+   "label": "Centre, y",
+   "unit": "µm",
+   "format": "number",
+   "help": "Position of the object's centre down the image."
+  },
+  "centroid_x_um": {
+   "label": "Centre, x",
+   "unit": "µm",
+   "format": "number",
+   "help": "Position of the object's centre across the image."
+  },
+  "mean_intensity": {
+   "label": "Mean intensity",
+   "format": "number",
+   "help": "Mean value of the measured channel inside the object, as read from the file."
+  },
+  "quant3d:depth_um": {
+   "label": "Depth",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth of the object's centre below the spheroid's top surface, in its own column."
+  },
+  "rim_distance_um": {
+   "label": "Distance from the rim",
+   "unit": "µm",
+   "format": "number",
+   "help": "Distance from the object's centre in to the spheroid's outline."
+  },
+  "centre_distance_um": {
+   "label": "Distance from the centre",
+   "unit": "µm",
+   "format": "number",
+   "help": "Distance from the object's centre to the spheroid's centre."
+  },
+  "shell": {
+   "label": "Shell",
+   "format": "number",
+   "digits": 0,
+   "help": "Which of 5 shells of the spheroid holds the object, from 1 (core) to 5 (rim)."
   },
   "quant2d:eq_diameter_um": {
    "label": "Diameter",

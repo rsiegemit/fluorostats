@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
 import { MoreHorizontal } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
@@ -76,7 +76,7 @@ function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, o
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {lead && (
         // named with its measure: the board holds one Compare, or Test, per panel (r9 a11y B7, r13 walk-6 L17)
-        <button type="button" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={tested ? `${lead.tool.name} on ${metric.label}` : lead.tool.name.replace("this measure", metric.label)} title={lead.tool.name} onClick={lead.run}>
+        <button type="button" data-lead="" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={tested ? `${lead.tool.name} on ${metric.label}` : lead.tool.name.replace("this measure", metric.label)} title={lead.tool.name} onClick={lead.run}>
           {lead.tool.word}
         </button>
       )}
@@ -125,6 +125,19 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
   return <CommandDialog command="agreement" input={board.perSamplePath} run={parentRunOf(board.run)} given={{ method_a: metric.column }} onClose={onClose} />;
 }
 
+/** A tool closed on this panel (Esc or Close) hands focus back to the button that opens it, never to the page or the panel's
+    heading; a tool opened on another panel keeps the focus the user gave it (design r5 R5-4). */
+function useFocusBackOnClose(open: PanelTool | null, column: string) {
+  const was = useRef(open);
+  useEffect(() => {
+    const closed = was.current !== null && open === null;
+    was.current = open;
+    const at = document.activeElement;
+    const lost = !at || at === document.body || !!document.getElementById(panelId(column))?.contains(at);
+    if (closed && lost) document.getElementById(panelId(column))?.querySelector<HTMLElement>("[data-lead]")?.focus();
+  }, [open, column]);
+}
+
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
 export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { board: Board; metric: MetricSpec; index?: number; span?: number; sameAs?: MetricSpec }) {
   const headId = useId();
@@ -135,6 +148,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   // the fewest conditions with a value a trend needs (a trend of two is their comparison), as the engine serves it
   const trendMin = useAnalyses().data?.find((a) => a.id === board.tool)?.trend_min_groups ?? trendMinGroups();
   const open = board.open?.column === metric.column ? board.open.tool : null;
+  useFocusBackOnClose(open, metric.column);
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);
   const tested = tests.some((t) => t.q !== null);
@@ -222,6 +236,8 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   const plotted = groups.some((g) => g.points.length > 0);
   // the lead gives its pair's q: the statistics behind it on hover, never a second line saying it again
   const inLead = leadHasQ(metric, listed.groups, listed.tests);
+  const showCaption = (plotted || (!tested && runReason(tests) !== null)) && (tested ? !inLead : !saysNotMain(caption));
+  const showOmnibus = plotted && !!omnibus;
   // an angle is never ranked "highest / lowest" (r13 corr M-new1)
   const lead = metric.circular ? ANGLE_NOT_RANKED : findingLead(metric, listed.groups, listed.tests, o?.q ?? null, boardCaveat(board) !== null);
   return (
@@ -237,15 +253,20 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
       {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
       {/* a measure the run refused with a reason of its own says it, though no sample has a value to draw (r38 synthetic F2) */}
-      {(plotted || (!tested && runReason(tests) !== null)) && (tested ? !inLead : !saysNotMain(caption)) && (
-        <p className={s.caption} title={[caption, longNames(groups, listed.groups)].filter(Boolean).join("\n")}>
-          {caption}
-        </p>
-      )}
-      {plotted && omnibus && (
-        <p className={s.caption} title={o ? omnibusHow(o) : omnibus}>
-          {omnibus}
-        </p>
+      {/* both at the panel's foot, so panels side by side end their last line on one baseline */}
+      {(showCaption || showOmnibus) && (
+        <div className={s.foot}>
+          {showCaption && (
+            <p className={s.caption} title={[caption, longNames(groups, listed.groups)].filter(Boolean).join("\n")}>
+              {caption}
+            </p>
+          )}
+          {showOmnibus && (
+            <p className={s.caption} title={o ? omnibusHow(o) : omnibus}>
+              {omnibus}
+            </p>
+          )}
+        </div>
       )}
     </>
   );

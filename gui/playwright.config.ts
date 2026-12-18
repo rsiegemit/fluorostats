@@ -19,10 +19,9 @@ export default defineConfig({
   // runner also hosts the backend, so it gets 2 (one browser per runner since the split).
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
-  // A shared 4-core runner runs four browsers and the backend at once: a test that takes 13 s
-  // on a laptop has taken 30 s there (the first load never goes idle), so CI gets twice the time
-  // and a second retry; the tests themselves are unchanged.
-  // WebKit on Linux is the slowest browser there and gets half as long again
+  // A 4-core CI runner hosts one browser's two workers and the backend, whose analyses take every
+  // core: a test that takes 13 s on a laptop has taken 30 s there, so CI gets twice the time and the
+  // same two retries on every browser. WebKit on Linux is the slowest there and gets half as long again
   timeout: process.env.CI ? (process.env.PW_PROJECT === "webkit" ? 90_000 : 60_000) : 30_000,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
@@ -36,7 +35,8 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "firefox", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } } },
-    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
+    // WebKit's rare stalls need the first failure's trace (a retry that passes says nothing): only here, where they occur
+    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, trace: "retain-on-first-failure" } },
   ],
   webServer: {
     command: `"${python}" "${server}" "${E2E_BASE}" ${PORT}`,

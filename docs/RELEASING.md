@@ -24,6 +24,12 @@ split and lists the updater files on its own page.)
    of `desktop/src-tauri/Cargo.lock`, and `CITATION.cff` (`version` and `date-released`).
    The app's version is `desktop/package.json`'s. `tests/test_gui_desktop.py` fails unless
    the first four agree; the lock file and `CITATION.cff` are not tested, so check them.
+   On a machine with an NVIDIA GPU (CUDA 12) and `pip install ".[gpu]"`, run the GPU checks CI
+   cannot, since its runners have no GPU and `--device auto` takes one where it finds it:
+   `pytest tests/test_backend_gpu.py` (skipped without a GPU) and
+   `python benchmarks/producers/b_gpu_agreement.py`. Release only when every row of
+   `benchmarks/results/b_gpu_agreement.csv` still agrees, and raise the `gpu` extra's floors in
+   `pyproject.toml` to the CuPy and cuCIM versions it ran on when they are newer.
 2. Optionally run the workflow by hand first (Actions › Desktop app › Run workflow, on the
    release commit). It builds and checks everything the tag would but publishes nothing; the
    installers are kept as that run's artifacts for 14 days. A pull request touching

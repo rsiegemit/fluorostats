@@ -219,7 +219,13 @@ def test_defaults_are_unchanged_and_options_only_add_columns(tmp_path):
     base_objects = pd.read_csv(base / "objects.csv")
     base_p = pd.read_csv(base / "plots" / "pvalues.csv")
     assert not set(report._OPTIONAL) & set(base_file.columns)
-    assert list(base_objects.columns)[-1] == "eq_diameter_um"
+    # a count gives each object its diameter, size and centre (design r3 R3-14); the options only add after them
+    assert list(base_objects.columns)[4:] == [
+        "eq_diameter_um",
+        "area_um2",
+        "centroid_y_um",
+        "centroid_x_um",
+    ]
     added = ["--object-shape", "--object-spacing", "--object-homogeneity", "--texture", "--ring"]
     more = _run(tmp_path, "quant2d", "--workers", "1", "--overwrite", *added)
     more_file = pd.read_csv(more / "per_file.csv")
@@ -266,12 +272,12 @@ def test_no_objects_leave_the_object_analyses_unmeasured():
 
 
 def test_object_analyses_imply_counting_and_help_says_what_changes():
-    config = {"count_objects": False, "split_min_distance_um": 0.0}
+    config = {"count_objects": False, "split_min_distance_um": 0.0, "split_seeds": "distance"}
     off = {"object_spacing": False, "radial_centre": "off", "exclude_border_objects": False}
     off |= {"associate_channel": None}
     assert not cli_objects.counts_objects({**config, **off})
     asked = [{"object_spacing": True}, {"radial_centre": "image"}, {"associate_channel": 0}]
-    asked += [{"object_homogeneity": True}]
+    asked += [{"object_homogeneity": True}, {"split_seeds": "log"}, {"split_min_distance_um": 2.0}]
     for one in [*asked, {"exclude_border_objects": True}, {"object_shape": True}]:
         assert cli_objects.counts_objects({**config, **off, **one})
     adds = ["object_spacing", "object_homogeneity", "radial_centre", "associate_channel", "texture"]

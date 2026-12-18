@@ -7,10 +7,14 @@ import type { Axis, StackMeta } from "@/api/types";
 import { ActionMenu, IconButton, Popover, Segmented, Switch, Tooltip, type ActionItem } from "@/components";
 import { useApp, type ViewMode } from "@/app/store";
 import { positionText, stepStack } from "@/features/library/stackModel";
-import { basename, dirname, fileStem } from "@/lib/format";
+import { basename, dirname, fileStem, fmtNumber } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { elidedPath } from "@/components/PathValue";
 import { DisplayPanel } from "./DisplayPanel";
-import { overlayKey, useFoundClassNames } from "./overlayDisplay";
+import { OBJECT_TOKENS, overlayKey, showsObjects, useFoundClassNames } from "./overlayDisplay";
+import { api } from "@/api/client";
+import { downloadUrl } from "@/lib/download";
+import { host } from "@/lib/host";
 import s from "./StageBar.module.css";
 import { looksLikeBlank } from "@/lib/names";
 import { folderStacks } from "@/lib/stacks";
@@ -88,7 +92,7 @@ const grouped = (groups: ActionItem[][]): ActionItem[] =>
   groups.filter((g) => g.length > 0).flatMap((g, gi) => g.map((item, i) => ({ ...item, group: gi > 0 && i === 0 })));
 
 /** The less frequent view actions in three groups: what is shown; zoom and saving; comparing and the analyses that write files. */
-function moreItems(p: StageBarProps, onExport: (command: Export) => void, compare: ActionItem | null): ActionItem[] {
+function moreItems(p: StageBarProps, onExport: (command: Export) => void, compare: ActionItem | null, labels: ActionItem | null): ActionItem[] {
   const twoD = p.mode !== "3d";
   const planes: { axis: Axis; id: "planeXY" | "planeXZ" | "planeYZ" }[] = [
     { axis: "z", id: "planeXY" },
@@ -108,9 +112,54 @@ function moreItems(p: StageBarProps, onExport: (command: Export) => void, compar
     ...(compare ? [compare] : []),
     { key: "project", label: "Export panels…", onSelect: () => onExport("project") },
     ...(p.flat ? [] : [{ key: "render", label: "3D render…", onSelect: () => onExport("render") }]),
+    ...(labels ? [labels] : []),
     { key: "validate", label: "Score against a ground truth…", onSelect: () => onExport("validate") },
   ];
   return grouped([shown, zoom, analyses]);
+}
+
+/** "Save object labels…": the objects the preview counted as a label image (TIFF, with the stack's voxel size), as a run's
+    "Save the objects as label images" writes them; listed once a preview has run, off while it counted none. */
+function labelsItem(meta: StackMeta, previewId: string | null, objects: number, partial = false): ActionItem {
+  const save = () =>
+    downloadUrl(api.labelsTifUrl(previewId!), `${fileStem(meta.name)}_labels.tif`).catch((err: unknown) =>
+      void host.notify(`The object labels could not be saved: ${err instanceof Error ? err.message : String(err)}`, "error"),
+    );
+  // a preview of a central region holds only its part of the stack: never saved as though it were the whole
+  if (partial) return { key: "labels", label: "Save object labels: preview the whole stack first", disabled: true, onSelect: () => undefined };
+  return { key: "labels", label: "Save object labels…", disabled: !previewId || objects === 0, onSelect: () => void save() };
+}
+
+/** What the outlines show when the preview counted objects: everything found in one ink, or each object in its own. */
+function OutlinesShow() {
+  const overlay = useApp((st) => st.overlay);
+  const setOverlay = useApp((st) => st.setOverlay);
+  if (!overlay?.visible || !overlay.objects) return null;
+  const objects = showsObjects(overlay);
+  return (
+    <>
+      <Segmented
+        size="sm"
+        label="Outlines show"
+        value={objects ? "objects" : "found"}
+        onChange={(show) => setOverlay({ ...overlay, show })}
+        options={[
+          { value: "found", label: "Found", title: "Everything the analysis found, in one colour" },
+          { value: "objects", label: "Objects", title: "Each counted object in its own colour, outlined; touching objects never share one" },
+        ]}
+      />
+      {objects && (
+        <p className={s.objectsKey}>
+          <span className={s.inks} aria-hidden="true">
+            {OBJECT_TOKENS.map((t) => (
+              <span key={t} className={s.ink} style={{ background: `var(${t})` }} />
+            ))}
+          </span>
+          {`${fmtNumber(overlay.objects, 0)} ${overlay.objects === 1 ? "object" : "objects"}`}
+        </p>
+      )}
+    </>
+  );
 }
 
 /** Why Outlines is off, or what it does. */
@@ -147,7 +196,7 @@ export function StageBar(p: StageBarProps) {
     <div className={s.bar}>
       {exporting && <CommandDialog command={exporting} input={p.meta.path} channels={p.meta.channels} given={camera ?? undefined} onClose={() => setExporting(null)} />}
       <div className={s.name}>
-        <h1 className={s.title} title={p.meta.path}>
+        <h1 className={s.title} title={elidedPath(p.meta.path, true)}>
           {fileStem(p.meta.name)}
         </h1>
         <Place folder={folder} tail={tail} note={note} />
@@ -166,23 +215,29 @@ export function StageBar(p: StageBarProps) {
             ]}
           />
         )}
+        {/* three groups that wrap as wholes: Fit and More stay with Channel, never alone on a line of their own */}
         {/* Outlines and Fit keep their places whether or not they apply, so nothing moves */}
-        <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
-          <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
-        </Tooltip>
-        {overlay?.visible && key.length > 0 && (
-          <ul className={s.key} aria-label="Outline colours">
-            {key.map((c) => (
-              <li key={c.name}>
-                <span className={s.swatch} style={{ background: c.swatch }} aria-hidden="true" />
-                {c.name}
-              </li>
-            ))}
-          </ul>
-        )}
-        <DisplayButton meta={p.meta} />
-        <FitButton disabled={p.mode === "3d"} onClick={p.onFit} />
-        <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare)} />
+        <div className={s.group}>
+          <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
+            <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
+          </Tooltip>
+          <OutlinesShow />
+          {overlay?.visible && key.length > 0 && (
+            <ul className={s.key} aria-label="Outline colours">
+              {key.map((c) => (
+                <li key={c.name}>
+                  <span className={s.swatch} style={{ background: c.swatch }} aria-hidden="true" />
+                  {c.name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className={s.group}>
+          <DisplayButton meta={p.meta} />
+          <FitButton disabled={p.mode === "3d"} onClick={p.onFit} />
+          <ActionMenu label="More view actions" icon={<MoreHorizontal {...ICON_LG} />} items={moreItems(p, setExporting, compare, overlay?.objects !== undefined ? labelsItem(p.meta, overlay.previewId, overlay.objects, overlay.partial) : null)} />
+        </div>
       </div>
     </div>
   );

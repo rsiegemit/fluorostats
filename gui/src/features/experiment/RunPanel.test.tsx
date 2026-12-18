@@ -57,7 +57,8 @@ describe("RunPanel settings carried from Explore", () => {
     const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
     const ex = { ...experiment(vi.fn()), params: [DYE], settings: { dye: "Dye X" }, given: { values: { dye: "Dye X" }, from: "Explore" }, tuneLine: "a.tif", tuneHolds: true, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByText("1 more setting, 1 set from Explore")).toBeInTheDocument();
+    // a lone setting has no header (a group of fewer than three is shown flat): its row says where its value came from
+    expect(screen.getByText("Set from Explore")).toBeInTheDocument();
     expect(screen.queryByText(/changed/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
   });
@@ -68,30 +69,27 @@ describe("RunPanel settings carried from Explore", () => {
     const given = { values: settings, from: "Explore", fromEach: { signal_label: "the channel's name", auc_windows_um: "the stacks' depth" } };
     const ex = { ...experiment(vi.fn()), params: [LABEL, WINDOWS], settings, given, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByText("2 more settings, 1 set from the channel's name, 1 set from the stacks' depth")).toBeInTheDocument();
+    expect(screen.getByText("Set from the channel's name")).toBeInTheDocument();
+    expect(screen.getByText("Set from the stacks' depth")).toBeInTheDocument();
     expect(screen.queryByText(/changed/)).toBeNull();
   });
 
   it("offers the time-lapse setting only where a stack has time points (r14 walk-6 L11)", () => {
-    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
     const TIME = { name: "time_points", label: "Time-lapse files", help: "", kind: "choice", choices: ["first", "max", "each"], default: "first", advanced: true };
-    const ex = (timeLapse: boolean) => ({ ...experiment(vi.fn()), params: [DYE, TIME], settings: {}, timeLapse, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
-    const { unmount } = render(<RunPanel ex={ex(false)} onJump={() => {}} />);
-    expect(screen.getByText(/^1 more setting/)).toBeInTheDocument();
-    unmount();
-    render(<RunPanel ex={ex(true)} onJump={() => {}} />);
-    expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
+    const ex = (timeLapse: boolean) => ({ ...experiment(vi.fn()), params: [TIME], settings: {}, timeLapse, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { rerender } = render(<RunPanel ex={ex(false)} onJump={() => {}} />);
+    expect(screen.queryByRole("combobox", { name: "Time-lapse files" })).toBeNull();
+    rerender(<RunPanel ex={ex(true)} onJump={() => {}} />);
+    expect(screen.getByRole("combobox", { name: "Time-lapse files" })).toBeInTheDocument();
   });
 
   it("offers no 2D shortcuts to compare when every file is a single plane (r15 ood L10)", () => {
-    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
     const CUTS = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: true };
-    const ex = (unavailable: Record<string, string>) => ({ ...experiment(vi.fn()), params: [DYE, CUTS], settings: {}, unavailable, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
-    const { unmount } = render(<RunPanel ex={ex({ shortcuts_2d: "Needs z-stacks: every image here is a single plane." })} onJump={() => {}} />);
-    expect(screen.getByText(/^1 more setting/)).toBeInTheDocument();
-    unmount();
-    render(<RunPanel ex={ex({})} onJump={() => {}} />);
-    expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
+    const ex = (unavailable: Record<string, string>) => ({ ...experiment(vi.fn()), params: [CUTS], settings: {}, unavailable, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { rerender } = render(<RunPanel ex={ex({ shortcuts_2d: "Needs z-stacks: every image here is a single plane." })} onJump={() => {}} />);
+    expect(screen.queryByRole("switch", { name: "Compare 2D shortcuts with 3D" })).toBeNull();
+    rerender(<RunPanel ex={ex({})} onJump={() => {}} />);
+    expect(screen.getByRole("switch", { name: "Compare 2D shortcuts with 3D" })).toBeInTheDocument();
   });
 
   it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
@@ -206,7 +204,7 @@ describe("RunPanel", () => {
     const ask = { settings: [{ name: "channel", label: "Channel to measure", guess: 1 }], channels: [{ index: 0, name: "C1" }, { index: 1, name: "C2" }] };
     const ex = { ...experiment(run), counts: { conditions: 2, suggestions: 0 }, channelAsk: ask, setSetting } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByText("Ready to run · 1 question first (which channel to measure).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run. 1 question comes first: which channel to measure.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.getByRole("combobox", { name: "Channel to measure" })).toHaveValue("1");
@@ -219,7 +217,7 @@ describe("RunPanel", () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
     // a question is still to come: never "Ready to run." above it
-    expect(screen.getByText("Ready to run · 1 question first (extra fields).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run. 1 question comes first: extra fields.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();

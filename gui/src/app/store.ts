@@ -31,6 +31,12 @@ export interface Overlay {
   opacity?: number;
   /** How many structures each z slice cuts through, for the depth chart beside the image. */
   perSlice?: number[];
+  /** How many objects the preview counted (0: none, though its analysis can count them; absent: its analysis counts none), which the overlay can show one by one. */
+  objects?: number;
+  /** The preview measured a central region of the stack only: its objects are not the whole stack's label image. */
+  partial?: boolean;
+  /** What the outlines show when the preview counted objects: everything found in one ink, or each object in its own (default). */
+  show?: "found" | "objects";
 }
 
 export interface Cursor {
@@ -143,7 +149,8 @@ export const useApp = create<AppState>((set) => ({
   setOpening: (opening) => set({ opening }),
   startNote: null,
   setStartNote: (startNote) => set({ startNote }),
-  openStack: (path) => set({ stackPath: path, overlay: null, signal: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] }),
+  // the stack open already (its tile clicked again): its view is kept, as the viewer sets channels only when a stack is read
+  openStack: (path) => set((s) => (s.stackPath === path ? { compare: [] } : { stackPath: path, overlay: null, signal: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] })),
   compare: [],
   setCompare: (compare) => set({ compare }),
 

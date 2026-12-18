@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
-import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
+import { Button, Field, FocusHelpLine, FocusHelpProvider, Menu, Notice, NoticeActions, PresetPicker, Segmented, SettingsForm, TextInput, useSkipTo, withoutPreset } from "@/components";
 import { basename, listed } from "@/lib/format";
+import { SETTING_GROUPS } from "@/lib/settingGroups";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
 import { usePixelUnits } from "@/lib/usePixelUnits";
@@ -30,6 +31,7 @@ import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
+import { PresetHint } from "@/features/analyze/PresetHint";
 import { PlanesSaid } from "./ImagingQuestions";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { DUPLICATE_WHY } from "./useStackChecks";
@@ -37,12 +39,21 @@ import { BlankNoteList } from "./BlankNoteList";
 import { offeredSettings } from "./offeredSettings";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
-import { dataFolder, shownConditionNames } from "./naming";
+import { dataFolder } from "./naming";
+import { rememberedZSteps } from "./imagingMemory";
+
+/** Where "Skip to Run" goes: Run when it can be pressed, else the status line that says why not. */
+function focusRun() {
+  const run = document.querySelector<HTMLButtonElement>("[data-command='run']");
+  (run && !run.disabled ? run : document.querySelector<HTMLElement>("[data-run-status]"))?.focus();
+}
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  useSkipTo("Skip to Run", focusRun);
   useDepthInSlices(ex);
   return (
+    <FocusHelpProvider>
     <div className={s.panel}>
       <div className={s.scroll}>
         <AnalysisHead ex={ex} />
@@ -54,16 +65,18 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
-            <SettingsForm params={offered(ex)} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
+            {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
+            {ex.analysis && <PresetHint analysis={ex.analysis} values={ex.settings} stackPath={ex.draft.conditions[0]?.stacks[0]?.path} folder={dataFolder(ex.draft)} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
+            <SettingsForm params={withoutPreset(offered(ex))} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} calibration={ex.calibration} given={ex.given} unavailable={ex.unavailable} groups={SETTING_GROUPS} />
             <PlanesSaid ex={ex} />
-            {/* one condition is read against nothing: no control to choose */}
-            {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
         )}
         <ResultsLocation ex={ex} />
       </div>
+      <FocusHelpLine className={s.focusHelp} />
       <RunFooter ex={ex} onJump={onJump} />
     </div>
+    </FocusHelpProvider>
   );
 }
 
@@ -72,10 +85,17 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
 function useDepthInSlices(ex: Experiment) {
   const meta = ex.meta?.data;
   const given = ex.settings ?? {};
-  // a size given for the run stands for the axes the files lack: `pixel_size_um` for y and x, `z_step_um` for z
-  const lacking = meta ? new Set([...missingAxesOf(meta)].filter((a) => !(a === "z" ? given.z_step_um : given.pixel_size_um))) : null;
-  usePixelUnits(!!ex.analysis?.fits_windows && lacking ? depthUnitsOf(lacking) : false);
+  // a size given for the run stands for the axes the files lack: `pixel_size_um` for y and x, `z_step_um` for z, and so
+  // does the z-step answered for the file before, which the run takes again ("slices" over windows in µm)
+  const zStep = given.z_step_um || (meta && rememberedZSteps().get(meta.path));
+  const lacking = meta ? new Set([...missingAxesOf(meta)].filter((a) => !(a === "z" ? zStep : given.pixel_size_um))) : null;
+  usePixelUnits(!!ex.analysis?.fits_windows && lacking ? depthUnitsOf(lacking) : inPixels(ex.imagingAsks, given));
 }
+
+/** Whether every stack of the experiment records no pixel size and none is given for the run: its settings in µm are then in
+    pixels (px, px²), as Explore's inspector says them for one such stack, never µm² here and px² there. */
+export const inPixels = (asks: Experiment["imagingAsks"], given: Record<string, unknown>): boolean =>
+  !!asks && asks.uncalibrated.n > 0 && (asks.uncalibrated.others ?? 0) === 0 && asks.uncalibrated.xy !== false && !given.pixel_size_um;
 
 /** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
 const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!ex.manifestKind, timeLapse: ex.timeLapse }).filter((p) => !(p.name === SHORTCUTS_2D && ex.unavailable?.[SHORTCUTS_2D]));
@@ -90,7 +110,8 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         <h2 className={s.title}>{held ? "Analysis" : (ex.analysis?.title ?? "Analysis")}</h2>
         <Menu
           label="Analysis"
-          value={ex.analysis?.id ?? ""}
+          // held, the menu names none either: its name never says one the heading does not, then switches
+          value={held ? "" : (ex.analysis?.id ?? "")}
           items={ex.analyses.map((a) => {
             // an analysis of depth on 2D pictures (or 2D coverage on z-stacks, Live/Dead on one channel) is greyed with why,
             // never offered to fail later: Explore's rule (r14 walk-6 N5)
@@ -110,26 +131,6 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
       {/* first in the column, under what the run measures: never below the fold of a short window (r13 walk-3 L-a) */}
       <RunNameField ex={ex} />
     </section>
-  );
-}
-
-/** Which condition is the control: the others are read against it, and it is drawn in grey. */
-function ControlRow({ ex }: { ex: Experiment }) {
-  const none = "";
-  const { conditions, control } = ex.draft;
-  // closed, the control shows as its header does: cut apart from the others, never two alike
-  const at = conditions.findIndex((c) => c.id === control);
-  const shown = at >= 0 && conditions[at]!.name ? shownConditionNames(conditions.map((c) => c.name))[at] : undefined;
-  return (
-    <Field label="Control condition" help="The condition the others are read against, such as Control, WT, vehicle or 0 nM (not the blank, which is a background image): each result gives its strongest test against it, Compare and Plan open on it, and it is drawn in grey.">
-      <Menu
-        label="Control"
-        value={ex.draft.control ?? none}
-        items={[{ value: none, label: "None" }, ...ex.draft.conditions.map((c) => ({ value: c.id, label: c.name || "Unnamed condition" }))]}
-        onChange={(id) => ex.dispatch({ type: "setControl", id: id || null })}
-        shown={shown}
-      />
-    </Field>
   );
 }
 
@@ -181,7 +182,9 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
   const { outputBase, setOutputBase, outputPreview } = ex;
   return (
     <section className={s.section} aria-labelledby="exp-output">
-      <h3 id="exp-output" className={s.h}>
+      {/* the heading is for the outline only: with the field's label under the hairline, the list's fade never leaves a title
+          standing alone at its edge with the field it names under the fade */}
+      <h3 id="exp-output" className="visually-hidden">
         Output
       </h3>
       <Field label="Save in">
@@ -279,21 +282,32 @@ const noteCount = (ex: Experiment, lines: readonly string[]) =>
 /** The footer's standing notes: a warning, memory, channel sentences the channel question doesn't already say, and the
     blanks' notes. Two or more fold under one line ("3 notes on the stacks"), so the footer never covers the settings and
     the place results go; the questions about copies and empty conditions always show, as they hold the run back, and
-    so does a sentence with its own remedy (a window reaching past shallow stacks, stacks on other stains). */
+    so does a sentence with its own remedy that Run does not ask about (a window reaching past shallow stacks). Stacks on
+    other stains are the channel question's: its status line names them and the sentence is a note in the fold, since
+    Run asks the same, short, with its answers. */
 function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: readonly string[]; inFold?: boolean }) {
-  const acted = inFold || ex.blocked ? [] : lines.filter((line) => ex.shallow.some((sh) => sh.text === line) || notedStacks(ex.oddChannels ?? [], line).length > 0);
-  const rest = lines.filter((line) => !acted.includes(line));
-  const n = noteCount(ex, rest);
-  const notes = <StandingNotes ex={ex} lines={rest} />;
+  const standing = !inFold && !ex.blocked;
+  const shallow = (line: string) => ex.shallow.some((sh) => sh.text === line);
+  const odd = (line: string) => notedStacks(ex.oddChannels ?? [], line).length > 0;
+  const kept = standing ? lines.filter((line) => shallow(line) || (odd(line) && !ex.manifestKind)) : [];
+  const asked = standing && ex.manifestKind ? lines.filter((line) => !shallow(line) && odd(line)) : [];
+  const rest = lines.filter((line) => !kept.includes(line) && !asked.includes(line));
+  const n = noteCount(ex, rest) + asked.length;
+  const notes = (
+    <>
+      <ChannelNotes ex={ex} lines={asked} />
+      <StandingNotes ex={ex} lines={rest} />
+    </>
+  );
   return (
     <>
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={(paths) => ex.leaveOutPaths(paths, DUPLICATE_WHY)} />}
       {!ex.blocked && <PooledQuestionView question={ex.pooledQuestion} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
-      <ChannelNotes ex={ex} lines={acted} />
-      {n > 1 && !inFold ? (
+      <ChannelNotes ex={ex} lines={kept} />
+      {(n > 1 || asked.length > 0) && !inFold ? (
         <details className={s.noteMore}>
-          <summary>{`${n} notes on the ${ex.noun ?? "stack"}s`}</summary>
+          <summary>{`${n} ${n === 1 ? "note" : "notes"} on the ${ex.noun ?? "stack"}s`}</summary>
           <div className={s.foldedNotes}>{notes}</div>
         </details>
       ) : (
@@ -411,9 +425,8 @@ const UNFITTED = "The depth ranges are fitted to the stacks once they are added.
     "1 question before the run." when Run asks one (r13 aes X6). */
 const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
-/** "Ready to run · 1 question first (stacks above the sample)." */
-const dueText = (topics: readonly string[]) =>
-  `Ready to run · ${topics.length === 1 ? "1 question" : `${topics.length} questions`} first (${listed(topics)}).`;
+/** "Ready to run. 1 question comes first: stacks above the sample." One plain line: what comes first, never the detail. */
+const dueText = (topics: readonly string[]) => `Ready to run. ${topics.length === 1 ? "1 question comes first" : `${topics.length} questions come first`}: ${listed(topics)}.`;
 
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
@@ -472,12 +485,12 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.pooledQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
   const notes = <FooterNotes ex={ex} lines={lines} />;
   return (
-    <footer className={s.foot}>
+    <footer className={s.foot} data-asking={q.shown || undefined}>
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* the answer to the Run press comes first, in view and focused: never under the standing notes */}
         {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.keepInRuns())} />}
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
-        <div ref={status} tabIndex={-1} aria-live="polite">
+        <div ref={status} tabIndex={-1} data-run-status="" aria-live="polite">
           <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
         {/* the standing notes once the check is final, never one by one under "Checking…" (r13 desktop X6) */}

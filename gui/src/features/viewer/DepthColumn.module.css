@@ -1,13 +1,18 @@
-/* The depth column: 140 px beside the image, a two-line heading over the plot. */
+/* The depth column: 140 px beside the image (112 under 1000 px), a two-line heading over the plot. */
 .column {
-  --area-w: 64px; /* the found-per-depth area; DepthColumn.tsx draws it AREA_W wide */
+  --area-w: var(--space-16); /* the found-per-depth area; DepthColumn.tsx draws it AREA_W wide */
   --label-x: calc(var(--area-w) + var(--space-3)); /* where tick and marker words start */
   display: flex;
   flex-direction: column;
   flex: none;
-  width: 140px;
+  width: var(--depth-col-w);
   height: 100%;
   min-height: 0;
+}
+@media (max-width: 999px) {
+  .column {
+    --area-w: var(--space-12);
+  }
 }
 .head {
   flex: none;
@@ -22,7 +27,7 @@
 .plot {
   position: relative;
   flex: 1;
-  min-height: 48px;
+  min-height: var(--space-12);
   margin-bottom: var(--space-2);
   border-left: 1px solid var(--line);
   cursor: ns-resize;
@@ -90,14 +95,15 @@
   position: absolute;
   right: calc(-1 * var(--space-1));
   top: calc(-1 * var(--space-1));
-  width: 9px;
-  height: 9px;
+  width: var(--depth-marker);
+  height: var(--depth-marker);
   border-radius: var(--radius-round);
   background: var(--accent);
 }
 .markerText {
   position: absolute;
   left: var(--label-x);
+  right: 0; /* within the column: a long count wraps (`.markerFound`), never runs under the inspector */
   top: calc(-1 * var(--space-2) - 1px);
   display: grid;
   white-space: nowrap;
@@ -115,7 +121,24 @@
   line-height: var(--leading-sm);
   font-variant-numeric: tabular-nums;
 }
+.markerFound {
+  white-space: normal;
+}
 .plot:hover .markerLine,
 .plot:focus-visible .markerLine {
   background: var(--accent-hover);
+}
+
+/* The strip (a stage too narrow for the column's words beside a square image): the plot from the image's top to its bottom and
+   nothing over the image; the marker's depth, slice and count are on the line under it (PointerLine) */
+.strip {
+  --area-w: var(--space-8);
+  width: var(--depth-strip-w);
+}
+.strip .head,
+.strip .tick {
+  display: none;
+}
+.strip .plot {
+  margin-bottom: 0;
 }

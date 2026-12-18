@@ -5,6 +5,9 @@
 `object_analyses` computes their per-file columns (`report.OPTIONAL_METRICS`) and
 per-object columns for objects.csv from the counted objects, with the library's
 `objects` and `texture` functions. Each implies --count-objects (`counts_objects`).
+`object_options` defines --count-objects and the split of touching objects
+(--split-min-distance-um, and --split-seeds with its scale: `seeds_spec`), and
+`refine_options` the refinement of the split's objects (`refine_of`).
 """
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ from __future__ import annotations
 import click
 import numpy as np
 
-from . import objects, point_patterns, report, spatial, texture
+from . import objects, point_patterns, report, spatial, spheroid, split_refine, texture
 
 RADIAL_CENTRES = ("off", "image", "objects")
 # --object-homogeneity's tiles per side: `spatial.DEFAULT_TILES`, as the methods paper's
@@ -28,6 +31,7 @@ OPTION_NAMES = (
     "radial_centre",
     "exclude_border_objects",
     "associate_channel",
+    "spheroid_geometry",
 )
 
 
@@ -91,7 +95,22 @@ def options(dims: int):
             f"{report.ADDS_COLUMNS}",
         )(f)
         if dims == 3:
-            return f
+            return click.option(
+                "--spheroid-geometry",
+                is_flag=True,
+                help="Where the counted nuclei sit in a spheroid: its outline is a smoothed "
+                "hull of the foreground (closed by a ball whose radius is the larger of the "
+                "nuclei's median diameter and their median spacing), each "
+                f"nucleus is placed in one of {spheroid.SHELLS} shells by its distance in "
+                f"from the outline (core to rim) and one of {spheroid.DEPTH_BANDS} bands by "
+                "its depth below the top surface. per_file.csv gains the spheroid's volume and "
+                "diameter and the nucleus density in its core and rim shells; objects.csv "
+                "every nucleus's volume, centroid, mean intensity, depth, distances to the rim "
+                "and the centre, and shell; spheroid_profile.csv the count, volume and density "
+                "of every shell and band. Volumes, distances and densities are in µm only for "
+                "a stack with a pixel size and z-step (else in pixels, said in a note); "
+                f"implies --count-objects {report.ADDS_COLUMNS} {report.NOT_BENCHMARKED}",
+            )(f)
         return click.option(
             "--object-shape",
             is_flag=True,
@@ -109,9 +128,148 @@ def chosen(config: dict) -> dict:
     return {k: config[k] for k in OPTION_NAMES if k in config}
 
 
+# --split-seeds's choices (`objects.SEEDINGS`), and the defaults of --seed-sigma-um and
+# --seed-h: mid-range of the candidates the spheroid tuning screens (log 2-4 µm, hmax
+# 0.05-0.15), not chosen by it; the dense_nuclei preset carries the tuned values.
+SPLIT_SEEDS = tuple(objects.SEEDINGS)
+SEED_SIGMA_UM = 3.0
+SEED_H = 0.1
+
+
+def seeds_spec(split_seeds: str, seed_sigma_um: float, seed_h: float) -> str:
+    """The `objects.watershed_split` ``seeds`` of --split-seeds and its scale option:
+    ``"distance"``, ``"log:<seed_sigma_um>"`` or ``"hmax:<seed_h>"``."""
+    value = {objects.DEFAULT_SEEDS: None, "log": seed_sigma_um, "hmax": seed_h}[split_seeds]
+    return split_seeds if value is None else f"{split_seeds}:{value!r}"
+
+
+def object_options(f):
+    """quant2d and quant3d's --count-objects, --split-min-distance-um and the split's seeds
+    (applied last option first, so they list in reading order)."""
+    f = click.option(
+        "--seed-h",
+        type=click.FloatRange(min=0, min_open=True),
+        default=SEED_H,
+        show_default=True,
+        help="--split-seeds hmax: how far a peak must rise above its saddle to seed an "
+        "object, as a fraction of the 1-99th percentile signal range inside the mask "
+        f"{report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
+    )(f)
+    f = click.option(
+        "--seed-sigma-um",
+        type=click.FloatRange(min=0, min_open=True),
+        default=SEED_SIGMA_UM,
+        show_default=True,
+        help="--split-seeds log: the blob scale, about a nucleus radius / 1.7 in 3D (/ 1.4 in "
+        "2D), in µm "
+        f"(pixels on an uncalibrated image) {report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
+    )(f)
+    f = click.option(
+        "--split-seeds",
+        type=click.Choice(SPLIT_SEEDS),
+        default=objects.DEFAULT_SEEDS,
+        show_default=True,
+        help="Where the split of touching objects starts each object: distance (the "
+        "distance-transform peaks --split-min-distance-um sets), log (one blob per "
+        "nucleus, from the intensity's Laplacian of Gaussian at --seed-sigma-um) or hmax "
+        "(bright peaks rising --seed-h above their surroundings); log and hmax split dense "
+        f"nuclei whose outline has no neck, and imply --count-objects {report.CHANGES_RESULTS}",
+    )(f)
+    f = click.option(
+        "--split-min-distance-um",
+        type=click.FloatRange(min=0),
+        default=0.0,
+        show_default=True,
+        help="Split touching objects (e.g. nuclei) by a distance-transform watershed before "
+        "counting: about the smallest object radius, in µm; 0 = no splitting; implies "
+        f"--count-objects {report.CHANGES_RESULTS}",
+    )(f)
+    return click.option(
+        "--count-objects",
+        is_flag=True,
+        help="Count the segmented objects (e.g. nuclei): per_file.csv gains n_objects, their "
+        "density and median equivalent diameter, and objects.csv lists every object's "
+        f"diameter, size and centre {report.ADDS_COLUMNS}",
+    )(f)
+
+
+def refine_options(ndim: int):
+    """quant2d and quant3d's refinement of the split's objects (`split_refine.Refine`), each
+    off by default; --z-trim for z-stacks (``ndim`` 3) only."""
+
+    def apply(f):
+        if ndim == 3:
+            f = click.option(
+                "--z-trim",
+                type=click.FloatRange(min=0, max=1),
+                default=0.0,
+                show_default=True,
+                help="Remove each object's z-planes whose area is under this fraction of its "
+                "largest plane's (trims the axial blur above and below a nucleus); 0 = off; "
+                f"implies --count-objects {report.CHANGES_RESULTS}",
+            )(f)
+        f = click.option(
+            "--object-opening",
+            type=click.Choice(split_refine.OBJECT_OPENINGS),
+            default="none",
+            show_default=True,
+            help="plane: open each object with the one-pixel in-plane cross, removing "
+            "one-pixel spurs (never across z); none = off; implies --count-objects "
+            f"{report.CHANGES_RESULTS}",
+        )(f)
+        f = click.option(
+            "--split-core-fraction",
+            type=click.FloatRange(min=0, max=1),
+            default=split_refine.Refine().core_fraction,
+            show_default=True,
+            help="--split-flood intensity: each object's start is its core, the voxels at "
+            "least this fraction of its deepest distance from its own edge (0-1) "
+            f"{report.CHANGES_RESULTS}",
+        )(f)
+        f = click.option(
+            "--extent-local-otsu-um",
+            type=click.FloatRange(min=0),
+            default=0.0,
+            show_default=True,
+            help="--split-flood intensity: grow the mask, per object, by the voxels above "
+            "the Otsu threshold of its bounding box widened by this many µm on each axis "
+            f"(pixels on an uncalibrated image); 0 = off {report.CHANGES_RESULTS}",
+        )(f)
+        return click.option(
+            "--split-flood",
+            type=click.Choice(split_refine.FLOODS),
+            default=objects.DEFAULT_SEEDS,
+            show_default=True,
+            help="How the split's objects are drawn: distance (as split) or intensity (a "
+            "watershed of the signal from each object's core, so cuts follow the dark gap "
+            f"between nuclei); intensity implies --count-objects {report.CHANGES_RESULTS}",
+        )(f)
+
+    return apply
+
+
+def refine_of(config: dict) -> split_refine.Refine:
+    """The `split_refine.Refine` of a command's parameters ``config`` (a setting it lacks, as
+    an older run's record: the default, which refines nothing)."""
+    d = split_refine.Refine()
+    return split_refine.Refine(
+        flood=config.get("split_flood", d.flood),
+        extent_um=config.get("extent_local_otsu_um", d.extent_um),
+        core_fraction=config.get("split_core_fraction", d.core_fraction),
+        opening=config.get("object_opening", d.opening),
+        z_trim=config.get("z_trim", d.z_trim),
+    )
+
+
+def splits(split_min_distance_um: float, seeds: str) -> bool:
+    """Whether a run splits touching objects: a split distance, or intensity seeds."""
+    return split_min_distance_um > 0 or seeds != objects.DEFAULT_SEEDS
+
+
 def counts_objects(config: dict) -> bool:
-    """Whether a run counts objects: --count-objects, a watershed split, or any
-    per-object analysis (each implies counting)."""
+    """Whether a run counts objects: --count-objects, a watershed split, a refinement
+    that redraws the objects (`split_refine.Refine.active`), or any per-object analysis
+    (each implies counting)."""
     opts = chosen(config)
     asked = (
         opts.get("object_shape")
@@ -121,8 +279,10 @@ def counts_objects(config: dict) -> bool:
         or opts["radial_centre"] != "off"
         or opts["exclude_border_objects"]
         or opts["associate_channel"] is not None
+        or opts.get("spheroid_geometry")
     )
-    return bool(config["count_objects"] or config["split_min_distance_um"] > 0 or asked)
+    split = splits(config["split_min_distance_um"], config["split_seeds"])
+    return bool(config["count_objects"] or split or refine_of(config).active or asked)
 
 
 def object_analyses(

@@ -46,7 +46,7 @@
 /* a mean's value above its bar, where the column is too narrow beside it: a halo of the ground keeps it off the dots */
 .meanAbove {
   stroke: var(--paper);
-  stroke-width: 3px;
+  stroke-width: var(--mark-w);
   stroke-linejoin: round;
   paint-order: stroke;
 }
@@ -84,7 +84,7 @@
 .hit:focus-visible {
   stroke: var(--ink);
   stroke-width: 1.5;
-  r: 8px;
+  r: var(--dot-sm);
 }
 .box {
   fill: none;
@@ -141,7 +141,7 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  transform: translate(-50%, calc(-100% - 12px));
+  transform: translate(-50%, calc(-100% - var(--space-3)));
   white-space: nowrap;
 }
 .tip strong {
@@ -170,7 +170,7 @@
 .open:hover {
   text-decoration: underline;
   text-decoration-color: var(--accent-line);
-  text-underline-offset: 3px;
+  text-underline-offset: var(--ring-offset);
 }
 .open:focus-visible {
   border-radius: var(--radius-hair);

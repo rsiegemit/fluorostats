@@ -38,6 +38,9 @@ if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", () => (navigating = false), true);
 }
 
+/** Whether the focus on `el` is the keyboard's own (a key that moves focus was the last thing pressed): focus the pointer gave a control is not a question about it. */
+export const keyboardFocus = (el: Element) => navigating && el.matches(":focus-visible");
+
 /** While a tooltip is open: Escape and a scroll take it away, and so does focus gone elsewhere (a sheet or the palette
     opened by its shortcut, another page shown): the pointer never left the anchor, but the tooltip no longer belongs
     to anything in view. */
@@ -90,13 +93,15 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
   }, [hide]);
   const stay = useCallback(() => window.clearTimeout(timer.current), []);
   const focus = useCallback((el: Element) => {
-    if (navigating && el.matches(":focus-visible")) setOpen(true);
+    if (keyboardFocus(el)) setOpen(true);
   }, []);
 
   useLayoutEffect(() => {
     if (!open || !anchor.current || !tip.current) return;
     const next = place(anchor.current.getBoundingClientRect(), tip.current.getBoundingClientRect(), placement);
-    setPos((p) => (p && p.top === next.top && p.left === next.left ? p : next));
+    // under a pixel apart is the same place: Firefox measures a tip at a fractional left a hair wider or narrower, and an
+    // exact match placed it again on every render, without end (React's update-depth error)
+    setPos((p) => (p && Math.abs(p.top - next.top) < 1 && Math.abs(p.left - next.left) < 1 ? p : next));
   }, [open, anchor, placement, content]); // content: a new text may change its size
 
   useTipDismissal(open, hide, anchor, tip);

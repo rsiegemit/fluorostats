@@ -214,7 +214,10 @@ function sessionFoldersNote(conditions: readonly Condition[], noun = "stack"): s
   const placed = new Set(groups.flatMap((g) => g.stacks.map((st) => st.id)));
   const strays = [...new Set(conditions.flatMap((c) => c.stacks.filter((st) => !placed.has(st.id)).map((st) => `“${fileStem(basename(st.path))}”`)))];
   const stray = strays.length ? ` ${listed(strays)} ${strays.length === 1 ? "names" : "name"} no condition.` : "";
-  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
+  // plate wells are each a condition, never pooled by row: a layout of one condition per row or column is the user's to make
+  const wells = conditions.every((c) => c.stacks.every((st) => /^[A-P]\d{1,2}$/.test(fileStem(basename(st.path)))));
+  const rows = wells ? " (each plate well a condition of its own; if a row or column of the plate is one condition, put its wells into one condition after the split)" : "";
+  return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}${rows}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
 }
 
 /** A fill's note as the sheet says it: the session note counts the run's samples ("6 images"), not always stacks (r35 app-real F1). */
@@ -419,6 +422,11 @@ function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draf
     notes: [note, ...said],
   };
 }
+
+/** A fill's note without its offer to choose an analysis that takes blanks (`asideNote`) once the analysis chosen takes
+    them (`usesBlanks`): never asking for the analysis already chosen. */
+export const withoutBlankOffer = (note: string, usesBlanks: boolean): string =>
+  usesBlanks ? note.replace(/, or choose an analysis that takes blanks(?: \([^)]*\))? to use (?:it|them) as one/, "") : note;
 
 /** The question the fill leaves about files named like blanks that belong to no condition; `takers`: the analyses that take blanks, named. */
 function asideNote(paths: readonly string[], usesBlanks: boolean, takers: readonly string[]): string {

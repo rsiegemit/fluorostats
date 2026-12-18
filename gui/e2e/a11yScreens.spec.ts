@@ -180,10 +180,14 @@ test.describe("Experiment", () => {
 
   test("Save in: the data note describes the button it warns about", async ({ page }) => {
     await login(page, experiment());
+    // the settings come with the analysis and push Output down: a picker opened before would move under the pointer
+    await expect(side(page).getByText("Ready to run.")).toBeVisible();
     await side(page).getByRole("radiogroup", { name: "Save results in" }).getByRole("radio", { name: "A folder…" }).click();
     const picker = side(page).getByRole("group", { name: "Save results in" });
-    await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).dblclick();
-    await expect(picker.getByRole("note")).toBeVisible();
+    // Enter on the row opens it, as a double-click does: a double-click is two clicks too close for WebKit under load
+    await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).click();
+    await page.keyboard.press("Enter");
+    await expect(picker.getByRole("note")).toBeVisible({ timeout: 15_000 });
     await expect(picker.getByRole("button", { name: "Save in “data”" })).toHaveAccessibleDescription(/^“data” holds .+: FluoroStats asks before writing into it\.$/);
   });
 });
@@ -193,6 +197,8 @@ test("Settings names each Copy path button by its folder", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+,");
   const settings = page.getByRole("dialog", { name: "Settings" });
   await expect(settings).toBeVisible();
+  // the folders come from the server after the sheet opens: wait for them, not for the sheet
+  await expect.poll(() => settings.getByRole("button", { name: /^Copy path/ }).count(), { timeout: 15_000 }).toBeGreaterThan(1);
   const names = await settings.getByRole("button", { name: /^Copy path/ }).evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
   expect(names.length).toBeGreaterThan(1);
   expect(new Set(names).size).toBe(names.length);

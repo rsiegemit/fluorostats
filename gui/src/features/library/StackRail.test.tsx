@@ -110,6 +110,26 @@ describe("StackRail", () => {
     expect(useApp.getState().stackPath).toBe(`${Agar}/control.oib`);
   });
 
+  it("is one Tab stop, on the open stack, and ↑ ↓ Home End move among its tiles (jsdom lays nothing out, so each tile is on its own row in order)", async () => {
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
+    const [a, b] = within(list).getAllByRole("button");
+    // the blank is the last tile, under its own heading: the arrows pass from the samples to it
+    const c = screen.getByRole("button", { name: "control" });
+    // the open stack ("dextran 1") is the one Tab takes; the others are reached by the arrows
+    expect([a, b, c].map((t) => t!.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
+    a!.focus();
+    fireEvent.keyDown(a!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(a); // no layout: every tile has the same top, so none is below another
+    fireEvent.keyDown(a!, { key: "End" });
+    expect(document.activeElement).toBe(c);
+    expect(c!.getAttribute("tabindex")).toBe("0");
+    expect(a!.getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(c!, { key: "Home" });
+    expect(document.activeElement).toBe(a);
+  });
+
   it("shows another condition's stacks in place, and opens the library from Library", async () => {
     const onLibrary = vi.fn();
     wrap(<StackRail onLibrary={onLibrary} />);
@@ -135,11 +155,27 @@ describe("LibrarySheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // arrow keys did nothing and nothing showed focus: the sheet opened with the focus on its own container
+  it("opens with the focus on its filter, and Escape clears a filter before it puts the sheet away", async () => {
+    const onClose = vi.fn();
+    wrap(<LibrarySheet start={Agar} onClose={onClose} />);
+    const filter = await screen.findByRole("textbox", { name: "Filter this folder" });
+    expect(filter).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Library" })).not.toHaveFocus();
+    fireEvent.change(filter, { target: { value: "control" } });
+    fireEvent.keyDown(filter, { key: "Escape" });
+    expect(filter).toHaveValue("");
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(filter, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("names the folder in view in its path when the head is the allowed-folder picker", async () => {
     api.roots.mockResolvedValue({ roots: ["/data", "/other"], workdir: "/work" });
     wrap(<LibrarySheet start={Agar} onClose={() => {}} />);
     const path = await screen.findByRole("navigation", { name: "Folder path" });
     await waitFor(() => expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("aria-current", "location"));
+    expect(within(path).getByText("Agar 1.5%")).toHaveAttribute("title", "Agar 1.5%"); // whole on hover when cut
     expect(within(path).getByRole("button", { name: "Exp" })).toBeInTheDocument();
   });
 
@@ -157,5 +193,29 @@ describe("LibrarySheet", () => {
     fireEvent.click(await within(list).findByText("dextran 2.oib"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 2.oib`);
+  });
+});
+
+// a tile is always named, by its stem or, where the file is only an extension, by its whole name
+describe("a rail tile's name", () => {
+  it("is never empty, whatever the file is called", async () => {
+    const dir = "/data/Odd";
+    LISTINGS[dir] = { path: dir, parent: "/data", entries: [entry(dir, ".tif"), entry(dir, "plain.tif")] };
+    useApp.getState().openStack(`${dir}/plain.tif`);
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Odd" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
+    expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([".tif", "plain"]);
+  });
+});
+
+// a screen reader reads a group's description: the folder's name and its place, never the home folder's path
+describe("the rail's folder name", () => {
+  it("carries the folder cut in the middle as its description, not the whole path", async () => {
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
+    const folder = list.parentElement!.querySelector("p[title]") as HTMLElement;
+    expect(folder.getAttribute("title")).toBe("/data/…/Agar 1.5%");
+    expect(folder.getAttribute("title")).not.toContain("/Exp/");
   });
 });

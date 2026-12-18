@@ -4,8 +4,10 @@ its tables (or a sample sheet beside the stacks) and any file as it is."""
 from __future__ import annotations
 
 import csv
+import io
 import os
 import re
+import struct
 import tempfile
 import time
 import unicodedata
@@ -15,7 +17,8 @@ from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from PIL import Image
 from pydantic import BaseModel
 
 from ..report import RUN_RECORD, read_record  # what makes a folder a run
@@ -308,14 +311,48 @@ def _read_table(p: Path, max_rows: int) -> Table:
     return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
 
 
+# The most pixels a small print decodes: a figure larger than this is refused unread (413).
+SMALL_PRINT_MAX_PIXELS = 64_000_000
+
+
+def _small(p: Path, max_dim: int) -> Response:
+    """The image at ``p`` shrunk to at most ``max_dim`` on a side, in colour, as a PNG: a
+    list's small print of a figure, never the whole file. A file no reader opens has none (204);
+    one past `SMALL_PRINT_MAX_PIXELS` is refused before it is decoded (413), and one a decoder
+    fails on as corrupt is refused (422), never a server error."""
+    try:
+        with Image.open(p) as im:  # reads the header only
+            if im.width * im.height > SMALL_PRINT_MAX_PIXELS:
+                raise HTTPException(413, f"{p.name} is too large for a small print")
+            im.draft("RGB", (max_dim, max_dim))  # JPEG: decode at the smallest scale that fits
+            im.thumbnail((max_dim, max_dim))
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+    except (OSError, Image.DecompressionBombError):  # not an image, or one too large to open
+        return Response(status_code=204)
+    except (ValueError, SyntaxError, EOFError, struct.error, ZeroDivisionError) as e:
+        # exception ERR-2: Pillow's decoders fail on a corrupt file in errors of their own
+        raise HTTPException(422, f"{p.name} could not be read as an image: {e}") from e
+    return Response(buf.getvalue(), media_type="image/png")
+
+
 @router.get("/raw")
-def get_raw(request: Request, path: str, download: bool = False, name: str | None = None):
+def get_raw(
+    request: Request,
+    path: str,
+    download: bool = False,
+    name: str | None = None,
+    max_dim: int | None = Query(None, ge=8, le=1024),
+):
     """The file at ``path``; with ``download``, saved as ``name`` (the interface's name for
     it, "<run> — Per stack.csv"), else as the file's own name: a browser takes the
-    header's name over the link's (r15 quant walk N-L1)."""
+    header's name over the link's. With ``max_dim``, an image shrunk to
+    at most that many pixels a side (`_small`): what a list of figures draws."""
     p = confine(path, request.app.state.settings.readable)
     if not p.is_file():
         raise HTTPException(404, f"{p} is not a file")
+    if max_dim:
+        return _small(p, max_dim)
     saved = PurePath(name).name if name else p.name  # a name, never a path
     return FileResponse(p, filename=saved if download else None)
 

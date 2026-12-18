@@ -164,7 +164,9 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
     const alone = groups.filter((g) => g.nPrimary > 0).length < 2;
     const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : alone ? "" : "Nothing to compare it with.";
     // a count's one whole value whole: "Mean 31", never "31.0" (r15 quant walk S12)
-    return [`Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}.`, rest, censored].filter(Boolean).join(" ");
+    // one sample: its value, never the "mean" of one (design r3 R3-5)
+    const lead = top.n === 1 ? `${tiedMeanText([top], metric)} in ${said(top.name)} (one sample).` : `Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}.`;
+    return [lead, rest, censored].filter(Boolean).join(" ");
   }
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say

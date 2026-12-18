@@ -8,19 +8,28 @@ checks (complementary to intensity-based `morphometry.lateral_homogeneity`).
 
 from __future__ import annotations
 
+import functools
+
 
 import numpy as np
 from scipy import ndimage as ndi
-from skimage.morphology import local_maxima, reconstruction
+from skimage.morphology import h_maxima, local_maxima, reconstruction
 from skimage.segmentation import clear_border, watershed
 
-from . import notes
+from . import backend
 from ._numpy_compat import quiet_shape_setting
 from .distance import distance_transform
-from .metrics_3d import density_per_mm3
 from .segment import label_sizes, remove_small_labels
-from .spatial import DEFAULT_TILES, tile_point_density, tile_reduce
-from .stats import coefficient_of_variation, gini
+
+# where the objects lie: `object_layout`'s, named here too, as the library always has
+from .object_layout import (
+    nearest_neighbor_stats as nearest_neighbor_stats,
+    object_mask_association as object_mask_association,
+    object_density_per_mm3 as object_density_per_mm3,
+    centroid_homogeneity as centroid_homogeneity,
+    angular_homogeneity as angular_homogeneity,
+    radial_distribution as radial_distribution,
+)
 
 
 def label_3d(mask: np.ndarray, min_size: int = 0) -> tuple[np.ndarray, int]:
@@ -40,7 +49,7 @@ def label_3d(mask: np.ndarray, min_size: int = 0) -> tuple[np.ndarray, int]:
     n : int
         Number of components after filtering.
     """
-    labels, n = ndi.label(mask)
+    labels, n = backend.ndimage("label", mask)
     if min_size <= 0 or n == 0:
         return labels, int(n)
     return remove_small_labels(labels, min_size)
@@ -95,22 +104,100 @@ def _object_groups(boxes: list):
         yield group[0], group[1], tuple(slice(lo, hi) for lo, hi in group[2])
 
 
+def parse_seeds(seeds: str) -> tuple[str, float | None]:
+    """A `watershed_split` ``seeds`` spec as ``(kind, value)``: ``"distance"`` (no value),
+    ``"log:<sigma>"`` or ``"hmax:<h>"`` with a positive number. ValueError naming the
+    accepted forms for anything else."""
+    kind, sep, value = seeds.partition(":")
+    if kind == "distance" and not sep:
+        return kind, None
+    if kind in ("log", "hmax") and sep:
+        try:
+            number = float(value)
+        except ValueError:
+            number = float("nan")
+        if number > 0 and np.isfinite(number):
+            return kind, number
+    raise ValueError(
+        f"seeds must be 'distance', 'log:<sigma>' or 'hmax:<h>' (a positive number), got {seeds!r}"
+    )
+
+
+def _distance_seeds(m, image, value, sampling, min_distance):
+    """The distance transform and its h-maxima, ``h = min_distance / 2`` (`watershed_split`)."""
+    dist = distance_transform(m, sampling)
+    # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
+    # peaks joined above their saddle by less than h merge into one plateau, one seed.
+    rec = h_reconstruction(dist, m, min_distance / 2)
+    return dist, local_maxima(rec, connectivity=m.ndim) & m
+
+
+def log_response(image, sigma: float, spacing, axes=None) -> np.ndarray:
+    """The scale-normalised Laplacian-of-Gaussian blob response ``-sigma² ∇²G * image`` at
+    ``sigma`` (in the units of ``spacing``, one per axis), over ``axes`` only (every axis by
+    default; an axis left out is neither smoothed nor differentiated: `dense_hint` looks within
+    planes). Over every axis it is `scipy.ndimage.gaussian_laplace`'s, term for term (written
+    out, as older SciPy takes no ``axes``)."""
+    axes = tuple(range(image.ndim)) if axes is None else tuple(axes)
+    s = [sigma / float(sp) if a in axes else 0.0 for a, sp in enumerate(spacing)]
+    terms = [
+        ndi.gaussian_filter(image, s, order=[2 if b == a else 0 for b in range(image.ndim)])
+        for a in axes
+    ]
+    return -(sigma**2) * functools.reduce(np.add, terms)  # in axis order, as gaussian_laplace sums
+
+
+def log_window(sigma: float, spacing, axes=None) -> tuple[int, ...]:
+    """The local-maximum window of `log_response`'s peaks: ``2 round(sigma) + 1`` voxels on
+    each axis of ``axes`` (every axis by default), 1 on the others."""
+    axes = range(len(spacing)) if axes is None else axes
+    return tuple(2 * max(1, round(sigma / float(sp))) + 1 if a in axes else 1 for a, sp in enumerate(spacing))  # fmt: skip
+
+
+def _log_seeds(m, image, sigma, sampling, min_distance):
+    """The blob response at ``sigma`` (`log_response`; in the units of ``sampling``, else
+    voxels) and its local maxima over a `log_window` that are positive and in ``m``."""
+    spacing = (1.0,) * m.ndim if sampling is None else tuple(float(s) for s in sampling)
+    response = log_response(image, sigma, spacing)
+    peaks = (response == ndi.maximum_filter(response, size=log_window(sigma, spacing))) & m
+    return response, peaks & (response > 0)
+
+
+def _hmax_seeds(m, image, fraction, sampling, min_distance):
+    """The image and its h-maxima, ``h`` that ``fraction`` of the 1-99th percentile range
+    of the image inside ``m``: bright peaks that rise more than ``h`` above their saddle."""
+    lo, hi = np.percentile(image[m], (1, 99))
+    h = fraction * float(hi - lo)
+    if h <= 0:  # flat inside the mask: no peak rises, each component stays one object
+        return image, np.zeros(m.shape, bool)
+    return image, h_maxima(image, h).astype(bool) & m
+
+
+# `watershed_split`'s seedings by name: ``(mask, image, value, sampling, min_distance)`` to
+# ``(landscape, peaks)``; the watershed floods ``-landscape`` from the peaks.
+SEEDINGS = {"distance": _distance_seeds, "log": _log_seeds, "hmax": _hmax_seeds}
+# the seeding `watershed_split` uses unless told: the distance transform's, a split at necks
+DEFAULT_SEEDS = "distance"
+
+
 def watershed_split(
     mask: np.ndarray,
     min_size: int = 0,
     min_distance: float = 5,
     *,
     sampling: tuple[float, ...] | None = None,
+    seeds: str = DEFAULT_SEEDS,
+    image: np.ndarray | None = None,
 ) -> tuple[np.ndarray, int]:
-    """Split touching convex objects via a distance-transform watershed.
+    """Split touching convex objects by a seeded watershed.
 
     Connected-component labeling merges touching nuclei/cells into one object
-    (fluorostats' main under-count failure mode in crowded fields). This seeds
-    a watershed at the h-maxima of the Euclidean distance transform (EDT), with
-    ``h = min_distance / 2``: a seed is a distance peak that rises more than
-    ``min_distance / 2`` above the saddle joining it to any higher peak. Bumps
-    of an irregular outline and the ridge of an elongated object are shallower
-    than that, so they do not split one object.
+    (fluorostats' main under-count failure mode in crowded fields). By default
+    (``seeds="distance"``) this seeds a watershed at the h-maxima of the Euclidean
+    distance transform (EDT), with ``h = min_distance / 2``: a seed is a distance
+    peak that rises more than ``min_distance / 2`` above the saddle joining it to any
+    higher peak. Bumps of an irregular outline and the ridge of an elongated object
+    are shallower than that, so they do not split one object.
 
     Geometrically, two touching objects whose inscribed radius is ``r`` and
     whose neck has half-width ``w`` (both in pixels/voxels) are split when
@@ -119,6 +206,18 @@ def watershed_split(
     ``min_distance / 2``; at exactly ``min_distance / 2`` the peaks merge).
     Every connected component keeps at least one seed, so objects too small to
     seed stay single objects.
+
+    Dense nuclei whose union is round have no neck; two seedings of ``image`` (the
+    intensity the mask was cut from, its shape) split them instead, the watershed
+    flooding the negative of their landscape (`SEEDINGS`):
+
+    - ``"log:<sigma>"``: local maxima of the scale-normalised Laplacian-of-Gaussian
+      response at ``sigma`` (about a nucleus radius / sqrt(ndim), in the units of
+      ``sampling``), one seed per blob;
+    - ``"hmax:<h>"``: h-maxima of the image, ``h`` that fraction of the 1-99th
+      percentile intensity range inside the mask.
+
+    ``min_distance`` is used by ``"distance"`` only.
 
     Connectivity is the same as `label_3d`'s: objects are face-connected (4 in
     2D, 6 in 3D), so objects touching only at a corner or edge never share a
@@ -135,20 +234,22 @@ def watershed_split(
         About the smallest object radius, in pixels/voxels (or in the units of
         ``sampling`` when given): the neck-depth criterion above (seed
         dynamics > ``min_distance / 2``). Larger means fewer splits.
-    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). The EDT and
-        ``min_distance`` are then physical, which splits anisotropic stacks
-        correctly.
+    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). The EDT,
+        ``min_distance`` and the LoG ``sigma`` are then physical, which splits
+        anisotropic stacks correctly.
+    seeds : ``"distance"`` (default), ``"log:<sigma>"`` or ``"hmax:<h>"`` (`parse_seeds`).
+    image : the intensity ``mask`` was cut from; the intensity seedings need it.
 
     Returns (labels, n).
     """
+    kind, value = parse_seeds(seeds)
+    if kind != "distance" and (image is None or np.shape(image) != np.shape(mask)):
+        raise ValueError(f"seeds {seeds!r} need the image the mask was cut from, of its shape")
     m = mask > 0
     if not m.any():
         return np.zeros(m.shape, int), 0
-    dist = distance_transform(m, sampling)
-    # h-maxima as regional maxima of the reconstruction of (EDT - h) under the EDT;
-    # peaks joined above their saddle by less than h merge into one plateau, one seed.
-    rec = h_reconstruction(dist, m, min_distance / 2)
-    peaks = local_maxima(rec, connectivity=m.ndim) & m
+    pixels = None if image is None else np.asarray(image, dtype=float)
+    landscape, peaks = SEEDINGS[kind](m, pixels, value, sampling, min_distance)
     markers, _ = ndi.label(peaks, structure=np.ones((3,) * m.ndim))
     components, n_comp = ndi.label(m)
     # A plateau joined across a corner can span two face-connected components:
@@ -158,9 +259,9 @@ def watershed_split(
     n_seeds = int(markers.max())
     unseeded = np.setdiff1d(np.arange(1, n_comp + 1), components[markers > 0])
     if unseeded.size:  # components too small to seed: one marker each
-        pos = ndi.maximum_position(dist, components, unseeded)
+        pos = ndi.maximum_position(landscape, components, unseeded)
         markers[tuple(np.array(pos).T)] = np.arange(n_seeds + 1, n_seeds + unseeded.size + 1)
-    labels = watershed(-dist, markers, mask=m)
+    labels = watershed(-landscape, markers, mask=m)
     if min_size > 0:
         return remove_small_labels(labels, min_size)
     return labels, int(labels.max())
@@ -294,11 +395,30 @@ def object_centroids(labels: np.ndarray) -> np.ndarray:
     """Centroid per object in voxel units, shape (N, labels.ndim): (z, y, x) for a
     3D label image, (y, x) for 2D. One row per label present, in label order;
     ids missing from a non-contiguous label image give no row."""
+    if (centers := backend.offload(_centroids_gpu, labels)) is not None:
+        return centers
     ids = np.unique(labels[labels > 0])
     if ids.size == 0:
         return np.zeros((0, labels.ndim), dtype=float)
     centers = ndi.center_of_mass(labels > 0, labels, ids)
     return np.asarray(centers, dtype=float)
+
+
+def _centroids_gpu(g, labels: np.ndarray) -> np.ndarray:
+    """`object_centroids` on the GPU: each axis's coordinate sum over the label's voxels, a
+    whole number, so exact (and so independent of the order it is summed in) as scipy's
+    float64 sums are, divided by the voxel count as scipy divides."""
+    xp = g.xp
+    lab = xp.asarray(labels, dtype=xp.int64).ravel()
+    n = int(lab.max()) if lab.size else 0
+    counts = xp.bincount(lab, minlength=n + 1)
+    ids = xp.flatnonzero(counts[1:]) + 1
+    sums = [
+        xp.bincount(lab, weights=xp.broadcast_to(grid, labels.shape).ravel(), minlength=n + 1)
+        for grid in xp.ogrid[tuple(slice(0, k) for k in labels.shape)]
+    ]
+    centers = xp.stack([s[ids] / counts[ids] for s in sums], axis=1)
+    return backend.to_host(centers).astype(float).reshape(-1, labels.ndim)
 
 
 def object_shape_metrics(
@@ -346,258 +466,4 @@ def object_shape_metrics(
         "solidity": np.asarray(solid, dtype=float),
         "major_axis": np.asarray(maj, dtype=float),
         "minor_axis": np.asarray(minr, dtype=float),
-    }
-
-
-def nearest_neighbor_stats(
-    centroids: np.ndarray,
-    voxel_size_um: tuple[float, ...] | None = None,
-) -> dict:
-    """Nearest-neighbour spacing + Clark-Evans clustering index for a point set.
-
-    Characterises the spatial *pattern* of objects: are they clustered, randomly
-    (Poisson) placed, or regularly spaced? Uses each object's distance to its
-    nearest neighbour, compared to the value expected under complete spatial
-    randomness (CSR) at the same density in the point bounding box.
-
-    Parameters
-    ----------
-    centroids : (N, D) array of object positions (voxel coords); D is 2 or 3.
-    voxel_size_um : optional per-axis size for physical distances (else pixels).
-
-    Returns
-    -------
-    dict with keys:
-        mean_nn_dist, median_nn_dist — nearest-neighbour distance.
-        clark_evans_R — observed / CSR-expected mean NN (<1 clustered, ≈1 random,
-            >1 dispersed/regular), using the 2D or 3D CSR formula for the number
-            of axes with non-zero range (a constant axis is dropped); NaN if that
-            number is not 2 or 3 (with a warning when it is below 2).
-        pattern — "clustered" | "random" | "dispersed" from ``clark_evans_R``.
-        n — number of points.
-    """
-    from scipy.spatial import cKDTree
-
-    pts = np.asarray(centroids, dtype=float)
-    n, d = pts.shape if pts.ndim == 2 else (0, 0)
-    if n < 2:
-        return {
-            "mean_nn_dist": float("nan"),
-            "median_nn_dist": float("nan"),
-            "clark_evans_R": float("nan"),
-            "pattern": "n/a",
-            "n": int(n),
-        }
-    scale = np.asarray(voxel_size_um if voxel_size_um is not None else (1.0,) * d, float)
-    xy = pts * scale
-    nn = cKDTree(xy).query(xy, k=2)[0][:, 1]  # distance to nearest other point
-    mean_nn = float(nn.mean())
-    ranges = xy.max(0) - xy.min(0)
-    # The pattern's dimension is the number of axes the points actually span: 3D
-    # centroids in one z-plane are a 2D pattern and take the 2D CSR constant.
-    d_eff = int((ranges > 0).sum())
-    lam = n / float(np.prod(ranges[ranges > 0]))
-    if d_eff == 2:
-        expected = 0.5 / np.sqrt(lam)
-    elif d_eff == 3:
-        expected = 0.55396 / lam ** (1.0 / 3.0)
-    else:
-        if d_eff < 2:
-            notes.warn(
-                f"nearest_neighbor_stats: the points span fewer than 2 axes "
-                f"({d_eff}); clark_evans_R is NaN.",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-        expected = float("nan")
-    R = mean_nn / expected if expected and expected == expected else float("nan")
-    pattern = (
-        "n/a" if R != R else ("clustered" if R < 0.9 else "dispersed" if R > 1.1 else "random")
-    )
-    return {
-        "mean_nn_dist": mean_nn,
-        "median_nn_dist": float(np.median(nn)),
-        "clark_evans_R": float(R) if R == R else float("nan"),
-        "pattern": pattern,
-        "n": int(n),
-    }
-
-
-def object_mask_association(
-    centroids: np.ndarray,
-    mask: np.ndarray,
-    voxel_size_um: tuple[float, ...] | None = None,
-    max_dist_um: float | None = None,
-) -> dict:
-    """How close objects sit to a reference structure (e.g. nuclei to a network).
-
-    Distance from each object centroid to the nearest ``True`` voxel of ``mask``.
-    The last ``mask.ndim`` columns of ``centroids`` are used, so 3D ``(z, y, x)``
-    centroids work against a 2D projection mask (uses ``y, x``) or a 3D mask.
-
-    Parameters
-    ----------
-    centroids : (N, >=mask.ndim) array of object positions in voxel coordinates.
-    mask : bool array — the reference structure to measure distance to.
-    voxel_size_um : optional per-axis size for physical distances (else pixels);
-        its last ``mask.ndim`` entries are used, so a (z, y, x) size suits a 2D mask.
-    max_dist_um : "within" threshold for the co-localised fraction; defaults to
-        one voxel step (objects effectively on the structure).
-
-    Returns
-    -------
-    dict with keys: median_distance, mean_distance, frac_within, n.
-    NaN / 0 counts if there are no objects or an empty mask.
-    """
-    m = np.asarray(mask) > 0
-    pts = np.asarray(centroids, dtype=float)
-    if pts.shape[0] == 0 or not m.any():
-        return {
-            "median_distance": float("nan"),
-            "mean_distance": float("nan"),
-            "frac_within": float("nan"),
-            "n": int(pts.shape[0]),
-        }
-    sampling = tuple(voxel_size_um)[-m.ndim :] if voxel_size_um is not None else (1.0,) * m.ndim
-    dt = ndi.distance_transform_edt(~m, sampling=sampling)
-    idx = np.round(pts[:, -m.ndim :]).astype(int)
-    for ax in range(m.ndim):
-        idx[:, ax] = np.clip(idx[:, ax], 0, m.shape[ax] - 1)
-    dist = dt[tuple(idx.T)]
-    thr = max_dist_um if max_dist_um is not None else float(max(sampling))
-    return {
-        "median_distance": float(np.median(dist)),
-        "mean_distance": float(np.mean(dist)),
-        "frac_within": float(np.mean(dist <= thr)),
-        "n": int(pts.shape[0]),
-    }
-
-
-def object_density_per_mm3(
-    n_objects: int,
-    shape_zyx: tuple[int, int, int],
-    voxel_size_um: tuple[float, float, float],
-) -> float:
-    """Object count divided by the imaged volume in mm³ (see
-    `metrics_3d.density_per_mm3`; NaN with a warning for a zero volume)."""
-    return density_per_mm3(n_objects, shape_zyx, voxel_size_um)
-
-
-def centroid_homogeneity(
-    centroids: np.ndarray,
-    shape_zyx: tuple[int, int, int],
-    tiles: int = DEFAULT_TILES,
-    valid: np.ndarray | None = None,
-) -> dict:
-    """Spatial uniformity of object centroids over an XY tile grid.
-
-    Accepts centroids as (N, 3) in (z, y, x) voxel order (as from
-    ``object_centroids``) or (N, 2) in (y, x), with ``shape_zyx`` the matching
-    (Z, Y, X) or (Y, X) shape; only the last two axes are tiled. Same Gini/CV
-    summary as
-    `morphometry.lateral_homogeneity`, but computed on object *counts per
-    tile* rather than intensity per tile. With ``valid`` (2D, the measured pixels of a
-    field masked with NaN: `segment.finite_region`) only the tiles it covers wholly are
-    counted, a tile partly outside it would read low by what it lacks; fewer than two
-    such tiles give NaN.
-
-    Returns dict with keys: centroid_gini, centroid_cv, n_objects.
-    """
-    n_obj = centroids.shape[0]
-    nan = {"centroid_gini": float("nan"), "centroid_cv": float("nan"), "n_objects": int(n_obj)}
-    if n_obj == 0:
-        return nan
-    counts = tile_point_density(centroids, (shape_zyx[-2], shape_zyx[-1]), grid=(tiles, tiles))
-    if valid is not None:
-        measured = tile_reduce(valid, lambda t: bool(t.all()), grid=(tiles, tiles))
-        counts = counts[measured == 1]
-        if counts.size < 2:
-            return nan
-    counts = counts.ravel()
-    return {
-        "centroid_gini": float(gini(counts)),
-        "centroid_cv": float(coefficient_of_variation(counts)),
-        "n_objects": int(n_obj),
-    }
-
-
-def angular_homogeneity(
-    centroids: np.ndarray,
-    center: tuple[float, float],
-    bins: int = 36,
-) -> dict:
-    """Circumferential uniformity of points around a centre (polar angle).
-
-    Complements `centroid_homogeneity` (Cartesian tiles) for annular geometry:
-    are objects spread evenly around the ring or clustered on one side? Uses
-    the last two columns of ``centroids`` as (y, x); ``center`` is (cy, cx).
-
-    Returns dict with keys:
-        angular_gini — 0 when counts are even across all angle bins, → 1 when
-            concentrated in a narrow arc.
-        resultant_length — circular concentration |mean(e^{iθ})|, 0 (uniform)
-            to 1 (all one direction).
-        dominant_angle_deg — direction of the mean vector, in [0, 360).
-        n — number of points.
-    """
-    pts = np.asarray(centroids, dtype=float)
-    if pts.shape[0] == 0:
-        return {
-            "angular_gini": float("nan"),
-            "resultant_length": float("nan"),
-            "dominant_angle_deg": float("nan"),
-            "n": 0,
-        }
-    dy = pts[:, -2] - center[0]
-    dx = pts[:, -1] - center[1]
-    ang = np.arctan2(dy, dx)
-    counts, _ = np.histogram(ang, bins=bins, range=(-np.pi, np.pi))
-    resultant = np.mean(np.exp(1j * ang))
-    return {
-        "angular_gini": float(gini(counts)),
-        "resultant_length": float(np.abs(resultant)),
-        "dominant_angle_deg": float(np.degrees(np.angle(resultant)) % 360.0),
-        "n": int(pts.shape[0]),
-    }
-
-
-def radial_distribution(
-    centroids: np.ndarray,
-    center: tuple[float, float],
-    n_bins: int = 8,
-    r_max: float | None = None,
-) -> dict:
-    """Fraction of points per normalised-radius shell from a centre.
-
-    Answers "do objects sit near the lumen edge, the outer edge, or evenly
-    through the wall?" Uses the last two columns of ``centroids`` as (y, x).
-
-    Returns dict with keys:
-        fractions — length-``n_bins`` array summing to 1 (inner→outer shells of
-            equal normalised-radius width).
-        mean_norm_radius — mean radius normalised to ``r_max`` (0 = centre).
-        r_max — the radius used for normalisation.
-        n — number of points.
-    Points all at the centre (``r_max`` 0 from the data) are in the inner shell;
-    an explicit ``r_max <= 0`` raises ValueError.
-    """
-    if r_max is not None and r_max <= 0:
-        raise ValueError(f"radial_distribution: r_max must be positive, got {r_max}")
-    pts = np.asarray(centroids, dtype=float)
-    if pts.shape[0] == 0:
-        return {
-            "fractions": np.zeros(n_bins),
-            "mean_norm_radius": float("nan"),
-            "r_max": float("nan"),
-            "n": 0,
-        }
-    r = np.hypot(pts[:, -2] - center[0], pts[:, -1] - center[1])
-    rmax = float(r_max) if r_max is not None else float(r.max())
-    rn = np.clip(r / rmax, 0.0, 1.0) if rmax > 0 else np.zeros_like(r)  # all at the centre
-    counts, _ = np.histogram(rn, bins=n_bins, range=(0.0, 1.0))
-    return {
-        "fractions": counts / counts.sum(),
-        "mean_norm_radius": float(rn.mean()),
-        "r_max": rmax,
-        "n": int(pts.shape[0]),
     }

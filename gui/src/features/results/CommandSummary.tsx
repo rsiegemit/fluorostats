@@ -1,10 +1,11 @@
 import { Download } from "lucide-react";
+import { TableScroll } from "./TableScroll";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
 import { useAnalyses, useCommandCatalog, useCommandOutputs, useRun, useTable } from "@/api/hooks";
-import { dirname, MISSING } from "@/lib/format";
+import { asFinite, dirname, listed, MISSING } from "@/lib/format";
 import { useSummarySpec } from "./hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
@@ -142,7 +143,7 @@ function StatsSummary({ run }: { run: Run }) {
 
 function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
   return (
-    <div className={ct.scroll}>
+    <TableScroll label="Samples needed">
       <table className={ct.table}>
         <caption className="visually-hidden">Samples needed</caption>
         <thead>
@@ -168,7 +169,7 @@ function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 
@@ -254,11 +255,33 @@ function FigureSummary({ run }: { run: Run }) {
   );
 }
 
+/** What a join made: the rows that matched, those left out for having no match, and the columns it added (the joined table's beyond the first table's own). */
+function JoinSummary({ run }: { run: Run }) {
+  const [name] = useCommandOutputs("join");
+  const joined = useTable((name && fileNamed(run.files, name)?.path) || null).data;
+  const first = useTable(typeof run.config?.table === "string" ? run.config.table : null).data;
+  const matched = asFinite(run.config?.rows_matched);
+  const left = asFinite(run.config?.rows_unmatched);
+  const added = joined && first ? joined.columns.filter((c) => !first.columns.includes(c)) : [];
+  const rows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
+  const leftOut = left ? `${rows(left)} without a match ${left === 1 ? "was" : "were"} left out` : "no row was left out for lack of a match";
+  return (
+    <div className={st.page}>
+      <section className={st.section} aria-label="Joined table">
+        <h2 className={st.h2}>Joined table</h2>
+        <p className={st.verdict}>{matched === null ? "The two tables were joined." : `Matched ${rows(matched)}; ${leftOut}.`}</p>
+        {added.length > 0 && <p className={st.lede}>{`Added the ${added.length === 1 ? "column" : "columns"} ${listed(added)}.`}</p>}
+      </section>
+    </div>
+  );
+}
+
 /** The Summary of a table or stack command's run. */
 export function CommandSummary({ run, tool }: { run: Run; tool: CommandId }) {
   if (tool === "stats") return <StatsSummary run={run} />;
   if (tool === "power") return <PowerSummary run={run} />;
   if (tool === "agreement") return <AgreementSummary run={run} />;
   if (tool === "validate") return <ValidateSummary run={run} />;
+  if (tool === "join") return <JoinSummary run={run} />;
   return <FigureSummary run={run} />;
 }

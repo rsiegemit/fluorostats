@@ -92,4 +92,20 @@ describe("the pixel-size question on stacks that lack both sizes", () => {
     // stacks that lack only the z-step, with one typed: nothing left to ask
     expect(ask({ z_step_um: "2" }, undefined, { ...uncalibrated, xy: false }).current.due.calibration).toBe(false);
   });
+
+  // a "measure in pixels" from before a preset was chosen let its µm settings run in pixels unasked
+  it("asks again once settings in µm are set, if pixels were chosen without them, and then remembers", () => {
+    const first = ask({});
+    act(() => first.current.calibration(() => {}).onPixels());
+    expect(ask({}).current.due.calibration).toBe(false);
+    expect(ask({ seed_sigma_um: 3, split_seeds: "distance" }).current.due.calibration).toBe(false); // a blob size no split reads
+    expect(ask({ extent_local_otsu_um: 3, split_flood: "distance" }).current.due.calibration).toBe(false); // a margin only objects drawn by signal read
+    expect(ask({ extent_local_otsu_um: 3, split_flood: "intensity" }).current.due.calibration).toBe(true);
+    const preset = { bg_radius_um: 8, min_size_um3: 50 };
+    const again = ask(preset);
+    expect(again.current.due.calibration).toBe(true);
+    act(() => again.current.calibration(() => {}).onPixels());
+    expect(ask(preset).current.due.calibration).toBe(false);
+    expect(ask({}).current.due.calibration).toBe(false);
+  });
 });

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -18,6 +18,7 @@ import { useRunningJob } from "./useRunningJob";
 import s from "./ExperimentWorkspace.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { stopped } from "@/lib/format";
 
 /** The run Experiment shows: the one named in the address (?job=), else the last run this page started while it runs. */
 function useShownRun(): [string | null, () => void] {
@@ -49,9 +50,9 @@ export function ExperimentWorkspace() {
   return (
     <div className={clsx(s.workspace, libraryOpen && s.withLibrary)}>
       {libraryOpen && (
-        <aside ref={libraryFocus.dock} className={s.library} aria-label="Library">
+        <aside ref={libraryFocus.dock} className={s.library} aria-label="Library" onKeyDown={(e) => hidesLibrary(e) && setLibraryOpen(false)}>
           <LibraryPanel
-            headAction={<IconButton size="sm" label="Hide the library" icon={<PanelLeftClose {...ICON} />} onClick={() => setLibraryOpen(false)} />}
+            headAction={<IconButton size="sm" label="Hide the library (Esc)" icon={<PanelLeftClose {...ICON} />} onClick={() => setLibraryOpen(false)} />}
             startFolder={ex.effectiveInput}
           />
         </aside>
@@ -75,6 +76,11 @@ export function ExperimentWorkspace() {
     </div>
   );
 }
+
+/** Whether this key, pressed inside the Library dock, puts it away, as it does the sheet Explore slides in: Escape, unless a
+    filter is being cleared by it or a menu or dialog drawn from the dock takes it. */
+const hidesLibrary = (e: KeyboardEvent<HTMLElement>) =>
+  e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof HTMLInputElement && e.target.value) && !(e.target instanceof Element && e.target.closest("[role='menu'], [role='dialog'], dialog"));
 
 /** Focus follows the Library dock: opened, into its filter; closed, back to the button that opens it. */
 function useLibraryFocus(open: boolean) {
@@ -111,7 +117,7 @@ function CatalogGate({ catalog, children }: { catalog: ReturnType<typeof useAnal
     return (
       <div className={s.loading}>
         <Notice tone="error" title="The analyses could not be loaded.">
-          {catalog.error.message}. Check that {APP_NAME} is still running, then reload the page.
+          {stopped(catalog.error.message)} Check that {APP_NAME} is still running, then reload the page.
         </Notice>
       </div>
     );

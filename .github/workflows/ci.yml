@@ -2,7 +2,14 @@ name: CI
 
 on:
   push:
+    branches: [main, "release/**"]
   pull_request:
+
+# one run per branch or PR at a time; a newer push cancels the older run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # every commit on main and on a release branch is tested; a pull request drops superseded runs
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
 jobs:
   test:
@@ -73,11 +80,15 @@ jobs:
           cache-dependency-path: gui/package-lock.json
       - name: Install
         run: npm ci
+      # the same on every browser's runner: checked once, so the other two reach their end-to-end tests minutes sooner
       - name: Lint
+        if: matrix.browser == 'chromium'
         run: npx eslint src
       - name: Type check
+        if: matrix.browser == 'chromium'
         run: npx tsc -b
       - name: Unit tests
+        if: matrix.browser == 'chromium'
         run: npx vitest run
       - name: Build
         run: npm run build
@@ -100,8 +111,12 @@ jobs:
         env:
           PW_PROJECT: ${{ matrix.browser }}
           FLUOROSTATS_PYTHON: python
+          # WebKit's own output (its launches, exits and stderr: a few hundred lines a run) in the log, so a page that
+          # crashes ("Target crashed") says where; the other browsers stay quiet
+          DEBUG: ${{ matrix.browser == 'webkit' && 'pw:browser' || '' }}
+      # WebKit's too, when its retries passed: the trace of a first failure is kept only there (playwright.config.ts)
       - name: Upload the Playwright report
-        if: failure()
+        if: failure() || (!cancelled() && matrix.browser == 'webkit')
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-${{ matrix.browser }}

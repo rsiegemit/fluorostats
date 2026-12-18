@@ -74,7 +74,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       )}
       {note && (
         <div className={s.note}>
-          <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>
+          <p>{note}</p>
           <Button size="sm" className={s.noteAction} onClick={() => board.setOpen({ column: metric.column, tool: "plan" })}>
             {TOOLS.plan.name}
           </Button>
@@ -100,9 +100,15 @@ function OtherPairs({ ctx, pair, say, onPick }: { ctx: PanelContext; pair: Pair 
           <li key={`${r.a}|${r.b}`}>
             <button type="button" className={s.pairRow} onClick={() => onPick({ a: r.a, b: r.b })} title={say(r.a) !== r.a || say(r.b) !== r.b ? `${r.a} and ${r.b}` : undefined} aria-label={`Compare ${say(r.a)} with ${say(r.b)}: ${r.phrase}, ${qText(r.q)}`}>
               <span className={s.pairNames}>
-                {dot(r.a)}
-                {say(r.a)} and {dot(r.b)}
-                {say(r.b)}
+                <span className={s.pairName}>
+                  {dot(r.a)}
+                  {say(r.a)}
+                </span>
+                <span className={s.pairPhrase}>and</span>
+                <span className={s.pairName}>
+                  {dot(r.b)}
+                  {say(r.b)}
+                </span>
               </span>
               <span className={s.pairPhrase}>{r.phrase}</span>
               <span className={s.pairQ}>{r.q === null ? "not tested" : qLabel(r.q)}</span>
