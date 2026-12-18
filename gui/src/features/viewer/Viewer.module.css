@@ -207,10 +207,27 @@
   white-space: nowrap;
 }
 
-/* the stage kept above the settings at 150-200 % zoom of a short window: no caption line under the image */
+/* with the depth column a strip, the plane's own words come first on the line, never over the image */
+.pointerStrip {
+  display: flex;
+  gap: var(--space-3);
+}
+.pointerWords {
+  flex: none;
+  color: var(--ink);
+}
+.pointerText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the stage kept above the settings at 150-200 % zoom of a short window: the line is no taller than its text, with none of the
+   room above it, the image keeping the rest (it stays, in every layout: where the depth column is a strip it holds the plane's words) */
 @media (max-width: 999px) and (min-width: 481px) and (max-height: 899px) {
   .pointer {
-    display: none;
+    height: var(--leading-md);
+    padding-top: 0;
   }
 }
 
