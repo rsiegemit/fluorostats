@@ -1,5 +1,5 @@
 import { useAnalyze } from "@/features/analyze/analyzeStore";
-import { experimentSeed, exploreTune, tuneKey, tuneToTake } from "./useExperimentSetup";
+import { experimentSeed, exploreTune, seedsExplore, tuneKey, tuneToTake } from "./useExperimentSetup";
 
 beforeEach(() => useAnalyze.setState({ analysis: "depth", owner: "/data/Set A", claim: false, chosenFor: {}, values: { depth: { channel: 0 } }, changed: {}, blanks: {}, fromRun: null }));
 
@@ -109,5 +109,25 @@ describe("an experiment's settings taken to Explore with a stack opened from its
     useAnalyze.setState({ analysis: "depth", owner: "/data/Set A", claim: false, chosenFor: {}, values: {}, changed: {}, seeded: { depth: { channel: 1 } } });
     useAnalyze.getState().settleAnalysis("/data/Set B", "quant3d");
     expect(useAnalyze.getState().seeded).toEqual({});
+  });
+});
+
+describe("leaving Experiment seeds Explore", () => {
+  it("for Explore, with a stack open, of the experiment's dataset", () => {
+    expect(seedsExplore("/", "/data/Set A/s1.tif", false)).toBe(true);
+  });
+
+  it("not for another place, no stack open, or a stack of another dataset than the experiment's", () => {
+    expect(seedsExplore("/results", "/data/Set A/s1.tif", false)).toBe(false);
+    expect(seedsExplore("/experiment", "/data/Set A/s1.tif", false)).toBe(false);
+    expect(seedsExplore("/", null, false)).toBe(false);
+    expect(seedsExplore("/", "/data/Set B/s1.tif", true)).toBe(false);
+  });
+
+  it("is a seed already held: left as it is, so nothing downstream is asked again", () => {
+    useAnalyze.setState({ analysis: "quant3d", owner: "/data/Set A", values: {}, changed: {}, seeded: { quant3d: { preset: "dense_nuclei" } } });
+    const before = useAnalyze.getState();
+    useAnalyze.getState().seed("quant3d", { preset: "dense_nuclei" });
+    expect(useAnalyze.getState()).toBe(before);
   });
 });

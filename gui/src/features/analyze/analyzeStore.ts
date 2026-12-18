@@ -74,6 +74,8 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
   seeded: {},
   seed: (analysis, settings) =>
     set((s) => {
+      // seeded again with what it holds, and nothing of its own to drop: left alone, so nothing downstream is asked again
+      if (s.analysis === analysis && s.values[analysis] === undefined && JSON.stringify(s.seeded[analysis]) === JSON.stringify(settings)) return s;
       const without = <V>(of: Partial<Record<AnalysisId, V>>) => Object.fromEntries(Object.entries(of).filter(([k]) => k !== analysis)) as Partial<Record<AnalysisId, V>>;
       // the analysis shown stays where it is; another is taken as a run's is, to be settled for the dataset
       const shown = s.analysis === analysis ? {} : { analysis, owner: null, claim: true };
