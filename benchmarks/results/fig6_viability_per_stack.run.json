@@ -31,7 +31,7 @@
           "matplotlib": "3.11.2",
           "skan": "0.13.1"
         },
-        "fluorostats_commit": "67ecd5ef",
+        "fluorostats_commit": "8eec4fa3",
         "optional_readers": {
           "oiffile": true,
           "czifile": true,
@@ -43,7 +43,7 @@
     "source": "viability_per_stack.csv",
     "unit": "hydrogel = independent unit: 4h #7 and Day1 #7 (second regions of unnamed hydrogels) set aside; 72h #2 and 72h #3 (two regions of one hydrogel) averaged"
   },
-  "git_commit": "1939ea35",
+  "git_commit": "eb9d7fe7",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",

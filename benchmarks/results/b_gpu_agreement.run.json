@@ -15,7 +15,7 @@
     "cupy": "14.2.0",
     "cucim": "26.12.00"
   },
-  "git_commit": "01276834",
+  "git_commit": "7224ffb3",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",

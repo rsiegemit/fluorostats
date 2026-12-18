@@ -2,7 +2,7 @@
   "table": "b_timing_all_metrics.csv",
   "producer": "benchmarks/producers/b_timing_all_metrics.py",
   "params": {},
-  "git_commit": "80a07cb",
+  "git_commit": "0a25a1e",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.4.6",

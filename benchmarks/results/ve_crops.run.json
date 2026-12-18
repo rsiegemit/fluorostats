@@ -12,7 +12,7 @@
     "fluorostats": "binarize(method=\"auto\", min_size=50) on the volume",
     "arrays": "results/ve_crops.npz"
   },
-  "git_commit": "1201eba",
+  "git_commit": "1578c1a",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.4.6",

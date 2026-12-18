@@ -67,7 +67,7 @@
           "matplotlib": "3.11.2",
           "skan": "0.13.1"
         },
-        "fluorostats_commit": "67ecd5ef",
+        "fluorostats_commit": "8eec4fa3",
         "optional_readers": {
           "oiffile": true,
           "czifile": true,
@@ -82,7 +82,7 @@
     ],
     "rule": "guarded: mean/SEM of lambda over fit_ok primary stacks; else unguarded fit of stack #1"
   },
-  "git_commit": "67ecd5ef",
+  "git_commit": "8eec4fa3",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",

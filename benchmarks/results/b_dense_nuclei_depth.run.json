@@ -124,7 +124,7 @@
     ],
     "thirds": 3
   },
-  "git_commit": "76e216ff",
+  "git_commit": "625e635f",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",

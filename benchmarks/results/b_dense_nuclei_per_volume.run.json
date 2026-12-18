@@ -120,7 +120,7 @@
     "workers": 12,
     "baselines": "stored predictions under $FLUOROSTATS_DATA/dense_nuclei_baselines, re-scored"
   },
-  "git_commit": "76e216ff",
+  "git_commit": "625e635f",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",

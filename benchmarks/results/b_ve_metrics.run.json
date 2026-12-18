@@ -7,7 +7,7 @@
     "min_size": 50,
     "small_object_rule": "keep >= min_size"
   },
-  "git_commit": "4c57fe2",
+  "git_commit": "54b4892",
   "versions": {
     "python": "3.12.12",
     "numpy": "2.5.4",

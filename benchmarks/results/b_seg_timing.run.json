@@ -6,7 +6,7 @@
     "passes": 5,
     "cpu": "AMD EPYC 7V13 64-Core Processor",
     "nproc": 16,
-    "fluorostats_commit": "d1a0b38",
+    "fluorostats_commit": "142f4b4",
     "versions": {
       "fluorostats": {
         "fluorostats": "0.9.0.dev0",
@@ -43,7 +43,7 @@
       }
     }
   },
-  "git_commit": "27dbbce",
+  "git_commit": "004c341",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.4.6",

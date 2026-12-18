@@ -100,7 +100,7 @@ describe("one name for each setting: the catalog's", () => {
 const env = {
   python: "3.13.5",
   packages: { fluorostats: "0.9.1", numpy: "2.4.6" },
-  fluorostats_commit: "42ebbe5",
+  fluorostats_commit: "589757a",
   optional_readers: { oiffile: true, nd2: false },
 };
 
@@ -160,7 +160,7 @@ describe("readRecord", () => {
       toolLabel: "depth", // the catalog title once it has loaded
       complete: true,
       version: "0.9.1",
-      commit: "42ebbe5",
+      commit: "589757a",
       python: "3.13.5",
       title: "FITC-dextran penetration",
       outputDir: "/exp/results",
@@ -363,7 +363,7 @@ describe("methodsParagraph", () => {
     expect(text).toContain("One additional field was analysed");
     expect(text).toContain("Mann–Whitney U");
     // the revision is the Record's ("Source revision"), never a git hash in a sentence of the paper
-    expect(text).not.toMatch(/revision|42ebbe5/);
+    expect(text).not.toMatch(/revision|589757a/);
   });
 
   it("says what a run did with blanks: files left out of the samples, stacks deeper than their blank", () => {

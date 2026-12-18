@@ -157,7 +157,7 @@
       "mean_F1": 0.07626980924574805
     }
   },
-  "git_commit": "1939ea35",
+  "git_commit": "eb9d7fe7",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",
