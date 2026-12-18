@@ -1,14 +1,13 @@
 # Baseline-validation record
 
-Before comparing fluorostats against other tools, we confirmed that **our re-runs of
-those tools reproduce their published numbers** — otherwise a "fluorostats vs X"
-comparison would be meaningless (our X might be misconfigured). This file records the
-published reference values and the values we observed on the same metric.
+A comparison of fluorostats with another tool means something only if that tool was run
+correctly. This file records, for each tool, its published reference value and the value
+the benchmark's own re-run of it gives on the same metric.
 
 ## Deep-learning nucleus segmentation — published vs. observed
 
 Metric: **F1 at IoU ≥ 0.5** (predicted instances matched to ground-truth instances),
-the standard DSB2018 / Caicedo-2019 nuclei metric. Our runs were on **BBBC039**
+the standard DSB2018 / Caicedo-2019 nuclei metric. The re-runs were on **BBBC039**
 (U2OS Hoechst, instance GT, n = 200), with inference on the CPU of an AMD ROCm
 cluster; each run's record names the package, model and versions
 (`results/stardist_eval.run.json`, `cellpose_eval.run.json`, `omnipose_eval.run.json`).
@@ -16,8 +15,8 @@ Observed values: `results/b2_nuclei_ci.csv`, subset `all200`.
 
 | Tool | Published | Source | Observed (BBBC039) | In published band? |
 |---|---|---|---|---|
-| StarDist 2D (`2D_versatile_fluo`) | AP@0.5 = 0.864 | Schmidt et al. 2018 (arXiv:1806.03535) | **F1@0.5 = 0.871** | ✅ yes |
-| Cellpose (`nuclei`) | AP@0.5 ≈ 0.8 | Stringer et al. 2021 Nat. Methods | **F1@0.5 = 0.862** | ✅ yes (0.8–0.9) |
+| StarDist 2D (`2D_versatile_fluo`) | AP@0.5 = 0.864 | Schmidt et al. 2018 (arXiv:1806.03535) | **F1@0.5 = 0.871** | yes |
+| Cellpose (`nuclei`) | AP@0.5 ≈ 0.8 | Stringer et al. 2021 Nat. Methods | **F1@0.5 = 0.862** | yes (0.8–0.9) |
 | Omnipose (`cyto2_omni`) | — (no Omnipose nuclei model is distributed) | Cutler et al. 2022 Nat. Methods | **F1@0.5 = 0.802** | — (reference only) |
 | CellProfiler | F1@0.5 ≈ 0.82 | Caicedo et al. 2019 Nat. Methods | — (not re-run) | — |
 

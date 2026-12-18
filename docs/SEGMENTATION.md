@@ -2,9 +2,8 @@
 
 This page covers the segmentation settings of `quant3d`, `quant2d`, `render`, `project` and the
 Live/Dead manifest that go beyond threshold, scale and size limit, and the presets that fill
-them. Every option here defaults to what earlier releases did (off, but for quant2d's
-`--opening`, which stays `disk`), so a run that does not ask for one gives the same tables as
-before. `fluorostats <command> --help` gives each option's default and range;
+them. Every option here is off by default (quant2d's `--opening` is `disk`), so a run that
+does not ask for one is not changed by them. `fluorostats <command> --help` gives each option's default and range;
 the README's [All CLI Options](../README.md#all-cli-options) lists them per command.
 
 ## The steps, in order
@@ -52,7 +51,7 @@ Each of these changes the results (the split options change the counts). A run r
 every one in `run_config.json`; the app's Record lists those the run used (the seed
 setting only for the seeds that read it), and Methods describes each one that was on and
 says nothing of those that were off. The numeric ones, and the choices, can be swept with
-"Repeat at other values…" (README, [Graphical interface](../README.md#graphical-interface)).
+"Repeat at other values…" ([the interface guide](GUI.md#repeat-at-other-values)).
 
 From Python, the same steps are `segment.segment_channel(..., attenuation_correction=,
 local_block_um=, bg_radius_um=, voxel_size_um=)` and
@@ -131,11 +130,12 @@ The split counts objects, so a run with the preset writes `n_objects`, the densi
 IoU 0.5 against the annotated nuclei; then, on tiles of the same volumes, the refinement of
 the split's objects (the intensity flood from cores over a 3 µm local-Otsu extent, the in-plane
 opening and the 0.2 z-trim) as the setting with the highest mean F1 over IoU 0.5–0.9. The
-dataset's test volumes were not used to choose either. The noise guard was added after the
-preset found thousands of noise specks in sparse embryo stacks (BlastoSPIM: seen, so not used
-to set it); its limits were checked on the training tiles and on synthetic sparse and dense fields,
-and its second branch (one noise level, twice the pieces) was set after a first rule acted on
-a held-out HT-29 patch, so for the guard HT-29 is no longer unseen. The refinement is 3D only: in 2D it was not
+dataset's test volumes were not used to choose either. The noise guard is there because,
+without it, the preset finds thousands of noise specks in sparse embryo stacks (BlastoSPIM,
+which is therefore not an unseen test of the guard, though it was not used to set it); its
+limits were checked on the training tiles and on synthetic sparse and dense fields, and its
+second branch (one noise level, twice the pieces) was set on a held-out HT-29 patch, so for
+the guard HT-29 is not unseen either. The refinement is 3D only: in 2D it was not
 tuned, and the 2D preset keeps its values. The 2D values are the 3D ones applied to single planes, with the size limit carried
 over as the central cross-section of a sphere of 50 µm³ (16.4 µm²); on 2D planes of the
 same training and validation volumes no 2D value was clearly better. `--help` and the
@@ -167,8 +167,8 @@ nuclei (spheroids) preset.", with Apply and Dismiss. It is a suggestion only:
   the run then records the preset, and its Record and Methods name it as above;
 - Dismiss hides it for that folder, remembered in this browser or app;
 - it is not shown when the preset is already chosen, or for an analysis without it;
-- the defaults are unchanged: a run that does not choose the preset gives the same
-  numbers as before.
+- the defaults stay as they are: a run that does not choose the preset is not changed by
+  the suggestion.
 
 **What triggers it.** `fluorostats.dense_hint` checks the channel the analysis measures,
 deterministically and in well under a second. It reads up to 12 z-slices spread through
@@ -205,16 +205,14 @@ miss a dense sample than suggest the preset where it does not belong. It misses 
 that touch in 3D but rarely within one slice (the synthetic BBBC024 volumes, for example),
 since it reads slices in the plane.
 
-The interface asks `POST /api/preview/preset-hint` (the preview's `path`, `channel`,
-`time_points`, `pixel_size_um`, `z_step_um`; it answers `{"preset": "dense_nuclei" | null,
-"seconds": …}`) apart from the preview, so a preview never waits for it; the answer is
+The check runs apart from the preview, so a preview never waits for it, and its answer is
 remembered per stack, modification time, time point, channel and pixel size.
 
 ## Background correction speed and progress
 
 The top-hat is exact (it matches scikit-image's `white_tophat` voxel for voxel) and its cost
 grows with the radius, not the radius squared, so a large radius such as the preset's 8 µm on
-fine pixels takes a fraction of a second per plane, where it took several seconds. On a long
+fine pixels takes a fraction of a second per plane. On a long
 stack, the run prints
 `<file>: background removed from k of n planes` about every 10 seconds; the app's Running
 view shows these lines. Cancelling a run stops it in the middle of a stack.
