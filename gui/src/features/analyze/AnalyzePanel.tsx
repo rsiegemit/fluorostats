@@ -41,6 +41,7 @@ import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { carriedSettings, exploreGiven, exploreParams, stackDefaults, useFittedDefaults } from "./exploreDefaults";
 import { withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
 import { isBlankName } from "@/lib/names";
+import { NO_PRESET, PRESET } from "@/api/presets";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -158,6 +159,10 @@ function useStackUnits(meta: StackMeta | undefined, depthwise = false): PixelUni
   return units;
 }
 
+/** How long a preview should take by the stack's size (`seconds`, of the default settings: `budget.py`); none for a
+    preset's settings, which can take minutes where the defaults take seconds (HT-29 with Dense nuclei: 3 min, "about 10 s left"). */
+const sizeGuess = (values: SettingValues, seconds: number | null) => (values[PRESET] !== undefined && values[PRESET] !== NO_PRESET ? null : seconds);
+
 /** Whether any setting differs from the stack's own. */
 const movedFrom = (values: SettingValues, own: SettingValues) => Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
 
@@ -203,7 +208,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
   const ownBlank = analysis.uses_blank && isBlankName(stackPath);
   const request = withRegion(blankSettled && budget.settled && folderDepth.settled && fitSettled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
-  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
+  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, sizeGuess(values, budget.seconds), meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 

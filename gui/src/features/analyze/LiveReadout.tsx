@@ -4,6 +4,9 @@ import type { StatRow } from "./labels";
 import s from "./AnalyzePanel.module.css";
 import { MISSING } from "@/lib/format";
 
+/** Said over numbers of the settings before the ones shown. */
+export const STALE_TEXT = "Out of date: these numbers are from the settings before.";
+
 /** What a number not measured says when the analysis gave no reason. */
 const NOT_MEASURED = "Not measured on this stack.";
 
@@ -19,11 +22,13 @@ function sharedReason(rows: readonly StatRow[]): string | null {
 }
 
 /** The key numbers pinned under the preview status, beside the image; dimmed while the next preview computes. */
-export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: boolean }) {
+export function LiveReadout({ rows, computing, stale = false }: { rows: StatRow[]; computing: boolean; stale?: boolean }) {
   const shared = computing ? null : sharedReason(rows);
   return (
     <>
-      <dl className={clsx(s.live, computing && s.stale)} aria-label="Live results" aria-busy={computing}>
+      {/* numbers of other settings than those shown: said in words, not only dimmed (HT-29: a preset's 3 min under the last numbers) */}
+      {stale && <p className={s.changeSentence}>{STALE_TEXT}</p>}
+      <dl className={clsx(s.live, (computing || stale) && s.stale)} aria-label="Live results" aria-busy={computing}>
         {rows.map((r) => (
           <div key={r.key} className={s.liveCell} title={r.hint}>
             <dt className={s.liveLabel}>{unbroken(r.label)}</dt>

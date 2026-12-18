@@ -143,8 +143,28 @@ async function answered<T>(res: Response): Promise<T> {
 }
 
 /** A preview, whose refusal (a stack the analysis cannot read) is expected: an answer, thrown as its refusal. */
-const previewPost = async <T,>(path: string, body: unknown): Promise<T> =>
-  answered<T>(await fetch(`/api${path}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", [REFUSAL_HEADER]: "1" }, body: JSON.stringify(body) }));
+const previewPost = async <T,>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> =>
+  answered<T>(await fetch(`/api${path}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", [REFUSAL_HEADER]: "1", ...headers }, body: JSON.stringify(body) }));
+
+/** One ask of a long request, sent with each time it is asked (`gui/asks.py`): asked again, the engine answers from the
+    computation it made for it, never starting it again. */
+const ASK_HEADER = "X-Fluorostats-Ask";
+/** Asks of a long request in all: the desktop window (WebKit) gives up on one at 60 s, and a preview of a large stack can
+    compute for minutes (HT-29 with the Dense nuclei preset: 3 min). */
+const ASKS = 15;
+
+/** A preview (`previewPost`) that may compute past the window's patience: asked again, under one ask id, while no answer
+    comes at all (a request the window gave up on, `TypeError`); a refusal or an answer ends it. */
+async function longPost<T>(path: string, body: unknown): Promise<T> {
+  const ask = { [ASK_HEADER]: crypto.randomUUID() };
+  for (let i = 1; ; i++) {
+    try {
+      return await previewPost<T>(path, body, ask);
+    } catch (e) {
+      if (!(e instanceof TypeError) || i >= ASKS) throw e;
+    }
+  }
+}
 
 /** A request whose refusal is expected (a stack's header that cannot be read; a run asked to write into its data, asked
     about first): an answer, thrown as its refusal, so the browser logs no failed request (r15 quant walk S4). */
@@ -271,15 +291,15 @@ export const api = {
   commands: () => get<Command[]>("/commands"),
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
-  preview: (id: AnalysisId, body: Record<string, unknown>) => previewPost<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  preview: (id: AnalysisId, body: Record<string, unknown>) => longPost<PreviewOut | DepthOut>(`/preview/${id}`, body),
   /** The preset the stack looks made for (`preset_hint`), or null; a stack that cannot be read is a refusal, thrown. */
-  presetHint: (body: Record<string, unknown>) => previewPost<{ preset: string | null; seconds: number }>("/preview/preset-hint", body),
+  presetHint: (body: Record<string, unknown>) => longPost<{ preset: string | null; seconds: number }>("/preview/preset-hint", body),
   /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
-  checkDepth: (body: Record<string, unknown>) => post<{ problem: string | null }>("/preview/depth/check", body),
+  checkDepth: (body: Record<string, unknown>) => longPost<{ problem: string | null }>("/preview/depth/check", body),
   /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. A stack that cannot be
       read is an expected refusal, answered and thrown (r31 real-data G-3). */
   previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
-    previewPost<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
+    longPost<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
   /** The objects a preview counted on one plane, each in its ink. */
   objectsOverlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/objects-overlay`, { axis, index }),
