@@ -1,12 +1,17 @@
-// The colour menu hands focus back to its dot when it closes: with the ring when a key closed it, whatever opened it (Firefox
-// kept none after Escape on a menu a pointer had opened), and without it when a pointer chose a colour.
+// The colour menu hands focus back to its dot when it closes: with the ring drawn when a key closed it, whatever opened it (Firefox
+// kept none after Escape on a menu a pointer had opened, WebKit none after Enter on a colour), and without it when a pointer chose one.
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { dataRoot, expect, login, test } from "./fixtures";
 
 const dot = (page: Page) => page.getByRole("region", { name: "Condition Control" }).getByRole("button", { name: "Colour of Control" });
-const ringed = (page: Page) => dot(page).evaluate((el) => el.matches(":focus-visible"));
+// the ring as it is drawn: an outline, whatever the engine thinks :focus-visible is (WebKit has no `focus({ focusVisible })`)
+const ringed = (page: Page) =>
+  dot(page).evaluate((el) => {
+    const css = getComputedStyle(el);
+    return css.outlineStyle !== "none" && parseFloat(css.outlineWidth) > 0;
+  });
 
 test.beforeEach(async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
@@ -31,6 +36,16 @@ test("Escape on a menu the keyboard opened, and Enter on a colour, return focus 
   expect(await ringed(page)).toBe(true);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("radiogroup", { name: "Colour of Control" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("radiogroup", { name: "Colour of Control" })).toHaveCount(0);
+  await expect(dot(page)).toBeFocused();
+  expect(await ringed(page)).toBe(true);
+});
+
+test("Enter on a colour of a menu a pointer opened returns focus to the dot with its ring", async ({ page }) => {
+  await dot(page).click();
+  await expect(page.getByRole("radiogroup", { name: "Colour of Control" })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("radiogroup", { name: "Colour of Control" })).toHaveCount(0);
   await expect(dot(page)).toBeFocused();

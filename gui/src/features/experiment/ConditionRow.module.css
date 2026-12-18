@@ -88,6 +88,7 @@
   --dot-size: var(--dot-lg);
 }
 .dotButton:focus-visible,
+.dotButton[data-keyfocus],
 .swatchOn {
   outline: var(--stroke-w) solid var(--focus);
   outline-offset: calc((var(--dot-size) - var(--hit-min)) / 2 + var(--stroke-w));

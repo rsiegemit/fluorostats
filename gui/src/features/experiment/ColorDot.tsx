@@ -58,6 +58,22 @@ function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSp
   );
 }
 
+/** Closing the menu hands focus back to the dot: with its ring when a key closed it, whatever the engine's own guess from what came
+    before (Firefox kept no ring after Escape on a menu a pointer had opened), and not when a pointer did. WebKit has no
+    `focus({ focusVisible })`, so the ring is also drawn by `data-keyfocus` (`keyFocus`), until focus leaves the dot or a pointer presses it. */
+function useDotFocus(trigger: RefObject<HTMLButtonElement>, setOpen: (open: boolean) => void) {
+  const [keyFocus, setKeyFocus] = useState(false);
+  const close = useCallback(
+    (byKeyboard: boolean) => {
+      setOpen(false);
+      setKeyFocus(byKeyboard);
+      trigger.current?.focus({ focusVisible: byKeyboard } as FocusOptions);
+    },
+    [trigger, setOpen],
+  );
+  return { keyFocus, setKeyFocus, close };
+}
+
 /**
  * The condition's colour: a dot, or (when the analysis draws conditions in their colours) a
  * choice of the series. Open, focus is on the ticked colour; the arrows move through them,
@@ -69,12 +85,7 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const group = useRef<HTMLSpanElement>(null);
-  // focus goes back to the dot; shown (its ring) when the menu was closed by a key, whatever the engine's own guess from what came
-  // before (Firefox kept no ring after Escape on a menu a pointer had opened), and not when it was closed by a pointer
-  const close = useCallback((byKeyboard: boolean) => {
-    setOpen(false);
-    trigger.current?.focus({ focusVisible: byKeyboard } as FocusOptions);
-  }, []);
+  const { keyFocus, setKeyFocus, close } = useDotFocus(trigger, setOpen);
   useEffect(() => {
     if (!open) return;
     group.current?.querySelector<HTMLElement>("[aria-checked='true']")?.focus();
@@ -117,6 +128,9 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
         aria-label={`${label}: ${(hex && colourName(hex)) || seriesName(c.color)}`}
         aria-haspopup="true"
         aria-expanded={open}
+        data-keyfocus={keyFocus || undefined}
+        onBlur={() => setKeyFocus(false)}
+        onPointerDown={() => setKeyFocus(false)}
         onClick={() => setOpen(!open)}
       />
       {open && <Swatches group={group} label={label} choices={choices} onChosen={close} />}
