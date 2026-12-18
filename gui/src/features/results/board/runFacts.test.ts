@@ -172,6 +172,8 @@ describe("every command started from a run's table", () => {
     // the measures a mixed-unit run left out follow its table into every command's measure picker (r21 N2)
     const mixed = { notes: [{ code: "mixed_units", text: "mixed", left_out: ["total_length_um"] }] };
     expect(parentRunOf({ path: "/runs/r3", config: mixed }).leftOut).toEqual(["total_length_um"]);
+    // the data folder it read, where a command's second input is chosen from
+    expect(parentRunOf({ path: "/runs/r4", config: { input_dir: "/data/set/cells" } }).read).toBe("/data/set/cells");
   });
 
   it("takes the run from parentRunOf at every launch, so every figure keeps the run's colours", () => {

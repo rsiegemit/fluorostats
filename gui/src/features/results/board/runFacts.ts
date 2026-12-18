@@ -90,6 +90,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   chosen: chosenColors(run.config),
   tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
   leftOut: [...measuresLeftOut(run.config)],
+  read: typeof run.config?.input_dir === "string" ? run.config.input_dir : undefined,
 });
 
 /**
