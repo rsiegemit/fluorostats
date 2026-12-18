@@ -5,6 +5,7 @@ import { area, line, type Area, type Line } from "d3-shape";
 import { seriesVar } from "@/lib/color";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import { shownUnits } from "@/lib/metrics";
+import { withinShare } from "./chartModel";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, type ValueFormat } from "./summaryModel";
@@ -78,11 +79,15 @@ const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi
 /** The lowest a band reaches: a share never below 0 (r10 injection N7); any other measure its mean − SEM. */
 const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
 
-/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0). */
+/** The highest a band reaches: a share never above 100 %, any other measure its mean + SEM. */
+const bandHigh = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.min(1, p.mean + (p.sem ?? 0)) : p.mean + (p.sem ?? 0));
+
+/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0 to at most 100 %). */
 export function profileDomains(series: readonly ProfileSeries[], format: ValueFormat = "number"): Domains {
   const pts = series.flatMap((sr) => sr.points);
+  const y = withHeadroom(Math.min(0, ...pts.map((p) => bandLow(p, format))), Math.max(...pts.map((p) => bandHigh(p, format))));
   return {
-    y: withHeadroom(Math.min(0, ...pts.map((p) => bandLow(p, format))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
+    y: format === "percent" ? withinShare(y, pts.map((p) => p.mean)) : y,
     x: [0, Math.max(...pts.map((p) => p.depth))],
   };
 }
@@ -122,7 +127,7 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .defined((p) => p.n !== 1)
     .x((p) => x(p.depth))
     .y0((p) => y(bandLow(p, format)))
-    .y1((p) => y(p.mean + (p.sem ?? 0)));
+    .y1((p) => y(bandHigh(p, format)));
   return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band, format };
 }
 

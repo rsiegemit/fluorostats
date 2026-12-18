@@ -70,8 +70,8 @@
 /* forced colours drop the chosen row's fill: it keeps a mark the system paints */
 @media (forced-colors: active) {
   .row[aria-current] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    outline: var(--stroke-w) solid Highlight;
+    outline-offset: calc(-1 * var(--stroke-w));
   }
 }
 .rowThumb {
@@ -114,6 +114,15 @@
 .print.bare,
 .rowThumb img.bare {
   background: none;
+}
+/* a print not yet loaded is a neutral block with the image's own hairline, never a black square (and, for an overlay, never empty) */
+.thumbWaiting {
+  border-radius: var(--radius-hair);
+  background: var(--raise);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.thumbWaiting img {
+  opacity: 0;
 }
 .viewer {
   display: flex;
@@ -191,7 +200,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 20px;
+  height: var(--chip-h);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
@@ -240,7 +249,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-3);
-  height: 48px;
+  height: var(--space-12);
   padding: 0 var(--space-2) 0 var(--space-5);
 }
 .lbTitle {

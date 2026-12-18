@@ -20,6 +20,13 @@ export function needsMet(p: Pick<Param, "needs">, values: SettingValues): boolea
   return Array.isArray(v) ? v.map(String).includes(want) : String(v) === want;
 }
 
+/** The switch a setting hangs under: the on/off setting of `params` its `needs` names ("no_skeleton=true"), else null. Such a setting
+    means something only beside its switch, so the form draws it under it (SettingsForm). */
+export function switchOf(p: { needs?: string | null }, params: readonly { name: string; kind: string }[]): string | null {
+  const name = p.needs?.slice(0, p.needs.indexOf("="));
+  return name && params.some((q) => q.name === name && q.kind === "boolean") ? name : null;
+}
+
 /**
  * The lowest and highest values a number setting accepts (null: no bound): the
  * command's own limits, which a typed value may reach whatever the slider's range;
@@ -58,19 +65,18 @@ const wholeAtLeastOne = (t: string) => /^\d+$/.test(t) && Number(t) >= 1;
 
 /** The free-text settings the command checks itself (`--tile-grid`), each
     with its rule as the command states it and the sentence a refusal shows. */
-const TEXT_RULES: Record<string, { ok: (t: string) => boolean; fix: string; /** What the empty field shows: the form of an answer. */ placeholder: string }> = {
+const TEXT_RULES: Record<string, { ok: (t: string) => boolean; fix: string }> = {
   tile_grid: {
     ok: (t) => {
       const parts = t.split(",").map((x) => x.trim());
       return parts.length === 2 && parts.every(wholeAtLeastOne);
     },
-    fix: "type rows,columns as two whole numbers of 1 or more, e.g. 5,5.",
-    placeholder: "rows,columns",
+    fix: "give rows and columns as two whole numbers of 1 or more, e.g. 5 and 5.",
   },
 };
 
-/** What an empty text setting shows: the form its rule asks for, else its unit ("µm"), else nothing. */
-export const placeholderOf = (p: Pick<Param, "name" | "unit">): string | undefined => TEXT_RULES[p.name]?.placeholder ?? p.unit ?? undefined;
+/** What an empty text setting shows: its unit ("µm"), else nothing (the tile grid's two fields say their own). */
+export const placeholderOf = (p: Pick<Param, "unit">): string | undefined => p.unit ?? undefined;
 
 /** Why the command would refuse a typed setting, or null (an empty one is left to its default). */
 export function settingProblem(p: Param, value: unknown): string | null {

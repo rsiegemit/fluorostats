@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Param } from "@/api/types";
+import type { Calibration } from "@/lib/calibration";
 import { shownUnits } from "@/lib/metrics";
 import { switchUnit, unitInForce, type Unit, type UnitPair } from "@/lib/unitPairs";
 import { UnitSelect } from "./Form";
@@ -14,12 +15,14 @@ interface UnitRowProps {
   onChange: (name: string, value: unknown) => void;
   /** Both of a unit's settings at once: set one after the other, the second would overwrite the first in a form that holds its values whole. */
   onApply: (set: SettingValues) => void;
+  /** The pixel size and z-step known, so choosing the other unit keeps the size's meaning (`switchUnit`). */
+  calibration?: Calibration | null;
 }
 
 /** One size the command takes in pixels or in µm (a `UnitPair`) as one row: the slider of the unit in force, and the unit
     to choose beside its value. Both settings stay in the form's values; choosing a unit sets the one and clears the other
-    where it would still apply (`switchUnit`). On files with no pixel size both units read as pixels, so there is none to choose. */
-export function UnitRow({ pair, px, um, values, onChange, onApply }: UnitRowProps) {
+    where it would still apply (`switchUnit`), converting the size where the pixel size is known. One help for both units: the µm setting's. On files with no pixel size both units read as pixels, so there is none to choose. */
+export function UnitRow({ pair, px, um, values, onChange, onApply, calibration }: UnitRowProps) {
   // with both at 0 (off) the person's choice stands; the first is the sample's own unit
   const [chosen, setChosen] = useState<Unit>("um");
   const unit = unitInForce(pair, values) ?? chosen;
@@ -31,7 +34,7 @@ export function UnitRow({ pair, px, um, values, onChange, onApply }: UnitRowProp
   const units = { px: shownUnits(px.unit ?? ""), um: shownUnits(um.unit ?? "") };
   const choose = (to: Unit) => {
     setChosen(to);
-    onApply(switchUnit(pair, to, values, { px, um }));
+    onApply(switchUnit(pair, to, values, { px, um }, calibration));
   };
   // on files with no pixel size the µm setting reads in pixels (`shownUnits`): both are then pixels (a count, or an area at 1 µm
   // per pixel), one thing to say, never a choice between "px" and "px²"
@@ -48,7 +51,7 @@ export function UnitRow({ pair, px, um, values, onChange, onApply }: UnitRowProp
       id={`setting-${p.name}`}
       label={named.label}
       heading={named.label}
-      help={p.help}
+      help={um.help}
       value={v}
       onChange={(x) => onChange(p.name, x)}
       min={lo}

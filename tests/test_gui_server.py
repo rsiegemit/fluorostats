@@ -554,7 +554,13 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     # the seg defaults the driver uses when a manifest leaves them out (viability._mask's)
     used = inspect.signature(viability._mask).parameters
     for name in ("threshold_scale", "opening"):
-        assert via[name].default == used[name].default and via[name].advanced
+        assert via[name].default == used[name].default
+    # one place per setting: Sensitivity and the size limit are first settings here as in the quant analyses
+    assert (
+        via["opening"].advanced
+        and not via["threshold_scale"].advanced
+        and not via["min_diameter_um"].advanced
+    )
     assert set(viability_batch.SEG_FIELDS) - {"min_size"} <= set(via)
     assert via["min_diameter_um"].default == viability.AREA_MIN_DIAMETER_UM
     # the depth settings: off when a manifest leaves them out, "off" standing for null
@@ -807,6 +813,7 @@ def _catalog_labels() -> list[dict]:
                     "invert": p.invert,
                     "flag": p.flag,
                     "advanced": p.advanced,
+                    **({"needs": p.needs} if p.needs else {}),
                 }
                 for p in a.params
             ],

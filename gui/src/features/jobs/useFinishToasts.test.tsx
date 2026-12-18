@@ -30,6 +30,17 @@ describe("a run that ends", () => {
     expect(result.current.toasts).toEqual([]);
   });
 
+  // a finished repeat raised "Run finished · Open results" while the Sweep tab that shows it was on screen
+  it("offers no notice for a repeat of the run on screen while its Sweep tab is open, and does when another tab is", () => {
+    const repeat = (status: string) => job(status, { id: "j2", sweep: { setting: "threshold_scale", value: 1.2, parent: "j1" } });
+    for (const [url, told] of [["/results?job=j1&tab=sweep", []], ["/results?job=j1&tab=record", ["j2"]], ["/results?job=other&tab=sweep", ["j2"]]] as const) {
+      const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>;
+      const { rerender, result } = renderHook(({ jobs }) => useFinishToasts(jobs), { wrapper, initialProps: { jobs: [repeat("running")] } });
+      rerender({ jobs: [repeat("succeeded")] });
+      expect(result.current.toasts.map((t) => t.job.id), url).toEqual(told);
+    }
+  });
+
   it("says why it failed, or where to look", () => {
     expect(finishBody(job("failed", { error: "No stacks could be read." }))).toBe("No stacks could be read.");
     expect(finishBody(job("cancelled"))).toBe("Open FluoroStats to see what it wrote.");

@@ -133,9 +133,19 @@ describe("the 2D preset in Methods", () => {
     const params = [{ name: "min_size_um2", label: "Ignore specks smaller than (area)", kind: "number", unit: "µm²" }];
     const catalog = [{ id: "quant2d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
     const text = methodsParagraph({ ...quant3d, tool: "quant2d", preset: "dense_nuclei", min_size_um2: 16.4 }, catalog);
-    expect(text).toContain("preset (ignore specks smaller than (area) 16.4 µm²), chosen on the CellTouch MaCS training and validation volumes. For this analysis, the 2D size limit is the central cross-section");
+    expect(text).toContain("preset (ignore specks smaller than 16.4 µm²), chosen on the CellTouch MaCS training and validation volumes. For this analysis, the 2D size limit is the central cross-section");
     expect(text).toContain("objects smaller than 16.4 µm² were removed");
     expect(settingValue("min_size_um2", 16.4)).toBe("16.4 µm²");
+  });
+
+  // the menu's "(volume)" and "(area)" belong to the Record's table, not to a sentence of the paper
+  it("never prints the menu's qualifier of the size limit", () => {
+    const preset = { label: "Dense nuclei (spheroids)", settings: { min_size_um3: 50 }, evidence: "chosen on volumes", summary: "" };
+    const params = [{ name: "min_size_um3", label: "Ignore specks smaller than (volume)", kind: "number", unit: "µm³" }];
+    const catalog = [{ id: "quant3d", params, tested_metrics: [], presets: { dense_nuclei: preset } }] as unknown as Analysis[];
+    const text = methodsParagraph({ ...quant3d, preset: "dense_nuclei", min_size_um3: 50 }, catalog);
+    expect(text).toContain("(ignore specks smaller than 50 µm³)");
+    expect(text).not.toMatch(/\((volume|area)\)/);
   });
 });
 
@@ -203,10 +213,23 @@ describe("Count objects in the Record agrees with Methods", () => {
   const said = (config: Record<string, unknown>) => /Objects were counted/.test(methodsParagraph({ ...quant3d, count_objects: false, ...config }));
 
   it("says On, and why, when a split or a measure counted the objects with the switch off", () => {
-    for (const config of [{ split_seeds: "log" }, { split_seeds: "hmax" }, { split_min_distance_um: 4 }, { split_flood: "intensity" }, { object_opening: "plane" }, { z_trim: 0.2 }, { object_spacing: true }, { object_shape: true }, { exclude_border_objects: true }, { radial_centre: "image" }, { associate_channel: 1 }, { spheroid_geometry: true }]) {
-      expect(counted(config), JSON.stringify(config)).toBe("On (counted by another setting)");
+    for (const config of [{ split_seeds: "log" }, { split_seeds: "hmax" }, { split_min_distance_um: 4 }, { split_flood: "intensity" }, { object_opening: "plane" }, { z_trim: 0.2 }, { object_spacing: true }, { object_shape: true }, { exclude_border_objects: true }, { radial_centre: "image" }, { associate_channel: 1 }]) {
+      expect(counted(config), JSON.stringify(config)).toMatch(/^On \(turned on by .+\)$/);
       expect(said(config), JSON.stringify(config)).toBe(true);
     }
+  });
+
+  // the reason names the setting that did it, as the Record words that setting, not "another setting"
+  it("names the setting that counted them, a split before a measure", () => {
+    const by = (config: Record<string, unknown>) => (counted(config) as string).replace(/^On \(turned on by (.+)\)$/, "$1");
+    const label = (key: string) => record({ [key]: key === "split_seeds" ? "log" : key === "radial_centre" ? "image" : key === "split_min_distance_um" ? 4 : true }).settings.find((s) => s.key === key)!.label;
+    expect(by({ split_seeds: "log" })).toBe(label("split_seeds"));
+    expect(by({ split_min_distance_um: 4 })).toBe(label("split_min_distance_um"));
+    expect(by({ object_spacing: true })).toBe(label("object_spacing"));
+    // seeds ignore the distance, which the Record then does not list: the seeds are named
+    expect(by({ split_seeds: "log", object_spacing: true, split_min_distance_um: 4 })).toBe(label("split_seeds"));
+    expect(by({ object_spacing: true, split_min_distance_um: 4 })).toBe(label("split_min_distance_um"));
+    expect(counted({ split_seeds: "log" })).not.toContain("another setting");
   });
 
   it("says Off when nothing counted them, and On when the switch is on", () => {

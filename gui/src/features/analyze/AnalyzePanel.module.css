@@ -15,8 +15,8 @@
 /* Firefox makes a scrolling region a tab stop of its own: its ring is drawn inside its edge, as the inspector's was */
 .scroll:focus-visible {
   box-shadow: none;
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: var(--stroke-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--stroke-w));
 }
 @media (max-width: 480px) {
   .scroll {
@@ -120,7 +120,7 @@
   left: 0;
   right: 0;
   bottom: calc(-1 * var(--space-half));
-  height: 2px;
+  height: var(--stroke-w);
   border-radius: 0;
 }
 
@@ -195,7 +195,7 @@
 .changeSentence {
   margin: var(--space-2) 0 0;
   padding-left: var(--space-3);
-  border-left: 2px solid var(--line);
+  border-left: var(--stroke-w) solid var(--line);
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -206,7 +206,7 @@
 }
 
 .blankSelect {
-  max-width: 168px;
+  max-width: var(--blank-select-max-w);
 }
 
 .results {

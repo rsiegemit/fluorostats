@@ -1,7 +1,7 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { chartWidth, useWidth } from "./hooks";
-import { paddedDomain } from "./chartModel";
+import { isShare, paddedDomain, withinShare } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 import { AXIS, FRAME, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS } from "./chartMargins";
@@ -98,11 +98,20 @@ export function labelWidth(labels: readonly string[], w: number): number {
   return Math.min(Math.max(LABEL_MAX.px, w * LABEL_MAX.share), Math.max(DOT_CHART.labelMin, need));
 }
 
-/** The value axis over the plot's width: fixed, or padded round every value, interval end and reference. */
+/**
+ * The value axis over the plot's width: fixed, or padded round every value, interval end and reference. A share's, whose means
+ * are all shares, ends at 100 % though a mean ± SEM runs past it: the interval is drawn to the axis's end.
+ */
 function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: number): ScaleLinear<number, number> {
-  const all = rows.flatMap((r) => [r.value, r.low, r.high, r.median]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const domain = axis.domain ?? paddedDomain(axis.reference === undefined ? all : [...all, axis.reference]);
-  return scaleLinear().domain(domain).range([x0, x1]);
+  const finite = (vs: readonly (number | null | undefined)[]) => vs.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const all = finite(rows.flatMap((r) => [r.value, r.low, r.high, r.median]));
+  const padded = paddedDomain(axis.reference === undefined ? all : [...all, axis.reference]);
+  const means = finite(rows.flatMap((r) => [r.value, r.median]));
+  const share = axis.format === "percent" && axis.domain === undefined && isShare(means);
+  return scaleLinear()
+    .domain(axis.domain ?? (share ? withinShare(padded, means) : padded))
+    .range([x0, x1])
+    .clamp(share);
 }
 
 /**

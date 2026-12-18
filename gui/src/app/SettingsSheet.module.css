@@ -1,5 +1,5 @@
-/* Settings as macOS Settings lays them out: titled groups, each one inset surface of rows on
-   hairlines, the setting's name at the left and its control at the right. */
+/* Settings as macOS Settings lays them out: titled groups, each its rows on hairlines, the setting's name
+   at the left and its control at the right. */
 .groups {
   display: grid;
   gap: var(--space-5);
@@ -16,11 +16,10 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-md);
 }
+/* a group is its rows between two hairlines, as the docks are: no box around it */
 .rows {
   display: grid;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-md);
-  background: var(--sunk);
+  border-block: 1px solid var(--line-soft);
 }
 .row {
   display: grid;
@@ -29,7 +28,7 @@
   column-gap: var(--space-4);
   row-gap: var(--space-half);
   min-height: var(--control-lg);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
 }
 .row.top {
   align-items: baseline; /* the label on the first folder's line */
@@ -68,4 +67,38 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+
+/* How to get a GPU: one line closed; open, a sentence and the command to copy, in the sheet's own type, on a quiet plate */
+.how {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.howHead {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  cursor: pointer;
+}
+.howHead:hover,
+.how[open] > .howHead {
+  color: var(--ink);
+}
+.command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--sunk);
+}
+.commandText {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  overflow-wrap: anywhere;
 }

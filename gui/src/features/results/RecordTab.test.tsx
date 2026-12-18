@@ -127,3 +127,25 @@ describe("the Methods hint (r15 quant walk S5)", () => {
     expect(section.textContent).not.toContain("imaging details");
   });
 });
+
+// the Methods was one block; it is read in parts, and copied with a blank line between them
+describe("the Methods in parts", () => {
+  it("draws the conditions and the statistics as paragraphs of their own, and copies them apart", () => {
+    renderRecord(depth(() => "/data/exp/blank.tif"));
+    const section = screen.getByRole("region", { name: "Methods paragraph" });
+    const parts = [...section.querySelectorAll("p")].map((p) => p.textContent ?? "").filter((t) => !t.startsWith("Written only"));
+    expect(parts.length).toBeGreaterThanOrEqual(2);
+    expect(parts.some((t) => t.startsWith("Conditions: "))).toBe(true);
+    expect(parts.some((t) => t.startsWith("Values are reported per"))).toBe(true);
+  });
+});
+
+// "Output folder: output" named a place by its last word
+describe("the Output folder in the Record", () => {
+  it("is shown as a path, not only its last folder's name", () => {
+    renderRecord(depth(() => "/data/exp/blank.tif"));
+    const fact = screen.getByText("Output folder").nextElementSibling as HTMLElement;
+    expect(fact.textContent).toContain("/run");
+    expect(fact.querySelector("[title='/run']")?.textContent).toMatch(/^\//);
+  });
+});

@@ -216,7 +216,9 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE): str
   const beyond = censored ? `${censored} ${boundText(g)} (right-censored)` : "";
   const empty = Math.min(lacking - censored, g.noVolume ?? 0);
   const other = lacking - censored - empty;
-  return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", short, beyond, empty ? `${empty} no usable volume` : "", other ? `${other} ${why}` : ""].filter(Boolean);
+  // a condition named "control" is not told it is the control again
+  const role = control && g.name.trim().toLowerCase() !== "control" ? "control" : "";
+  return [role, counted, g.nAux ? `+${g.nAux} extra` : "", short, beyond, empty ? `${empty} no usable volume` : "", other ? `${other} ${why}` : ""].filter(Boolean);
 }
 
 /** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm); stacks of different depths by their depths, never a

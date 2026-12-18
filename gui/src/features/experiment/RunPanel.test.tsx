@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { runCommand } from "@/lib/host/appMenu";
@@ -57,7 +57,8 @@ describe("RunPanel settings carried from Explore", () => {
     const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
     const ex = { ...experiment(vi.fn()), params: [DYE], settings: { dye: "Dye X" }, given: { values: { dye: "Dye X" }, from: "Explore" }, tuneLine: "a.tif", tuneHolds: true, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByRole("button", { name: "More settings 1 set from Explore" })).toBeInTheDocument();
+    // a lone setting has no header (a group of fewer than three is shown flat): its row says where its value came from
+    expect(screen.getByText("Set from Explore")).toBeInTheDocument();
     expect(screen.queryByText(/changed/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
   });
@@ -68,8 +69,8 @@ describe("RunPanel settings carried from Explore", () => {
     const given = { values: settings, from: "Explore", fromEach: { signal_label: "the channel's name", auc_windows_um: "the stacks' depth" } };
     const ex = { ...experiment(vi.fn()), params: [LABEL, WINDOWS], settings, given, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByRole("button", { name: "Output 1 set from the channel's name" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "More settings 1 set from the stacks' depth" })).toBeInTheDocument();
+    expect(screen.getByText("Set from the channel's name")).toBeInTheDocument();
+    expect(screen.getByText("Set from the stacks' depth")).toBeInTheDocument();
     expect(screen.queryByText(/changed/)).toBeNull();
   });
 
@@ -77,9 +78,8 @@ describe("RunPanel settings carried from Explore", () => {
     const TIME = { name: "time_points", label: "Time-lapse files", help: "", kind: "choice", choices: ["first", "max", "each"], default: "first", advanced: true };
     const ex = (timeLapse: boolean) => ({ ...experiment(vi.fn()), params: [TIME], settings: {}, timeLapse, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { rerender } = render(<RunPanel ex={ex(false)} onJump={() => {}} />);
-    expect(screen.queryByRole("button", { name: "Reading and running" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Time-lapse files" })).toBeNull();
     rerender(<RunPanel ex={ex(true)} onJump={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reading and running" }));
     expect(screen.getByRole("combobox", { name: "Time-lapse files" })).toBeInTheDocument();
   });
 
@@ -87,9 +87,8 @@ describe("RunPanel settings carried from Explore", () => {
     const CUTS = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: true };
     const ex = (unavailable: Record<string, string>) => ({ ...experiment(vi.fn()), params: [CUTS], settings: {}, unavailable, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
     const { rerender } = render(<RunPanel ex={ex({ shortcuts_2d: "Needs z-stacks: every image here is a single plane." })} onJump={() => {}} />);
-    expect(screen.queryByRole("button", { name: "More settings" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Compare 2D shortcuts with 3D" })).toBeNull();
     rerender(<RunPanel ex={ex({})} onJump={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "More settings" }));
     expect(screen.getByRole("switch", { name: "Compare 2D shortcuts with 3D" })).toBeInTheDocument();
   });
 

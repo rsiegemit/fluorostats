@@ -27,7 +27,7 @@ function Harness({ seen }: { seen: unknown[] }) {
 }
 
 describe("SettingsForm choices", () => {
-  // design r1 H2: one row type for every menu and field: under its label, whatever the label and the choices (never beside it for a short one
+  // one row type for every menu and field: under its label, whatever the label and the choices (never beside it for a short one
   // and under it for a long one, which put a label nearer the control above it than its own)
   it("puts every menu and field under its label, whichever its choice and whatever its length", () => {
     const FROM = { name: "condition_from", label: "Condition comes from", help: "", kind: "choice", default: "parent", choices: ["parent", "name"], choice_labels: { parent: "Folder the file is in", name: "Name" }, advanced: false } as unknown as Param;
@@ -43,7 +43,8 @@ describe("SettingsForm choices", () => {
     const GRID = { name: "tile_grid", label: "Tiles for coverage uniformity", help: "", kind: "text", default: "5,5", advanced: false } as unknown as Param;
     render(<SettingsForm params={[PIXEL, GRID]} values={{ pixel_size_um: "", tile_grid: "" }} onChange={() => {}} />);
     expect(screen.getByRole("textbox", { name: "Pixel size, for files without one" })).toHaveAttribute("placeholder", "µm");
-    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity" })).toHaveAttribute("placeholder", "rows,columns");
+    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity, rows" })).toHaveAttribute("placeholder", "rows");
+    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity, columns" })).toHaveAttribute("placeholder", "columns");
   });
 });
 
@@ -239,8 +240,23 @@ describe("SettingsForm free-text checks", () => {
     const { rerender } = render(<SettingsForm params={[grid]} values={{ tile_grid: "5,5" }} onChange={() => {}} />);
     expect(screen.queryByText(/whole numbers/)).toBeNull();
     rerender(<SettingsForm params={[grid]} values={{ tile_grid: "five" }} onChange={() => {}} />);
-    expect(screen.getByText("Tiles for coverage uniformity: type rows,columns as two whole numbers of 1 or more, e.g. 5,5.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Tiles for coverage uniformity: give rows and columns as two whole numbers of 1 or more, e.g. 5 and 5.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity, rows" })).toHaveAttribute("aria-invalid", "true");
+  });
+
+  // the tiles were one free text, "5,5"; they are rows and columns, two small numbers, sent as the one text the command takes
+  it("takes the tile grid as rows and columns typed apart, and sends them as one text", () => {
+    const grid = { name: "tile_grid", label: "Tiles for coverage uniformity", help: "", kind: "text", default: "5,5", advanced: false } as Param;
+    const seen: unknown[] = [];
+    render(<SettingsForm params={[grid]} values={{ tile_grid: "5,8" }} onChange={(n, v) => seen.push([n, v])} />);
+    const rows = screen.getByRole("textbox", { name: "Tiles for coverage uniformity, rows" });
+    const columns = screen.getByRole("textbox", { name: "Tiles for coverage uniformity, columns" });
+    expect([rows, columns].map((f) => (f as HTMLInputElement).value)).toEqual(["5", "8"]);
+    fireEvent.change(rows, { target: { value: "3" } });
+    fireEvent.change(columns, { target: { value: "12" } });
+    // a field emptied while typing keeps the other: the command's own check says what it would refuse
+    fireEvent.change(columns, { target: { value: "" } });
+    expect(seen).toEqual([["tile_grid", "3,8"], ["tile_grid", "5,12"], ["tile_grid", "5,"]]);
   });
 });
 
@@ -344,7 +360,7 @@ describe("SettingsForm dense-nuclei settings", () => {
   });
 });
 
-// r40 L-a: the voxel size limit looked live beside the µm³ one that replaced it; design r1 H3, M2, M3: one row for a size set in
+// the voxel size limit looked live beside the µm³ one that replaced it; one row for a size set in
 // two units, in the unit in force, so neither looks live beside the other and no pair can be set to conflict
 describe("a size set in two units", () => {
   const SIZE = { name: "min_size", label: "Ignore specks smaller than", help: "", kind: "integer", default: 64, min: 0, max: 500, unit: "voxels", advanced: false } as unknown as Param;
@@ -378,6 +394,32 @@ describe("a size set in two units", () => {
     fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "um" } });
     // µm³ had no value: the number carries over, and the voxel count, which µm³ replaces, is left as it is
     expect(seen).toEqual([["min_size_um3", 64]]);
+  });
+
+  // with the pixel size known the other unit is the same size, not the same number
+  it("converts the size to the other unit where the pixel size is known, both ways", () => {
+    const cal = { xy: 0.5, z: 2 };
+    const seen: unknown[] = [];
+    const { rerender } = render(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 0 }} onChange={(n, v) => seen.push([n, v])} calibration={cal} />);
+    fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "um" } });
+    expect(seen).toEqual([["min_size_um3", 32]]);
+    seen.length = 0;
+    rerender(<SettingsForm params={[SIZE, UM3]} values={{ min_size: 64, min_size_um3: 32 }} onChange={(n, v) => seen.push([n, v])} calibration={cal} />);
+    fireEvent.change(menu("Ignore specks smaller than"), { target: { value: "px" } });
+    expect(seen).toEqual([["min_size", 64], ["min_size_um3", 0]]);
+    seen.length = 0;
+    rerender(<SettingsForm params={[BG, BGUM]} values={{ bg_radius: 0, bg_radius_um: 3 }} onChange={(n, v) => seen.push([n, v])} calibration={cal} />);
+    fireEvent.change(menu("Background correction radius"), { target: { value: "px" } });
+    expect(seen).toEqual([["bg_radius", 6], ["bg_radius_um", 0]]);
+  });
+
+  it("says one thing about the row for both units: the µm setting's help", () => {
+    const { rerender } = render(<SettingsForm params={[BG, { ...BGUM, help: "Radius of the correction, in µm or px." } as Param]} values={{ bg_radius: 0, bg_radius_um: 3 }} onChange={() => {}} />);
+    const text = () => screen.getByRole("slider", { name: "Background correction radius" }).getAttribute("aria-describedby");
+    expect(text()).not.toBeNull();
+    expect(document.getElementById(text()!.split(" ")[0]!)).toHaveTextContent("Radius of the correction, in µm or px.");
+    rerender(<SettingsForm params={[{ ...BG, help: "Rolling radius in pixels." } as Param, { ...BGUM, help: "Radius of the correction, in µm or px." } as Param]} values={{ bg_radius: 6, bg_radius_um: 0 }} onChange={() => {}} />);
+    expect(document.getElementById(text()!.split(" ")[0]!)).toHaveTextContent("Radius of the correction, in µm or px.");
   });
 
   it("is the background radius in one unit at a time: choosing one clears the other, which the command refuses beside it", () => {
@@ -432,31 +474,56 @@ describe("a size set in two units", () => {
   });
 });
 
-// design r1 H3: the advanced settings in labelled groups that open and close, instead of one list of thirty
+// the advanced settings in labelled groups that open and close, instead of one list of thirty
 describe("SettingsForm groups", () => {
   const p = (name: string, label: string, extra: object = {}) => ({ name, label, help: "", kind: "number", default: 0, min: 0, max: 10, advanced: true, ...extra }) as unknown as Param;
   const params = [
     { ...p("threshold_scale", "Sensitivity", { advanced: false, default: 1 }) },
     p("sigma", "Smoothing", { unit: "px" }),
+    p("downsample_xy", "Pool pixels across", { kind: "integer", default: 1, min: 1 }),
+    p("auto_crop", "Crop microscope borders", { kind: "boolean", default: true }),
     p("local_block_um", "Local threshold", { unit: "µm" }),
     p("split_seeds", "Split from", { kind: "choice", default: "distance", choices: ["distance", "log"], choice_labels: { distance: "Shape", log: "Blobs" } }),
     p("seed_sigma_um", "Blob size", { needs: "split_seeds=log", default: 3 }),
+    p("seed_h", "Peak height", { needs: "split_seeds=hmax", default: 0.1 }),
     p("workers", "Stacks at once", { kind: "choice", default: "", choices: ["", "2"], choice_labels: { "": "Automatic", "2": "2" } }),
   ];
   const groups = [
-    { id: "image", label: "Image preparation", names: ["sigma"] },
+    { id: "image", label: "Image preparation", names: ["sigma", "downsample_xy", "auto_crop"] },
     { id: "threshold", label: "Threshold", names: ["local_block_um"] },
-    { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "seed_sigma_um"] },
+    { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "seed_sigma_um", "seed_h"] },
   ];
-  const values = { threshold_scale: 1, sigma: 0, local_block_um: 0, split_seeds: "distance", seed_sigma_um: 3, workers: "" };
+  const values = { threshold_scale: 1, sigma: 0, downsample_xy: 1, auto_crop: true, local_block_um: 0, split_seeds: "distance", seed_sigma_um: 3, seed_h: 0.1, workers: "" };
 
-  it("shows the first settings, then a closed header for each group that has a setting shown, in order", () => {
-    render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
-    expect(screen.getByRole("slider", { name: "Sensitivity" })).toBeInTheDocument();
+  // a group of fewer than three settings is not a group; its rows are shown, after the first settings
+  it("shows the first settings, then a closed header for each group of three, and the rows of a smaller group in its place", () => {
+    const { container } = render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
     const heads = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(heads).toEqual(["Image preparation", "Threshold", "Splitting touching objects", "More settings"]);
+    expect(heads).toEqual(["Image preparation", "Splitting touching objects"]);
     for (const b of screen.getAllByRole("button")) expect(b).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("slider", { name: "Smoothing" })).toBeNull();
+    // Local threshold (a group of one) sits between the two headers, Stacks at once (no group) comes last
+    const order = [
+      screen.getByRole("slider", { name: "Sensitivity" }),
+      screen.getByRole("button", { name: "Image preparation" }),
+      screen.getByRole("slider", { name: "Local threshold" }),
+      screen.getByRole("button", { name: "Splitting touching objects" }),
+      screen.getByRole("combobox", { name: "Stacks at once" }),
+    ];
+    for (const [i, el] of order.slice(1).entries()) expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelectorAll("[aria-expanded]")).toHaveLength(2);
+  });
+
+  // a form drawn again (the stacks of an experiment arriving) must not shut a group a person has just opened
+  it("keeps a group open when the form is drawn again from nothing", () => {
+    const { unmount } = render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
+    fireEvent.click(screen.getByRole("button", { name: "Image preparation" }));
+    expect(screen.getByRole("button", { name: "Image preparation" })).toHaveAttribute("aria-expanded", "true");
+    unmount();
+    render(<SettingsForm params={params} values={values} onChange={() => {}} groups={groups} />);
+    expect(screen.getByRole("button", { name: "Image preparation" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("slider", { name: "Smoothing" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Splitting touching objects" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("opens one group alone, and keeps the values of a group once it is closed again", () => {
@@ -465,7 +532,7 @@ describe("SettingsForm groups", () => {
     fireEvent.click(screen.getByRole("button", { name: "Image preparation" }));
     expect(screen.getByRole("group", { name: "Image preparation" })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Smoothing" })).toBeInTheDocument();
-    expect(screen.queryByRole("slider", { name: "Local threshold" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Split from" })).toBeNull();
     const box = screen.getByLabelText("Smoothing value");
     fireEvent.change(box, { target: { value: "2" } });
     fireEvent.blur(box);
@@ -489,15 +556,39 @@ describe("SettingsForm groups", () => {
   });
 
   it("says by group where the app filled values in, and what the person changed", () => {
-    const given = { values: { local_block_um: 10 }, from: "Explore" };
-    render(<SettingsForm params={params} values={{ ...values, local_block_um: 10, sigma: 3 }} onChange={() => {}} given={given} groups={groups} />);
-    expect(screen.getByRole("button", { name: "Threshold 1 set from Explore" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Image preparation 1 changed" })).toBeInTheDocument();
+    const given = { values: { downsample_xy: 2 }, from: "Explore" };
+    render(<SettingsForm params={params} values={{ ...values, downsample_xy: 2, sigma: 3 }} onChange={() => {}} given={given} groups={groups} />);
+    expect(screen.getByRole("button", { name: "Image preparation 1 changed, 1 set from Explore" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Splitting touching objects" })).toBeInTheDocument();
   });
 
   it("keeps one fold of 'N more settings' where no groups are given", () => {
     render(<SettingsForm params={params} values={values} onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: /^4 more settings, all at their defaults/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^6 more settings, all at their defaults/ })).toBeInTheDocument();
+  });
+
+  // a setting that only means something beside a switch is under it, not in a group a long way off
+  it("draws the settings of a switch under it while it is on, indented, and in no group", () => {
+    const withSwitch = [
+      p("no_skeleton", "Measure network branches", { kind: "boolean", default: true, advanced: false }),
+      p("count_objects", "Count objects", { kind: "boolean", default: false, advanced: false }),
+      p("prune", "Prune short spurs", { kind: "boolean", default: true, needs: "no_skeleton=true" }),
+      p("min_branch_length", "Shortest branch kept", { default: 0, unit: "µm", needs: "no_skeleton=true" }),
+      ...params.slice(1),
+    ];
+    const grouped = [...groups, { id: "objects", label: "Object measures", names: ["prune", "min_branch_length"] }];
+    const on = { ...values, no_skeleton: true, count_objects: false, prune: true, min_branch_length: 0 };
+    const { rerender } = render(<SettingsForm params={withSwitch} values={on} onChange={() => {}} groups={grouped} />);
+    const [sw, next] = [screen.getByRole("switch", { name: "Measure network branches" }), screen.getByRole("switch", { name: "Count objects" })];
+    const [prune, branch] = [screen.getByRole("switch", { name: "Prune short spurs" }), screen.getByRole("slider", { name: "Shortest branch kept" })];
+    for (const [a, b] of [[sw, prune], [prune, branch], [branch, next]] as const) expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(prune.closest(".dependants")).not.toBeNull();
+    expect(next.closest(".dependants")).toBeNull();
+    // never in a group: no header holds them
+    expect(screen.queryByRole("button", { name: /Object measures/ })).toBeNull();
+    // off, they are not shown
+    rerender(<SettingsForm params={withSwitch} values={{ ...on, no_skeleton: false }} onChange={() => {}} groups={grouped} />);
+    expect(screen.queryByRole("switch", { name: "Prune short spurs" })).toBeNull();
+    expect(screen.queryByRole("slider", { name: "Shortest branch kept" })).toBeNull();
   });
 });

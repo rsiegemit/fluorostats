@@ -61,9 +61,8 @@ test.describe("a folder run whose files look like blanks", () => {
     await expect(notice).toContainText("1 file named like a blank, measured as a sample");
     await notice.getByRole("button", { name: "Show" }).click();
     await expect(notice.getByRole("listitem")).toHaveText(["Treated/blank.tifmeasured as a sample"]);
-    await expect(run.getByRole("tabpanel").getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
-      "One file named like a blank (blank.tif) was measured as a sample, not as a blank.",
-    );
+    // Methods is paragraphs now: the sentence on the blank is one of them, not part of the first
+    await expect(run.getByRole("tabpanel")).toContainText("One file named like a blank (blank.tif) was measured as a sample, not as a blank.");
   });
 
   test("used as blanks, the run leaves them out of the samples and says so, above every view and in Methods", async ({ page }) => {

@@ -338,6 +338,8 @@ export const api = {
   /** A run table, its rows capped at `maxRows` (default: the server's cap; 0: every row) with its `total`. */
   table: (path: string, maxRows?: number) => get<Table>("/run/table", { path, max_rows: maxRows }),
   rawUrl: (path: string, download = false) => imageUrl("/raw", { path, download }),
+  /** An image shrunk to at most `maxDim` pixels a side, in colour: what a list of figures draws, not each whole file. */
+  rawSmallUrl: (path: string, maxDim: number) => imageUrl("/raw", { path, max_dim: maxDim }),
   /** Every file of a run folder as one .zip download. */
   /** A run folder as one .zip: `name` (the file it saves as) names the folder inside too. */
   runZipUrl: (path: string, name: string) => imageUrl("/run/zip", { path, name }),

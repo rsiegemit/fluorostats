@@ -35,8 +35,8 @@
    is drawn inside its edge, where the docks beside it cannot cover it */
 .inspector:focus-visible {
   box-shadow: none;
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: var(--stroke-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--stroke-w));
 }
 
 /* Narrow (a 1280 px window at 200 %): the stage keeps the rail beside it and most of the
@@ -58,10 +58,11 @@
 
 /* 150 % to 200 % zoom (a 1280 px window at 150 % is 853 px wide, at 200 % 640): the stage stays above the settings, at the
    top of the window, and the settings scroll in the room under it, so the image being tuned against is never scrolled away.
-   Below that (300 % and up) there is no room for both, and the column scrolls as one. */
+   Below that (300 % and up) there is no room for both, and the column scrolls as one. The stage holds a third of the
+   height (never less than the peek): at 200 % the settings keep a window of about 180 px, not three rows. */
 @media (max-width: 999px) and (min-width: 481px) {
   .workspace {
-    grid-template-rows: minmax(var(--narrow-stage-peek), 50%) minmax(0, 1fr);
+    grid-template-rows: minmax(var(--narrow-stage-peek), 34%) minmax(0, 1fr);
     overflow: hidden;
   }
   .inspector {

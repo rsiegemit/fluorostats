@@ -1,7 +1,18 @@
 // The advanced settings of an analysis, in labelled groups, in the order a person works down them: prepare the image, set the
 // threshold, split what touches, correct for depth, limit sizes, choose what to measure, what to save, how to read and run.
-// The catalog gives each setting its words and its place in the list; only this grouping is the interface's, so a setting a
-// group does not name still shows, under "More settings" (and settingGroups.test.ts fails for a catalog setting it misses).
+// The catalog gives each setting its words, its place in the list and whether it is advanced; only this grouping is the
+// interface's, so a setting a group does not name still shows, under "More settings" (and settingGroups.test.ts fails for a
+// catalog setting it misses).
+//
+// One rule decides where a setting sits, in every analysis (`settingLayout`; settingLayout.test.ts walks the catalog):
+//  - the settings the catalog does not call advanced come first, and a setting is the same in every analysis that has it, so
+//    "Sensitivity" is never at the top in one and behind a header in another;
+//  - a setting that only means something while a switch is on (`needs` names a switch) sits under that switch, indented,
+//    never in a group;
+//  - the advanced rest is in its groups, after the first settings; a group of fewer than three rows is not worth a header, so
+//    its rows are shown flat, in the place its group would have.
+// A size in two units is one row, and rows are counted over all of an analysis's settings, whatever their `needs`, so a header
+// does not come and go while a value is chosen.
 
 /** A labelled fold of settings: its `names` are the settings (by catalog name), in the order the fold lists them. */
 export interface SettingGroup {
@@ -16,8 +27,9 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
   { id: "splitting", label: "Splitting touching objects", names: ["split_seeds", "split_min_distance_um", "seed_sigma_um", "seed_h", "split_flood", "split_core_fraction", "extent_local_otsu_um", "object_opening", "z_trim"] },
   { id: "by_depth", label: "Depth", names: ["attenuation_correction", "depth_profile", "n_surface", "reducer", "retention_depths_um", "fit_offset", "fit_r2_threshold"] },
   { id: "sizes", label: "Size limits", names: ["min_size", "min_size_um3", "min_size_um2", "min_diameter_um", "large_diameter_um"] },
-  { id: "measures", label: "Measures", names: ["prune", "min_branch_length", "radial_centre", "spheroid_geometry", "exclude_border_objects", "associate_channel", "ring", "tile_grid", "tile_reducer"] },
-  { id: "output", label: "Output", names: ["no_overlays", "no_plots", "save_labels", "figures", "signal_label", "parametric"] },
+  { id: "objects", label: "Object measures", names: ["radial_centre", "spheroid_geometry", "exclude_border_objects", "associate_channel", "ring"] },
+  { id: "uniformity", label: "Coverage uniformity", names: ["tile_grid", "tile_reducer"] },
+  { id: "output", label: "Output", names: ["no_overlays", "no_plots", "save_labels", "figures", "shortcuts_2d", "signal_label", "parametric"] },
   { id: "files", label: "Reading and running", names: ["pixel_size_um", "z_step_um", "time_points", "workers"] },
 ];
 
