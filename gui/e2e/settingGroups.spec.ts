@@ -22,7 +22,7 @@ async function openDense(page: Page) {
 test("the advanced settings are in labelled groups of three or more, shut at first, in the order a person works down them", async ({ page }) => {
   test.setTimeout(90_000);
   const panel = await openDense(page);
-  const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Depth|Object measures|Coverage uniformity|Output|Reading and running)/ });
+  const heads = panel.getByRole("button", { name: /^(Image preparation|Threshold|Splitting touching objects|Profile and fit|Object measures|Coverage uniformity|Output|Reading and running)/ });
   // a group of fewer than three settings has no header: its rows are shown
   await expect(heads).toHaveText([/^Image preparation/, /^Threshold/, /^Splitting touching objects/, /^Object measures/, /^Output/, /^Reading and running/]);
   for (const head of await heads.all()) await expect(head).toHaveAttribute("aria-expanded", "false");
