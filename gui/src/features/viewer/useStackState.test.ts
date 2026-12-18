@@ -106,4 +106,12 @@ describe("the plane a stack opens on", () => {
     act(() => useApp.setState({ overlay: null, signal: [70, 40, 10, 2, 0] }));
     expect(useApp.getState().index.z).toBe(0);
   });
+
+  it("keeps the open stack's channels when its tile is clicked again, so its picture is never left black", () => {
+    act(() => useApp.getState().openStack("/h.tif"));
+    open(meta("/h.tif"));
+    expect(useApp.getState().channels).toHaveLength(1);
+    act(() => useApp.getState().openStack("/h.tif"));
+    expect(useApp.getState().channels).toHaveLength(1);
+  });
 });
