@@ -16,6 +16,8 @@ from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
+from .asks import once
+
 REFUSAL_HEADER = "X-Refusal-As-Answer"
 # what an expected refusal is: a thing not there, a question to ask first (a run's output
 # in its data: `dataguard`), or data the request cannot be done on
@@ -31,7 +33,8 @@ class RefusalRoute(APIRoute):
 
         async def answer(request: Request) -> Response:
             try:
-                return await handler(request)
+                # a long request asked again after the window gave up on it takes the computation made for it
+                return await once(request, handler)
             except HTTPException as e:
                 if e.status_code not in ANSWERED or REFUSAL_HEADER.lower() not in request.headers:
                     raise
