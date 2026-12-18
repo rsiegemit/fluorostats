@@ -126,6 +126,13 @@ def channel_seg(seg: dict, side: str) -> dict:
     }
 
 
+def channel_mask(channel: np.ndarray, seg: dict, side: str) -> np.ndarray:
+    """The ``side`` ("live" or "dead") channel's mask as a run segments it with ``seg``
+    (`viability_batch.resolved_seg`'s): a mask or label image as given, else background
+    corrected when ``seg`` says so, then thresholded (`_mask`)."""
+    return _mask(channel, **channel_seg(seg, side))
+
+
 def _numbered(channel: np.ndarray, seg: dict) -> bool:
     """True when ``channel`` is asked to be read as a label image (``seg``, one `channel_seg`) and
     holds more than two values: its objects are its ids. Two values are a mask (`qc.read_as_mask`)."""
@@ -605,6 +612,7 @@ def shortcut_viability(
 
 __all__ = [
     "ATTENUATION_REFERENCES",
+    "channel_mask",
     "LIVE_DYES",
     "DEAD_DYES",
     "NOT_LIVE_DEAD",
