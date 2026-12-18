@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import type { Cursor } from "@/app/store";
 import { showsObjects } from "./overlayDisplay";
-import { objectText } from "./useObjectAt";
+import { objectText, useSettled } from "./useObjectAt";
 
 const ONE = { id: 12, volume_um3: 1234.4, area_um2: null, eq_diameter_um: 13.31, centroid_um: [12, 45.6, 78.9] as [number, number, number] };
 
@@ -28,5 +30,22 @@ describe("what the outlines show", () => {
     expect(showsObjects({})).toBe(false);
     expect(showsObjects({ objects: 3 })).toBe(true);
     expect(showsObjects({ objects: 3, show: "found" })).toBe(false);
+  });
+});
+
+describe("where the pointer rested", () => {
+  it("is forgotten when the pointer leaves: re-entering elsewhere never shows the object it rested on before", () => {
+    vi.useFakeTimers();
+    const a: Cursor = { z: 0, y: 1, x: 1, value: null };
+    const b: Cursor = { z: 0, y: 9, x: 9, value: null };
+    const hook = renderHook(({ at }: { at: Cursor | null }) => useSettled(at), { initialProps: { at: a as Cursor | null } });
+    act(() => vi.advanceTimersByTime(100));
+    expect(hook.result.current).toBe(a);
+    hook.rerender({ at: null });
+    hook.rerender({ at: b });
+    expect(hook.result.current).toBeNull();
+    act(() => vi.advanceTimersByTime(100));
+    expect(hook.result.current).toBe(b);
+    vi.useRealTimers();
   });
 });

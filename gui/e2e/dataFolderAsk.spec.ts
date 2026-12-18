@@ -25,10 +25,9 @@ async function askedAboutData(page: Page, dataset: string): Promise<{ side: Loca
   await page.setViewportSize({ width: 1280, height: 800 });
   await login(page, `/experiment?folder=${encodeURIComponent(dataset)}`);
   const side = page.getByRole("complementary", { name: "Analysis and run" });
+  await side.getByRole("textbox", { name: "Run name" }).fill(`E2E guard ${Date.now()}`);
   const run = side.getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
-  // named once the folder is read and Run is ready: a name typed while the fill lands has been seen dropped (WebKit)
-  await side.getByRole("textbox", { name: "Run name" }).fill(`E2E guard ${Date.now()}`);
   await side.getByRole("radiogroup", { name: "Save results in" }).getByRole("radio", { name: "A folder…" }).click();
   const picker = side.getByRole("group", { name: "Save results in" });
   const name = path.basename(dataset);

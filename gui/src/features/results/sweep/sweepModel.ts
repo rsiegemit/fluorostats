@@ -261,7 +261,7 @@ export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">)
     measures in one list: "Not measured at None, so left out of the comparison: objects counted, objects per mm³."; with
     two or more other values the measure is still compared among those, which the sentence says instead; with one other
     value, only that one made them, so there is nothing to compare; none when every run made every measure. */
-export function unsharedNotes(sw: Pick<Sweep, "names" | "runs"> & { unshared?: Record<string, number[]> }, label: (measure: string) => string): string[] {
+export function unsharedNotes(sw: Pick<Sweep, "names" | "runs" | "unshared">, label: (measure: string) => string): string[] {
   const lacking = new Map<string, { values: number[]; measures: string[] }>();
   for (const [measure, values] of Object.entries(sw.unshared ?? {})) {
     const group = lacking.get(values.join()) ?? { values, measures: [] };

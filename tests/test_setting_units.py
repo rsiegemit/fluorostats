@@ -25,6 +25,8 @@ def _image():
 @pytest.mark.parametrize("pair", CASES["unit_pairs"], ids=lambda p: p["um"])
 def test_a_size_in_pixels_and_in_um_is_refused_together_or_replaced(pair):
     assert pair["px"] in PARAMS and pair["um"] in PARAMS
+    # what the µm one measures, as the form converts it: one pixel is µm to that power
+    assert PARAMS[pair["um"]].unit == {"length": "µm", "area": "µm²", "volume": "µm³"}[pair["dims"]]
     if pair["exclusive"]:  # the command refuses both
         with pytest.raises(ValueError, match="not both"):
             segment.segment_channel(

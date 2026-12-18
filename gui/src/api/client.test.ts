@@ -12,6 +12,17 @@ function streamed(parts: number[][], length: boolean): Response {
   return new Response(body, { headers: length ? { "Content-Length": String(n) } : {} });
 }
 
+describe("the object under the pointer", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is asked for with the query's abort signal, so a pointer that moved on cancels the request", async () => {
+    const fetch = vi.fn(async () => new Response("null"));
+    vi.stubGlobal("fetch", fetch);
+    const stop = new AbortController();
+    await api.previewObject("p1", 0, 1, 2, stop.signal);
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBe(stop.signal);
+  });
+});
+
 describe("readBytes", () => {
   it("reassembles a streamed body and reports each step against its length", async () => {
     const seen: [number, number | null][] = [];

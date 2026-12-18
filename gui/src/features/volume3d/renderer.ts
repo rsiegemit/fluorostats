@@ -38,9 +38,10 @@ export interface Theme {
   objects: string[];
 }
 
-/** Each vertex's colour (linear RGB, as three.js lights it) from its object's ink, 1 to the number of `inks`. */
-export function vertexColours(vertexInks: Uint8Array, inks: readonly string[]): Float32Array {
-  const rgb = inks.map((hex) => new THREE.Color(hex));
+/** Each vertex's colour (linear RGB, as three.js lights it) from its object's ink, 1 to the number of the theme's
+    object inks; the found ink for every vertex when the theme defines none. */
+export function vertexColours(vertexInks: Uint8Array, theme: Pick<Theme, "objects" | "found">): Float32Array {
+  const rgb = (theme.objects.length ? theme.objects : [theme.found]).map((hex) => new THREE.Color(hex));
   const out = new Float32Array(vertexInks.length * 3);
   vertexInks.forEach((k, i) => {
     const c = rgb[k - 1] ?? rgb[0]!;
@@ -256,7 +257,7 @@ export class VolumeRenderer {
       geom.computeVertexNormals();
       // a surface of counted objects: each vertex in its object's ink
       const perVertex = !!data.inks;
-      if (data.inks) geom.setAttribute("color", new THREE.BufferAttribute(vertexColours(data.inks, this.theme.objects), 3));
+      if (data.inks) geom.setAttribute("color", new THREE.BufferAttribute(vertexColours(data.inks, this.theme), 3));
       const ink = inks[i] ?? this.theme.found;
       const part = { mesh: new THREE.Mesh(geom), solid: solidMaterial(ink, this.clipPlanes, perVertex), outline: outlineMaterial(ink, this.clipPlanes, perVertex) };
       part.mesh.renderOrder = 1;

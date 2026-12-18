@@ -23,8 +23,6 @@ export function useFinishToasts(jobs: Job[] | undefined) {
   const onScreen = (j: Job) => endOnScreen(j, route.current.pathname, route.current.search);
   const labelRef = useRef(label);
   labelRef.current = label;
-  const onScreenRef = useRef(onScreen);
-  onScreenRef.current = onScreen;
 
   // Finish notifications: compare each snapshot with the statuses seen before.
   const seen = useRef<Map<string, JobStatus> | null>(null);
@@ -33,7 +31,7 @@ export function useFinishToasts(jobs: Job[] | undefined) {
     if (seen.current) {
       const ended = newlyFinished(seen.current, jobs).filter((j) => !isInPlace(j.id));
       ended.forEach((j) => host.runFinished(j.id, `${labelRef.current(j).title} ${endWord(j)}`, finishBody(j)));
-      ended.filter((j) => !onScreenRef.current(j)).forEach(push);
+      ended.filter((j) => !endOnScreen(j, route.current.pathname, route.current.search)).forEach(push);
     }
     seen.current = new Map(jobs.map((j) => [j.id, j.status]));
   }, [jobs, push]);

@@ -17,7 +17,7 @@ export function RunAgain({ job }: { job: Job }) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { attempt, asking } = useDataAsk((e) => setError(`The run did not start again: ${runErrorWords((e as Error).message)}`.replace(/([^.!?])$/, "$1.")));
+  const { attempt, asking } = useDataAsk((e) => setError(`The run did not start again: ${runErrorWords(e instanceof Error ? e.message : String(e))}`.replace(/([^.!?])$/, "$1.")));
   const again = async () => {
     setBusy(true);
     setError(null);

@@ -10,14 +10,15 @@ import { sizeLimitUnused } from "./recordCompute";
 import { REPLACED_BY, UNIT_PAIRS } from "./unitPairs";
 
 interface Cases {
-  unit_pairs: { px: string; um: string; exclusive: boolean }[];
+  unit_pairs: { px: string; um: string; exclusive: boolean; dims: "length" | "area" | "volume" }[];
   zero_is_off: string[];
 }
 const shared = JSON.parse(readFileSync(resolve(__dirname, "../../../tests/setting_units_cases.json"), "utf8")) as Cases;
 
 describe("the settings' units, as the shared cases have them", () => {
   it("pairs a size in pixels with one in µm, refused together or replaced, as the engine does", () => {
-    expect(UNIT_PAIRS.map(({ px, um, exclusive }) => ({ px, um, exclusive }))).toEqual(shared.unit_pairs);
+    const DIMS = { 1: "length", 2: "area", 3: "volume" } as const;
+    expect(UNIT_PAIRS.map(({ px, um, exclusive, dims }) => ({ px, um, exclusive, dims: DIMS[dims] }))).toEqual(shared.unit_pairs);
     // the settings a request never carries beside their µm twin are the pairs the command refuses together
     expect(REPLACED_BY).toEqual(Object.fromEntries(shared.unit_pairs.filter((p) => p.exclusive).map((p) => [p.px, p.um])));
   });

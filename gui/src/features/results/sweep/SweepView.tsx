@@ -124,7 +124,7 @@ function RunList({ sweep, path, unit, jobOf }: { sweep: Sweep; path: string; uni
 }
 
 /** The measures some values did not make, said once per set of values that lack them. */
-function UnsharedNotes({ sweep }: { sweep: Sweep & { unshared?: Record<string, number[]> } }) {
+function UnsharedNotes({ sweep }: { sweep: Sweep }) {
   const label = (m: string) => metricInfo(m, isAnalysisId(sweep.tool) ? sweep.tool : null).label;
   return unsharedNotes(sweep, label).map((text) => (
     <p key={text} className={s.note}>
@@ -184,7 +184,7 @@ const chartWaitText = (rs: readonly { name: string }[], waiting: readonly string
 /** A measure's verdict at the run's own value, null for a sweep that has none. */
 function measureVerdict(sweep: Sweep, measure: string, parentValue: number | null, ordered: boolean): Verdict | null {
   if (parentValue === null) return null;
-  const unmeasured = (sweep as Sweep & { unshared?: Record<string, number[]> }).unshared?.[measure]?.includes(parentValue);
+  const unmeasured = sweep.unshared?.[measure]?.includes(parentValue);
   return verdict(readings(sweep, measure), parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length, unmeasured });
 }
 

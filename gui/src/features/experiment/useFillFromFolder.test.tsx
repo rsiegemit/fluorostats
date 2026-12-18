@@ -87,6 +87,34 @@ describe("a run name typed for another dataset (r13 walk-3 L-c)", () => {
   });
 });
 
+describe("a run name typed while the fill lands", () => {
+  it("is kept: only a name typed before the fill began is dropped for another folder's stacks", async () => {
+    const setTitleEdit = vi.fn();
+    let draft: Draft = { conditions: [], folder: null, control: null };
+    let titleEdit: string | null = "For one";
+    const none = () => {};
+    const setup = () => ({ draft, titleEdit, dispatch: (a: { draft: Draft }) => (draft = a.draft), setExtras: none, setNotes: none, setInputDir: none, setStarted: none, setLoading: none, setStartError: none, setTitleEdit, setOverrides: none }) as unknown as ExperimentSetup;
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>;
+    let land: (v: ReturnType<typeof filled>) => void = () => {};
+    fillFromFolder.mockReset().mockResolvedValueOnce(filled("A", "/one")).mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
+    const hook = renderHook(() => useFillFromFolder(setup(), true), { wrapper });
+    await act(() => hook.result.current.fill("/one"));
+    hook.rerender();
+    let filling: Promise<void> = Promise.resolve();
+    act(() => {
+      filling = hook.result.current.fill("/two");
+    });
+    // typed while /two is read
+    titleEdit = "Typed meanwhile";
+    hook.rerender();
+    await act(async () => {
+      land(filled("B", "/two"));
+      await filling;
+    });
+    expect(setTitleEdit).not.toHaveBeenCalled();
+  });
+});
+
 describe("a pixel size or z-step given for another dataset (r38 newlab NL-W)", () => {
   it("is dropped, with no other setting, when the experiment is filled from another folder, kept for the same folder", async () => {
     let overrides: ExperimentSetup["overrides"] = { quant3d: { pixel_size_um: "0.5", z_step_um: "2", sigma: 1 }, depth: { pixel_size_um: "0.5" } };

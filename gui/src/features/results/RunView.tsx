@@ -178,7 +178,7 @@ export function MovedRun({ job }: { job: Job }) {
   const [picking, setPicking] = useState(false);
   const { attempt, asking } = useDataAsk((e) => {
     if (e instanceof ApiError && e.reason === "inputs_moved" && e.folder) setMoved(e.folder);
-    else setError(`The run did not start again: ${runErrorWords((e as Error).message)}`.replace(/([^.!?])$/, "$1."));
+    else setError(`The run did not start again: ${runErrorWords(e instanceof Error ? e.message : String(e))}`.replace(/([^.!?])$/, "$1."));
   });
   const again = async (inputDir?: string) => {
     setBusy(true);
