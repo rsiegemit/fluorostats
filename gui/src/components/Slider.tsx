@@ -35,6 +35,9 @@ interface NumberInputProps {
   "aria-describedby"?: string;
   /** What 0 reads as while the box is not being edited, where 0 turns the setting off ("Off"); no unit then. */
   zeroLabel?: string;
+  /** A number typed with a word after it ("12 px"): whether the word names a unit this box can take. "own": this box's own unit, so
+      the number is its value; true: the caller took the number in another unit (it set it); false: no unit it knows. */
+  acceptWord?: (word: string, n: number) => boolean | "own";
 }
 
 /** `v` as a setting takes it: held between `min` and `max`, whole for a count, to the step's decimals; null when it is no number or
@@ -46,9 +49,27 @@ function settled(v: number, { min, max, open, step, integer }: { min?: number | 
   return (open[0] && min != null && c <= min) || (open[1] && max != null && c >= max) ? null : c;
 }
 
+/** "12 px" as its number and the word after it ("" for a plain number); null when the text is neither. */
+function numberAndWord(text: string): { n: number; word: string } | null {
+  const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([^\d\s.,+-].*?)?\s*$/i.exec(text);
+  return m ? { n: Number(m[1]), word: m[2] ?? "" } : null;
+}
+
+type Limits = Parameters<typeof settled>[1];
+
+/** What the text typed in a number box comes to: its value, null when it is no value, or "taken" when a unit typed after the number
+    was the caller's to take (the row's other unit: it set the number itself). A unit word is kept (this box's own unit) or refused (any other). */
+function typedValue(text: string, limits: Limits, acceptWord?: (word: string, n: number) => boolean | "own"): number | "taken" | null {
+  const typed = text.trim() === "" ? null : numberAndWord(text);
+  if (!typed) return null;
+  if (!typed.word) return settled(typed.n, limits);
+  const took = acceptWord?.(typed.word, typed.n);
+  return took === true ? "taken" : took === "own" ? settled(typed.n, limits) : null;
+}
+
 /** A number box that commits on Enter or blur and steps with arrow keys
     (Shift × 10). Invalid text reverts. */
-export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, disabled, zeroLabel, ...aria }: NumberInputProps) {
+export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, disabled, zeroLabel, acceptWord, ...aria }: NumberInputProps) {
   const [text, setText] = useState(String(value));
   const [editing, setEditing] = useState(false);
   // typed in since the box was entered: only then is the text a value to commit (the box shows the value to a few figures)
@@ -60,8 +81,8 @@ export function NumberInput({ value, onChange, min, max, open = [false, false], 
   const st = step ?? (integer ? 1 : 0.1);
   const limits = { min, max, open, step: st, integer };
   const commit = () => {
-    const c = text.trim() === "" ? null : settled(Number(text), limits);
-    if (c === null) return setText(String(value));
+    const c = typedValue(text, limits, acceptWord);
+    if (c === null || c === "taken") return setText(String(value));
     setText(String(c));
     if (c !== value) onChange(c);
   };
@@ -144,7 +165,7 @@ const hintOf = (help: ReactNode, ends?: [string, string]): ReactNode =>
 
 /** A settings slider: the heading on the left and the exact value on the right (type to set
     it), the track under them. Arrow keys step; Shift steps ten. */
-export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max], open, off, zeroLabel, unitControl }: SliderProps) {
+export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max], open, off, zeroLabel, unitControl, acceptWord }: SliderProps) {
   const auto = useId();
   const why = `${id ?? auto}-off`;
   const head = useRef<HTMLDivElement>(null);
@@ -152,7 +173,7 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
   // the track may start on an open limit (e.g. 0 for a sensitivity): it never sends it
   const inside = (v: number) => !(open?.[0] && limits[0] != null && v <= limits[0]) && !(open?.[1] && limits[1] != null && v >= limits[1]);
   const pct = ((Math.min(Math.max(value, min), max) - min) / (max - min || 1)) * 100;
-  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unitControl ? undefined : unit} integer={integer} aria-label={`${label} value`} disabled={!!off} aria-describedby={off ? why : undefined} zeroLabel={zeroLabel} />;
+  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unitControl ? undefined : unit} integer={integer} aria-label={`${label} value`} disabled={!!off} aria-describedby={off ? why : undefined} zeroLabel={zeroLabel} acceptWord={acceptWord} />;
   return (
     <Hint help={help || ends ? hintOf(help, ends) : undefined} anchor={head}>
       {(hover) => (
