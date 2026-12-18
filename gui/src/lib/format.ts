@@ -213,6 +213,9 @@ export function middlePath(path: string, max = PATH_CHARS): string {
   return `${head}…${sep}${last}`;
 }
 
+/** `text` as the end of a sentence: one stop after it, never two (a server's message may end with its own). */
+export const stopped = (text: string) => (/[.!?…]$/.test(text.trimEnd()) ? text.trimEnd() : `${text.trimEnd()}.`);
+
 export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
 
 /** Files by name, a name another of them shares with its folder ("A/z.tif", "B/z.tif"), as the run's labels tell them apart;

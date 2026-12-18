@@ -11,6 +11,7 @@ import { useDataAsk } from "@/features/commands/useDataAsk";
 import { fileNamed, parseFailures, type Failure } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import x from "./extras.module.css";
+import { stopped } from "@/lib/format";
 
 /** Run the job again without the files it could not measure (its spec, less those), and show it running. */
 function useRerun(jobId: string | null) {
@@ -92,7 +93,7 @@ export function FailuresNotice({ run, tool, className }: { run: Run; tool: Analy
           Every table, chart and test here leaves {n === 1 ? "this file" : "these files"} out. Fix {them} and run the analysis again to include {them}
           {job ? `, or leave ${them} out of a new run with the same settings.` : "."}
         </p>
-        {table.isError && <p>The list of files ({name}) could not be read: {table.error.message}.</p>}
+        {table.isError && <p>The list of files ({name}) could not be read: {stopped(table.error.message)}</p>}
         {n > 0 && (
           <ul className={x.failures} aria-label="Files not measured">
             {failures.map((f, i) => (

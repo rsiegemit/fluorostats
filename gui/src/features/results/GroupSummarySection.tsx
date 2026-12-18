@@ -12,7 +12,7 @@ import { chartNumbers, meanText } from "./board/dotScales";
 import { type ChosenColors, chosenColors } from "./board/runFacts";
 import { boardColours } from "./board/useBoard";
 import { samplesText, withUnitText } from "./board/words";
-import { sigFigureDecimals, MISSING } from "@/lib/format";
+import { sigFigureDecimals, MISSING, stopped } from "@/lib/format";
 import { columnSpec, fileNamed, type MetricSpec, type StripGroup, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import c from "./charts.module.css";
@@ -109,7 +109,7 @@ export function GroupSummarySection({ run, tool, spec, order, control, timeFiles
         <Skeleton height={PLACEHOLDER.means} />
       ) : table.isError ? (
         <p className={s.lede}>
-          {file.name} could not be read: {table.error.message}.
+          {file.name} could not be read: {stopped(table.error.message)}
         </p>
       ) : !summary ? (
         <p className={s.lede}>{file.name} holds no condition means.</p>

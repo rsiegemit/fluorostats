@@ -9,7 +9,7 @@ import { methodsParagraph } from "@/lib/analyses";
 import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
-import { basename, fileStem } from "@/lib/format";
+import { basename, fileStem, stopped } from "@/lib/format";
 import { depthUnitsOf, type PixelUnits, shownUnits } from "@/lib/metrics";
 import { metaCalibration } from "@/lib/calibration";
 import { usePixelUnits } from "@/lib/usePixelUnits";
@@ -55,7 +55,7 @@ export function AnalyzePanel() {
     return (
       <div className={s.pad}>
         <Notice tone="error" title="The list of analyses could not be loaded">
-          {analyses.error instanceof Error ? `${analyses.error.message}. ` : ""}Check that {APP_NAME} is still running, then reload the page.
+          {analyses.error instanceof Error ? `${stopped(analyses.error.message)} ` : ""}Check that {APP_NAME} is still running, then reload the page.
         </Notice>
       </div>
     );
