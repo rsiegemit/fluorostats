@@ -28,6 +28,7 @@ import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
 import { recordTitle, resultsDataFolder, resultsDocumentName, recordDataFolder } from "./resultsDocument";
 import { useApp } from "./store";
+import { useCommittedPath } from "@/lib/committedPath";
 import s from "./AppShell.module.css";
 
 const WORKSPACES = [
@@ -165,6 +166,7 @@ export function AppShell() {
   useHostShell(useDocumentName(stack, folder).name);
   useKnownDataFolders(stack, folder);
   const { pathname } = useLocation();
+  useCommittedPath(pathname);
   return (
     <div className={s.shell}>
       <SkipLink />

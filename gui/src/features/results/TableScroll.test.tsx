@@ -32,4 +32,19 @@ describe("a results table's scroll box", () => {
     expect(screen.queryByRole("group")).toBeNull();
     expect(container.querySelector("[tabindex]")).toBeNull();
   });
+
+  // r3 L3: another table in the same box (a filter's columns) was never measured, the box no wider or narrower
+  it("measures again when its table changes, the box keeping its size", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1144);
+    const { rerender } = render(table);
+    expect(screen.queryByRole("group")).toBeNull();
+    width.mockReturnValue(2444);
+    rerender(
+      <TableScroll label="Scores of each image">
+        <p>a wider table</p>
+      </TableScroll>,
+    );
+    expect(await screen.findByRole("group", { name: "Scores of each image" })).toHaveAttribute("tabindex", "0");
+  });
 });

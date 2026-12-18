@@ -7,6 +7,7 @@ import { setHasRunnable } from "@/lib/host/menuState";
 import { recallExperiment, rememberExperiment } from "@/app/session";
 import { safeLocalStorage } from "@/lib/storage";
 import { within } from "@/lib/format";
+import { committedPath } from "@/lib/committedPath";
 import type { ManifestKind } from "./manifest";
 import { emptyDraft, inRunOrder, reducer } from "./model";
 import { saveDraft } from "./savedDrafts";
@@ -176,10 +177,13 @@ export function experimentSeed(experiment: Pick<Kept, "analysisId" | "overrides"
     where Explore has no stack open, nor where the stack open is of another dataset than the experiment's (`elsewhere`). */
 function useSeedOnLeaving(elsewhere: boolean) {
   const apart = useRef(elsewhere);
-  apart.current = elsewhere;
+  useEffect(() => {
+    apart.current = elsewhere;
+  }, [elsewhere]);
   useEffect(
     () => () => {
-      if (seedsExplore(window.location.pathname, useApp.getState().stackPath, apart.current)) seedExplore();
+      // where the router is going, never the browser's address, which a transition may not have changed yet (r3 L6)
+      if (seedsExplore(committedPath(), useApp.getState().stackPath, apart.current)) seedExplore();
     },
     [],
   );
