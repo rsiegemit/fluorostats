@@ -108,7 +108,9 @@ async function fail(res: Response): Promise<never> {
   } catch {
     /* not JSON */
   }
-  throw new ApiError(res.status, message, problems, reason, folder, outputs, statusLine(res));
+  // the status line is the detail of the sentence only: under the server's own words it would say less, twice (r3 L7)
+  const said = message === httpWords(res.status) ? statusLine(res) : "";
+  throw new ApiError(res.status, message, problems, reason, folder, outputs, said);
 }
 
 async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}, signal?: AbortSignal): Promise<T> {
