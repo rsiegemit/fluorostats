@@ -273,10 +273,16 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--paper);
   border-top: 1px solid var(--line-soft);
+}
+/* the help of the setting the keyboard is on, over the cost and the button, on a line of its own */
+.focusHelp {
+  flex: 1 0 100%;
+  order: -1;
 }
 .run {
   flex: none;

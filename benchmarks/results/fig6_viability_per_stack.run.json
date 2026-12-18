@@ -40,9 +40,10 @@
         }
       }
     },
-    "source": "viability_per_stack.csv"
+    "source": "viability_per_stack.csv",
+    "unit": "hydrogel = independent unit: 4h #7 and Day1 #7 (second regions of unnamed hydrogels) set aside; 72h #2 and 72h #3 (two regions of one hydrogel) averaged"
   },
-  "git_commit": "67ecd5ef",
+  "git_commit": "3b568524",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",

@@ -1,6 +1,7 @@
 import clsx from "clsx";
-import { createContext, useContext, useId, useRef, type ReactNode, type RefObject } from "react";
-import { useTooltip } from "./Tooltip";
+import { createContext, useContext, useId, useRef, type FocusEvent, type ReactNode, type RefObject } from "react";
+import { useFocusHelp } from "./FocusHelp";
+import { keyboardFocus, useTooltip } from "./Tooltip";
 import s from "./Form.module.css";
 
 /** The id of the help sentence for the control inside a Field, for its aria-describedby. */
@@ -22,16 +23,26 @@ interface HintProps {
 
 /**
  * A setting's help, kept out of the layout: shown in a tooltip when the pointer rests on
- * the label or the control takes keyboard focus, and always read out as the control's
- * description by screen readers.
+ * the label, and, when the control takes keyboard focus, in the panel's help line (`FocusHelpLine`) or, where there is
+ * none, in a tooltip; always read out as the control's description by screen readers.
  */
 export function Hint({ help, anchor, children }: HintProps) {
   const descId = useId();
   const t = useTooltip(anchor, help, "top");
+  const line = useFocusHelp();
+  // the keyboard's focus is said in the panel's line when there is one on screen: a tooltip would cover the rows above
+  const onFocus = (e: FocusEvent<HTMLElement>) => {
+    if (!line) t.focus(e.target);
+    else if (keyboardFocus(e.target) && !line.show(help)) t.focus(e.target);
+  };
+  const onBlur = () => {
+    line?.clear();
+    t.hide();
+  };
   if (!help) return <>{children({ onPointerEnter: () => {}, onPointerLeave: () => {} })}</>;
   return (
     <DescribedBy.Provider value={descId}>
-      <div className={s.hintScope} onFocus={(e) => t.focus(e.target)} onBlur={t.hide} onPointerDown={t.hide}>
+      <div className={s.hintScope} onFocus={onFocus} onBlur={onBlur} onPointerDown={t.hide}>
         {children({ onPointerEnter: t.hover, onPointerLeave: t.leave })}
         <span id={descId} className="visually-hidden">
           {help}
