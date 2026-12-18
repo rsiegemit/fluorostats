@@ -4,7 +4,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ZERO_IS_OFF } from "./offAtZero";
+import { OFF, ZERO_IS_OFF } from "./offAtZero";
+import { settingValue } from "./record";
+import { sizeLimitUnused } from "./recordCompute";
 import { REPLACED_BY, UNIT_PAIRS } from "./unitPairs";
 
 interface Cases {
@@ -21,5 +23,12 @@ describe("the settings' units, as the shared cases have them", () => {
   });
   it("says Off for the settings a 0 switches off", () => {
     expect([...ZERO_IS_OFF].sort()).toEqual([...shared.zero_is_off].sort());
+  });
+  it("never says Off for a size limit in µm left at 0: the limit in voxels applies, and that row says it", () => {
+    for (const key of ["min_size_um3", "min_size_um2"]) {
+      expect(settingValue(key, 0)).not.toBe(OFF);
+      expect(sizeLimitUnused({ [key]: 0 }, key)).toBe(true);
+      expect(sizeLimitUnused({ [key]: 50 }, key)).toBe(false);
+    }
   });
 });
