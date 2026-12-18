@@ -299,6 +299,8 @@
   --tip-min-w: 140px; /* a chart's tooltip at its narrowest */
   --tip-min-w-sm: 108px; /* a tooltip on Explore's results table at its narrowest */
   --depth-col-w: 140px; /* the found-per-depth column beside the image */
+  --depth-strip-w: 40px; /* the same as a strip, where the image would be a sliver beside the column (Viewer's stageFit.ts reads both) */
+  --depth-strip-gap: 8px; /* the strip's gap from the image */
   --vol-panel-w: 300px; /* the 3D view's settings panel */
   --vol-pill-h: 30px; /* the button that opens it */
   --vol-depth-w: 84px; /* the depth readout beside its range */

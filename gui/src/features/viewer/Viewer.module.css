@@ -16,6 +16,10 @@
   flex: 1;
   min-height: 0;
 }
+/* the depth column as a strip: close to the image, its words over it (DepthColumn.module.css) */
+.compact {
+  gap: var(--depth-strip-gap);
+}
 /* The image, framed at its own shape (sized inline); full size in 3D */
 .box {
   position: relative;
