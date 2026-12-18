@@ -141,6 +141,9 @@ function glCompositor(canvas: HTMLCanvasElement): Compositor | null {
       gl.deleteBuffer(buf);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
+      // the context itself goes too, now, never held until the garbage collector finds its canvas: browsers cap live
+      // WebGL contexts, and each visit to Explore made one
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
 }

@@ -111,6 +111,9 @@ jobs:
         env:
           PW_PROJECT: ${{ matrix.browser }}
           FLUOROSTATS_PYTHON: python
+          # WebKit's own output (its launches, exits and stderr: a few hundred lines a run) in the log, so a page that
+          # crashes ("Target crashed") says where; the other browsers stay quiet
+          DEBUG: ${{ matrix.browser == 'webkit' && 'pw:browser' || '' }}
       # WebKit's too, when its retries passed: the trace of a first failure is kept only there (playwright.config.ts)
       - name: Upload the Playwright report
         if: failure() || (!cancelled() && matrix.browser == 'webkit')
