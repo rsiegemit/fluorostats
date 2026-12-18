@@ -67,7 +67,8 @@ function Loading({ label }: { label: string }) {
   return (
     <div className={s.pad}>
       <div className={s.loading} role="status">
-        <span className="visually-hidden">{label}</span>
+        {/* said in words as well as announced: a slow stack leaves the panel waiting for seconds */}
+        <p className={s.loadingNote}>{label}</p>
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} height={PLACEHOLDER.settingRow} />
         ))}
