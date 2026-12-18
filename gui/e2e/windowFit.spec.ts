@@ -30,7 +30,7 @@ for (const [width, height] of [[1280, 800], [1100, 750]] as const) {
     await page.setViewportSize({ width, height });
     await login(page);
     await openStack(page, ["experiment", "Control"], "c1.tif");
-    await expect(page.getByRole("complementary", { name: "Inspector" }).locator("[class*=costRest]")).toHaveText(/^[\d.,]+ (KB|MB|GB)$/);
+    await expect(page.getByRole("complementary", { name: "Inspector" }).locator("[class*=costRest]")).toHaveText(/^[\d.,]+ (KB|MB|GB) of memory$/);
     const foot = await expectFootWhole(page);
     // what the bare figure is of, for a reader of the screen reader's text and the tooltip
     await expect(foot.locator(".visually-hidden")).toContainText(/this stack needs about [\d.,]+ (KB|MB|GB) of memory/);

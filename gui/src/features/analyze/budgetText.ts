@@ -21,13 +21,13 @@ function roughBytes(bytes: number): string {
   return /^\d{2,}\./.test(text) ? text.replace(/^([\d,]+)\.(\d)/, (_, whole: string, tenth: string) => String(Number(whole.replace(/,/g, "")) + (Number(tenth) >= 5 ? 1 : 0))) : text;
 }
 
-/** The run line's memory, short enough for the 90 px beside its button: "472 MB", "34 GB, too big". It is the open stack's
-    (`e`), never "each" of the dataset's stacks, which differ in size: the sentence in the line's tooltip and screen-reader text
-    says so ("this stack needs about 472 MB of memory", `memoryText`), not the line, which was cut at 1280 px wide with it
-    (r37 desktop-window O1, r38 app-real R2). */
+/** The run line's memory beside its button: "472 MB of memory", "34 GB of memory, too big", the figure and what it is of, so it is
+    never a bare "1.5 GB". It is the open stack's (`e`), never "each" of the dataset's stacks, which differ in size: the sentence in
+    the line's tooltip and screen-reader text says so ("this stack needs about 472 MB of memory", `memoryText`). The line wraps at
+    its spaces beside the button rather than end in an ellipsis. */
 export function costLine(e: PreviewEstimate): string {
   const fits = e.fits || e.limit_bytes === null;
-  return `${roughBytes(fits ? e.analysis_bytes : e.peak_bytes)}${fits ? "" : ", too big"}`;
+  return `${roughBytes(fits ? e.analysis_bytes : e.peak_bytes)} of memory${fits ? "" : ", too big"}`;
 }
 
 /** The pooling setting's name in the analysis's form ("Pool pixels across"). */
