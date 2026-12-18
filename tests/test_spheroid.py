@@ -184,6 +184,14 @@ def test_no_objects_no_spheroid():
     assert all(v.size == 0 for v in out[spheroid.OBJECTS].values())
 
 
+def test_objects_with_no_outline_to_draw_measure_no_spheroid():
+    # objects whose foreground pools to nothing left an empty hull: max() of no voxels raised
+    labels = _cubes((8, 30, 30), [(4, 15, 15)])
+    out = spheroid.geometry(labels, np.zeros(labels.shape, bool), _meta(), labels * 1.0)
+    assert all(np.isnan(out[c]) for c in report.OPTIONAL_METRICS["spheroid_geometry"])
+    assert out[spheroid.PROFILE] == []
+
+
 def test_uncalibrated_axes_are_said_plainly():
     shape, c = (40, 40, 40), (20, 20, 20)
     mask = _ball(shape, c, 12)
