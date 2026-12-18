@@ -6,6 +6,13 @@ import type { AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 
+/** Whether two settings hold the same value under every name, in whatever order their names come (r3 L5). */
+function sameSettings(a: SettingValues | undefined, b: SettingValues): boolean {
+  if (!a) return false;
+  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...names].every((n) => JSON.stringify(a[n]) === JSON.stringify(b[n]));
+}
+
 /** Settings a finished run measured a stack with, opened from its board ("Open in Explore"). */
 interface FromRun {
   /** The run's name. */
@@ -75,7 +82,7 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
   seed: (analysis, settings) =>
     set((s) => {
       // seeded again with what it holds, and nothing of its own to drop: left alone, so nothing downstream is asked again
-      if (s.analysis === analysis && s.values[analysis] === undefined && JSON.stringify(s.seeded[analysis]) === JSON.stringify(settings)) return s;
+      if (s.analysis === analysis && s.values[analysis] === undefined && sameSettings(s.seeded[analysis], settings)) return s;
       const without = <V>(of: Partial<Record<AnalysisId, V>>) => Object.fromEntries(Object.entries(of).filter(([k]) => k !== analysis)) as Partial<Record<AnalysisId, V>>;
       // the analysis shown stays where it is; another is taken as a run's is, to be settled for the dataset
       const shown = s.analysis === analysis ? {} : { analysis, owner: null, claim: true };
