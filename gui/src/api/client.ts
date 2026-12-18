@@ -1,6 +1,7 @@
 // The one HTTP client for the FluoroStats API. Same-origin requests carry the
 // launch cookie (set by /?token=…), so no token handling is needed here.
 
+import { httpWords, statusLine } from "./httpWords";
 import type {
   Analysis,
   AnalysisId,
@@ -60,6 +61,8 @@ export class ApiError extends Error {
     readonly folder: string | null = null,
     /** The new folders a repeat or re-run would write among the user's data (reason "data_folder"), to agree to by name. */
     readonly outputs: string[] = [],
+    /** The HTTP status line ("500 Internal Server Error"): the detail behind a message the server gave no words for. */
+    readonly statusLine: string = "",
   ) {
     super(message);
   }
@@ -83,7 +86,8 @@ async function fail(res: Response): Promise<never> {
     signalled = true;
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   }
-  let message = `${res.status} ${res.statusText}`;
+  // the server's own words when it gave any; else what failed in a sentence, the status line kept as the detail
+  let message = httpWords(res.status);
   let problems: string[] = [];
   let reason: string | null = null;
   let folder: string | null = null;
@@ -104,7 +108,7 @@ async function fail(res: Response): Promise<never> {
   } catch {
     /* not JSON */
   }
-  throw new ApiError(res.status, message, problems, reason, folder, outputs);
+  throw new ApiError(res.status, message, problems, reason, folder, outputs, statusLine(res));
 }
 
 async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}, signal?: AbortSignal): Promise<T> {

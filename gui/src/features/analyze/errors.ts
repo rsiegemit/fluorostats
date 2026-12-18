@@ -124,17 +124,18 @@ function fixFor(err: ApiError, paths: readonly string[], params: readonly Param[
   // a Live/Dead refusal already says which setting to choose
   if (liveDeadText(err.message)) return "";
   if (err.status === 422 && paths.filter(Boolean).length < 2) return "Change the settings, then update the preview.";
-  return FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more.";
+  return FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, report it with the details below.";
 }
 
 /** What went wrong with a preview, and what to do about it; `paths` (the stack, its blank) are said by name. */
-export function previewErrorText(err: unknown, params: readonly Param[] = [], paths: readonly string[] = []): { message: string; fix: string } {
+export function previewErrorText(err: unknown, params: readonly Param[] = [], paths: readonly string[] = []): { message: string; fix: string; detail?: string } {
   if (err instanceof ApiError) {
     const gone = err.status === 404 ? GONE.exec(err.message.trim())?.[1] : undefined;
     const plain = dataProblem(err.message, paths);
     if (plain) return { message: plain, fix: fixFor(err, paths, params) };
     const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? liveDeadText(err.message) ?? plainSettingNames(err.message, params), paths);
-    return { message: sentence(said, paths), fix: fixFor(err, paths, params) };
+    // the status line the server sent, for the details (never in the sentence itself)
+    return { message: sentence(said, paths), fix: fixFor(err, paths, params), ...(err.statusLine && { detail: err.statusLine }) };
   }
   return { message: `The ${APP_NAME} server did not answer.`, fix: `Check that ${APP_NAME} is still running, then update the preview.` };
 }
