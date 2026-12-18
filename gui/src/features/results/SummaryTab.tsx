@@ -20,7 +20,7 @@ import { columnMetric } from "@/lib/metrics";
 import { FigureSheet } from "./board/FigureSheet";
 import { BoardOrientation, useBoardOrientation } from "./board/JournalDots";
 import { OneSampleTable } from "./board/SamplesTable";
-import { oneSampleEach } from "./board/oneSample";
+import { oneSampleRun } from "./board/oneSample";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { filesPerCondition, strongestMeasures } from "./board/findings";
 import { isSecondary } from "./board/words";
@@ -129,6 +129,11 @@ export function SummaryTab({ board }: { board: Board }) {
   const same = sameAsEarlier(primaryOnly(board.table), panels, testedAs(board));
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
   const [view, setView] = useState<string | null>(null);
+  // one sample in each condition: its values are the result, as a table; with one condition alone, a chart per measure would
+  // be a lone dot each, so the table is the board (design r3 R3-5)
+  const sampled = board.groupsOf(board.spec.labelColumn);
+  const single = oneSampleRun(sampled);
+  const alone = single && sampled.filter((g) => g.nPrimary > 0).length === 1;
   const showTests = () => {
     setView("tests");
     requestAnimationFrame(() => document.getElementById("tests-title")?.scrollIntoView({ block: "start" }));
@@ -140,8 +145,8 @@ export function SummaryTab({ board }: { board: Board }) {
       <SpreadSection table={board.table} tool={board.tool} spec={board.spec} order={board.order} control={board.control} />
       {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
       {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
-      {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={oneSampleMeasures(panels, board, same)} groupsOf={board.groupsOf} />}
-      {n === 0 ? (
+      {n > 0 && single && <OneSampleTable metrics={oneSampleMeasures(panels, board, same)} groupsOf={board.groupsOf} anchors={alone} />}
+      {alone && n > 0 ? null : n === 0 ? (
         <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
       ) : (
         <BoardOrientation.Provider value={orientation}>

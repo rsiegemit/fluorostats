@@ -99,7 +99,8 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   const separate = ranked ? tested.filter((m) => separately(board, m.column)) : [];
   const first = tested.filter((m) => !separate.includes(m));
   const untested = ranked ? ordered.filter((m) => !tested.includes(m)) : [];
-  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m)} underSeparate={separate.includes(m)} onGo={() => go(m.column)} />;
+  // the list's note says why nothing is tested (one condition, one sample in each): no row says "Not tested" again (design r3 R3-5)
+  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m) || note !== null} underSeparate={separate.includes(m)} onGo={() => go(m.column)} />;
   return (
     <nav className={s.nav} aria-label="Results">
       <p className={s.order}>{title}</p>

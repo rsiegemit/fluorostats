@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { oneSampleRows, oneSampleEach } from "./oneSample";
+import { oneSampleRows, oneSampleEach, oneSampleRun } from "./oneSample";
 
 const g = (name: string, values: number[], over: Partial<StripGroup> = {}): StripGroup => ({
   name,
@@ -32,5 +32,14 @@ describe("a run whose every condition has one sample (r9 paper supp 7)", () => {
       { condition: "Gyroid", sample: "Gyroid stack 1", values: [1, -2] },
       { condition: "Diamond", sample: "Diamond stack 1", values: [4, null] },
     ]);
+  });
+});
+
+describe("a run of one sample per condition, one condition alone included (design r3 R3-5)", () => {
+  it("is told apart, so its values are a table, never a chart of one dot per measure", () => {
+    expect(oneSampleRun([g("HT29", [0.3])])).toBe(true);
+    expect(oneSampleRun([g("Gyroid", [3]), g("Diamond", [5])])).toBe(true);
+    expect(oneSampleRun([g("HT29", [0.3, 0.4])])).toBe(false);
+    expect(oneSampleRun([g("Empty", [], { nPrimary: 0 })])).toBe(false);
   });
 });
