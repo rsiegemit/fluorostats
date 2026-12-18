@@ -11,9 +11,17 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* a row passing the notebook's edge fades out over its bottom padding: "more below" and never a row cut in half (at the end
+     only the padding fades); a control scrolled to stops clear of the fade */
+  padding-bottom: var(--space-6);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-6)), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--space-6)), transparent);
+  scroll-padding-block-end: var(--space-6);
 }
 /* Firefox makes a scrolling region a tab stop of its own: its ring is drawn inside its edge, as the inspector's was */
 .scroll:focus-visible {
+  -webkit-mask-image: none;
+  mask-image: none;
   box-shadow: none;
   outline: var(--stroke-w) solid var(--focus);
   outline-offset: calc(-1 * var(--stroke-w));
@@ -21,6 +29,9 @@
 @media (max-width: 480px) {
   .scroll {
     overflow: visible;
+    padding-bottom: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 .pad {
