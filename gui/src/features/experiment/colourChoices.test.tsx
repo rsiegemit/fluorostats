@@ -37,3 +37,15 @@ describe("the colour menu", () => {
     expect(reducer(chosen, { type: "autoColor", id }).conditions[0]!.colorChosen).toBe(false);
   });
 });
+
+describe("the colour menu's swatches (design r5 R5-6)", () => {
+  it("are named once, never with their name again as their description", async () => {
+    const { render, screen, fireEvent } = await import("@testing-library/react");
+    const { ColorDot } = await import("./ColorDot");
+    render(<ColorDot condition={{ id: "a", name: "GelMA", color: 0, stacks: [], blanks: [] } as never} dispatch={() => {}} colorable />);
+    fireEvent.click(screen.getByRole("button", { name: /^Colour of GelMA/ }));
+    const radio = screen.getByRole("radio", { name: "Sky blue" });
+    expect(radio).toHaveAccessibleName("Sky blue");
+    expect(radio).not.toHaveAccessibleDescription();
+  });
+});
