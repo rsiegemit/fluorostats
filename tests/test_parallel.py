@@ -231,8 +231,34 @@ def test_workers_native_thread_pools_keep_to_their_share_of_the_cores(monkeypatc
 
 
 def test_a_worker_killed_from_outside_is_said_plainly():
-    with pytest.raises(parallel.WorkerLost, match="stopped from outside"):
+    # the tables are written after every stack; overlays and labels of finished stacks may be there
+    with pytest.raises(parallel.WorkerLost, match="stopped from outside") as e:
         parallel.map_stacks(_killed, [(0,), (1,), (2,)], 2, lambda i: None)
+    assert "no table was written; overlays or labels of finished stacks may exist" in str(e.value)
+    assert "nothing was written" not in str(e.value)
+
+
+def test_callers_in_threads_each_give_their_workers_their_own_share(monkeypatch):
+    # the share was set in this process's environment and taken back by whichever caller ended
+    # first: a second caller's workers could start with its share, or with none
+    import threading
+
+    for v in parallel.NATIVE_THREADS:
+        monkeypatch.delenv(v, raising=False)
+    cpus = os.cpu_count() or 1
+    got: dict = {}
+
+    def call(workers):
+        out = parallel.map_stacks(_native_threads, [()] * (workers + 1), workers, lambda i: None)
+        got[workers] = {o["OPENBLAS_NUM_THREADS"] for o in out}
+
+    threads = [threading.Thread(target=call, args=(w,)) for w in (2, 3, 4, 5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert got == {w: {str(max(1, cpus // w))} for w in (2, 3, 4, 5)}
+    assert all(v not in os.environ for v in parallel.NATIVE_THREADS)
 
 
 def test_workers_draw_figures_to_files_with_the_agg_backend(monkeypatch):
