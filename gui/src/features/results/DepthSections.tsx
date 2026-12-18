@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from "react";
+import { TableScroll } from "./TableScroll";
 import { CONDITION_MEANS } from "./GroupSummarySection";
 import { useTable } from "@/api/hooks";
 import type { Run, Table } from "@/api/types";
@@ -153,7 +154,7 @@ export function FitSection({ table, order, config }: { table: Table; order: stri
           {failed.map((r) => r.stack).join(", ")}: no λ for these stacks, so λ is summarised from the other stacks only. Their AUC is unaffected.
         </Notice>
       )}
-      <div className={t.scroll}>
+      <TableScroll label="Fit per stack">
         <table className={t.table}>
           <FitHead surface={surface} />
           <tbody>
@@ -162,7 +163,7 @@ export function FitSection({ table, order, config }: { table: Table; order: stri
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }
