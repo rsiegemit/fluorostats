@@ -48,7 +48,7 @@ from .viability_channels import (
 # Thresholding method used to segment a channel when none is given.
 DEFAULT_SEG_METHOD = "otsu"
 # Smallest object (voxels) kept when segmenting a channel for area/coverage, when no
-# size in µm is given or the stack is uncalibrated. Not benchmarked (REU-5).
+# size in µm is given or the stack is uncalibrated. Not benchmarked.
 AREA_MIN_SIZE = 32
 # The manifest's default size limit, in the sample: the equivalent diameter of an
 # AREA_MIN_SIZE-pixel disk at 1.06 µm pixels, the pixel size that default was set on.

@@ -13,13 +13,13 @@ interface ImagingAsks {
   /** The time-lapse files, the most time points one has, and each one's time points by path. */
   timeLapse: { n: number; points: number; byPath: Record<string, number> };
   /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths;
-      `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15); `others`: how many
-      stacks do record one, which the run cannot compare with the others in pixels (r19 N8). */
+      `blanks`: how many of the run's blanks record none too, counted apart; `others`: how many
+      stacks do record one, which the run cannot compare with the others in pixels. */
   uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number; others?: number; units?: string[]; xy?: boolean; inPlane?: [number, number][] };
   /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
-      paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). `paths` are those still
+      paths: asked over every stack, also those an analysis cannot measure as read. `paths` are those still
       to answer, `all` every such file (an answer is the run's, so it goes for each), and `said` the answer every one of
-      them was given already (in Explore), which the run then takes without asking (r15 walk N15). */
+      them was given already (in Explore), which the run then takes without asking. */
   planes?: { n: number; most: number; paths: string[]; all?: string[]; said?: Planes | null };
 }
 
@@ -110,7 +110,7 @@ export function useImagingAsk(ex: AskingExperiment) {
     then(set);
   };
   // per axis: a size given (typed in the settings, or answered here) stands for its own axes only, so what the files still lack is asked
-  // for: a z-step alone leaves the in-plane size to ask, and a pixel size alone the z-step of a stack (r38 real-data N2)
+  // for: a z-step alone leaves the in-plane size to ask, and a pixel size alone the z-step of a stack
   const answered = size && size !== "pixels" ? size : {};
   const given = (name: keyof typeof answered) => !!ex.settings?.[name] || !!answered[name];
   const wants = { xy: asks.uncalibrated.xy !== false && !given("pixel_size_um"), z: asks.uncalibrated.z && !given("z_step_um") };
@@ -150,7 +150,7 @@ export function useImagingAsk(ex: AskingExperiment) {
       onGive: (pixel: number | null, z: number | null) => {
         // an answer in two steps keeps the first: the remembered answer is both sizes
         const both = { ...answered, ...(pixel !== null && { pixel_size_um: String(pixel) }), ...(z !== null && { z_step_um: String(z) }) };
-        // a size the files still lack is asked for next, never run past (r39 app-real L1): the question stays, for that size alone
+        // a size the files still lack is asked for next, never run past: the question stays, for that size alone
         settle({ sizeFiles, size: both }, (wants.xy && pixel === null) || (wants.z && z === null) ? () => {} : then, both);
       },
       // a size given before stays with the answer: the files' other axis is still measured in µm
@@ -186,7 +186,7 @@ function usePlanesAnswer(paths: readonly string[], said: unknown) {
 }
 
 /** Once the files' unnamed planes are answered (here or in Explore), what the run reads them as, with the other reading
-    a click away: the server reads every view of them again, and the run takes it (r15 walk N16). */
+    a click away: the server reads every view of them again, and the run takes it. */
 export function PlanesSaid({ ex }: { ex: AskingExperiment }) {
   const { answer, error } = useAnswerPlanes();
   const all = ex.imagingAsks?.planes?.all ?? [];
@@ -263,7 +263,7 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
   const given = (xy ? size(pixel) : null) ?? (z ? size(step) : null);
-  // every file has its in-plane size and lacks only the z-step: said by axis, and only the z-step asked for (r31 real-data F1)
+  // every file has its in-plane size and lacks only the z-step: said by axis, and only the z-step asked for
   const said = noPixelSize(z);
   const lacked = xy ? `a ${said.lacks}` : `a z-step (${inPlaneRead(inPlane, inPlaneGiven)})`;
   // the question answers the Run press: the keyboard goes to its first answer, the size

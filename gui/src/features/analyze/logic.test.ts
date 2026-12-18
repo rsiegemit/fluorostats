@@ -151,7 +151,7 @@ describe("previewErrorText", () => {
       message: "dextran 3.oib has 13 slices; 2D coverage measures 2D images.",
       fix: "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.",
     });
-    // a field smaller than the surface's squares names the one setting that measures it (r15 ood L11)
+    // a field smaller than the surface's squares names the one setting that measures it
     const SURFACE = { name: "surface", label: "Sample surface", help: "", kind: "choice", default: "detect", choices: ["detect", "first_slice"], choice_labels: { detect: "Detect automatically", first_slice: "First slice" } } as unknown as Param;
     const small = new ApiError(422, "the surface is found in squares of 32 pixels, larger than the image (12 × 12 pixels)");
     expect(previewErrorText(small, [SURFACE], ["/d/t.tif", ""]).fix).toBe("Set Sample surface to First slice, then update the preview.");

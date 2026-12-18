@@ -17,7 +17,7 @@ describe("commonChannels", () => {
   const named = (path: string, channel_labels: string[]): StackHeader => ({ ...read(path), channel_labels });
   const of = (...hs: StackHeader[]) => new Map(hs.map((h) => [h.path, h]));
 
-  it("names the channels most of the dataset's stacks hold, never those of one stack imaged otherwise (r13 walk-3 I-o)", () => {
+  it("names the channels most of the dataset's stacks hold, never those of one stack imaged otherwise", () => {
     const headers = of(named("/d/a", ["Green dye", "Red dye"]), named("/d/b", ["Green dye", "Red dye"]), named("/d/odd", ["Nuclear", "Far red"]));
     expect(commonChannels(headers).map((c) => c.name)).toEqual(["Green dye", "Red dye"]);
     expect(commonChannels(headers).map((c) => c.index)).toEqual([0, 1]);

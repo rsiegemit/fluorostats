@@ -41,7 +41,7 @@ def test_each_folder_is_split_by_its_own_names(tmp_path):
 
 
 def test_a_name_held_by_one_file_is_a_stray_said_and_never_one_condition_for_the_folder(tmp_path):
-    # r35 real-data N5: "12 h" held one stack, so the whole folder was one condition, unsaid
+    # "12 h" held one stack, so the whole folder was one condition, unsaid
     names = ("4h_1", "4h_2", "72 h (1)", "72 h (2)", "12 h (2)")
     files = [tmp_path / f"{n}.tif" for n in names]
     with pytest.warns(RuntimeWarning, match=r"12 h \(2\)\.tif: no other file is named '12 h'"):
@@ -76,7 +76,7 @@ def _blob(seed: int) -> np.ndarray:
 
 
 def test_condition_from_filename_groups_replicates(tmp_path):
-    # gen-engine S17: GelA_1 … GelB_2 were four conditions of n = 1, no tests
+    # GelA_1 … GelB_2 were four conditions of n = 1, no tests
     folder = tmp_path / "in"
     folder.mkdir()
     for i, name in enumerate(("GelA_1", "GelA_2", "GelB_1", "GelB_2")):
@@ -95,7 +95,7 @@ def test_condition_from_filename_groups_replicates(tmp_path):
 
 
 def test_a_dot_before_the_replicate_number_is_a_separator_as_a_hyphen_is():
-    # Regression (r19 newlab NL8): "Ctrl.3" was the condition "Ctrl.", beside "Ctrl1", "Ctrl2"
+    # Regression: "Ctrl.3" was the condition "Ctrl.", beside "Ctrl1", "Ctrl2"
     names = ["Ctrl.3.tif", "Ctrl1.tif", "Ctrl2.tif", "Drug.3.tif", "Drug-1.tif", "Drug-2.tif"]
     split = sample_names.split_by_name(names)
     assert split is not None
@@ -119,7 +119,7 @@ def _quant2d(root: Path, folder: Path, *extra: str):
 
 
 def test_a_flat_folder_pooled_into_one_condition_hints_at_the_split_its_names_make(tmp_path):
-    # Regression (r25 NL-L): Ctrl_A .. Drug_C were one condition, no word of --condition-from
+    # Regression: Ctrl_A .. Drug_C were one condition, no word of --condition-from
     folder = _flat_folder(tmp_path, [f"{g}_{r}" for g in ("Ctrl", "Drug") for r in "ABC"])
     res = _quant2d(tmp_path, folder)
     assert res.exit_code == 0, res.output
@@ -128,7 +128,7 @@ def test_a_flat_folder_pooled_into_one_condition_hints_at_the_split_its_names_ma
 
 
 def test_a_stray_name_is_said_only_when_the_names_split_the_folder(tmp_path, recwarn):
-    # r37 app-real N2: the default run (one condition) said a stray was "a condition of its own"
+    # the default run (one condition) said a stray was "a condition of its own"
     names = [f"{g}_{r}" for g in ("A", "B") for r in "123"] + ["odd one"]
     res = _quant2d(tmp_path, _flat_folder(tmp_path, names))
     assert res.exit_code == 0, res.output
@@ -176,7 +176,7 @@ def _session_folders(root: Path, folders, names) -> Path:
 
 @pytest.mark.parametrize("folders", [("2026-03-01", "2026-03-08"), ("batch 1", "batch 2")])
 def test_session_folders_hint_at_the_split_the_file_names_make(tmp_path, folders):
-    # Regression (r29 N34): Ctrl_1 .. Drug_2 under two date folders ranked the dates, no word of it
+    # Regression: Ctrl_1 .. Drug_2 under two date folders ranked the dates, no word of it
     folder = _session_folders(tmp_path, folders, ("Ctrl_1", "Ctrl_2", "Drug_1", "Drug_2"))
     res = _quant2d(tmp_path, folder)
     assert res.exit_code == 0, res.output
@@ -210,7 +210,7 @@ def test_plate_wells_on_each_plate_are_offered_as_conditions(tmp_path):
 
 
 def test_plate_wells_of_several_rows_are_each_a_condition(tmp_path):
-    # owner's decision: A1, A2 and B1 were pooled by row (A, B), as in v0.10.2;
+    # A1, A2 and B1 are never pooled by row (A, B):
     # each well is a condition of its own, and the hint says how to group a row or column
     res = _quant2d(tmp_path, _session_folders(tmp_path, ("batch 1", "batch 2"), ("A1", "A2", "B1")))
     assert res.exit_code == 0, res.output

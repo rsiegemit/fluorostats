@@ -123,7 +123,7 @@ def test_compute_pvalues_reports_a_nan_p_as_not_computable(monkeypatch):
 
 
 def test_compute_pvalues_leaves_out_unlabelled_rows_and_sorts_mixed_labels():
-    # Regression (S2): a NaN label, or int and str labels mixed (a CSV round trip),
+    # Regression: a NaN label, or int and str labels mixed (a CSV round trip),
     # made sorted() raise TypeError.
     df = pd.DataFrame({"condition": ["b", "b", 1, 1, np.nan], "metric": [1.0, 2.0, 3.0, 4.0, 5.0]})
     with pytest.warns(RuntimeWarning, match="left out 1 row\\(s\\) with no condition label"):
@@ -132,7 +132,7 @@ def test_compute_pvalues_leaves_out_unlabelled_rows_and_sorts_mixed_labels():
 
 
 def test_switched_on_measures_are_tested_in_their_own_labelled_family():
-    # Regression (paper 2, ld U-k): measures switched on for a run were never tested;
+    # Regression: measures switched on for a run were never tested;
     # they are, corrected only among themselves, and the main family's q are unchanged
     rng = np.random.default_rng(4)
     df = pd.DataFrame({"condition": np.repeat(["a", "b", "c"], 5)})
@@ -141,7 +141,7 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family():
     main = stats.compute_pvalues(df, ["m1", "m2"])
     both = stats.compute_pvalues(df, ["m1", "m2"], secondary=["extra1", "extra2", "m1", "absent"])
     first = both[both["family"] == "main"].drop(columns="family").reset_index(drop=True)
-    # its correction names the main measures beside the second family (r13 corr, r12 L3)
+    # its correction names the main measures beside the second family
     assert set(first["correction"]) == {stats.MAIN_PAIRS_CORRECTION}
     pd.testing.assert_frame_equal(first.drop(columns="correction"), main.drop(columns="correction"))
     extra = both[both["family"] == "secondary"]
@@ -153,7 +153,7 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family():
     assert "family" not in stats.compute_pvalues(df, ["m1"], secondary=["m1"]).columns
 
 
-# BH over 7 measures makes p = 1/70 at rank 2 exactly 0.05, stored a hair below it (r14 corr H-A).
+# BH over 7 measures makes p = 1/70 at rank 2 exactly 0.05, stored a hair below it.
 _PS_AT_LEVEL = [1 / 70, 1 / 70, 0.5, 0.6, 0.7, 0.8, 0.9]
 _Q_AT_LEVEL = stats.bh_fdr(_PS_AT_LEVEL)[1]
 
@@ -170,7 +170,7 @@ def test_a_q_of_exactly_the_level_is_not_clear():
 
 
 def _seven_measures():
-    # distinct values each: a measure with the very values of another is tested once (r15 correctness N4)
+    # distinct values each: a measure with the very values of another is tested once
     return pd.DataFrame(
         {"condition": ["a", "b"] * 3, **{f"m{i}": range(i, i + 6) for i in range(7)}}
     )

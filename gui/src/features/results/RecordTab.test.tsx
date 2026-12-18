@@ -44,7 +44,7 @@ function conditionsTable(config: Record<string, unknown>): HTMLElement {
   return screen.getByRole("region", { name: "Conditions" });
 }
 
-describe("the Record's blanks (r12 ood L13)", () => {
+describe("the Record's blanks", () => {
   it("names each blank within the dataset's folder, its full path on hover", () => {
     const section = conditionsTable(depth((name) => `/data/exp/${name}/blank.tif`));
     const row = within(section).getByRole("row", { name: /^A/ });
@@ -69,7 +69,7 @@ describe("the dataset's folder a Record names its blanks within", () => {
   });
 });
 
-describe("a channel a 2D or 3D run chose itself (r12 S11)", () => {
+describe("a channel a 2D or 3D run chose itself", () => {
   it("is named in the Record's settings and in Methods by the name its per-sample table records", () => {
     TABLES["/run/per_file.csv"] = { columns: ["file", "condition", "channel_used"], rows: [["/d/A/a.tif", "A", "1 (Alexa Fluor 488)"], ["/d/B/b.tif", "B", "1 (Alexa Fluor 488)"]], truncated: false };
     const config = { tool: "quant3d", status: "complete", input_dir: "/d", channel: null, condition_from: "parent", files_read: { files: ["/d/A/a.tif", "/d/B/b.tif"] } };
@@ -79,7 +79,7 @@ describe("a channel a 2D or 3D run chose itself (r12 S11)", () => {
   });
 });
 
-describe("a trend's Record (r12 paper L1)", () => {
+describe("a trend's Record", () => {
   const trend = { tool: "stats", status: "complete", table: "/t/means.csv", group: "time", factor: null, n_boot: 5000, seed: 0, strata: [], analyses: ["trend"], metrics: ["auc_normalized_0_100um", "lambda_um"] };
 
   it("names the tool by the trend it tested, its measures by their names, and hides what a trend never reads", () => {
@@ -92,7 +92,7 @@ describe("a trend's Record (r12 paper L1)", () => {
     for (const key of ["factor", "n_boot", "seed", "strata"]) expect(shown.has(key)).toBe(false);
   });
 
-  it("names its group column as the dialog and Methods do, never by the file's own word (r13 paper L1)", () => {
+  it("names its group column as the dialog and Methods do, never by the file's own word", () => {
     expect(new Map(readRecord({ ...trend, group: "group" })!.settings.map((s) => [s.key, s.value])).get("group")).toBe("Condition");
     expect(new Map(readRecord(trend)!.settings.map((s) => [s.key, s.value])).get("group")).toBe("Time");
   });
@@ -103,7 +103,7 @@ describe("a trend's Record (r12 paper L1)", () => {
     expect(r.settings.some((s) => s.key === "n_boot")).toBe(true);
   });
 
-  it("says a run of pairs' tests in words, without the settings no test of it read (r14 walk-4)", () => {
+  it("says a run of pairs' tests in words, without the settings no test of it read", () => {
     const r = readRecord({ ...trend, factor: "Batch", analyses: ["pairs"], groups: ["A", "B", "C"] })!;
     const shown = new Map(r.settings.map((s) => [s.key, s.value]));
     expect(shown.get("analyses")).toBe("Every pair of groups (Mann–Whitney U), and across all groups (Kruskal–Wallis)");
@@ -114,7 +114,7 @@ describe("a trend's Record (r12 paper L1)", () => {
   });
 });
 
-describe("the Methods hint (r15 quant walk S5)", () => {
+describe("the Methods hint", () => {
   it("asks for imaging details on a run of images", () => {
     renderRecord(depth(() => "/data/exp/blank.tif"));
     expect(screen.getByRole("region", { name: "Methods paragraph" }).textContent).toContain("imaging details");

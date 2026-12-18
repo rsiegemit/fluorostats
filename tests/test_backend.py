@@ -157,7 +157,7 @@ def test_gpu_imports_cupy_and_cucim_once_and_none_without_them(monkeypatch):
 
 
 def test_an_installed_gpu_stack_that_fails_says_why_never_to_install_it(monkeypatch, caplog):
-    # engineering review M2: a CUDA driver mismatch was said as "no supported GPU found; it needs pip install ..."
+    # a CUDA driver mismatch was said as "no supported GPU found; it needs pip install ..."
     def no_device(i):
         raise RuntimeError("cudaErrorInsufficientDriver: CUDA driver version is insufficient")
 

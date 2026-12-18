@@ -72,7 +72,7 @@ describe("spread statistics against the Gini", () => {
   });
 });
 
-describe("a signed ρ with its sign-aligned value beside it (paper 4)", () => {
+describe("a signed ρ with its sign-aligned value beside it", () => {
   it("turns a statistic that falls as objects cluster, and leaves the others", () => {
     expect(alignedRho("clark_evans_r", -0.9)).toBe(0.9);
     expect(alignedRho("morisita_index", -0.4)).toBe(-0.4);

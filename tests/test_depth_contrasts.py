@@ -98,12 +98,12 @@ def test_three_group_summary_prints_every_pair(capsys):
     assert "across 6 window x group-pair tests" in text
     assert text.count("Mann–Whitney on λ,") == 3 and text.count("Welch") == 9
     assert "skipped" not in text
-    # each λ pair says its q, as contrasts.csv has it (r13 corr L14)
+    # each λ pair says its q, as contrasts.csv has it
     assert text.count("across 3 group pairs") == 3
 
 
 def test_a_console_p_is_never_rounded_onto_or_across_the_clear_level():
-    # Regression (r13 corr R1): a q of 0.04996 printed "0.0500", read as not clear
+    # Regression: a q of 0.04996 printed "0.0500", read as not clear
     assert stats.stat_text(0.04996) == "0.04996"
     assert stats.stat_text(0.05004) == "0.05004"
     assert stats.stat_text(0.05) == "0.0500"
@@ -139,7 +139,7 @@ def test_printed_summary_is_the_contrasts_rows(capsys):
 
 
 def test_printed_lambda_never_reads_nan(capsys):
-    # Regression (r13 walk-6 L27): a censored stack printed "λ=    nan µm" and a group
+    # Regression: a censored stack printed "λ=    nan µm" and a group
     # with no measured λ "λ mean=    nan µm SEM=  nan"
     beyond = _row("c", 0, 1.0, float("nan"), fit_ok=False)
     fit = beyond["result"]["fit"]
@@ -190,7 +190,7 @@ def test_correction_label_counts_only_the_tested_p_values():
 
 
 def test_a_group_of_one_is_reported_untested_with_the_reason():
-    # Regression (M3): one accepted λ per group gave p = 1.0, reported as tested.
+    # Regression: one accepted λ per group gave p = 1.0, reported as tested.
     rows = [_row("a", 0, 1.0, 5.0), _row("b", 0, 2.0, 6.0), _row("b", 1, 3.0, 7.0)]
     tests = depth_contrasts.contrasts(rows, WINDOWS)
     assert all(np.isnan(c["p"]) and np.isnan(c["q"]) and c["reason"] == "n<2" for c in tests)
@@ -212,7 +212,7 @@ def test_a_group_with_no_accepted_lambda_keeps_its_pairs_as_untested_rows():
 
 
 def test_contrasts_count_the_stacks_that_cover_a_window_only_partly(capsys):
-    # Regression (M2): a stack shorter than the window entered the test with its
+    # Regression: a stack shorter than the window entered the test with its
     # clamped AUC, and contrasts.csv did not say so.
     rows = ROWS + [_row("b", 5, 7.0, 9.0, covered=6.0), _row("a", 5, np.nan, 9.0, covered=0.0)]
     tests = depth_contrasts.contrasts(rows, WINDOWS)
@@ -224,7 +224,7 @@ def test_contrasts_count_the_stacks_that_cover_a_window_only_partly(capsys):
 
 
 def test_n_partial_counts_only_the_tested_groups():
-    # Regression (L9): every primary stack was counted, not only the two groups tested.
+    # Regression: every primary stack was counted, not only the two groups tested.
     rows = [_row("a", 0, 1.0, 5.0, covered=4.0), _row("c", 0, 1.0, 5.0, covered=4.0)]
     rows += [_row("b", 0, 1.0, 5.0), _row("b", 1, 1.0, 5.0, covered=4.0, role="aux")]
     assert depth_contrasts._n_partial(rows, (0.0, 10.0), ("a", "b")) == 1
@@ -236,7 +236,7 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     shallow["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 15.0, "width_um": 15.0}
     assert depth_contrasts._n_partial([*ROWS, shallow], ("full",), ("a", "b")) == 1
     assert depth_contrasts._n_partial(ROWS, ("full",), ("a", "b")) == 0
-    # Regression (r13 corr, r12 L1): a stack one z-step shallower reaches the same depth,
+    # Regression: a stack one z-step shallower reaches the same depth,
     # as the test itself counts it (`same_depth`), so it is never counted partial
     step = _row("b", 8, 5.0, 9.0)
     step["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 19.0, "width_um": 19.0}
@@ -246,7 +246,7 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
     depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
     out = capsys.readouterr().out
-    # Regression (corr L1): the console said "1 stack reaches less deep" over a
+    # Regression: the console said "1 stack reaches less deep" over a
     # refused pair; a full-depth pair is refused (or of one depth), so no caveat is printed
     assert "less deep" not in out and "Mann–Whitney a vs b: not tested (depths differ)" in out
 
@@ -274,7 +274,7 @@ def test_several_partial_stacks_are_said_in_the_plural(capsys):
 
 
 def test_a_full_depth_window_over_stacks_of_different_depths_is_not_tested(tmp_path, capsys):
-    # Regression (fd M1/N6): a deeper stack sums more, so the full-depth AUC does not
+    # Regression: a deeper stack sums more, so the full-depth AUC does not
     # compare; it was tested, called clear and counted in the windows' BH family
     shallow = _row("b", 7, 5.0, 9.0)
     shallow["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 15.0, "width_um": 15.0}
@@ -313,7 +313,7 @@ def test_a_full_depth_window_over_stacks_of_different_depths_is_not_tested(tmp_p
 def test_a_window_inside_the_normalising_slices_is_not_tested_for_that_reason_never_as_n_below_2(
     tmp_path,
 ):
-    # r37 synthetic F2: a 0-10 µm window inside the first 3 slices has no normalised AUC for
+    # a 0-10 µm window inside the first 3 slices has no normalised AUC for
     # any stack; the table said "n<2" with n = 0, the real reason only in the log
     three = ROWS + [_row("c", i, v, 20.0 + i) for i, v in enumerate((7.0, 8.0, 9.0))]
     rows = []
@@ -359,7 +359,7 @@ def test_a_full_depth_pair_one_z_step_apart_is_tested():
 
 
 def test_the_retention_switched_on_is_tested_in_its_own_family(tmp_path):
-    # Regression (paper 2): retention switched on for a run was never tested; it is, in a
+    # Regression: retention switched on for a run was never tested; it is, in a
     # labelled family of its own, and the windows' and λ's q are unchanged
     rows = [{**r, "result": dict(r["result"])} for r in ROWS]
     for k, r in enumerate(rows):
@@ -425,7 +425,7 @@ def test_metric_contrasts_test_secondary_measures_in_their_own_family():
 
 
 def test_metric_contrasts_test_a_twin_once_in_either_family():
-    # Regression (r15 correctness N4): a measure with the very values of one before it in
+    # Regression: a measure with the very values of one before it in
     # every sample is not tested and leaves its family, main or secondary
     rng = np.random.default_rng(4)
     rows = [{"group": g, "m": rng.normal(), "x": rng.normal()} for g in "aaabbbccc"]
@@ -471,7 +471,7 @@ def test_across_pairs_names_the_family():
 
 
 def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
-    # M1: λ beyond the stack is right-censored, not missing; shorter than a step is
+    # λ beyond the stack is right-censored, not missing; shorter than a step is
     # not resolved. The log says which, and warns that a λ ranking is then unreliable.
     from dataclasses import replace
 
@@ -490,7 +490,7 @@ def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
 
 
 def test_a_window_identical_to_an_earlier_one_is_tested_once():
-    # Regression (ood L4, r15 correctness N4): every stack fills "full" as it fills
+    # Regression: every stack fills "full" as it fills
     # 0-10 µm: the same test, named in same_as, not tested and not counted in the family
     rows = [
         _row(g, i, v, 5.0 + i)
@@ -519,7 +519,7 @@ def test_a_window_identical_to_an_earlier_one_is_tested_once():
 
 
 def test_a_full_depth_equal_to_the_last_window_is_tested_once_in_pairs_and_omnibus(tmp_path):
-    # Regression (r15 walk G-6, r15 correctness N4): every stack ends inside the
+    # Regression: every stack ends inside the
     # last window, so its full depth holds that window's very values: the full-depth tests
     # leave the BH family, listed "same values as" the last window, in contrasts.csv and
     # omnibus.csv alike
@@ -556,7 +556,7 @@ def test_a_full_depth_equal_to_the_last_window_is_tested_once_in_pairs_and_omnib
 
 
 def test_a_lambda_pair_with_a_censored_group_is_refused_and_out_of_the_family():
-    # Regression (corr L5): a group with a λ beyond its stack was still compared on its
+    # Regression: a group with a λ beyond its stack was still compared on its
     # accepted fits, as the omnibus refuses to (LAMBDA_CENSORED)
     import dataclasses
 

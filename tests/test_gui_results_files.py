@@ -102,7 +102,7 @@ def test_results_tables_and_raw_files(env):
     assert c.get("/api/run", params={"path": str(env["root"])}).status_code == 404
     raw = c.get("/api/raw", params={"path": f"{run}/table.csv", "download": True})
     assert raw.status_code == 200 and "attachment" in raw.headers["content-disposition"]
-    # saved under the interface's name for it, never the file's own (r15 quant walk N-L1)
+    # saved under the interface's name for it, never the file's own
     named = {"path": f"{run}/table.csv", "download": True, "name": "../Gels — Per stack.csv"}
     disposition = c.get("/api/raw", params=named).headers["content-disposition"]
     assert "Gels%20%E2%80%94%20Per%20stack.csv" in disposition and ".." not in disposition
@@ -174,7 +174,7 @@ def test_a_run_downloads_whole_as_one_zip(env):
 
 
 def test_a_run_zip_never_follows_a_link_out_of_the_readable_folders(env, tmp_path):
-    """(cycle server #2) A link inside a run folder to a file outside every readable folder
+    """A link inside a run folder to a file outside every readable folder
     is refused by /raw, so the .zip leaves it out too."""
     c, run = env["client"], env["paths"]["run"]
     outside = tmp_path / "outside"
@@ -220,7 +220,7 @@ def test_a_run_records_its_flagged_and_left_out_stacks(env):
 
 
 def test_a_folder_run_counts_the_images_its_record_lists_not_the_files(env):
-    # r23 N16: the Runs list said "4 stacks" for a run of 4 containers that measured 12
+    # the Runs list said "4 stacks" for a run of 4 containers that measured 12
     c = env["client"]
     job = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"] / "B")}).json()
     c.app.state.jobs.wait(job["id"], timeout=300)
@@ -232,7 +232,7 @@ def test_a_folder_run_counts_the_images_its_record_lists_not_the_files(env):
     record["files_read"]["files"] = [*files, files[0], files[0]]
     (Path(done.output_dir) / "run_config.json").write_text(json.dumps(record), encoding="utf-8")
     assert _measured(Path(done.output_dir)) == len(files) + 2
-    # files left out before the run were never read: they are not taken from those that were (r29 real-data R1)
+    # files left out before the run were never read: they are not taken from those that were
     gone = [str(env["root"] / "B" / "left-out.tif"), str(env["root"] / "B" / "empty.tif")]
     left = c.post(
         "/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"] / "B"), "skipped": gone}
@@ -280,7 +280,7 @@ def test_a_jobs_zip_is_named_after_the_run_and_its_day(env):
     assert r.headers["content-disposition"] == (
         'attachment; filename="Compare groups - Per stack - Agar 2026-12-09.zip"'
     )
-    # its files sit in a folder of the same name, never the run folder's own (r14 desktop X18)
+    # its files sit in a folder of the same name, never the run folder's own
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
         assert {n.split("/")[0] for n in z.namelist()} == {
             "Compare groups - Per stack - Agar 2026-12-09"
@@ -289,7 +289,6 @@ def test_a_jobs_zip_is_named_after_the_run_and_its_day(env):
 
 def test_a_zip_saved_under_the_interfaces_name_holds_one_folder_of_that_name(env):
     # the save sheet proposes the run's title; the folder inside is that name, not "… <day>"
-    # (r15 desktop X18)
     c, run = env["client"], env["paths"]["run"]
     _record_job(c, run, "Gel run", time.mktime((2026, 12, 9, 11, 29, 0, 0, 0, -1)))
     r = c.get("/api/run/zip", params={"path": run, "name": "Gel run — Live-Dead viability.zip"})

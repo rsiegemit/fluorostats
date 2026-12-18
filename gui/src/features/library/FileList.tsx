@@ -45,7 +45,7 @@ function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize
  * Folders, runs and files keep their kind's glyph.
  */
 function RowMark({ entry, thumb }: { entry: Entry; thumb: string | undefined }) {
-  // every mark in one box, so every name starts on one edge; a picture not made yet shows its kind meanwhile (r13 aes X16)
+  // every mark in one box, so every name starts on one edge; a picture not made yet shows its kind meanwhile
   if (!isStack(entry) || !thumb)
     return (
       <span className={s.mark}>

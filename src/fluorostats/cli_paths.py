@@ -560,7 +560,7 @@ def claim_folder(
 
 def output_apart(input_path: Path, output_path: Path) -> Path:
     """``output_path``, refused when it is the folder that holds ``input_path`` or lies
-    inside it (a folder input): outputs never go next to their input (DAT-2)."""
+    inside it (a folder input): outputs never go next to their input."""
     out = output_path.resolve()
     if out == input_path.resolve().parent or out.is_relative_to(input_path.resolve()):
         raise click.UsageError(

@@ -1,4 +1,4 @@
-// The settings a form offers of an analysis's catalog: Experiment's and Explore's, so both count the same (r15 desktop L13).
+// The settings a form offers of an analysis's catalog: Experiment's and Explore's, so both count the same.
 
 import type { Param } from "@/api/types";
 

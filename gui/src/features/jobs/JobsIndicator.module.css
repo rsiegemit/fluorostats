@@ -26,7 +26,7 @@
   font-variant-numeric: tabular-nums;
 }
 /* below 1280 px the pill says "Running" alone, its time left and the runs beside it kept for a screen reader: with
-   them the top bar overflowed a 1024 px window, cutting the Settings button (r13 walk-2 L12) */
+   them the top bar overflowed a 1024 px window, cutting the Settings button */
 @media (max-width: 1279px) {
   .left,
   .more {

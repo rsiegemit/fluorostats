@@ -1,7 +1,7 @@
-// Release regressions of the data guard (review rounds 9-11), in the real interface and server:
-//  - a one-condition experiment filled from a folder asks before writing into that folder (a11y-r11 R0);
-//  - the question comes first in the run panel, in view and focused, without a scroll or a key (round-11 run-panel walk H1);
-//  - the question is gone, and its button with it, once the output folder changes (round-11 desktop usability R5 and run-panel walk H2).
+// Regressions of the data guard, in the real interface and server:
+//  - a one-condition experiment filled from a folder asks before writing into that folder;
+//  - the question comes first in the run panel, in view and focused, without a scroll or a key;
+//  - the question is gone, and its button with it, once the output folder changes.
 
 import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";

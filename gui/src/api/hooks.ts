@@ -30,7 +30,7 @@ export const keys = {
 
 export const useHealth = () => useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
 
-/** The readable roots; `fresh`: asked again on mount (a picker, so a root moved away since is no longer offered: r14 walk-2 L-i). */
+/** The readable roots; `fresh`: asked again on mount (a picker, so a root moved away since is no longer offered). */
 export const useRoots = (fresh = false) => useQuery({ queryKey: keys.roots, queryFn: api.roots, staleTime: Infinity, ...(fresh ? { refetchOnMount: "always" as const } : {}) });
 
 export const useFiles = (path: string | null) =>
@@ -58,13 +58,13 @@ export const useDataFolder = (path: string | null) =>
   useQuery({ queryKey: keys.dataFolder(path ?? ""), queryFn: () => api.dataFolder(path!), enabled: !!path, retry: false });
 
 /** `recheck`: asked again each time the view mounts, so a stack that went while the view was away (its folder moved or
-    renamed) is found missing on return, never drawn from what was read before (r35 prep L-q). */
+    renamed) is found missing on return, never drawn from what was read before. */
 export const useMeta = (path: string | null, recheck = false) =>
   useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity, ...(recheck ? { refetchOnMount: "always" as const } : {}) });
 
 /** `values` with the defaults that suit one scale of stack fitted to `stacks` by the engine (`api.fit`), the settings
     in `given` kept as set; nothing is asked while `stacks` is null. A failed fit is asked again (the app's retry), as a
-    busy engine can drop one: Run never goes ahead on the catalog's values for want of an answer (r37 app-real N1). */
+    busy engine can drop one: Run never goes ahead on the catalog's values for want of an answer. */
 export const useFit = (values: Record<string, unknown>, stacks: readonly StackLayout[] | null, given: readonly string[]) =>
   useQuery({ queryKey: ["fit", values, stacks, given], queryFn: () => api.fit(values, stacks!, given), enabled: stacks !== null, staleTime: Infinity });
 

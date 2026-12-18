@@ -48,7 +48,7 @@ export function ExploreWorkspace() {
           <section className={s.center} aria-label="Viewer" data-single-keys>
             {comparing ? <CompareView /> : <Viewer />}
           </section>
-          {/* tabIndex -1: not a tab stop of its own in Firefox; its controls are (a11y A12) */}
+          {/* tabIndex -1: not a tab stop of its own in Firefox; its controls are */}
           <aside className={s.inspector} aria-label="Inspector" tabIndex={-1}>
             <AnalyzePanel />
           </aside>

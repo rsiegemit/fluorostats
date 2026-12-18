@@ -35,7 +35,7 @@ describe("a run's settings in words", () => {
     expect(settingValue(param({ kind: "choice", choice_labels: { detect: "Detect automatically" } }), "detect", channels)).toBe("Detect automatically");
     expect(settingValue(param({ kind: "choice" }), "mean", channels)).toBe("mean");
     expect(settingValue(param({ kind: "boolean" }), true, channels)).toBe("On");
-    // Regression (M3): a switch shown inverted ("Measure network branches" for --no-skeleton) is held in the sense shown
+    // Regression: a switch shown inverted ("Measure network branches" for --no-skeleton) is held in the sense shown
     expect(settingValue(param({ kind: "boolean", invert: true }), true, channels)).toBe("On");
     expect(settingValue(param({ kind: "boolean", invert: true, default: true }), undefined, channels)).toBe("On");
     expect(settingValue(param({ kind: "windows" }), [[0, 100], "full"], channels)).toMatch(/0.100.*full/);
@@ -58,7 +58,7 @@ describe("a run's settings in words", () => {
     const plan = makePlan({ jobId: "j1", analysis, title: "Run", draft: d, settings: { enrich: 1.5, channel: 1 }, channels });
     expect(plan.stacks).toEqual([{ group: "Gelatin", label: "dextran 1", name: "dextran 1", path: "/g/dextran 1.oib", color: d.conditions[0]!.color, hex: expect.stringMatching(/^#[0-9a-f]{6}$/) }]);
     expect(plan.settings).toEqual([{ label: "Brighter by", value: "1.5" }]);
-    // a setting under "more settings" the user turned on is part of the run, and said (r8 cells N10)
+    // a setting under "more settings" the user turned on is part of the run, and said
     const deep = makePlan({ jobId: "j3", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), param({ name: "deep", label: "Live and dead by depth", kind: "boolean", default: false, advanced: true })] }, title: "Run", draft: d, settings: { enrich: 1.5, deep: true }, channels });
     expect(deep.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Live and dead by depth", value: "On" }]);
     // every switch that is on is said, one on by default under "more settings" too; one off at its default is not

@@ -190,7 +190,7 @@ def test_validate_scores_by_hand(tmp_path):
 
 
 def test_validate_reads_ilastiks_simple_segmentation_as_classes(tmp_path):
-    """r16 G1: ilastik numbers its classes from 1 (cells 1, background 2), so a perfect
+    """Ilastik numbers its classes from 1 (cells 1, background 2), so a perfect
     segmentation scored Dice 0.066 against it: the whole field was one object."""
     labels = np.zeros((40, 40), np.uint8)
     labels[2:10, 2:10] = 1

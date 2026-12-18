@@ -88,7 +88,7 @@ test.describe("the keyboard", () => {
     await page.getByRole("button", { name: "Set up the experiment" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/experiment$/);
-    // the button sets the experiment up: filled from the open dataset (r13 walk-1 M-g), focus on its heading
+    // the button sets the experiment up: filled from the open dataset, focus on its heading
     await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
     await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeFocused();
   });
@@ -389,7 +389,7 @@ for (const [zoom, viewport, phoneWide] of [
       await expect(page.getByRole("dialog", { name: /search|command|stack/i })).toBeVisible();
     });
 
-    if (phoneWide) test("Results' notices scroll away, leaving at least half the window for the results (r13 walk-2 M6)", async ({ page }) => {
+    if (phoneWide) test("Results' notices scroll away, leaving at least half the window for the results", async ({ page }) => {
       test.setTimeout(JOB_TIMEOUT + 60_000);
       // a run with a notice above its views: its record says it did not complete
       const { id, output_dir } = await runJob({ kind: "domains", label: `E2E notices ${zoom} ${Date.now()}`, manifest: experimentManifest() }, JOB_TIMEOUT);

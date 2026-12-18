@@ -356,7 +356,7 @@ def test_agreement_validate_and_trend_settings():
         "metric",
         "column",
     ]
-    # Run waits for both methods (M5): the command cannot run without them
+    # Run waits for both methods: the command cannot run without them
     assert agreement["method_b"].required and not agreement["by"].required
     assert agreement["where"].kind == "filters" and by_id["agreement"].input == "table"
     validate = {p.name: p for p in by_id["validate"].params}
@@ -373,7 +373,7 @@ def test_cli_args_put_the_second_input_after_the_first(tmp_path):
     assert args == ["validate", "/p.tif", "/t.tif", "--output", str(tmp_path / "o"), "--iou", "0.7"]  # fmt: skip
     spec = {"manifest": {"groups": []}, "params": {"workers": "2"}}
     assert cli_args("depth", tmp_path, tmp_path / "o", spec)[-2:] == ["--workers", "2"]
-    # the manifest names the folder the run writes, so its record does too (L5)
+    # the manifest names the folder the run writes, so its record does too
     kept = json.loads((tmp_path / "manifest.json").read_text())
     assert kept == {"groups": [], "output_dir": str(tmp_path / "o")}
 

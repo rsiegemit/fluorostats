@@ -1,4 +1,4 @@
-"""Figures follow the screen (r15 desktop N5): every condition has the board's colour in every
+"""Figures follow the screen: every condition has the board's colour in every
 figure, for any number of conditions, from the one palette the interface reads too."""
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def test_every_condition_takes_its_screen_colour(n):
     assert with_control["Ctrl"] == GREY
     assert [with_control[x] for x in names] == want
     if n == 11:
-        assert set(got.values()) == {SCREEN[0]}  # past ten colours, every condition the first (r15)
+        assert set(got.values()) == {SCREEN[0]}  # past ten colours, every condition the first
 
 
 def test_an_ordered_series_takes_the_screen_ramp():

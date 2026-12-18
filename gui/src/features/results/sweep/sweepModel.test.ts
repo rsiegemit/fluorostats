@@ -119,7 +119,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(s, "volume_fraction"), 1.5, false).claim).toBe("High 1.5% highest");
   });
   it("takes the run's test across all conditions as the conclusion when no pair is clear", () => {
-    // Regression (corr M2): no pair clear yet Kruskal–Wallis q < 0.05 read as "no conclusion to test"
+    // Regression: no pair clear yet Kruskal–Wallis q < 0.05 read as "no conclusion to test"
     const unclear = { 1.3: 0.2, 1.5: 0.2, 2: 0.2 };
     const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] }, undefined, unclear);
     const kw = (q: Record<number, number>) => ({ ...s, omnibus: Object.entries(q).map(([value, qv]) => ({ value: Number(value), measure: "volume_fraction", h: 9, p: qv, q: qv })) });
@@ -131,7 +131,7 @@ describe("whether a conclusion holds across the sweep", () => {
     // no test across all conditions (two conditions, or none written): no conclusion, as before
     expect(verdict(readings(s, "volume_fraction"), 1.5, true).claim).toBeNull();
   });
-  it("says a run that tested nothing has no conclusion, never that no pair differs clearly (r13 walk-1 L-10)", () => {
+  it("says a run that tested nothing has no conclusion, never that no pair differs clearly", () => {
     const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
     const untested = { ...s, contrasts: s.contrasts.map((c) => ({ ...c, p: null, q: null })), trends: s.trends.map((t) => ({ ...t, p: null, q: null })) };
     const v = verdict(readings(untested, "volume_fraction"), 1.5, true);
@@ -139,7 +139,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(v.sentence).not.toMatch(/differs clearly|not tested\)/);
   });
   it("never reads a value with no test across all conditions as one where they do not differ", () => {
-    // Regression (r11 R5b): a repeat that crashed wrote no Kruskal–Wallis test, and the verdict said the conditions
+    // Regression: a repeat that crashed wrote no Kruskal–Wallis test, and the verdict said the conditions
     // "do not differ clearly overall" there, with no p
     const unclear = { 1.3: 0.2, 1.5: 0.2, 2: 0.2 };
     const crashed = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] }, ["succeeded", "succeeded", "failed"], unclear);
@@ -193,7 +193,7 @@ describe("whether a conclusion holds across the sweep", () => {
       "The conclusion (High 1.5% highest) holds at 1.5 but not at 1.3 and 2: Gel is highest at 1.3; Gel is highest at 2.",
     );
   });
-  it("names a reversal only where it is clear: another condition higher by a mean alone is \"not clear\" (r29 R29-1)", () => {
+  it("names a reversal only where it is clear: another condition higher by a mean alone is \"not clear\"", () => {
     // Gel's mean is higher at 1.3 (q = 0.73) and at 2 (q = 0.01); only the clear one is said as a reversal
     const alone = sweep({ 1.3: [4, 2, 3, 1], 1.5: [1, 2, 3, 5], 2: [5, 1, 1, 1] }, { 1.3: [-0.1, 0.5], 1.5: [0.2, 0.4], 2: [Number.NaN, Number.NaN] }, undefined, { 1.3: 0.73 });
     expect(verdict(readings(alone, "volume_fraction"), 1.5, true).sentence).toBe(
@@ -206,7 +206,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(tie, "volume_fraction"), 9, true).claim).toBeNull();
     const lost = sweep({ 1.3: [1, 1, 1, 1], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 4] }, { 1.3: [0, 1], 1.5: [0.5, 0.2], 2: [0.5, 0.2] });
     expect(verdict(readings(lost, "volume_fraction"), 1.5, false).sentence).toMatch(/no one condition is highest at 1\.3/);
-    // Regression (ood M9): a value past what the stacks hold measured nothing, read as "no one condition is highest"
+    // Regression: a value past what the stacks hold measured nothing, read as "no one condition is highest"
     const gone = sweep({ 1.3: [Number.NaN, Number.NaN, Number.NaN, Number.NaN], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 4] }, { 1.3: [Number.NaN, Number.NaN], 1.5: [0.5, 0.2], 2: [0.5, 0.2] });
     expect(readings(gone, "volume_fraction")[0]).toMatchObject({ highest: null, unknown: "unmeasured" });
     expect(verdict(readings(gone, "volume_fraction"), 1.5, false).sentence).toMatch(/nothing was measured at 1\.3 \(its run says why\)/);
@@ -221,7 +221,7 @@ describe("whether a conclusion holds across the sweep", () => {
       broken: false,
       sentence: "No pair of conditions differs clearly at this run's own value (High 1.5% against Gel, q = 0.2), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
     });
-    // Regression (corr L8): the run's own Kruskal–Wallis q, not clear either, is stated beside the pair's
+    // Regression: the run's own Kruskal–Wallis q, not clear either, is stated beside the pair's
     const kwNotClear = { ...unclear, omnibus: [{ value: 1.5, measure: "volume_fraction", h: 2, p: 0.33, q: 0.33 }] };
     expect(verdict(readings(kwNotClear, "volume_fraction"), 1.5, true).sentence).toMatch(/^No pair of conditions differs clearly at this run's own value \(High 1\.5% against Gel, q = 0\.2; Kruskal–Wallis q = 0\.33\), so there/);
     const same = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 6] }, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
@@ -388,7 +388,7 @@ describe("a sweep's trend and the measures it cannot change", () => {
 
 describe("when a sweep is read again", () => {
   it("changes only when one of its runs or their scores changes state, never on a poll or another job", () => {
-    // Regression (corr M2): the whole sweep was read every 3 s while a run went on
+    // Regression: the whole sweep was read every 3 s while a run went on
     const job = (id: string, status: string, extra: Partial<Job>) => ({ id, kind: "domains", label: "", created: 1, status, ...extra }) as Job;
     const parent = job("p", "succeeded", { output_dir: "/runs/a" });
     const rep = job("r", "running", { output_dir: "/runs/b", sweep: { setting: "enrich", value: 2, parent: "/runs/a" } });
@@ -403,7 +403,7 @@ describe("when a sweep is read again", () => {
   });
 });
 
-describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)", () => {
+describe("the measures a sweep shows as tested separately", () => {
   it("says a single test is corrected for nothing, and several are corrected among themselves", () => {
     const base = sweep({ 1: [1, 2, 3], 1.5: [1, 2, 3] }, { 1: [0.9, 0.01], 1.5: [0.9, 0.01] });
     const one = { ...base, separate: ["dead"], contrasts: [...base.contrasts, { value: 1.5, measure: "dead", group_a: "A", group_b: "B", cliffs_delta: 1, p: 0.03, q: 0.03 }] };

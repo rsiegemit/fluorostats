@@ -102,7 +102,7 @@ axd.text(0.98, 0.04, f"vs ground truth: fs CCC {ccc_v:.3f}, MAE {mae_v:.3f}\n"
 panel(axd, "d", "fluorostats vs Kerkhoff macro")
 
 # (e) Live/Dead qualitative overlay
-# exception DAT-3: an overlay shows the segmentation on the image itself, so the
+# an overlay shows the segmentation on the image itself, so the
 # display masks are computed here from the raw stack with the tables' settings.
 live = F.load_sbiad2130_channel(F.SBIAD2130_LIVE_CH)
 dead = F.load_sbiad2130_channel(F.SBIAD2130_DEAD_CH)

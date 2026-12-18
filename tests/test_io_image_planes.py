@@ -76,7 +76,7 @@ def test_quant2d_help_says_how_it_reads_unlabelled_planes():
 
 
 def test_unlabelled_planes_read_unasked_are_a_recorded_note(two_planes):
-    """r15 correctness N2: the board and Methods say a reading nobody chose."""
+    """The board and Methods say a reading nobody chose."""
     with pytest.warns(DataNote) as said:
         io.load_volume(two_planes)
         io.load_image(two_planes)
@@ -96,7 +96,7 @@ def test_unlabelled_planes_read_unasked_are_a_recorded_note(two_planes):
 
 @pytest.mark.parametrize("planes_are", ["z", "channels"])
 def test_quant2d_refuses_planes_answered_as_z_and_measures_channels(tmp_path, planes_are):
-    """r15 correctness N1: planes said to be z-slices are never measured as a channel."""
+    """Planes said to be z-slices are never measured as a channel."""
     rng = np.random.default_rng(0)
     for c in "AB":
         (tmp_path / "in" / c).mkdir(parents=True)
@@ -118,7 +118,7 @@ def test_quant2d_refuses_planes_answered_as_z_and_measures_channels(tmp_path, pl
 
 
 def test_depth_refuses_planes_read_as_channels_as_a_single_plane(two_planes):
-    """r15 walk-ood N21: said as quant3d says it, never as a λ fit short of slices."""
+    """Said as quant3d says it, never as a λ fit short of slices."""
     from fluorostats import depth_batch
 
     with planes("channels"), warnings.catch_warnings():
@@ -159,7 +159,7 @@ def test_unlabelled_planes_are_z_until_said_and_marked_for_asking(tmp_path):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)
     assert arr.shape == (1, 4, 32, 32) and meta["unlabelled_planes"] == 4
-    # named for its file and recorded, as every note on the data is (r15 correctness N2, walk N18)
+    # named for its file and recorded, as every note on the data is
     [said] = _said(caught)
     assert said.endswith(
         "/q.tif: the file does not say whether its 4 planes are z-slices or channels; they are "
@@ -169,7 +169,7 @@ def test_unlabelled_planes_are_z_until_said_and_marked_for_asking(tmp_path):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)
     assert arr.shape == (4, 1, 32, 32) and meta["unlabelled_planes"] == 4
-    # an answer given is no note the run records, yet the console still names the file (r15 walk N18)
+    # an answer given is no note the run records, yet the console still names the file
     assert _said(caught)[0].endswith(
         "/q.tif: the file does not say whether its 4 planes are z-slices or channels; they are read as channels, as asked."
     )
@@ -223,7 +223,7 @@ def test_the_gui_asks_and_reads_every_view_of_the_file_as_answered(tmp_path):
     head = c.post("/api/stack/headers", json={"paths": [str(f)]}).json()[0]
     assert head["imaging"]["shape"][:2] == [7, 1]
     # the answer rides with how the file was imaged, header and picture alike, so Run never
-    # asks again about a file answered in Explore (r15 walk N15)
+    # asks again about a file answered in Explore
     assert head["imaging"]["planes"] == "channels"
     thumb = c.get("/api/stack/thumb", params={"path": str(f)})
     assert json.loads(unquote(thumb.headers["X-Imaging"]))["planes"] == "channels"

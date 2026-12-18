@@ -109,7 +109,7 @@ def test_depth_preview(env):
     # judged only of a stack measured from its first slice (`depth.starts_above_surface`)
     assert out["surface"]["starts_above_surface"] is None
     assert {"censored", "bound_um"} <= set(out["fit"])  # why λ is missing, as the run says
-    # U2: the reason in words, empty exactly when a λ is accepted
+    # the reason in words, empty exactly when a λ is accepted
     assert isinstance(out["fit"]["reason"], str)
     assert (out["fit"]["reason"] == "") == out["fit"]["fit_ok"]
     assert any("reaches past" in w for w in out["warnings"])  # the 0-200 µm window
@@ -288,7 +288,7 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
 
 
 def test_a_preview_says_when_the_size_limit_removed_what_the_threshold_found(env):
-    # review r1b M1: Explore read 0 % and 0 pieces with no word of the size limit that removed them
+    # Explore read 0 % and 0 pieces with no word of the size limit that removed them
     c, p = env["client"], env["paths"]
     for kind, path, size in (("quant2d", p["image"], 4000), ("quant3d", p["b1"], 50000)):
         big = c.post(f"/api/preview/{kind}", json={"path": path, "min_size": size}).json()
@@ -428,7 +428,7 @@ def test_viability_preview_runs_the_driver_per_stack_function(env):
     assert c.get(f"/api/preview/{corrected.json()['id']}/overlay").status_code == 200
     odd = c.post("/api/preview/viability", json={**body, "attenuation_correction": "x"})
     assert odd.status_code == 422 and "attenuation_correction" in odd.json()["detail"]
-    # the app asks for a refusal as an answer: no failed request for what is no fault (r14 walk-3 L-q)
+    # the app asks for a refusal as an answer: no failed request for what is no fault
     asked = {REFUSAL_HEADER: "1"}
     said = c.post(
         "/api/preview/viability", json={**body, "attenuation_correction": "x"}, headers=asked

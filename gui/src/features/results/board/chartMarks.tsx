@@ -62,7 +62,7 @@ export function Dot({ p, x, y, color, series, group, summary, metric, pointer, o
           role="button"
           tabIndex={index === roving.focus ? 0 : -1}
           data-dot={index}
-          // the whole file name: a screen reader hears what the tooltip shows, never a name cut to what tells it from others (design r3 R3-12)
+          // the whole file name: a screen reader hears what the tooltip shows, never a name cut to what tells it from others
           aria-label={`${p.label}, ${group}${p.aux ? ", extra field, not counted" : ""}: ${sampleValue(p.value, metric)}`}
           onMouseEnter={() => tip(false)}
           onFocus={() => tip(false)}
@@ -94,7 +94,7 @@ const HEAD = { half: 0.9, long: 1.8 } as const;
  */
 /** How far a row's censored count sits above its arrow. */
 const COUNT_RISE = "-0.4em";
-/** How far under a column's arrow start (its bound) its censored count sits (r12 aes N9). */
+/** How far under a column's arrow start (its bound) its censored count sits. */
 const COUNT_BELOW = "1.1em";
 
 export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 }: { g: Pick<StripGroup, "name">; bound: number | null; from: number | null; to: number; at: number; along: "x" | "y"; color: string; count?: number }) {
@@ -109,7 +109,7 @@ export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 
       <title>{count > 1 ? `${count} samples beyond: ${censoredText(g, bound)}` : censoredText(g, bound)}</title>
       <line {...line} />
       <path d={head} />
-      {/* several censored samples of one row: one arrow, their count at its start ("6 >"), never a sawtooth of heads (walk-5 L18) */}
+      {/* several censored samples of one row: one arrow, their count at its start ("6 >"), never a sawtooth of heads */}
       {count > 1 && (
         <text className={s.censoredCount} x={along === "x" ? start : at} y={along === "x" ? at : start} dy={along === "x" ? COUNT_RISE : COUNT_BELOW} textAnchor={along === "x" ? "start" : "middle"} aria-hidden="true">
           {`${count} >`}
@@ -119,11 +119,11 @@ export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 
   );
 }
 
-/** What a hollow dot is, in a few words: one wording on the board's header and under a figure (r10 aesthetic 13). */
+/** What a hollow dot is, in a few words: one wording on the board's header and under a figure. */
 export const EXTRA_KEY = "extra field, not in the means or tests";
 
 /** The key under an exported figure that draws extra fields: a hollow dot in the ink, a key for every condition's extra
-    fields, never one condition's colour (r13 walk-1 L-12), and what it is (its caption says the rest). */
+    fields, never one condition's colour, and what it is (its caption says the rest). */
 export function Key({ x, y }: { x: number; y: number }) {
   return (
     <g>

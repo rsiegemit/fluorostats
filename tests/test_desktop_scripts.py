@@ -1,6 +1,6 @@
 """The desktop build's scripts import the package by name (desktop/scripts, desktop/sidecar):
 every name they import still exists, so a move inside the package cannot break the build
-unseen (r35 prep: `RECORDED_PACKAGES` moved and the sidecar build stopped). And the
+unseen (`RECORDED_PACKAGES` moved and the sidecar build stopped). And the
 updater's manifest, which the release and the updater round trip write with
 desktop/scripts/updater-manifest.py, lists every platform signed or is refused."""
 

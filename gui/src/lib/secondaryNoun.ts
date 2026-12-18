@@ -6,7 +6,7 @@ import { SWITCHED_ON } from "./copy";
 
 /**
  * A secondary family's measures as a noun: the analysis's own secondary measures (`secondary_built_in`, tested in every
- * run) or those switched on for this run, which only a run setting adds (r13 walk-1 M-a).
+ * run) or those switched on for this run, which only a run setting adds.
  */
 export function secondaryNoun(metrics: readonly string[], analysis: Analysis | undefined): string {
   const one = metrics.length === 1;

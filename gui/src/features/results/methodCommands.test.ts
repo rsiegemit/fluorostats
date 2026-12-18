@@ -84,7 +84,7 @@ describe("agreement", () => {
     expect(estimateText({ value: 0.91, low: 0.82, high: 0.95 })).toBe("0.910 (0.820 to 0.950)");
     expect(estimateText({ value: 0.2, low: null, high: null })).toBe("0.200");
     expect(estimateText({ value: null, low: null, high: null })).toBe("—");
-    // Regression (paper-r10 supp 3): a small bound read "to 0"; three significant figures below 0.1
+    // Regression: a small bound read "to 0"; three significant figures below 0.1
     expect(estimateText({ value: -0.0057, low: -0.0114, high: 0.00034 })).toBe("−0.00570 (−0.0114 to 0.000340)");
     expect(estimateText({ value: 0.032, low: 0.0004, high: 0.064 })).toBe("0.0320 (0.000400 to 0.0640)");
     expect(estimateText({ value: 0, low: -0.5, high: 0.5 })).toBe("0 (−0.500 to 0.500)");
@@ -137,7 +137,7 @@ describe("validation", () => {
   it("gives a whole folder's mean scores with their intervals, overall and by condition", () => {
     expect(batchVerdict(SUMMARY, 0.5)).toBe("F1 0.896 (95% CI 0.872 to 0.915) over 4 images at an overlap of 0.5; Dice 0.900 (0.850 to 0.950).");
     expect(batchVerdict(table(SUMMARY.columns, []), 0.5)).toBe("");
-    // one image is one image, never "1 images" (design r5 R5-3)
+    // one image is one image, never "1 images"
     const one = table(SUMMARY.columns, SUMMARY.rows.map((r) => SUMMARY.columns.map((c, i) => (c === "n_images" ? 1 : r[i]) as string | number | null)));
     expect(batchVerdict(one, 0.5)).toContain(" over 1 image at ");
     // too few images for an interval: the table's reason, never an empty interval
@@ -146,7 +146,7 @@ describe("validation", () => {
       ["all", "f1", 3, 0.8, null, null, "no interval: fewer than 5 images"],
     ]);
     expect(batchVerdict(few, 0.5)).toBe("F1 0.800 (no interval: fewer than 5 images) over 3 images at an overlap of 0.5; Dice 0.900 (no interval: fewer than 5 images).");
-    // why there is no interval is said once under the chart, never on every row (r15 quant walk S11)
+    // why there is no interval is said once under the chart, never on every row
     expect(summaryScoreRows(few)[1]!.note).toBe("0.800, n = 3");
     expect(summaryNoInterval(few)).toBe("No score has an interval: fewer than 5 images.");
     expect(summaryNoInterval(SERIES)).toBe("6 of the 8 scores have no interval: fewer than 5 images.");
@@ -202,12 +202,12 @@ describe("validation", () => {
       ["Level 2", 0.4, 1],
       ["Level 3", 0.151, 2],
     ]);
-    // why there is no interval is said once under the chart, never on every row (r13 walk-4)
+    // why there is no interval is said once under the chart, never on every row
     expect(rows[0]!.note).toBe("0.883, n = 2");
     expect(noIntervalNote(scores)).toBe("No interval for any condition: fewer than 5 images.");
     expect(noIntervalNote(scores.map((c) => (c.condition === "Level 2" ? c : { ...c, why: "" })))).toBe("No interval for Level 2: fewer than 5 images.");
     expect(noIntervalNote(scores.map((c) => ({ ...c, why: "" })))).toBe("");
-    // an ordered series is drawn along the board's ramp, so each condition keeps the board's colour (r13 walk-4 N3)
+    // an ordered series is drawn along the board's ramp, so each condition keeps the board's colour
     const ramp = (names: readonly string[]) => names.map((_, i) => `#00000${i}`);
     expect(conditionScoreRows(scores, "f1", ["Level 1", "Level 2", "Level 3"], null, ramp).map((r) => r.color)).toEqual(["#000000", "#000001", "#000002"]);
     const unordered = conditionScores({ ...SERIES, rows: SERIES.rows.map((r) => [String(r[0]).replace("Level 1", "Gel").replace("Level 2", "Foam").replace("Level 3", "Mesh"), ...r.slice(1)]) }, ["Gel", "Foam", "Mesh"]);
@@ -267,13 +267,13 @@ describe("trend", () => {
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
     expect(trendText(auc!)).toBe("Spearman ρ +0.91, p = 0.0001; Jonckheere–Terpstra J 120 (z 3.20), p = 0.0012; n = 20");
-    // a whole z at the two decimals of every other, never "J 18 (z 1)" beside "z 1.22" (r15 ood L3)
+    // a whole z at the two decimals of every other, never "J 18 (z 1)" beside "z 1.22"
     expect(trendText({ ...auc!, j: 18, z: 1 })).toMatch(/J 18 \(z 1\.00\)/);
     expect(trendText({ ...auc!, z: -1.5 })).toMatch(/\(z −1\.50\)/);
     expect(trendText({ ...auc!, z: null })).toMatch(/\(z —\)/);
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
-    // one colon to a caption: the reason's own ": not a trend" reads as a comma (r15 corr N3)
+    // one colon to a caption: the reason's own ": not a trend" reads as a comma
     expect(trendText({ ...flat!, reason: "values in 2 of the 4 ordered groups: not a trend" })).toBe("Not tested: values in 2 of the 4 ordered groups, not a trend");
   });
 
@@ -282,7 +282,7 @@ describe("trend", () => {
     expect(trendVerdict(base, "Structures per mm³")).toBe("Structures per mm³ rises along the order: a clear trend (Jonckheere–Terpstra q = 0.009, Spearman ρ +0.79, q = 0.004, n = 12).");
     expect(trendVerdict({ ...base, rho: -0.79, z: -2.85 }, "Structures per mm³")).toMatch(/^Structures per mm³ falls along the order: a clear trend/);
     expect(trendVerdict({ ...base, jtQ: 0.2 }, "Structures per mm³")).toBe("No clear trend in structures per mm³ along the order (Jonckheere–Terpstra q = 0.2, Spearman ρ +0.79, q = 0.004, n = 12).");
-    // r16 cells RG2: a user's own column keeps its case in the sentence
+    // a user's own column keeps its case in the sentence
     expect(trendVerdict({ ...base, metric: "Fluorostats", jtQ: 0.2 }, "Fluorostats")).toMatch(/^No clear trend in Fluorostats along the order/);
     const own = { ...base, metric: "Fluorostats", order: "a < b < c < d", nGroups: 4, missing: [], jtQ: 0.001, rhoQ: 0.001 };
     expect(trendHeadline([own, { ...own, metric: "Other" }], (m) => m)).toMatch(/^Clear rising trend in Fluorostats \(/);
@@ -311,7 +311,7 @@ describe("trend", () => {
     const [bare] = trends(old);
     expect(trendVerdict(bare!, "Penetration constant λ")).toMatch(/^Penetration constant λ: no trend along the whole order can be read\. The tests covered 2 of the 2 groups/);
     expect(trendVerdict(bare!, "Penetration constant λ")).not.toMatch(/No clear trend/);
-    // a measure whose label is a place is named by its noun (r14 hc R9); a column named by a preposition takes no second "in"
+    // a measure whose label is a place is named by its noun; a column named by a preposition takes no second "in"
     expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in share of signal in the largest piece along the order/);
     expect(trendVerdict(clear, "In the largest piece")).toMatch(/^Share of signal in the largest piece rises along the order/);
     expect(trendVerdict({ ...clear, metric: "auc_normalized", jtQ: 0.5, rhoQ: 0.5 }, "In the core")).toMatch(/^No clear trend in the core along the order/);
@@ -328,23 +328,23 @@ describe("trend", () => {
     // ρ beside its own q, never the ordered-trend test's
     expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.44, q = 0.082)");
     expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
-    // a q tied by BH: the smaller raw p of the same test is the strongest, whatever |ρ| says (r14 ood N4)
+    // a q tied by BH: the smaller raw p of the same test is the strongest, whatever |ρ| says
     const tied = [{ ...t("a100", 0.47, 0.65), jtP: 0.277 }, { ...t("a200", 0.47, 0.65), jtP: 0.189 }];
     expect(trendHeadline(tied, label)).toMatch(/the strongest is AUC 0–200 /);
     expect(trendHeadline([...tied].reverse(), label)).toMatch(/the strongest is AUC 0–200 /);
-    // a unit in parentheses is left out of the name, so the statistics' parentheses never follow another pair (r13 paper N14)
+    // a unit in parentheses is left out of the name, so the statistics' parentheses never follow another pair
     expect(trendHeadline([t("nn", -0.97, 0.001), t("x", 0.1, 0.5)], (m) => (m === "nn" ? "NN distance (µm)" : "Other"))).toMatch(/^Clear falling trend in NN distance \(Jonckheere/);
     expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (Jonckheere–Terpstra q = 0.001; ρ −0.91, q = 0.001).");
     expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
-    // a measure named mid-sentence reads in sentence case, never in Title Case (r12 S14)
+    // a measure named mid-sentence reads in sentence case, never in Title Case
     const titled = (m: string) => ({ cv: "Nucleus Volume CV", frac: "Condensed Nucleus Fraction" })[m] ?? m;
     expect(trendHeadline([t("cv", 0.9, 0.001), t("frac", 0.2, 0.4)], titled)).toBe("Clear rising trend in nucleus volume CV (Jonckheere–Terpstra q = 0.001; ρ +0.90, q = 0.001); not clear in Condensed nucleus fraction (q = 0.4).");
     // a name of a person, or a sentence-case label, as written
     expect(trendHeadline([t("ce", 0.9, 0.001), t("x", 0.2, 0.4)], (m) => (m === "ce" ? "Clark–Evans ratio" : "AUC 0–200"))).toMatch(/^Clear rising trend in Clark–Evans ratio .*; not clear in AUC 0–200/);
-    // a name that ends in its own parenthesis takes its statistics inside it, never "(…) (q …)" (r15 quant walk S9)
+    // a name that ends in its own parenthesis takes its statistics inside it, never "(…) (q …)"
     const named = (m: string) => (m === "ce" ? "Spacing pattern (Clark–Evans R)" : "NN distance");
     expect(trendHeadline([t("nn", 0.9, 0.001), t("ce", 0.2, 0.029)], named)).toContain("also clear in Spacing pattern (Clark–Evans R; q = 0.029).");
-    // the measures of a list begin alike: a user's own column as written beside a catalogue name in prose (r29 real-data N3)
+    // the measures of a list begin alike: a user's own column as written beside a catalogue name in prose
     const mixed = (m: string) => ({ a: "Nucleus volume CV", b: "spacing pattern (Clark–Evans R)", c: "Nucleus volume median" })[m] ?? m;
     expect(trendHeadline([t("x", 0.9, 0.001), t("a", 0.5, 0.002), t("b", 0.4, 0.029), t("c", 0.3, 0.029)], mixed)).toContain("also clear in Nucleus volume CV (q = 0.002), Spacing pattern (Clark–Evans R; q = 0.029), Nucleus volume median (q = 0.029).");
     expect(trendHeadline([t("ce", 0.9, 0.001), t("nn", 0.2, 0.4)], named)).toMatch(/^Clear rising trend in spacing pattern \(Clark–Evans R; Jonckheere–Terpstra q = 0.001; ρ \+0.90, q = 0.001\); /);
@@ -378,7 +378,7 @@ describe("trend", () => {
     expect(trendMeansText(rows)).toBe("1. 4h: 1 (n = 5); 2. 12h: 2 (n = 5); 3. 24h: no values");
   });
 
-  it("writes large means in the board's notation, never the raw mean (r14 walk-6 N4)", () => {
+  it("writes large means in the board's notation, never the raw mean", () => {
     const big = table(["metric", "group", "position", "n", "mean", "sem"], [
       ["auc", "4h", 1, 7, 367771, 20000],
       ["auc", "72h", 2, 7, 51234, 3000],

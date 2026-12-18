@@ -52,7 +52,7 @@ describe("the Analyze panel's methods", () => {
     expect(text).not.toContain("Mann–Whitney");
   });
 
-  it("names the several blanks a preview averages as a run does, never one blank for the mean of many (r29 real-data E1)", () => {
+  it("names the several blanks a preview averages as a run does, never one blank for the mean of many", () => {
     const a = analysis("depth", []);
     const values = { channel: 1, surface: "first_slice", n_surface: 3, reducer: "median" };
     const one = methods(a, values, ctx);
@@ -102,7 +102,7 @@ describe("the Analyze panel's methods", () => {
     const switches = ["live_is_labels", "dead_is_labels"].map((name) => param({ name, kind: "boolean", group: "seg" }));
     const both = methods(analysis("viability", switches), { live_is_labels: true, dead_is_labels: true });
     expect(both).toContain("segmented as label images (each object numbered): every value above 0 was taken as signal, with no smoothing, threshold or opening");
-    // Regression (r31 synthetic N38): a label channel beside a photograph is said channel by channel
+    // Regression: a label channel beside a photograph is said channel by channel
     const live = methods(analysis("viability", switches), { live_is_labels: true, dead_is_labels: false });
     expect(live).toContain(", except the live channel, which was a label image (each object numbered): every value above 0 was taken as signal");
     expect(live).not.toContain("dead channel, which");
@@ -120,7 +120,7 @@ describe("the Analyze panel's methods", () => {
     expect(text).not.toMatch(/reference slice|every z slice/);
   });
 
-  it("says live and dead channels named only by a laser line are a guess, as a run does (r14 ood L5)", () => {
+  it("says live and dead channels named only by a laser line are a guess, as a run does", () => {
     const a = analysis("viability", []);
     const out = { id: "p", seconds: 0, scale: 1, summary: { imaged_as_only: { live: "488 nm", dead: "561 nm" } }, warnings: [] } as unknown as PreviewOut;
     const text = methods(a, {}, { ...ctx, channelNames: ["488 nm", "561 nm"], result: { kind: "viability", out } as never });

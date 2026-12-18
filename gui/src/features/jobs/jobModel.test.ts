@@ -107,7 +107,7 @@ describe("progress", () => {
     expect(progressText({ ...job({ total: null, done: 3 }), kind: "stats" })).toBe("Working");
     expect(progressText({ ...job({ total: null, done: 30, status: "succeeded" }), kind: "power" })).toBe("");
     expect(progressText({ ...job({ total: 2, done: 1 }), kind: "domains" })).toBe("1 of 2 stacks");
-    // scoring a folder counts its images (r14 walk-4)
+    // scoring a folder counts its images
     expect(progressText({ ...job({ total: 8, done: 3 }), kind: "validate" })).toBe("3 of 8 images scored");
     expect(progressText({ ...job({ total: 1, done: 1, status: "succeeded" }), kind: "validate" })).toBe("1 of 1 image scored");
     expect(progressText({ ...job({ total: null, done: 0 }), kind: "validate" })).toBe("Working");
@@ -199,10 +199,10 @@ describe("failure advice", () => {
   it("explains common failures in plain words", () => {
     expect(failureAdvice({ status: "failed", error: "No volume files found in /x" })).toBe(`Choose a folder that holds ${DATASET_LAYOUT}, and check that the stacks' file type is supported.`);
     expect(failureAdvice({ status: "failed", error: "File not found: a.oib" })).toMatch(/moved, renamed/);
-    // a command's failure is fixed in its dialog, not in Experiment (M5)
+    // a command's failure is fixed in its dialog, not in Experiment
     expect(failureAdvice({ status: "failed", error: "Missing option '--b'.", kind: "agreement" })).toMatch(/Change it where you set it up/);
     expect(failureAdvice({ status: "failed", error: "x", kind: "depth" })).toMatch(/in Experiment/);
-    // an error inside the app never sends the user to fix the data or settings (r14 corr L-e)
+    // an error inside the app never sends the user to fix the data or settings
     const internal = failureAdvice({ status: "failed", error: "FluoroStats stopped on an error of its own, not one in your data or settings. Run it again", kind: "quant2d" });
     expect(internal).not.toMatch(/Fix it in Experiment|at fault/);
     expect(internal).toMatch(/^Nothing in your data or settings needs changing/);
@@ -267,7 +267,7 @@ describe("remainingText", () => {
     const run = { ...job, id: "countdown" };
     expect(remainingSeconds(run, 1060)).toBe(240);
     expect(remainingSeconds(run, 1090)).toBe(210);
-    // overdue with stacks still to start: "longer than estimated", never "a few seconds left" held for minutes (r13 walk-1 M-e)
+    // overdue with stacks still to start: "longer than estimated", never "a few seconds left" held for minutes
     expect(remainingSeconds(run, 1400)).toBe(OVERDUE);
     expect(remainingText(run, 1400)).toBe("longer than estimated");
     expect(remainingSeconds({ ...run, done: 12 }, 1400)).toBe(100);
@@ -292,7 +292,7 @@ describe("remainingText", () => {
   });
 });
 
-describe("a 2D run's samples are images wherever its progress is said (r15 hardcoded G4)", () => {
+describe("a 2D run's samples are images wherever its progress is said", () => {
   const run = { done: 2, total: 12, status: "running" as const };
   it("counts images in the progress and the stopped sentence when told the noun", () => {
     expect(progressText(run, "image")).toBe("2 of 12 images");

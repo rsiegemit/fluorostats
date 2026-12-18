@@ -18,7 +18,7 @@ describe("the run a derived run's conditions come from", () => {
 });
 
 describe("the order of a table no run wrote", () => {
-  it("puts the base of a series first, as the order dialog does, so its pairs read the others against it (r14 walk-4)", () => {
+  it("puts the base of a series first, as the order dialog does, so its pairs read the others against it", () => {
     const groups = ["Gel B 0.5", "Gel B 1.0", "Gel B 1.5", "Gel A"];
     expect(ownOrder({ groups })).toEqual(["Gel A", "Gel B 0.5", "Gel B 1.0", "Gel B 1.5"]);
     const pair = { metric: "m", a: "Gel A", b: "Gel B 0.5", p: 0.1, q: 0.1, delta: 0.5, nA: 3, nB: 3 } as unknown as Parameters<typeof orientContrasts>[0][number];

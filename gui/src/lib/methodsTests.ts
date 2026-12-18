@@ -11,7 +11,7 @@ import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } fr
 import { secondaryNoun } from "./secondaryNoun";
 import { exactMaxN, sdBelowN } from "./omnibusMin";
 
-/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to the catalog's `exact_max_n` values (r14 hc R3). */
+/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to the catalog's `exact_max_n` values. */
 const exactSentence = () => ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${exactMaxN()} samples.`;
 
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
@@ -68,7 +68,7 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
     const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction, ...(r.family ? { family: r.family } : {}) };
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
-  // said once, by the full-depth rule (r13 walk-1 L-8)
+  // said once, by the full-depth rule
   const untested = untestedOf(rows).filter((u) => !(u.reasons.length && u.reasons.every((r) => DEPTHS_DIFFER.test(r))));
   const depthsDiffer = rows.filter((r) => r.p === null && DEPTHS_DIFFER.test(r.reason ?? "")).length;
   return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}), ...(depthsDiffer ? { depthsDiffer } : {}) };
@@ -113,10 +113,10 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
   const measuresOf = (f: CorrectionFamily) => listed(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
+  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is; every family named by its measures, never "the 1 main measure", with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => f.family === SECONDARY;
   const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
-  // the one main family's measures were named just before, as the measures tested (r14 walk-4: never listed twice)
+  // the one main family's measures were named just before, as the measures tested (never listed twice)
   const main = families.filter((f) => !switched(f));
   const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${measuresOf(f)}` : named && main.length === 1 && f === main[0] ? "these measures" : measuresOf(f));
   const across = corrected.map((f, i) => familyCorrection(f, ` of ${names(f)}`, correctionName(corrected[i - 1]))).join(" and, separately, ");
@@ -126,12 +126,12 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   return `${across}${single}`;
 }
 
-/** The correction after the measures, in parentheses, or after a semicolon when the last measure ends in one ("viability (by area)") (r14 corr L-b). */
+/** The correction after the measures, in parentheses, or after a semicolon when the last measure ends in one ("viability (by area)"). */
 const aside = (on: string, inner: string) => (on.endsWith(")") ? `${on}; ${inner}` : `${on} (${inner})`);
 
 /** Whether condition means are drawn ± SD rather than ± SEM, on the board and in the run's figures alike
     (`stats.spread_is_sd`): every condition with a sample has fewer than `sdBelowN`; a condition with no sample does not
-    decide it, as the chart leaves out a condition with no value (r14 corr M-A). */
+    decide it, as the chart leaves out a condition with no value. */
 export const spreadIsSd = (conditions: readonly Condition[]) => {
   const sampled = conditions.filter((c) => c.primary > 0);
   return sampled.length > 0 && sampled.every((c) => c.primary < sdBelowN());
@@ -142,7 +142,7 @@ export function statsSentence(conditions: Condition[], analysis: Analysis | unde
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
   // every condition has fewer than `sdBelowN` samples (`smallSampleSpread`); an analysis with no such chart says what
-  // draws its means (`meansChart`: a depth run's profiles shade ± SEM, r13 walk-6 M7); the board's per-measure charts draw every sample and no spread; the run's own figures as `figures` says
+  // draws its means (`meansChart`: a depth run's profiles shade ± SEM); the board's per-measure charts draw every sample and no spread; the run's own figures as `figures` says
   const sd = spreadIsSd(conditions);
   const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${sdBelowN()} samples)` : "± SEM"}`;
   const base = `Values are reported per ${noun}, and the tables give each condition's mean with its SEM. ${upperFirst(chart)}; the per-measure charts draw every ${noun}'s value${figures ? `; ${figures}` : ""}.`;
@@ -163,7 +163,7 @@ export function statsSentence(conditions: Condition[], analysis: Analysis | unde
 }
 
 /** The correction after the tests: several families' name measures whose labels may close a parenthesis of their own
-    ("(Clark–Evans R)"), so they follow a comma, never inside the sentence's parenthesis (r14 walk-4). */
+    ("(Clark–Evans R)"), so they follow a comma, never inside the sentence's parenthesis. */
 const corrections = (tested: Tested, fix: string, on: string) => (tested.families.filter((f) => f.n > 1).length > 1 ? `${on}, with ${fix}` : aside(on, fix));
 
 /** A folder run's comparisons as its table records them (pvalues.csv); when it records none, that no test ran and why, or "". */

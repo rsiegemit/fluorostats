@@ -40,11 +40,11 @@ describe("naturalCompare", () => {
     const sorted = ["Glass", "Agar 1.5%", "Agar 10%", "Agar 1%", "Agar 0.5%"].sort(naturalCompare);
     expect(sorted).toEqual(["Agar 0.5%", "Agar 1%", "Agar 1.5%", "Agar 10%", "Glass"]);
     expect(["dextran 1_2", "dextran 10", "dextran 2", "Dextran 1"].sort(naturalCompare)).toEqual(["Dextran 1", "dextran 1_2", "dextran 2", "dextran 10"]);
-    // a decimal comma is a decimal point, an underscore a space (r15 quant walk S15)
+    // a decimal comma is a decimal point, an underscore a space
     expect(["dose 0,5µM", "Dose_1uM", "dose 0.1 µM"].sort(naturalCompare)).toEqual(["dose 0.1 µM", "dose 0,5µM", "Dose_1uM"]);
   });
 
-  it("reads Greek letters' names in the alphabet's order, as a run orders them (r14 ood L6)", () => {
+  it("reads Greek letters' names in the alphabet's order, as a run orders them", () => {
     expect(["Epsilon", "Gamma", "Alpha", "Delta", "Beta"].sort(naturalCompare)).toEqual(["Alpha", "Beta", "Gamma", "Delta", "Epsilon"]);
     expect(["gamma 2", "beta 10", "beta 2"].sort(naturalCompare)).toEqual(["beta 2", "beta 10", "gamma 2"]);
     // a name inside a word, or an abbreviation in capitals, is no letter
@@ -74,7 +74,7 @@ describe("breadcrumbs", () => {
   });
 });
 
-describe("foldCrumbs (r38 app-real F5)", () => {
+describe("foldCrumbs", () => {
   const trail = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `f${i}`, path: `/f${i}` }));
   it("keeps a trail of three or fewer whole", () => {
     expect(foldCrumbs(trail(3))).toEqual({ head: trail(3), hidden: [], tail: [] });
@@ -196,10 +196,10 @@ describe("copies left out of a folder's stacks", () => {
     const raw = entry("sample 1.tif");
     const copy = { ...entry("sample 1.png", "image"), derived: true };
     const lone = { ...entry("other.jpg", "image"), derived: true };
-    // a render named after a stack is said to be taken for its preview, never "a copy" (r14 walk-4 G1)
+    // a render named after a stack is said to be taken for its preview, never "a copy"
     const render = { ...entry("sample 2 merge.png", "image"), derived: true, derived_from: "sample 2.tif" };
     expect(leftOutCopies([raw, copy, lone, entry("sample 2.tif"), render])).toEqual([
-      { path: "/data/sample 1.png", why: "named as sample 1.tif in another format, which is measured instead" }, // never "a copy": its pixels may differ (r15 walk G-2)
+      { path: "/data/sample 1.png", why: "named as sample 1.tif in another format, which is measured instead" }, // never "a copy": its pixels may differ
       { path: "/data/other.jpg", why: "taken for a preview of a stack beside it, which is measured instead" },
       { path: "/data/sample 2 merge.png", why: "taken by its name for a preview of sample 2.tif, which is measured instead" },
     ]);

@@ -16,29 +16,24 @@ venv/
 env/
 .env
 *.DS_Store
+
+# raw microscopy formats
 *.oib
 *.oif
 *.czi
 *.nd2
 *.lif
 *.ims
+
+# local test and figure output
 test_output*/
 preset_comparison*/
 optimized_output/
 publication_figures/
 cli_test*/
 
-# benchmark scripts that hardcode local dataset paths — kept on disk, not public.
-# Reusable code lives in src/fluorostats/; a self-contained figure demo lives in
-# examples/publication_figure/ (curated, self-contained assets).
-methods_paper/
-
-# local raw microscopy data folders (also covered by *.oib)
-Hydrogel permability/
-Extrusion paper data Dextran/
-
 # regenerable example / benchmark outputs (scripts recreate these on run).
-# NB: benchmarks/results/ is bundled INPUT data (tracked); only figures/ output
+# benchmarks/results/ is bundled input data (tracked); only figures/ output
 # and downloaded raw data under benchmarks/ are regenerable and ignored.
 examples/**/figures/
 examples/publication_figure/results/
@@ -51,12 +46,3 @@ gui/node_modules/
 gui/test-results/
 gui/playwright-report/
 gui/*.tsbuildinfo
-
-# Internal documents: kept locally, never in the public repository
-docs/ENGINEERING.md
-CHANGELOG.md
-benchmarks/README.md
-benchmarks/DATA_MANIFEST.md
-PRODUCT.md
-DESIGN.md
-gui/README.md

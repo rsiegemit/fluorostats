@@ -23,7 +23,7 @@ import { primaryOnly } from "./tableCells";
 /**
  * Each condition's gap after the sentence that says which way it goes ("… lower than …: 8.9 points in A, 4.1 in B"):
  * unsigned, never a double negative ("lower …: -8.9"); when any condition's gap runs the other way, every condition says
- * its own (paper 10, r15 Live/Dead R14-5).
+ * its own.
  */
 export function eachGap(each: readonly { group: string; diff: number }[], overall: number): string {
   const mixed = each.some((g) => g.diff !== 0 && Math.sign(g.diff) !== Math.sign(overall));
@@ -102,7 +102,7 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
   const rows = shown === "viability" ? viability : shortcutRows(table, order, control);
   if (rows.length === 0) return null;
   // the live share of a volume and of its projection are one quantity: "live fraction", never "live volume fraction" for
-  // projected coverage; with the shortcuts off the chart is the projection alone against 3D (r13 walk-3 R13-9)
+  // projected coverage; with the shortcuts off the chart is the projection alone against 3D
   const what = shown === "viability" ? bare("viability_3d") : "Live fraction";
   const title = `${viability.length ? "2D shortcuts" : "Projection"} against 3D: ${what.toLowerCase()}`;
   const help =
@@ -177,7 +177,7 @@ export function ViabilityDepthSection({ run, spec, order, control }: { run: Run;
 }
 
 function RegimeTable({ rows }: { rows: RegimeRow[] }) {
-  // the library's reason for each stack's counting, when the run wrote one (r10 cells I-g)
+  // the library's reason for each stack's counting, when the run wrote one
   const reasons = rows.some((r) => r.reason);
   const head = (column: string) => (
     <th scope="col" className={t.r} title={metricInfo(column).help}>

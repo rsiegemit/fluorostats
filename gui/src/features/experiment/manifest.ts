@@ -55,7 +55,7 @@ export function pathOrder(a: string, b: string): number {
 /**
  * Each condition's colour as written into the run's groups, over the conditions the run measures (`conditions`): an ordered
  * series (a dose or time course) along the board's ramp on paper (`ramp`), so the spec, the board and the figures give a
- * condition one colour (r13 walk-4 N3); else, and for the control, `groupColor`.
+ * condition one colour; else, and for the control, `groupColor`.
  */
 function groupColors(draft: Draft, conditions: readonly Condition[], colors: string[], ramp: readonly string[]): (c: Condition) => string {
   const names = conditions.map((c) => c.name.trim());

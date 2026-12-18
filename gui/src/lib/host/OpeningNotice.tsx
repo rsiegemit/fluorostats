@@ -11,7 +11,7 @@ import s from "./SavedNotice.module.css";
 const WHERE = "System Settings › Privacy & Security › Files and Folders";
 
 /** Home would show with only a bare title while the system holds the request to read a folder the user opened (a Mac asks
-    once per folder, and nothing else shows it): after a few seconds, say what it waits for and where that is set (r37 desktop-window N1). */
+    once per folder, and nothing else shows it): after a few seconds, say what it waits for and where that is set. */
 export function OpeningNotice() {
   const opening = useApp((st) => st.opening);
   const late = useAfter(opening !== null, SLOW_LISTING_MS);

@@ -11,7 +11,7 @@ export const picturesIn = (listings: readonly Listing[]) =>
     .map((e) => e.path);
 
 /** The fill's note on the pictures saved from a file beside them (`derived`: a stack's preview, a picture's copy): no
-    sample, and said so all the same (r15 walk N1 (copies), paper G8); none when there are none. */
+    sample, and said so all the same; none when there are none. */
 export function savedPicturesNote(listings: readonly Listing[]): string[] {
   const saved = listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && e.derived).map((e) => e.path);
   if (!saved.length) return [];
@@ -19,7 +19,7 @@ export function savedPicturesNote(listings: readonly Listing[]): string[] {
   return [`${one ? basename(saved[0]!) : `${saved.length} pictures (${listed(namesApart(saved))})`} ${one ? "is a preview or copy of a file beside it" : "are previews or copies of files beside them"}: left out of the run.`];
 }
 
-/** What a folder of pictures only holds, for an analysis that reads stack files: never "no stacks" (r15 Live/Dead R15-4). */
+/** What a folder of pictures only holds, for an analysis that reads stack files: never "no stacks". */
 export const picturesHere = (n: number) => `${count(n, "single picture")} (PNG, JPEG) here, and this analysis reads ${STACK_FORMATS}`;
 
 /** A fill that made no condition, of folders holding single pictures: how many (`Filled.picturesOnly`); else nothing. */

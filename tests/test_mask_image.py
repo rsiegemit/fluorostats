@@ -102,7 +102,7 @@ def test_two_values_are_not_called_saturated_but_a_saturated_picture_still_is(tm
 
 
 def test_a_masked_mask_raises_no_numpy_warning_and_says_nan_once(tmp_path):
-    # Regression (r25 NL-J): "Mean of empty slice" and "invalid value encountered in divide"
+    # Regression: "Mean of empty slice" and "invalid value encountered in divide"
     # from the auto-crop, and the NaN share said twice per file
     mask = _mask().astype(np.float32)
     mask[:, :40] = np.nan
@@ -159,8 +159,8 @@ def _measure(path, **over):
 )
 @pytest.mark.parametrize("dtype", [np.uint16, np.int32, np.float32, np.float64])
 def test_a_label_image_is_measured_as_the_mask_of_its_ids(tmp_path, labels, dtype):
-    # Regression (r25 NL-I, N25): ids 0..N were smoothed and thresholded as a photograph
-    # (area +4 % to +21 %), with no word. Float labels (r27 NL-N, +9 % to +22 %) likewise
+    # Regression: ids 0..N were smoothed and thresholded as a photograph
+    # (area +4 % to +21 %), with no word. Float labels (+9 % to +22 %) likewise
     labels = labels.astype(dtype)
     tifffile.imwrite(tmp_path / "labels.tif", labels)
     with warnings.catch_warnings(record=True) as caught:
@@ -181,7 +181,7 @@ def test_a_label_image_is_measured_as_the_mask_of_its_ids(tmp_path, labels, dtyp
     ids=["five_discs", "two_classes", "cells_64", "cells_300", "cells_40_tight", "touching_tiles"],
 )
 def test_without_the_option_a_label_image_is_thresholded_and_hinted(tmp_path, labels):
-    # Owner decision (2026-12-15): label images are asked, not guessed. The look of one is a
+    # label images are asked, not guessed. The look of one is a
     # hint (a false hint is harmless), never a reading
     tifffile.imwrite(tmp_path / "labels.tif", labels)
     got, codes = _measure(tmp_path / "labels.tif")
@@ -195,7 +195,7 @@ def test_without_the_option_a_label_image_is_thresholded_and_hinted(tmp_path, la
 
 
 def test_a_class_image_of_many_objects_per_class_is_the_mask_with_the_option(tmp_path):
-    # Regression (r29 NL-P, R1): classes 0/1/2 with several blobs each were measured as a picture
+    # Regression: classes 0/1/2 with several blobs each were measured as a picture
     classes = np.zeros((128, 128), np.uint8)
     yy, xx = np.mgrid[:128, :128]
     for i, (cy, cx) in enumerate(((20, 20), (20, 70), (60, 30), (70, 90), (100, 40), (105, 100))):
@@ -210,7 +210,7 @@ def test_a_class_image_of_many_objects_per_class_is_the_mask_with_the_option(tmp
 
 
 def test_a_sparse_16_bit_intensity_image_is_thresholded_not_read_as_labels(tmp_path):
-    # Regression (r29 NL-Q): a raw image times a mask (clear outside) was read as labels
+    # Regression: a raw image times a mask (clear outside) was read as labels
     rng = np.random.default_rng(3)
     yy, xx = np.mgrid[:256, :256]
     mask = np.zeros((256, 256), bool)
@@ -225,13 +225,13 @@ def test_a_sparse_16_bit_intensity_image_is_thresholded_not_read_as_labels(tmp_p
 
 
 def test_a_few_touching_cells_numbered_in_a_row_still_look_like_labels():
-    # Regression (r29 N33): ids one apart over one or two touching pairs read as a photograph's bands
+    # Regression: ids one apart over one or two touching pairs read as a photograph's bands
     assert qc.label_ids(_tiles(per_side=3)) == 9
     assert qc.label_ids(_tiles(per_side=6)) == 36
 
 
 def test_a_label_image_with_a_negative_background_is_the_mask_of_what_is_above_it(tmp_path):
-    # Regression (r29 N35): background -1 was thresholded as a photograph
+    # Regression: background -1 was thresholded as a photograph
     labels = _cells(64).astype(np.int32)
     labels[labels == 0] = -1
     tifffile.imwrite(tmp_path / "negative.tif", labels)
@@ -260,7 +260,7 @@ def _asks_right_channel(path) -> bool:
 
 
 def test_a_class_image_with_no_zero_takes_its_lowest_value_as_the_background(tmp_path):
-    # Regression (r31 newlab NL-S): classes 1..3 (min 1) were all foreground, 100 %
+    # Regression: classes 1..3 (min 1) were all foreground, 100 %
     classes = np.ones((128, 128), np.uint8)
     classes[20:60, 20:100] = 2
     classes[70:120, 30:70] = 3
@@ -273,7 +273,7 @@ def test_a_class_image_with_no_zero_takes_its_lowest_value_as_the_background(tmp
 
 
 def test_a_channel_that_is_nearly_all_foreground_asks_whether_it_is_the_right_channel(tmp_path):
-    # Regression (r31 newlab NL-S): a picture given as labels (a wrong --channel) read 0.9997
+    # Regression: a picture given as labels (a wrong --channel) read 0.9997
     picture = np.random.default_rng(2).integers(100, 4000, (128, 128)).astype(np.uint16)
     tifffile.imwrite(tmp_path / "picture.tif", picture)
     got, _ = _measure(tmp_path / "picture.tif", channel_is_labels=True)
@@ -285,7 +285,7 @@ def test_a_channel_that_is_nearly_all_foreground_asks_whether_it_is_the_right_ch
 
 
 def test_a_picture_given_as_labels_asks_whether_it_is_the_right_channel(tmp_path):
-    # Regression (r33 newlab NL-T): a sparse picture read 0.72 / a float picture 0.015 as labels,
+    # Regression: a sparse picture read 0.72 / a float picture 0.015 as labels,
     # with only the "as asked" note
     rng = np.random.default_rng(5)
     sparse = rng.poisson(0.9, (128, 128)).astype(np.uint16)  # many zeros, small counts: no objects
@@ -303,7 +303,7 @@ def test_a_picture_given_as_labels_asks_whether_it_is_the_right_channel(tmp_path
 
 
 def test_a_void_below_zero_is_not_foreground_when_the_background_is_zero(tmp_path):
-    # Regression (r31 newlab NL-S): a -1 void moved the floor to -1 and the 0 background counted
+    # Regression: a -1 void moved the floor to -1 and the 0 background counted
     labels = _cells(64).astype(np.int32)
     labels[:6] = -1  # a registration's void border
     tifffile.imwrite(tmp_path / "void.tif", labels)
@@ -318,7 +318,7 @@ def test_a_void_below_zero_is_not_foreground_when_the_background_is_zero(tmp_pat
 def test_a_two_valued_channel_is_a_mask_of_its_higher_value_with_or_without_the_switch(
     tmp_path, switch
 ):
-    # Regression (r31 synthetic N39): a {5, 9} mask read as area 1.0 with the switch, every
+    # Regression: a {5, 9} mask read as area 1.0 with the switch, every
     # value above 0 being foreground
     mask = _mask()
     tifffile.imwrite(tmp_path / "mask.tif", np.where(mask, 9, 5).astype(np.uint8))
@@ -341,7 +341,7 @@ def test_the_lowest_value_is_named_when_the_background_is_below_zero(tmp_path):
 
 
 def test_a_label_image_with_a_negative_background_gets_the_hint(tmp_path):
-    # Regression (r31 synthetic N35/N40): `label_ids` needed a 0 background, so a -1 one (and a
+    # Regression: `label_ids` needed a 0 background, so a -1 one (and a
     # -1 void beside a 0) got no hint, only "values go down to -1"
     for name, make in (
         ("background", lambda a: np.where(a == 0, -1, a)),
@@ -373,7 +373,7 @@ def test_the_hint_names_the_option(tmp_path):
 
 
 def test_labels_of_objects_under_16_px_are_a_mask_too(tmp_path):
-    # Regression (r27 NL-O): 3 x 3 px objects were measured as intensity (75 % to 100 % low),
+    # Regression: 3 x 3 px objects were measured as intensity (75 % to 100 % low),
     # and the note blamed --min-size
     labels = np.zeros((128, 128), np.uint16)
     for i, (y, x) in enumerate(np.ndindex(7, 7), start=1):
@@ -427,7 +427,7 @@ def test_a_float_is_a_label_image_only_when_every_value_is_a_whole_number():
 
 
 def test_two_objects_are_a_label_image_and_one_id_is_a_mask():
-    # Regression (r25 N25): a three-valued label image (0, 1, 2) was thresholded like a photograph
+    # Regression: a three-valued label image (0, 1, 2) was thresholded like a photograph
     two = _labels() * (_labels() < 3)
     assert qc.label_ids(two) == 2
     assert qc.label_ids(two // 2) is None  # one id: two values, a mask (`qc.two_values`)
@@ -477,7 +477,7 @@ PHOTOGRAPHS = {
 
 @pytest.mark.parametrize("name", PHOTOGRAPHS)
 def test_an_intensity_image_is_never_read_as_a_mask_of_ids(tmp_path, name):
-    # Regression (r27 NL-M): dim smoothed 8-bit images were read as masks (area 0.14 -> 0.63)
+    # Regression: dim smoothed 8-bit images were read as masks (area 0.14 -> 0.63)
     picture = PHOTOGRAPHS[name]()
     if picture.max() > qc.LABEL_CLASSES:  # fewer levels are a class image's as well: a hint
         assert qc.label_ids(picture) is None
@@ -512,7 +512,7 @@ def test_a_lossy_jpeg_is_never_a_label_image(tmp_path, quality, source):
 @pytest.mark.parametrize("quality", [10, 50])
 @pytest.mark.parametrize("source", JPEG_SOURCES)
 def test_a_lossy_jpeg_is_thresholded_not_read_as_a_mask(tmp_path, quality, source):
-    # Regression (r27 NL-M): JPEG quality 10 of a micrograph was read as a mask (0.037 -> 0.995)
+    # Regression: JPEG quality 10 of a micrograph was read as a mask (0.037 -> 0.995)
     _jpeg(tmp_path / "frame.jpg", JPEG_SOURCES[source](), quality)
     got, codes = _measure(tmp_path / "frame.jpg")
     assert "read_as_mask" not in codes and "lossy" in codes
@@ -525,7 +525,7 @@ def test_a_channel_of_no_numbers_is_no_label_image():
 
 
 def test_a_masked_16_bit_picture_is_never_hinted_as_a_label_image():
-    # r35 newlab NL-U: a Poisson picture times a sparse mask has about one id to a pixel and one
+    # a Poisson picture times a sparse mask has about one id to a pixel and one
     # pixel to a region, so it passed as "each in regions of its own" on some files and not others
     for seed, density in enumerate((0.04, 0.08, 0.12, 0.2)):
         rng = np.random.default_rng(seed)
@@ -535,14 +535,14 @@ def test_a_masked_16_bit_picture_is_never_hinted_as_a_label_image():
 
 
 def test_a_right_channel_question_names_the_channel_it_is_about():
-    # r35 synthetic N49: with both Live/Dead switches on and only the dead one wrong, the note named no channel
+    # with both Live/Dead switches on and only the dead one wrong, the note named no channel
     nearly_all = np.full((16, 16), 3, np.uint8)
     nearly_all[0, :2] = (0, 5)  # three values: not a mask
     with pytest.warns(DataNote) as caught:
         qc.read_as_mask(nearly_all, channel_is_labels=True, which="dead")
         qc.read_as_mask(nearly_all, channel_is_labels=True)
     assert [w.message.fields["channel"] for w in caught] == ["dead", None]  # type: ignore[union-attr]
-    # the text says it too, so a reader of the note alone (Explore, the log) can tell the two apart (r38 synthetic N49)
+    # the text says it too, so a reader of the note alone (Explore, the log) can tell the two apart
     named, unnamed = (str(w.message) for w in caught)
     assert named.endswith("is the dead channel the right one?")
     assert unnamed.endswith("is this the right channel?")

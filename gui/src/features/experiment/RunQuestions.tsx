@@ -13,7 +13,7 @@ function useFirstAnswer() {
 }
 
 /** The channel question in one line, saying what the run will do: refuse the stacks (no live or dead dye; if counted,
-    the run skips them: r13 aes N1), or take their channels by position. Its answers carry the choice. */
+    the run skips them), or take their channels by position. Its answers carry the choice. */
 const channelsSentence = (odd: readonly OddChannels[]): string => `${channelsPhrase(odd, true)}.${refused(odd) ? ` If counted, the run skips ${odd.length === 1 ? "it" : "them"}.` : ""}`;
 
 /**

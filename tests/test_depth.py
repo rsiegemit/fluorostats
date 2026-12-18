@@ -190,7 +190,7 @@ def test_fit_rejects_lambda_beyond_acquired_range():
     assert np.isnan(fit.lambda_um)  # unreliable lambda is NaN'd
     assert np.isnan(fit.I0)
     assert np.isfinite(fit.r_squared)  # r_squared kept (fit was attempted)
-    # M1: right-censored, not missing: lambda lies beyond the 96 um the stack spans
+    # right-censored, not missing: lambda lies beyond the 96 um the stack spans
     assert (fit.censored, fit.bound_um) == ("above", pytest.approx(96.0))
     # a poor fit (R² below the threshold) is rejected, not censored: it shows nothing about λ
     noisy = fit_penetration_depth(z, y + np.where(np.arange(z.size) % 2, 3.0, -3.0))
@@ -442,7 +442,7 @@ def test_auc_window_lower_edge_below_start_returns_nonzero():
 
 @pytest.mark.parametrize("lam, i0", [(3.0, 1e-3), (2.0, 1e-4), (10.0, 1e-6)])
 def test_fit_lambda_does_not_depend_on_the_intensity_scale(lam, i0):
-    # Regression (D1): curve_fit's absolute tolerances stopped a small-valued profile
+    # Regression: curve_fit's absolute tolerances stopped a small-valued profile
     # before λ moved (λ=2, I0=1e-4 gave 2.215 µm with fit_ok=True).
     z = np.arange(40) * 2.0
     small = fit_penetration_depth(z, i0 * np.exp(-z / lam))
@@ -454,7 +454,7 @@ def test_fit_lambda_does_not_depend_on_the_intensity_scale(lam, i0):
 
 @pytest.mark.parametrize("offset", [False, True])
 def test_fit_rejects_lambda_below_the_z_step(offset):
-    # Regression (D2): one non-zero surface slice fits any λ << dz equally well; λ=0.13
+    # Regression: one non-zero surface slice fits any λ << dz equally well; λ=0.13
     # µm at a 2 µm step was reported with fit_ok=True.
     z = np.arange(10) * 2.0
     fit = fit_penetration_depth(z, np.r_[100.0, np.zeros(9)], offset=offset)
@@ -468,7 +468,7 @@ def test_fit_accepts_lambda_at_the_z_step():
 
 
 def test_subtract_background_sorts_the_background_depths():
-    # Regression (D6): np.interp needs increasing depths; a background given deepest
+    # Regression: np.interp needs increasing depths; a background given deepest
     # first was silently misread ([30, 20, 20] instead of [20, 25, 30]).
     sig = DepthProfile(np.arange(3) * 5.0, np.full(3, 30.0), np.zeros(3), 1)
     bg = DepthProfile(np.array([10.0, 0.0]), np.array([0.0, 10.0]), np.zeros(2), 1)
@@ -476,14 +476,14 @@ def test_subtract_background_sorts_the_background_depths():
 
 
 def test_normalize_refuses_a_nan_surface_reference():
-    # Regression (D7): `reference <= 0` is False for NaN, so the whole curve became NaN.
+    # Regression: `reference <= 0` is False for NaN, so the whole curve became NaN.
     prof = intensity_depth_profile(_ramp([np.nan, 5.0, 5.0, 4.0]), 1.0)
     with pytest.raises(ValueError, match="near-surface reference is nan"):
         normalize_to_surface(prof, n_surface=2)
 
 
 def test_every_fit_without_an_accepted_lambda_says_why():
-    # cells U2: "Not measured" for λ comes with its reason and what to do
+    # "Not measured" for λ comes with its reason and what to do
     from fluorostats.depth import lambda_reason
 
     z = np.arange(20.0)
@@ -503,7 +503,7 @@ def test_every_fit_without_an_accepted_lambda_says_why():
 
 
 def test_a_fit_of_no_use_says_its_r_squared_is_zero_not_minus_zero():
-    # r33 real-data W-1: "The fit's R² -0.00 is below the 0.85 required" for a fit of -8.4e-07
+    # "The fit's R² -0.00 is below the 0.85 required" for a fit of -8.4e-07
     from fluorostats.depth import lambda_reason
 
     z = np.arange(20.0)

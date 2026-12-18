@@ -69,7 +69,7 @@ def test_only_depth_runs_check_their_blanks_up_front():
 
 
 def test_a_manifest_naming_a_stack_by_a_relative_path_is_refused(tmp_path, monkeypatch):
-    """(cycle server #7) A relative path was checked against the check's own temporary folder
+    """A relative path was checked against the check's own temporary folder
     and run from the job's: what was confined was not what the run read. A manifest sent to
     the server has no folder of its own, so every stack and blank is named by its whole path."""
     root = tmp_path / "data"

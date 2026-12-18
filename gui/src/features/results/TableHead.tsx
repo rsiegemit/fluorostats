@@ -119,7 +119,7 @@ const headTitle = (name: string) => (HEAD_READ[name] ? `${name} · ${HEAD_READ[n
 function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   const hint = useId();
   const alt = isMac() ? "Option" : "Alt";
-  // a width changed from the keyboard is said aloud, as a slider says its value (r10 a11y N7)
+  // a width changed from the keyboard is said aloud, as a slider says its value
   const [said, setSaid] = useState("");
   const onKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     const next = keyedWidth(e, widthOf(width, e.currentTarget));

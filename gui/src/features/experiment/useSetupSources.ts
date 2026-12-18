@@ -74,12 +74,12 @@ export function useFillFromFolder(
         const pictures = !!out.pictures && !!twoD;
         if (pictures) setAnalysisId(twoD.id);
         setLast({ folder, mode, usesBlanks, images: images || pictures, draft: out.draft });
-        // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
+        // a run name typed for another dataset's stacks never carries into these: they get their own
         const was = dataFolder(before.current.draft);
         if (was !== null && was !== dataFolder(out.draft)) {
           // a name typed while the folder was read is the user's for these stacks: never dropped
           if (before.current.titleEdit === named) setTitleEdit(null);
-          // nor a pixel size or z-step typed for the other dataset's files: these are asked about for themselves (r38 newlab NL-W)
+          // nor a pixel size or z-step typed for the other dataset's files: these are asked about for themselves
           setOverrides((all) => Object.fromEntries(Object.entries(all).map(([kind, values]) => [kind, Object.fromEntries(Object.entries(values ?? {}).filter(([name]) => !GIVEN_SIZES.includes(name)))])));
         }
         dispatch({ type: "load", draft: out.draft });

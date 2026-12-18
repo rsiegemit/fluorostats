@@ -7,7 +7,7 @@ import { holdPixelUnits, type PixelUnits, releasePixelUnits } from "./metrics";
     answer wins, and a view that goes never resets the one after it. */
 export function usePixelUnits(on: PixelUnits): void {
   const view = useId();
-  // exception MOD-1: held while rendering, not in an effect: the labels below are computed in this same render and
+  // held while rendering, not in an effect: the labels below are computed in this same render and
   // must already say pixels; an effect would draw them once in µm. Each view holds only its own answer.
   holdPixelUnits(view, on);
   useEffect(() => () => releasePixelUnits(view), [view]);

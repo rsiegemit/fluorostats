@@ -44,7 +44,7 @@ describe("usePreview", () => {
     expect(result.current.expected).toBe(42);
   });
 
-  // HT-29: the Dense nuclei preset took 3 min, and the line said "about 10 s left" from the default settings' preview
+  // the Dense nuclei preset took 3 min, and the line said "about 10 s left" from the default settings' preview
   it("times a preview by its own settings, never by the stack's preview with other settings", async () => {
     const out = { id: "p", seconds: 1, scale: 1, summary: {}, table: [], warnings: [] };
     api.preview.mockResolvedValue(out);

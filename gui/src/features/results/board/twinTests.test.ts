@@ -6,7 +6,7 @@ const test = (metric: string): Contrast => ({ metric, window: "", a: "A", b: "B"
 const table = (rows: Table["rows"]): Table => ({ columns: ["condition", "mean_cluster_area_px", "mean_cluster_area_um2"], rows, truncated: false });
 const tests = [test("mean_cluster_area_px")];
 
-describe("twinTests (r13 ood M3)", () => {
+describe("twinTests", () => {
   it("gives a µm² measure the tests of its pixel twin when one pixel size scales every sample", () => {
     const one = table([["A", 10, 2.5], ["A", 12, 3], ["B", 20, 5], ["B", null, null]]);
     expect(twinTests(tests, one, "mean_cluster_area_um2")).toEqual([{ ...tests[0], metric: "mean_cluster_area_um2" }]);

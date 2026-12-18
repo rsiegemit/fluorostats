@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { colourName, hexToRgb, rampHex, RAMP_NAMES, SERIES_NAMES } from "./color";
 
-// The colour a screen reader names is the colour drawn: ALMA 0.5% drawn green was spoken "Sky blue" (desktop r46 AX-1).
+// The colour a screen reader names is the colour drawn: ALMA 0.5% drawn green was spoken "Sky blue".
 const palette = JSON.parse(readFileSync(join(process.cwd(), "../src/fluorostats/condition_colors.json"), "utf8")) as { series: string[]; ramp: string[] };
 
 /** A colour's hue (°) and saturation (0–1), HSL. */

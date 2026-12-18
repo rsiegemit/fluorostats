@@ -39,7 +39,7 @@ describe("a stack tile's label", () => {
     expect(screen.queryByText("1")).toBeNull();
   });
 
-  // Regression (r33 R33-3): after "Split by file name", stacks of one name in two folders had identical field names
+  // Regression: after "Split by file name", stacks of one name in two folders had identical field names
   it("names a field by its folder too where its condition holds two stacks of one file name", () => {
     tile({ stack: { id: "a", path: "/d/Run 1/WT_1.tif", label: null, role: "primary", suggestion: null }, fileName: "Run 1/WT_1.tif" });
     tile({ stack: { id: "b", path: "/d/Run 2/WT_1.tif", label: null, role: "primary", suggestion: null }, fileName: "Run 2/WT_1.tif" });

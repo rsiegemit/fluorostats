@@ -8,7 +8,7 @@ const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" :
   size: 10,
 });
 
-describe("a Live/Dead run's figures (aes 16, ld A-a, ud R19)", () => {
+describe("a Live/Dead run's figures", () => {
   it("lists the box plots together, then each stack's image last, by condition, named by its sample alone", () => {
     const files = [f("Day_5_Gel_1_livedead.png"), f("fig_viability_box.png"), f("Day_1_Gel_1_livedead.png"), f("fig_live_frac_3d_box.png")];
     const names = new Map([
@@ -61,7 +61,7 @@ describe("groupFigures", () => {
   });
 });
 
-describe("the Figures list's order (r10 walk-1 A5, injection L3, ood P54)", () => {
+describe("the Figures list's order", () => {
   it("leads with the summary figures in the board's order, the per-stack images last", () => {
     const files = [f("fig_auc_absolute_0_100um.png"), f("fig_depth_absolute.png"), f("fig_auc_normalized_0_100um.png"), f("figures/Gel A_1_qc.png"), f("overlays/Gel A/s1_overlay.png")];
     const groups = groupFigures(files, new Map(), { measures: ["auc_normalized_0_100um", "auc_absolute_0_100um"] });
@@ -135,19 +135,19 @@ describe("figure titles and navigation", () => {
     // a figure of a measure is captioned with the metric dictionary's name
     expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
     expect(figureTitle("figures/auc_absolute_0_200um")).toBe("Absolute AUC, 0–200 µm");
-    // a scoring run's figure by what it shows, never its file stem "Scores f1" (design r5 R5-3)
+    // a scoring run's figure by what it shows, never its file stem "Scores f1"
     expect(figureTitle("scores_f1")).toBe("F1 per image");
     expect(figureTitle("fig_lambda_um")).toBe("Penetration constant λ");
-    // the signal left at a depth asked for, as its own figure (r14 paper L9)
+    // the signal left at a depth asked for, as its own figure
     expect(figureTitle("fig_retention_240um")).toBe("Signal left at 240 µm");
     expect(figureTitle("fig_retention_12p5um")).toBe("Signal left at 12.5 µm");
-    // switched-on measures with no figure are named, never left out in silence (r15 quant walk S13)
+    // switched-on measures with no figure are named, never left out in silence
     const files = ["plots/volume_fraction_box.png", "plots/n_objects_bar.png"].map((name) => ({ name, path: `/r/${name}`, kind: "image" }) as RunFile);
     const on = [{ column: "n_objects", label: "Objects counted" }, { column: "nn_dist_um", label: "NN distance (µm)" }, { column: "clark_evans_R", label: "Spacing pattern" }];
     expect(unplottedNote(on, files)).toBe("2 measures switched on for this run have no figure here: NN distance (µm) and Spacing pattern. The Summary charts them.");
     expect(unplottedNote(on.slice(0, 1), files)).toBe("");
     expect(unplottedNote(on, [])).toBe("");
-    // a table column the catalog does not know, plotted, in words as its axis (r15 quant walk N-L6)
+    // a table column the catalog does not know, plotted, in words as its axis
     expect([figureTitle("strip_nn_dist_um"), figureTitle("nucleus_vol_cv_strip")]).toEqual(["NN distance (µm), dot plot", "Nucleus volume CV, dot plot"]);
     expect(figureTitle("figures/Gel A-Gel B_1_2_qc")).toBe("Gel A-Gel B 1 2 qc");
   });

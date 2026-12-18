@@ -9,7 +9,7 @@ const table: Table = {
 };
 
 describe("the measures a table offers", () => {
-  it("leave out those a mixed-unit run left out, as its board does (r21 N2)", () => {
+  it("leave out those a mixed-unit run left out, as its board does", () => {
     expect(tableContext(table, "condition").numeric).toEqual(["area_fraction", "total_length_um"]);
     expect(tableContext(table, "condition", ["total_length_um"]).numeric).toEqual(["area_fraction"]);
   });

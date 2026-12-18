@@ -23,13 +23,13 @@ describe("leaving stacks out", () => {
     expect(result.current.undo).toBeNull();
   });
 
-  it("says what it left out in the run's own noun, never 'stacks' for images (r21 N12)", () => {
+  it("says what it left out in the run's own noun, never 'stacks' for images", () => {
     const { result } = renderHook(() => useLeaveOut(draft, vi.fn(), "image"));
     act(() => result.current.leaveOut(["s1", "s2"]));
     expect(result.current.undo).toBe("2 images left out");
   });
 
-  it("keeps the files of a removed condition that could not be read on the record as left out, with why (r21 N12)", () => {
+  it("keeps the files of a removed condition that could not be read on the record as left out, with why", () => {
     const dispatch = vi.fn();
     const unusable = new Map([["/d/A/a2.tif", "could not be read: not a TIFF file"]]);
     const { result } = renderHook(() => useLeaveOut(draft, dispatch, "image", unusable));
@@ -41,7 +41,7 @@ describe("leaving stacks out", () => {
     expect(result.current.undo).toBe("A removed, with its 2 images");
   });
 
-  // r31 real-data N-1: a left-out link read as the kept stack of the same name in another condition
+  // a left-out link read as the kept stack of the same name in another condition
   it("names a left-out stack with its folder when a stack kept in the run has its name, and alone when none has", () => {
     const left = (path: string) => ({ stack: { id: path, path }, from: null }) as unknown as LeftOutStack;
     const kept = [{ id: "k", path: "/d/immuno top/top2.oib" }] as unknown as DraftStack[];
@@ -49,7 +49,7 @@ describe("leaving stacks out", () => {
     expect(leftOutNames([left("/d/gel top/top2.oib")])).toEqual(["top2"]);
   });
 
-  it("says the Undo aloud, and lands focus on the stack that came back (r13 a11y L3)", async () => {
+  it("says the Undo aloud, and lands focus on the stack that came back", async () => {
     render(
       <>
         <Announcer />
@@ -85,13 +85,13 @@ describe("leaving stacks out", () => {
     const { result } = renderHook(() => useLeaveOutFiles(draft, leaveOut, unreadable, new Set(["/d/A/a2.tif"])));
     act(() => result.current.leaveOutUnreadable(["s1", "s2"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file", s2: "could not be measured: a 2D image" });
-    // the sheet's "Leave it out" goes this way for every stack: one that can be read is left out by choice, with no reason (r14 walk-3 R14-3)
+    // the sheet's "Leave it out" goes this way for every stack: one that can be read is left out by choice, with no reason
     const { result: one } = renderHook(() => useLeaveOutFiles(draft, leaveOut, new Map([["/d/A/a1.tif", "not a TIFF file"]])));
     act(() => one.current.leaveOutUnreadable(["s1", "s2"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file" });
     act(() => result.current.leaveOutPaths(["/d/A/a2.tif"], DUPLICATE_WHY));
     expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "duplicating a stack kept in the run" });
-    // stacks left out at the z-step question carry that reason, never the copies' (r38 synthetic N1)
+    // stacks left out at the z-step question carry that reason, never the copies'
     act(() => result.current.leaveOutPaths(["/d/A/a2.tif"], "no z-step recorded or given"));
     expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "no z-step recorded or given" });
     expect(unusableWhy("empty", false)).toBe("could not be read: empty");
@@ -186,7 +186,7 @@ describe("putting a left-out stack back", () => {
     expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
   });
 
-  it("keeps the extension of left-out files whose names would otherwise read alike (r29 real-data N-1)", () => {
+  it("keeps the extension of left-out files whose names would otherwise read alike", () => {
     const same = {
       conditions: [{ id: "c", name: "A", stacks: [], blanks: [] }],
       leftOutStacks: [

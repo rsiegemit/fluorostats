@@ -1,4 +1,4 @@
-// r15 desktop L15: the files without a pixel size are counted alike before the run and after it, the blanks named apart
+// the files without a pixel size are counted alike before the run and after it, the blanks named apart
 // ("6 files and 2 blanks"), never 6 in the question and 8 in the run's header.
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -33,7 +33,7 @@ describe("files without a pixel size", () => {
   it("are counted alike in the question before the run", () => {
     render(<CalibrationQuestion n={6} blanks={2} z onGive={() => {}} onPixels={() => {}} />);
     expect(screen.getByText(/^6 files and 2 blanks are without a pixel size or z-step/)).toBeInTheDocument();
-    // in the units the summary and the record say (r37 app-real N4): slices too when the z-step is missing
+    // in the units the summary and the record say: slices too when the z-step is missing
     expect(screen.getByText(/lengths, depths, areas, volumes and densities would be in pixels and slices, not µm/)).toBeInTheDocument();
   });
 

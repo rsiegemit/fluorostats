@@ -12,7 +12,7 @@ vi.mock("@/features/jobs/runLabel", async (original) => ({
 const TITLE = "Hydrogel permability — Dye penetration · Surface slices to normalise by 10";
 const job = { id: "j1", kind: "depth", status: "succeeded", label: TITLE, source: "/data/Hydrogel", created: 1_600_000_000, started: 1_600_000_000 } as unknown as Job;
 
-describe("a run's row on the home screen (design r6 R6-3)", () => {
+describe("a run's row on the home screen", () => {
   it("holds the whole title, so its button is named by all of it and its line, whatever the stylesheet cuts of it", () => {
     render(<MemoryRouter><RecentRuns jobs={[job]} /></MemoryRouter>);
     const row = screen.getByRole("button", { name: new RegExp(`^${TITLE} 3 stacks · `) });
@@ -29,7 +29,7 @@ describe("a run's row on the home screen (design r6 R6-3)", () => {
 });
 
 // the room each row's name has beside what sets it apart: a sweep's runs differ in a digit of it, and were cut at different words
-describe("the rows of one sweep (design final confirmation F-2)", () => {
+describe("the rows of one sweep", () => {
   // the box is 500 px wide, every character 7 px: the head (36 characters) is 252 px, the tails 245 ("by 5") and 252 ("by 10")
   const HEAD = "Hydrogel permability — Dye penetrate";
   const sweep = ["10", "5", "1"].map((by, i) => ({ ...job, id: `j${i}`, label: `${HEAD} · Surface slices to normalise by ${by}`, created: 1_600_000_000 - i, started: 1_600_000_000 - i }));

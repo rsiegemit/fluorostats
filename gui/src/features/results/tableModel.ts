@@ -69,7 +69,7 @@ const isAgreementTable = (names: ReadonlySet<string>) =>
 
 /**
  * A command table's columns as it means them: an agreement table's two methods named as such (never a user's columns
- * called a and b, r14 paper G1); a fold-change table's read as its fold reads (b ÷ a), the numerator's group and n
+ * called a and b); a fold-change table's read as its fold reads (b ÷ a), the numerator's group and n
  * before the denominator's, each named so, never "first" beside a fold that divides by it. Any other table's as they are.
  */
 export function numeratorFirst(columns: readonly Column[]): Column[] {
@@ -175,7 +175,7 @@ export function conditionRows(table: Table, order: readonly string[]): Scalar[][
 
 /**
  * A table of tests' or summaries' rows (one `metric` column, a `window` one when windowed) in the board's measure order
- * (`measures`: its columns, strongest first), so Tables lists them as the board does (r13 aes N14); each measure's rows
+ * (`measures`: its columns, strongest first), so Tables lists them as the board does; each measure's rows
  * in their order; a measure off the board after them. Any other table as it is.
  */
 export function measureRows(table: Table, rows: readonly Scalar[][], measures: readonly string[]): Scalar[][] {
@@ -272,7 +272,7 @@ export function nextSort(current: Sort | null, column: number): Sort | null {
 }
 
 /** A long table's statistic columns (a condition summary's mean and SEM, a test's medians): each row's value is of the
-    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (walk-4 N1). */
+    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column. */
 const ROW_MEASURE_STAT = /^(mean|sem|sd|std|median|min|max|iqr)(_[ab])?$/;
 
 /** The measure whose value a cell holds: its own column's, or in a long table the row's `metric` (`ROW_MEASURE_STAT`). */
@@ -288,26 +288,26 @@ export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string
   return info.format === "percent" ? "%" : info.format === "fold" ? "×" : (info.unit ?? "");
 }
 
-/** A correction cell short enough for its column ("BH, 3 tests", "None, single test"), its words in full on hover (aes A7, r13 aes A7). */
+/** A correction cell short enough for its column ("BH, 3 tests", "None, single test"), its words in full on hover. */
 export function shortCorrection(text: string): string {
-  // the counted noun whole ("3 condition pairs", not "3 condition"), up to an aside or the end (r33 real-data N-3)
+  // the counted noun whole ("3 condition pairs", not "3 condition"), up to an aside or the end
   const bh = /^Benjamini–Hochberg(?: FDR)?(?: across (\d+) ([^(,;]+?))?\s*(?:[(,;]|$)/.exec(text);
   if (bh) return bh[1] ? `BH, ${bh[1]} ${bh[2]}` : "BH";
   if (/^none \(single test/i.test(text)) return "None, single test";
   return /^none\b/i.test(text) ? "None" : text;
 }
 
-/** A correction family cell in a word ("Main", "Switched on"), its words in full on hover (r13 aes A7). */
+/** A correction family cell in a word ("Main", "Switched on"), its words in full on hover. */
 export const shortFamily = withoutAside;
 
 /**
  * A condition summary's mean and the statistics beside it (its SEM, SD, median…) at the decimals of the row's mean as the
  * board writes it, three figures ("6.38 % · 1.21 %", "34.8 % · 1.1 %"): never a spread finer than its mean, nor a mean
- * other than the board's (r14 walk-3 R14-6). A long table's `mean`, `sem`… or a wide one's `<measure>_mean`, `_sem`…;
+ * other than the board's. A long table's `mean`, `sem`… or a wide one's `<measure>_mean`, `_sem`…;
  * undefined for any other cell, or a mean of 0 or too small or large for fixed decimals. `scale`: the shown scale (100 for %).
  */
 export function meanDecimals(c: Column, row: readonly Scalar[], indexOf: ReadonlyMap<string, number>, scale: number): number | undefined {
-  // a unit after the statistic too ("lambda_sem_um" beside "lambda_mean_um": r15 walk-6 R15-6)
+  // a unit after the statistic too ("lambda_sem_um" beside "lambda_mean_um")
   const wide = /^(.+)_(mean|sem|sd|std|median|min|max)(_um)?$/.exec(c.name);
   const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean${wide[3] ?? ""}` : "");
   const mean = meanAt === undefined ? null : row[meanAt];

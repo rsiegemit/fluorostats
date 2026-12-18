@@ -160,7 +160,7 @@ function byWordPlace(samples: readonly string[], each = 2, strays = false): [str
  * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…", "1_3 deep"), the
  * words in any order; failing that, by the words at one place of the names (`byWordPlace`). Only when
  * that makes two or more conditions of at least `each` stacks each, else null; when no such split exists, one that leaves a
- * name of fewer stacks (a stray) a condition of its own beside them (r35 real-data N5). Folders of dates or batches
+ * name of fewer stacks (a stray) a condition of its own beside them. Folders of dates or batches
  * read each with `each` 1 (`names_a_session`): a stack of each name in every folder is one condition across them.
  */
 export function splitByName(samples: string[], each = 2): [string, string[]][] | null {

@@ -187,7 +187,7 @@ function levelNote(levels: readonly string[][], level: number, guessed: boolean)
   return `The folders like ${like(levels[level]!)} name the conditions${why}; the folders like ${listed(others)} label their stacks.`;
 }
 
-/** The note on a name held by one stack: a condition of its own beside the names of two or more, never one that makes the folder one condition (r35 real-data N5). */
+/** The note on a name held by one stack: a condition of its own beside the names of two or more, never one that makes the folder one condition. */
 function strayNote(split: readonly [string, string[]][]): string[] {
   const strays = split.filter(([, paths]) => paths.length < 2).map(([n]) => `“${n}”`);
   const one = strays.length === 1;
@@ -220,7 +220,7 @@ function sessionFoldersNote(conditions: readonly Condition[], noun = "stack"): s
   return [`${folders} ${SESSION_NOTE_WORDS}, yet the file names read as ${listed(groups.map((g) => `${g.name} (${count(g.stacks.length, noun)})`))}${rows}. If those are the conditions, make a condition of each and move its ${noun}s into it.${stray}`];
 }
 
-/** A fill's note as the sheet says it: the session note counts the run's samples ("6 images"), not always stacks (r35 app-real F1). */
+/** A fill's note as the sheet says it: the session note counts the run's samples ("6 images"), not always stacks. */
 export const noteIn = (note: string, draft: Draft, noun: string): string => (note.includes(SESSION_NOTE_WORDS) ? (sessionFoldersNote(draft.conditions, noun)[0] ?? note) : note);
 
 /** How a note on session folders says what they are read as; `noteHolds` finds it by these words. */
@@ -256,7 +256,7 @@ export function splitByFileName(draft: Draft): Draft | null {
 }
 
 /** The split's conditions with their stacks labelled apart: where two stacks of one would read alike ("Ctrl_1" of two folders,
-    which blocked Run, r31 real-data G-1), every stack of it keeps the label it had in its folder, the folder in it. */
+    which blocked Run), every stack of it keeps the label it had in its folder, the folder in it. */
 function labelledApart(split: Condition[], before: Draft): Condition[] {
   const was = new Map(before.conditions.flatMap((c) => c.stacks.map((st) => [st.id, c] as const)));
   const sharedBefore = sharedStems(before);
@@ -276,7 +276,7 @@ function nestedNote(names: string[], mode: NestMode): string {
 }
 
 /** A folder of only blank-named files beside folders of stacks is their blanks, shared by every condition as a blank file
-    beside the stacks is, never a condition of its own (r33 real-data N2): the folders that make conditions, those that
+    beside the stacks is, never a condition of its own: the folders that make conditions, those that
     hold blanks, and the blanks every condition shares (`shared`, the top folder's own blank files first). */
 function withBlankFolders(folders: Entry[], byPath: ReadonlyMap<string, Listing>, shared: string[], blanksOf: BlanksOf) {
   const holdsStacks = (f: Entry) => samplesAmong(volumesOf(byPath.get(f.path)), blanksOf).length > 0 || leavesUnder(byPath.get(f.path), byPath, blanksOf).length > 0;
@@ -284,7 +284,7 @@ function withBlankFolders(folders: Entry[], byPath: ReadonlyMap<string, Listing>
   return { folders: folders.filter((f) => !blankFolders.includes(f)), blankFolders, sharedBlanks: [...shared, ...blankFolders.flatMap((f) => volumesOf(byPath.get(f.path)))] };
 }
 
-/** The files of those folders beside a dataset's condition folders (r35 synthetic N48): what a fill subtracts from every
+/** The files of those folders beside a dataset's condition folders: what a fill subtracts from every
     condition, so Explore offers them, and reads them as blanks beside the stack, as the fill does. */
 export function blankFolderFiles(root: Listing, subs: readonly Listing[]): Entry[] {
   const byPath = new Map(subs.map((l) => [l.path, l]));
@@ -351,7 +351,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p) && !aside.includes(p)));
   // a file named as a blank (an analysis without blanks) that names no group ("blank.tif" beside "Control 1", "Treated 1")
   // is no condition of its own: set aside, and asked about; a lone "control", or a word that may mean blank, stays a condition
-  // beside condition folders (not a condition of their own beside one folder), such a file is asked about the same way: left out until put back (r16 depth D-4)
+  // beside condition folders (not a condition of their own beside one folder), such a file is asked about the same way: left out until put back
   const besideFolders = conditions.length > 0 && !(conditions.length === 1 && !nested.length);
   const unplaced = split ? aside.filter((p) => isBlankName(p) && !split.some(([n]) => wordBag(n) === wordBag(groupOfStem(nameOf(p))))) : besideFolders ? aside : [];
   if (split) {
@@ -362,7 +362,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, [], blanksOf));
   } else {
     const loose = topVolumes.filter((p) => !sharedBlanks.includes(p) && !unplaced.includes(p));
-    // files beside the one folder that holds others are a condition of their own, as Explore counts them (r14 ood N5)
+    // files beside the one folder that holds others are a condition of their own, as Explore counts them
     const own = loose.length && conditions.length === 1 && !nested.length ? conditionFrom(basename(root.path), 1, loose, sharedBlanks, blanksOf) : null;
     if (own) conditions.push(own);
     if (loose.length && conditions.length) notes.push(looseNote(loose, own ? conditions[0]!.name : null, own?.name ?? ""));
@@ -398,7 +398,7 @@ function withCopiesLeftOut(draft: Draft, listings: readonly Listing[]): Draft {
 }
 
 /** Why the fill left out a single picture (PNG, JPEG…) found among the stacks of a z-stack analysis, for the run's record:
-    it holds no z-stack (r14 walk-1 N-2). An analysis of single pictures reads them as its samples (`withPictures`). */
+    it holds no z-stack. An analysis of single pictures reads them as its samples (`withPictures`). */
 export const PICTURE_WHY = "could not be measured: a single picture, not a z-stack";
 
 /** `draft` with the single pictures in the folders read listed as left out, each with why (`PICTURE_WHY`): none is dropped
@@ -410,7 +410,7 @@ function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draf
   const one = pictures.length === 1;
   const who = one ? basename(pictures[0]!) : `${pictures.length} pictures (${listed(namesApart(pictures))})`;
   const note = `${who} ${one ? "is a single picture" : "are single pictures"}, not ${one ? "a z-stack" : "z-stacks"}, so this analysis cannot measure ${one ? "it" : "them"}: left out of the run.`;
-  // each from the condition its folder made (named after it), when one did; never one that only shares the folder (r15 walk R15-2)
+  // each from the condition its folder made (named after it), when one did; never one that only shares the folder
   const home = (p: string) => draft.conditions.find((c) => c.name === basename(dirname(p)) && c.stacks.some((st) => dirname(st.path) === dirname(p)));
   return {
     draft: {
@@ -478,7 +478,7 @@ export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string
     const { kept, deep } = chosen;
     const aside = c.blanks.filter((b) => !kept.some((k) => k.path === b)).map(nameOf);
     const was = aside.length === 1 ? "was" : "were";
-    // when no blank reaches the deepest stack the deepest blank is kept, and is said to be only that (r33 real-data E-3)
+    // when no blank reaches the deepest stack the deepest blank is kept, and is said to be only that
     const deepest = Math.max(...stackPaths.map((p) => imaging.get(p)!.slices));
     const reaches = kept.some((k) => k.slices >= deepest || nearSlices(k.slices, deepest));
     const why = deep
@@ -505,7 +505,7 @@ export function fillSummary(filled: Filled): string {
 }
 
 /** What the picker counts for `root`: as the fill counts, except that a folder of only files named like blanks is counted as the
-    fill will make it, for the analysis that uses blanks (0 stacks), never as stacks the page would not have (r35 real-data N3). */
+    fill will make it, for the analysis that uses blanks (0 stacks), never as stacks the page would not have. */
 export function summaryFill(root: Listing, subs: Listing[], truncated: boolean, usesBlanks: boolean): Filled {
   const asked = conditionsFromFolders(root, subs, "auto", truncated, usesBlanks);
   const stacks = asked.draft.conditions.flatMap((c) => c.stacks);
@@ -570,14 +570,14 @@ export function noteHolds(note: string, draft: Draft): boolean {
 /** The note `labelsNote` writes, whatever its count. */
 const LABELS_NOTE = /named like a label image or mask \(ground truth for scoring, not a sample\); Run asks whether to leave/;
 
-/** One line (r13 aes X5): the examples of a control's name are the Control condition select's help. */
+/** One line: the examples of a control's name are the Control condition select's help. */
 const CONTROL_QUESTION = "No control condition. Choose one under Control condition, or leave none.";
 
 /** Where the question's request begins ("Choose one …"): a note naming the conditions that look like controls ends with it too. */
 const CONTROL_ASK_AT = CONTROL_QUESTION.indexOf("Choose");
 
 /** When no condition says it is the control: a sentence asking for one (Run's settings choose it), naming the conditions that
-    each look like one ("Control › day 1 and Control › day 7"), never left unsaid (r14 ood M8); else null. */
+    each look like one ("Control › day 1 and Control › day 7"), never left unsaid; else null. */
 export function controlQuestion(draft: Draft): string | null {
   if (draft.conditions.length < 2 || draft.control) return null;
   const parts = (c: Condition) => c.name.split(" › ").map((p) => p.trim());

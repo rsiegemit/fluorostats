@@ -27,7 +27,7 @@ export function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep
   const censored = sweep.means.filter((m) => m.measure === measure && m.value === value).reduce((n, m) => n + (m.censored ?? 0), 0);
   if (censored) return `— (${censored} beyond the depths sampled)`;
   if (partialTrend(sweep, measure, value)) return `— (${conditionsWithValue(sweep, measure, value).length} of ${sweep.conditions.length} conditions)`;
-  // a full-depth window over stacks of different depths: not tested, as the run's own tests say (r13 walk-1 M-d)
+  // a full-depth window over stacks of different depths: not tested, as the run's own tests say
   if (t?.reason) return `— (not tested: ${reasonInWords(t.reason, measure)})`;
   if (!t || t.rho === null) return MISSING;
   // a measure the run did not test has its ρ read, with no p claimed for it
@@ -51,7 +51,7 @@ export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: S
   const varies = nVaries(sweep, measure);
   const usual = usualN(sweep, measure);
   // a condition whose n is the same at every value says it once, in its head, never on each row; when n differs anywhere
-  // every such head says it, the usual n too, never some conditions' n and not others' (r13 paper N19)
+  // every such head says it, the usual n too, never some conditions' n and not others'
   const ownN = (c: string) => {
     const ns = new Set(sweep.means.filter((x) => x.measure === measure && x.condition === c && x.mean !== null).map((x) => x.n));
     const [n] = [...ns];

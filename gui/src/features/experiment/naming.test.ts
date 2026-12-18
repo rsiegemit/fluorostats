@@ -41,7 +41,7 @@ describe("naming", () => {
     expect(commonFolder([])).toBeNull();
   });
 
-  it("saves among the app's runs, named after the dataset, never into the data (r13 ood H1)", () => {
+  it("saves among the app's runs, named after the dataset, never into the data", () => {
     expect(defaultSavePath(emptyDraft(), null)).toBeNull();
     expect(defaultSavePath(emptyDraft(), "/work")).toBe("/work/fluorostats experiment.json");
     let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
@@ -104,17 +104,17 @@ describe("shownConditionNames", () => {
     expect(withoutSharedWords(["dextran 1", "dextran 1_2"])).toEqual(["1", "1_2"]);
     expect(withoutSharedWords(["Gel_top1", "Gel_top2"])).toEqual(["top1", "top2"]);
     // never cut inside a word: each caption is its name whole, or the name from the start of one of its words
-    // ("Dextra" is a file's whole name beside "Dextran deep (1)", not "Dextran" cut short) (r15 paper L18)
+    // ("Dextra" is a file's whole name beside "Dextran deep (1)", not "Dextran" cut short)
     const names = ["Dextra", "Dextran deep (1)", "Dextran deep (2)", "Dextranase 1", "Dextranase 2"];
     withoutSharedWords(names).forEach((shown, i) => expect(shown === names[i] || names[i]!.endsWith(` ${shown}`)).toBe(true));
     expect(withoutSharedWords(["Dextra", "Dextran deep (1)", "Dextran deep (2)"])).toEqual(["Dextra", "deep (1)", "deep (2)"]);
-    // a name that is only the shared words stays whole (r15 paper L18)
+    // a name that is only the shared words stays whole
     expect(withoutSharedWords(["sample", "sample 2"])).toEqual(["sample", "2"]);
     expect(withoutSharedWords(["a1", "a2"])).toEqual(["a1", "a2"]);
     expect(withoutSharedWords(["only one"])).toEqual(["only one"]);
   });
 
-  it("drops the shared words of most captions when one, such as a blank, starts otherwise (r13 walk-1 tiles)", () => {
+  it("drops the shared words of most captions when one, such as a blank, starts otherwise", () => {
     expect(withoutSharedWords(["dextran 1", "dextran 2", "control"])).toEqual(["1", "2", "control"]);
     // never two alike after the cut
     expect(withoutSharedWords(["dextran control", "dextran 2", "control"])).toEqual(["dextran control", "dextran 2", "control"]);

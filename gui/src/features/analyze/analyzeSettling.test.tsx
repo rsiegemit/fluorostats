@@ -1,4 +1,4 @@
-// Release regressions of Explore's analysis (review rounds 9 and 10): the analysis settled for a dataset is kept while the
+// Regressions of Explore's analysis: the analysis settled for a dataset is kept while the
 // user steps through its stacks, even stacks whose channel names differ and a setting already moved, and a dataset
 // opened later settles its own, dropping what was tuned on the one before.
 
@@ -65,7 +65,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe("Explore's analysis while the stacks of one dataset are opened", () => {
   it("stays on what the first stack settled, and on the settings moved, when the next stack's channel names differ", async () => {
-    // Regression (r9 walk H1): the next stack's names (DAPI, far red) swapped Live/Dead for the general analysis under the user
+    // Regression: the next stack's names (DAPI, far red) swapped Live/Dead for the general analysis under the user
     useApp.setState({ stackPath: FIRST });
     renderPanel();
     await waitFor(() => expect(picker()).toHaveValue("viability"));
@@ -83,7 +83,7 @@ describe("Explore's analysis while the stacks of one dataset are opened", () => 
   });
 
   it("settles the next dataset on its own default, whatever the first dataset settled and was tuned to", async () => {
-    // Regression (r10 desktop N1): the first dataset's analysis (and its settings) stuck to every dataset opened after it
+    // Regression: the first dataset's analysis (and its settings) stuck to every dataset opened after it
     const other = "/data/Gels/day 1 (1).oib";
     api.meta.mockImplementation(async (p: string) => META(p, p === other ? ["FITC"] : ["Alexa Fluor 488", "PI"]));
     useApp.setState({ stackPath: FIRST });

@@ -61,13 +61,13 @@ function useExperimentFolder(tunedOn: string | null): { folder: string | null; o
 }
 
 /** The saved draft to offer for `folder`: the dataset at hand's only, never another dataset's nor one of a library of them. */
-/** A saved draft's samples by its analysis's word: images for an analysis of single 2D images (r15 quant walk N-L4). */
+/** A saved draft's samples by its analysis's word: images for an analysis of single 2D images. */
 function useDraftNoun(kept: { analysisId?: AnalysisId | null } | undefined) {
   return sampleNoun(useAnalyses().data?.find((a) => a.id === kept?.analysisId));
 }
 
 /** The draft to offer (`useSavedOffer`), what its samples are called (`useDraftNoun`), and its files the engine cannot read:
-    no stacks, as the Experiment's header counts (r35 real-data D-1). */
+    no stacks, as the Experiment's header counts. */
 function useDraftOffer(folder: string | null, wanted: boolean) {
   const offer = useSavedOffer(folder, wanted);
   const headers = useHeaders(offer ? offer.kept.draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)) : []);
@@ -83,7 +83,7 @@ function useSavedOffer(folder: string | null, wanted: boolean) {
 
 /**
  * Fill from `folder` (the dataset at hand) once, when Explore's Set up the experiment brought the user here: the button
- * says it sets the experiment up, so it does (r13 walk-1 M-g). Not when an experiment saved earlier is offered (the
+ * says it sets the experiment up, so it does. Not when an experiment saved earlier is offered (the
  * user chooses between them), nor with no dataset at hand (the buttons stay); the folder may be found a moment after
  * arrival, and leaving the panel before then drops the wish.
  */
@@ -107,7 +107,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
   // a stack inside one condition's folder: the folder above holds the whole experiment when its folders look like conditions
   const whole = useWholeExperiment(experimentFolder, opened, usesBlanks);
   const above = whole === experimentFolder ? null : whole;
-  // with no dataset open, the latest draft: never the first root the pickers start in, which is no dataset at hand (r12)
+  // with no dataset open, the latest draft: never the first root the pickers start in, which is no dataset at hand
   const [offer, noun, unreadable] = useDraftOffer(experimentFolder, !!onContinue);
   // only the dataset the window has open: a folder guessed from a tuned stack is the user's to confirm
   useFillOnArrival(opened ? (above ?? experimentFolder) : null, !!offer, onFill);

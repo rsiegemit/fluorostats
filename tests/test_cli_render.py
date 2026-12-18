@@ -26,7 +26,7 @@ def stack(tmp_path):
 
 def test_isosurface_voxels_and_mesh_are_written(tmp_path, stack):
     out = tmp_path / "r"
-    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    # a 2-channel stack with no channel names: which one was taken is said
     with pytest.warns(notes.DataNote, match="taken by position"):
         res = run(
             "render", stack, "--output", out, "--draw", "voxels", "--draw", "isosurface",

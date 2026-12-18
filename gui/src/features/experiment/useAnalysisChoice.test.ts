@@ -35,7 +35,7 @@ beforeEach(() => {
   rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: ruled(path), settled: true }));
 });
 
-describe("the analysis Experiment opens on with no stack open in Explore (r13 hc N3)", () => {
+describe("the analysis Experiment opens on with no stack open in Explore", () => {
   it("shows the general default before a fill but keeps none, then opens a folder of 2D images on the 2D analysis", () => {
     const setAnalysisId = vi.fn();
     const { result, rerender } = renderHook(({ setup }) => useAnalysisChoice(CATALOG, setup), { initialProps: { setup: setupOf(draftOf([]), setAnalysisId) } });
@@ -53,7 +53,7 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(result.current.kind).toBe("for-3d");
   });
 
-  // r31 real-data G1: a folder with one blank file opened on Dye penetration in Explore, on the 3D network in Experiment
+  // a folder with one blank file opened on Dye penetration in Explore, on the 3D network in Experiment
   it("opens a filled folder with a blank-named stack beside its first stack on the analysis Explore opens it on", () => {
     const setAnalysisId = vi.fn();
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/with-blank/c1.tif"]), setAnalysisId)));
@@ -63,7 +63,7 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(keep(null)).toBe("depth-like");
   });
 
-  // r33 real-data F1: the general analysis (and the blanks it leaves out) showed for ~2.5 s before the first stack decided
+  // the general analysis (and the blanks it leaves out) showed for ~2.5 s before the first stack decided
   it("shows no analysis while the first stack of a filled folder is still being read, then the one its rule finds", () => {
     const setAnalysisId = vi.fn();
     rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: path ? undefined : FOR_3D, settled: !path }));
@@ -77,7 +77,7 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(result.current.kind).toBe("depth-like");
   });
 
-  // r16 app F2: a folder of a live and a dead dye opened on the general analysis
+  // a folder of a live and a dead dye opened on the general analysis
   it("opens a filled folder whose first stack names a live and a dead dye on Live/Dead", () => {
     const setAnalysisId = vi.fn();
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/live_1.tif", "/d/live_2.tif"]), setAnalysisId)));
@@ -86,13 +86,13 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(keep(null)).toBe("live-dead-like");
   });
 
-  // release regression (r9 H1): on its first render the experiment took the analysis of another dataset's stack open in Explore, before "Start from …" was answered
+  // regression: on its first render the experiment took the analysis of another dataset's stack open in Explore, before "Start from …" was answered
   it("never takes the analysis of a stack open in Explore from another dataset than the experiment's, the question answered or not", () => {
     useApp.setState({ stackPath: "/e/open.tif" });
     const setAnalysisId = vi.fn();
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, { ...setupOf(draftOf(["/d/c1.tif"]), setAnalysisId), elsewhere: true }));
     expect(rule).toHaveBeenCalledWith(CATALOG, null);
-    // the open stack is not read at all, and the experiment's own first stack decides, a blank beside it counted (G1)
+    // the open stack is not read at all, and the experiment's own first stack decides, a blank beside it counted
     expect(rule).not.toHaveBeenCalledWith(CATALOG, "/e/open.tif");
     expect(rule).toHaveBeenLastCalledWith(CATALOG, "/d/c1.tif");
     expect(result.current.kind).toBe("for-3d");

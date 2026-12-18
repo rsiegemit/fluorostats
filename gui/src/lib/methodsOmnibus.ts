@@ -38,7 +38,7 @@ function omnibusTestWords(test: string): { name: string; how: string } {
 }
 
 /** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran.
-    Each measure in its analysis's (`tool`) words, as the pairs sentence names it (r13 corr L11). */
+    Each measure in its analysis's (`tool`) words, as the pairs sentence names it. */
 export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId | null = null, analysis?: Analysis): string {
   if (!o) return "";
   const refused = `${secondarySentence(o.secondary ?? [], tool, analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${reasonInWords(r.reason, r.metric, tool)})`).join("; ")}.` : ""}`;
@@ -48,7 +48,7 @@ export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId 
   const how = hows.length ? ` (${hows.join(" or ")})` : "";
   // one test named once; several p methods (exact for small samples, permutation or χ² for larger) name the test in the plural
   const test = o.tests.length > 1 ? `${words[0]!.name} tests${how}` : `a ${words[0]!.name} test${how}`;
-  // the measures counted once, in words, just before: never "ten measures … across the 10 measures" (r14 walk-4)
+  // the measures counted once, in words, just before: never "ten measures … across the 10 measures"
   const fix = o.n === 1 ? ` (${SINGLE_TEST})` : ", with Benjamini–Hochberg false-discovery-rate correction across these measures";
   return `Across all conditions at once, ${o.n === 1 ? "one measure was" : `${countWord(o.n).toLowerCase()} measures were`} also tested with ${test}${fix}.${refused}`;
 }
@@ -58,8 +58,8 @@ function secondarySentence(metrics: readonly string[], tool: AnalysisId | null, 
   if (metrics.length === 0) return "";
   const names = listed(metrics.map((m) => inProse(metricInfo(m, tool).label)));
   const one = metrics.length === 1;
-  // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
-  // a count in the paragraph's one style: "these six measures", as "ten measures were also tested" (r15 quant walk N-L2)
+  // one test has nothing to correct: never "corrected separately … (a single test, not corrected)"
+  // a count in the paragraph's one style: "these six measures", as "ten measures were also tested"
   const fix = one ? SINGLE_TEST : `Benjamini–Hochberg false-discovery-rate correction across these ${countWord(metrics.length).toLowerCase()} measures`;
   return ` ${upperFirst(names)}, ${secondaryNoun(metrics, analysis)}, ${one ? "was" : "were"} tested across all conditions the same way, in a family of ${one ? "its" : "their"} own apart from the measures above (${fix}).`;
 }

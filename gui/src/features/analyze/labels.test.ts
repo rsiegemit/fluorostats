@@ -89,7 +89,7 @@ describe("structures", () => {
 });
 
 describe("measuredRows", () => {
-  it("shows an area once, though the summary holds it in pixels and in µm² (r14 walk-4 G2)", () => {
+  it("shows an area once, though the summary holds it in pixels and in µm²", () => {
     const summary = { mean_cluster_area_px: 164, mean_cluster_area_um2: 164, area_fraction: 0.2 };
     expect(measuredRows(summary, "quant2d").map((r) => r.key)).toEqual(["mean_cluster_area_um2", "area_fraction"]);
     setPixelUnits(true);
@@ -144,7 +144,7 @@ describe("quant3dView", () => {
     expect(v.rows[0]).toMatchObject({ value: "3.6", unit: "%" });
     expect(v.skeleton).toEqual([]);
     expect(v.other).toEqual([]);
-    // a reader's "Ch1" only numbers the channel: named by its place, as the menus name it (cycle lib #6)
+    // a reader's "Ch1" only numbers the channel: named by its place, as the menus name it
     expect(v.channel).toBe("Channel 1");
   });
 
@@ -194,7 +194,7 @@ describe("depth labels", () => {
     expect(rows[1]!.caveat).toBeUndefined();
   });
 
-  it("shows an AUC at the digits of the readout over it, one precision for one number (r31 real-data E5)", () => {
+  it("shows an AUC at the digits of the readout over it, one precision for one number", () => {
     const out = { ...depthOut, auc: { ...depthOut.auc, "0_100um": { absolute: 1, normalized: 89.98, covered_um: 100, width_um: 100 }, full: { absolute: 1, normalized: 294.958, covered_um: 30, width_um: 30 } } };
     const rows = aucRows(out);
     expect(rows.map((r) => r.value)).toEqual(["90.0", "295"]);
@@ -203,7 +203,7 @@ describe("depth labels", () => {
 
   it("explains λ or why it is missing", () => {
     expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
-    // at the precision of the readout over it: "179", never "179.1" under "179 µm" (r15 walk-6 L5)
+    // at the precision of the readout over it: "179", never "179.1" under "179 µm"
     const long = { ...depthOut.fit, lambda_um: 179.1 };
     expect(lambdaText(long, 0.8).value).toBe(liveReadout("depth", { ...depthOut, fit: long }).find((r) => r.key === "lambda_um")!.value);
     const beyond = lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "above", bound_um: 475 }, 0.8);
@@ -215,7 +215,7 @@ describe("depth labels", () => {
     const poor = lambdaText({ lambda_um: 40, I0: 1, r_squared: 0.42, fit_ok: false }, 0.8);
     expect(poor.value).toBeNull();
     expect(poor.explanation).toMatch(/R² = 0.42; at least 0.8 is needed/);
-    // a fit of no use reads "0.00" here as in the engine's own sentence, never "0" or "-0.00" (r37 walk F-2)
+    // a fit of no use reads "0.00" here as in the engine's own sentence, never "0" or "-0.00"
     expect(lambdaText({ lambda_um: 40, I0: 1, r_squared: 0, fit_ok: false }, 0.85).explanation).toMatch(/R² = 0\.00; at least 0\.85 is needed/);
     expect(lambdaText({ lambda_um: 40, I0: 1, r_squared: -5.4e-8, fit_ok: false }, 0.85).explanation).toMatch(/R² = 0\.00;/);
     expect(lambdaText({ lambda_um: null, I0: null, r_squared: null, fit_ok: false }, 0.8).explanation).toMatch(/does not fall with depth/);
@@ -223,7 +223,7 @@ describe("depth labels", () => {
 
   it("states surface facts only when the surface was detected", () => {
     expect(surfaceRows(depthOut.surface)!.map((r) => r.value)).toEqual(["12.5", "25"]);
-    // never "already inside the sample 100 %" beside the slice it lies in left out as partly outside (r15 walk-6 L4)
+    // never "already inside the sample 100 %" beside the slice it lies in left out as partly outside
     const share = surfaceRows(depthOut.surface)![1]!;
     expect(`${share.label} ${share.hint}`).not.toMatch(/inside the sample/);
     expect(share.label).toBe(metricInfo("surface_censored_fraction", "depth").label);
@@ -297,7 +297,7 @@ describe("liveReadout", () => {
     expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces"]);
   });
 
-  it("says why λ is not measured, in the server's words (cells U2)", () => {
+  it("says why λ is not measured, in the server's words", () => {
     const reason = "the fit's R² 0.42 is below the 0.85 required: the profile does not fall as one exponential (compare the AUC instead)";
     const poor = { ...depthOut, fit: { lambda_um: null, I0: null, r_squared: 0.42, fit_ok: false, censored: "", reason } };
     const lambda = liveReadout("depth", poor).find((r) => r.key === "lambda_um")!;
@@ -322,20 +322,20 @@ describe("liveReadout", () => {
     expect(liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, fit_ok: false } })[0]!.value).toBe("—");
     // beyond the depths sampled: its bound, right-censored, never "Not measured"
     const beyond = { ...depthOut, fit: { ...depthOut.fit, lambda_um: null, fit_ok: false, censored: "above" as const, bound_um: 475.2 } };
-    // one precision for the bound wherever it is said, as the run's tables write it: 3 figures, 475.2 reads 475 (r29 real-data E2)
+    // one precision for the bound wherever it is said, as the run's tables write it: 3 figures, 475.2 reads 475
     expect(liveReadout("depth", beyond)[0]).toMatchObject({ value: "> 475", unit: "µm" });
     expect(lambdaText(beyond.fit, 0.8).explanation).toMatch(/^λ lies beyond the depths sampled \(> 475 µm, right-censored\)/);
     expect(liveReadout("depth", { ...beyond, fit: { ...beyond.fit, bound_um: null } })[0]).toMatchObject({ value: "> stack depth" });
   });
 
-  it("measures nothing on a stack of one value, and says so on every row (ood P11)", () => {
+  it("measures nothing on a stack of one value, and says so on every row", () => {
     const rows = liveReadout("depth", { ...depthOut, constant: 1000 });
     expect(rows.map((r) => r.value)).toEqual(["—", "—"]);
     expect(rows.every((r) => r.reason === "Every voxel holds 1,000, so there is no signal to measure.")).toBe(true);
     expect(liveReadout("depth", { ...depthOut, constant: null })[0]!.value).toBe("19.6");
   });
 
-  it("names the window in pixels on a stack that records no pixel size (ood P58)", () => {
+  it("names the window in pixels on a stack that records no pixel size", () => {
     setPixelUnits(true);
     try {
       expect(liveReadout("depth", depthOut)[1]!.label).toBe("Normalised AUC, 0–100 px");

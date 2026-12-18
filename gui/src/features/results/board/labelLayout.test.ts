@@ -12,7 +12,7 @@ describe("condition names under their columns", () => {
     expect(ellipsis(a, 30).length).toBeLessThanOrEqual(30);
     expect(ellipsis("short", 30)).toBe("short");
   });
-  it("cut a name between its words, never inside one (r13 aes A12)", () => {
+  it("cut a name between its words, never inside one", () => {
     const name = "Primary human dermal fibroblasts passage 3 with vehicle";
     for (const chars of [12, 16, 20, 26, 34]) {
       const cut = ellipsis(name, chars);
@@ -58,7 +58,7 @@ describe("condition names under their columns", () => {
     expect(l.depth).toBe(1);
     for (const line of l.lines.flat()) expect(line.length * 0.58 * 12).toBeLessThanOrEqual(80);
   });
-  it("keep what tells long names apart, the control's too, when they share a long start (r15 ood N20)", () => {
+  it("keep what tells long names apart, the control's too, when they share a long start", () => {
     const pre = "Treatment with compound XYZ-1234 at 10 µM for 24 h in serum-free medium";
     const names = [`${pre} — vehicle`, `${pre} — batch A`, `${pre} — batch B`];
     const l = nameLayout(names, 150, 12);
@@ -88,7 +88,7 @@ describe("condition names under their columns", () => {
 });
 
 describe("the exported figure's width", () => {
-  it("starts wider for many conditions and suggests a wider one only while the drawn names are cut (r9 S28)", () => {
+  it("starts wider for many conditions and suggests a wider one only while the drawn names are cut", () => {
     expect([startWidth(4), startWidth(7), startWidth(9)]).toEqual(["one", "wide", "two"]);
     // whether the names are cut is the laid-out chart's answer at each width, never an estimate of its own
     expect(widerFigure({ width: "one" }, () => false)).toBeNull();
@@ -101,7 +101,7 @@ describe("the exported figure's width", () => {
 });
 
 describe("the counts line of a chart with censored values", () => {
-  it("counts values beyond the stack apart from rejected fits (r8 walk-5 H1)", () => {
+  it("counts values beyond the stack apart from rejected fits", () => {
     const g = (n: number, nPrimary: number, censoredAbove = 0) => ({ n, nPrimary, nAux: 0, censoredAbove });
     expect(countCaption([g(4, 7, 0), g(6, 6), g(0, 6, 6), g(0, 7, 7)], "no accepted fit")).toBe(
       "0–6 samples per condition · 13 beyond the stack · 3 no accepted fit",

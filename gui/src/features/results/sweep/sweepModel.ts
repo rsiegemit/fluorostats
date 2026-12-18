@@ -70,7 +70,7 @@ export function optionLabel(p: Pick<Param, "name" | "label" | "unit">, params: r
 }
 
 /** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none
-    (r14 walk-2 L-j: the robustness question asks of them too). */
+    (the robustness question asks of them too). */
 export function notSweptText(analysis: Pick<Analysis, "params" | "uses_blank"> | undefined): string | null {
   const params = analysis?.params ?? [];
   // the reason for every channel setting is the same: said once, naming them all
@@ -248,7 +248,7 @@ export const SWEEP_CAVEAT = "Settings tried after seeing the data are not indepe
 
 /**
  * What "Tested separately" says of the correction of the measures tested apart (`Sweep.separate`), from the tests a run
- * made of them: a single test is corrected for nothing (q = p), never said to be (r15 Live/Dead R15-1).
+ * made of them: a single test is corrected for nothing (q = p), never said to be.
  */
 export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">): string {
   const apart = new Set(sw.separate ?? []);
@@ -350,7 +350,7 @@ const noHighest = (r: Reading, top = "highest") =>
 /** Why a reading breaks the claim (the clear difference, the clear difference across all conditions, the clear trend), or null when it keeps it. */
 function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean, top = "highest", overall = false): string | null {
   if (difference) {
-    // another condition's higher mean is a reversal only where its difference is clear; otherwise it is "not clear" (r29 R29-1)
+    // another condition's higher mean is a reversal only where its difference is clear; otherwise it is "not clear"
     if (r.highest !== base.highest && (!r.highest || isClear(r.q))) return r.highest ? `${conditionText(r.highest)} is ${top} at ${r.name}` : noHighest(r, top);
     if (!isClear(r.q)) return `the difference is not clear at ${r.name} (${qText(r.q)})`;
   }
@@ -410,13 +410,13 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   // no pair clear, yet the conditions differ across all of them (the run's Kruskal–Wallis test): that is the conclusion
   const overall = !difference && isClear(base.overallQ);
   if (!difference && !trend && !overall) {
-    // a run that tested nothing says so, never "no pair differs clearly (…, not tested)" (r13 walk-1 L-10)
+    // a run that tested nothing says so, never "no pair differs clearly (…, not tested)"
     const tested = base.q !== null || base.overallQ !== null || (base.trendQ ?? null) !== null;
     if (!tested) return none("This run tested no pairs, so there is no conclusion to test.", highestAcross(rs, base, waiting, top), waitingText(waiting));
-    // the run's own test across all conditions, not clear either, is stated beside the pair's (corr L8)
+    // the run's own test across all conditions, not clear either, is stated beside the pair's
     const kw = base.overallQ === null ? "" : `; Kruskal–Wallis ${qText(base.overallQ)}`;
     // of two conditions, the pair is the two of them, never "the higher mean against the lowest"
-    // named, as the board names its pair: "GelMA against Hybrid", never "the two conditions" (design r4 R4-12)
+    // named, as the board names its pair: "GelMA against Hybrid", never "the two conditions"
     const pair = base.lowest ? `${conditionText(base.highest)} against ${conditionText(base.lowest)}` : context.conditions === 2 ? "the two conditions" : `the ${top} mean against the lowest`;
     return none(`No pair of conditions differs clearly at this run's own value (${pair}, ${qText(base.q)}${kw}), so there is no conclusion to test.`, highestAcross(rs, base, waiting, top), waitingText(waiting));
   }

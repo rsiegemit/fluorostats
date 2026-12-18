@@ -6,7 +6,7 @@ import { useAnalyses } from "@/api/hooks";
 import type { SettingValues } from "@/components";
 import type { Draft } from "./draft";
 
-/** The setting that saves a run's objects as label images: an analysis that has it is one whose runs can be scored (hc M1). */
+/** The setting that saves a run's objects as label images: an analysis that has it is one whose runs can be scored. */
 export const SAVE_LABELS = "save_labels";
 
 /** Said when the setting was turned on for the label images found. */

@@ -63,7 +63,7 @@ def test_batch_scores_every_matched_image_with_intervals(tmp_path):
     assert list(table.pred) == [f"{n}.tif" for n in TRUTHS]
     assert list(table.truth) == [f"{n}_mask.tif" for n in TRUTHS]
     assert set(table.condition) == {"worse"}  # images directly in the folder
-    # each image's progress line names its condition (r15 quant walk S11)
+    # each image's progress line names its condition
     name = next(iter(TRUTHS))
     assert f"  [worse] {name}.tif vs {name}_mask.tif: dice=" in res.output
     # each image's scores, by hand: its last object missed
@@ -150,7 +150,7 @@ def test_the_score_figure_draws_every_condition_in_order_with_its_interval():
     assert len(ax.collections) >= 2
     assert "line: 95% CI" in ax.get_xlabel()
     plt.close(fig)
-    # too few images anywhere for an interval: the axis names no line it does not draw (design r5 R5-3)
+    # too few images anywhere for an interval: the axis names no line it does not draw
     few = table[table.condition == "B"]
     fig = cli_methods.score_figure(
         few,

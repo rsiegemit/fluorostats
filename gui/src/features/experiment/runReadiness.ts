@@ -46,8 +46,8 @@ export interface BlockedPart {
   ids: string[];
 }
 
-/** The files that cannot run, one sentence for each kind of answer, so each carries its own buttons and never another's
-    (r15 ood N9): "The blank of A leaves no signal…", "Nothing in B can be measured…", "2 files cannot be read…". */
+/** The files that cannot run, one sentence for each kind of answer, so each carries its own buttons and never another's:
+    "The blank of A leaves no signal…", "Nothing in B can be measured…", "2 files cannot be read…". */
 export function blockedParts(mapped: readonly MappedProblem[], draft: Draft): BlockedPart[] {
   const of = (kind: "whole" | "blankless") => mapped.filter((p) => p[kind]).flatMap((p) => (p.conditionId ? [p.conditionId] : []));
   const named = (ids: readonly string[]) => listed(ids.map((id) => draft.conditions.find((c) => c.id === id)?.name.trim() || "a condition"));
@@ -87,7 +87,7 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
   if (!analysis || !sheetKind) blocked = "Loading the analyses…";
   else {
     if (!counts.conditions) blocked = "Add a condition with stacks first.";
-    // every stack refused (one value throughout, unreadable): why, never "add stacks" (r13 ood L9)
+    // every stack refused (one value throughout, unreadable): why, never "add stacks"
     else if (!counts.samples && !counts.extras) blocked = mapped.length && mapped.every((p) => p.unreadable) ? nothingMeasurable(mapped, draft) : "Add stacks to a condition first.";
     else if (!usesExtras(sheetKind) && !counts.samples) blocked = "Every stack is marked extra: mark at least one as a sample to run.";
     // a folder analysis is not checked by the server before it runs: a folder gone and names it cannot tell apart are refused here

@@ -86,10 +86,10 @@ export function orderTested(found: readonly Trend[], label: (metric: string) => 
 
 /** "Spearman ρ +0.91, p = 0.0001; Jonckheere–Terpstra J 120 (z 3.2), p = 0.001; n = 20" for a trend. */
 export function trendText(tr: Trend): string {
-  if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason.replace(/:\s*not a trend$/, ", not a trend")}` : "Not tested"; // one colon (r15 corr N3)
-  // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
+  if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason.replace(/:\s*not a trend$/, ", not a trend")}` : "Not tested"; // one colon
+  // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash
   const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
-  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? MISSING : realMinus(fmtValue(tr.z, 2))}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? MISSING : realMinus(fmtValue(tr.z, 2))}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22"
   return `${rho}; ${jt}; n = ${tr.n ?? MISSING}`;
 }
 
@@ -140,7 +140,7 @@ function coverText(tr: Trend): string {
 const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
 /** The q a trend is called by (the ordered-trend test's; Spearman's when it alone ran) and its direction. */
 const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
-/** The raw p of the test a trend is called by: breaks ties in q, which BH can give several measures (r14 ood N4). */
+/** The raw p of the test a trend is called by: breaks ties in q, which BH can give several measures. */
 const trendP = (tr: Trend) => (tr.jtQ !== null ? tr.jtP : tr.rhoP);
 const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
 const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0 && !partialTrend(tr);
@@ -150,7 +150,7 @@ const fullDepth = (tr: Trend) => /_full$/.test(tr.metric);
 /** Several measures' trends in one line, the strongest first (smallest q, then smallest raw p, then largest |ρ|): "Clear rising trend
  * in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in …; not clear in …". Null for a single measure tested, whose own verdict says it all. */
 export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: string) => string): string | null {
-  // a name in prose without a unit in parentheses ("NN distance (µm)"): its statistics' parentheses follow it (r13 paper N14)
+  // a name in prose without a unit in parentheses ("NN distance (µm)"): its statistics' parentheses follow it
   const labelOf = (m: string) => labelOfColumn(m).replace(/ \([^(),]{1,12}\)$/, "");
   const ran = found.filter(trendTested);
   // a measure whose tests covered only part of the order is not read as a trend at all: said apart, never "not clear (q …)"
@@ -186,7 +186,7 @@ function partialText(trs: readonly Trend[], labelOf: (metric: string) => string)
 /**
  * trend_means.csv: per measure, each group's mean ± SEM in its order, each in its colour
  * in the run the table came from (its conditions' `order` and `control`), not its place here; `colour` gives a condition the
- * board's colour (its ramp step in an ordered series: r13 walk-6 M1), else it keeps its series token.
+ * board's colour (its ramp step in an ordered series), else it keeps its series token.
  */
 export function trendMeans(t: Table, order: readonly string[] = [], control: string | null = null, colour: (name: string) => string | undefined = () => undefined): { metric: string; rows: DotRow[] }[] {
   const out = new Map<string, DotRow[]>();
@@ -213,5 +213,5 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
   return [...out].map(([metric, rows]) => ({ metric, rows }));
 }
 
-/** A trend chart's means in words, for its accessible name: each group's mean as `text` writes it (the chart's notation, "368 k": r14 walk-6 N4), and its n. */
+/** A trend chart's means in words, for its accessible name: each group's mean as `text` writes it (the chart's notation, "368 k"), and its n. */
 export const trendMeansText = (rows: readonly DotRow[], text: (v: number) => string = fmtValue): string => rows.map((r) => `${r.label}: ${r.value === null ? (r.note ?? "no value") : `${text(r.value)} (${r.note})`}`).join("; ");

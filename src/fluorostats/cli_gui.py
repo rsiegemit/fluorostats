@@ -44,7 +44,7 @@ from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
     """Open the FluoroStats interface in your browser (runs locally only)."""
     try:
-        # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
+        # the gui extra (fastapi, uvicorn) is optional, so the interface
         # is imported only when this command runs and a missing extra is reported here,
         # not raised by every command; it also points up to gui, whose catalog reads
         # this module's click options (the one source of the quant settings).

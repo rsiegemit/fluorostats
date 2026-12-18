@@ -29,7 +29,7 @@ def test_meta_planes_projections_volume_histogram(env):
     assert meta["shape"] == [2, *SHAPE] and meta["voxel_size_um"] == pytest.approx([4.8, 2.5, 2.5])
     assert [ch["name"] for ch in meta["channels"]][0] and meta["channels"][1]["index"] == 1
     names = [ch["name"] for ch in meta["channels"]]
-    assert meta["live_dead_note"] == viability.channel_note(names)  # H2: the GUI's flag
+    assert meta["live_dead_note"] == viability.channel_note(names)  # the GUI's flag
     one = c.get("/api/stack/meta", params={"path": env["paths"]["b1"]}).json()
     assert len(one["channels"]) == 1 and one["live_dead_note"] == ""  # nothing to take by position
     assert png_array(c.get("/api/stack/plane", params={"path": b2, "index": 5})).shape == SHAPE[1:]
@@ -175,7 +175,7 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     meta = c.get("/api/stack/meta", params={"path": env["paths"]["image"]}).json()
     assert meta["shape"][1] == 1 and meta["voxel_size_um"][0] == 1.0
     assert any("calibration" in w for w in meta["warnings"])  # shown to the user, not just logged
-    # a picture only a 2D analysis reads: Live/Dead is greyed for it (r15 Live/Dead R15-4)
+    # a picture only a 2D analysis reads: Live/Dead is greyed for it
     assert meta["picture"] is True
     assert c.get("/api/stack/meta", params={"path": env["paths"]["a1"]}).json()["picture"] is False
     a1 = env["paths"]["a1"]
@@ -188,7 +188,7 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     (root / "garbage.tif").write_bytes(b"not a tiff")
     r = c.get("/api/stack/meta", params={"path": str(root / "garbage.tif")})
     assert r.status_code == 422 and "garbage.tif" in r.json()["detail"]
-    # a list's picture of it is quietly absent: no error in the browser's console (M7)
+    # a list's picture of it is quietly absent: no error in the browser's console
     thumb = c.get("/api/stack/thumb", params={"path": str(root / "garbage.tif")})
     assert thumb.status_code == 204 and not thumb.content
     # its reason rides along, so Experiment can name it before a run would die on it
@@ -198,19 +198,19 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     (root / "empty µ.tif").write_bytes(b"")
     empty = c.get("/api/stack/thumb", params={"path": str(root / "empty µ.tif")})
     assert unquote(empty.headers["X-Unreadable"]) == "the file is empty (0 bytes)"
-    # a 0-byte picture too, never a reader's error with the file's path (r15 paper RG1)
+    # a 0-byte picture too, never a reader's error with the file's path
     for name in ("empty.png", "empty.jpg"):
         (root / name).write_bytes(b"")
         picture = c.get("/api/stack/thumb", params={"path": str(root / name)})
         assert unquote(picture.headers["X-Unreadable"]) == "the file is empty (0 bytes)"
-    # a file gone has no picture either, said without a 404 in the console (r15 Live/Dead L-q)
+    # a file gone has no picture either, said without a 404 in the console
     gone = c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")})
     assert (
         gone.status_code == 204 and unquote(gone.headers["X-Unreadable"]) == "it is no longer there"
     )
     # a path outside the folders it may read is still refused outright
     assert c.get("/api/stack/thumb", params={"path": "/etc/hosts"}).status_code == 403
-    # a damaged PNG (Pillow raises SyntaxError) is refused in words, never a 500 (r14 walk-4 G3)
+    # a damaged PNG (Pillow raises SyntaxError) is refused in words, never a 500
     (root / "damaged.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4)
     broken = c.get("/api/stack/thumb", params={"path": str(root / "damaged.png")})
     assert broken.status_code == 204
@@ -219,7 +219,7 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
 
 
 def test_a_refused_or_undecodable_stack_is_said_in_words(env, monkeypatch):
-    # Regression (H2, H3): a file macOS refused showed "[Errno 1] Operation not permitted"
+    # Regression: a file macOS refused showed "[Errno 1] Operation not permitted"
     # and blamed its format; a decoder missing from the app showed the ImportError
     from urllib.parse import unquote
 
@@ -452,7 +452,7 @@ def test_a_channel_is_named_by_its_dye_else_by_its_number_from_one(names, c, lab
 
 
 def test_a_channel_named_only_by_a_number_is_named_as_the_interface_names_it():
-    # cycle lib #6 (SIN-2): one placeholder rule (dyes.json), held to the cases the
+    # one placeholder rule (dyes.json), held to the cases the
     # interface's lib/dyes.test.ts reads too
     import json
 
@@ -539,7 +539,7 @@ def test_a_stack_in_an_unread_length_unit_says_which_in_its_header_and_its_pictu
 
 def test_a_header_counts_the_images_a_container_file_holds(env):
     """A container of several images (an OME-TIFF's series) is measured as one sample per image
-    by a folder analysis, so Experiment counts them before the run (r16 app F3)."""
+    by a folder analysis, so Experiment counts them before the run."""
     import tifffile
 
     c, root = env["client"], env["root"]

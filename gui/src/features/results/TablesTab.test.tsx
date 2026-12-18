@@ -61,7 +61,7 @@ describe("a table's column widths", () => {
     await userEvent.keyboard("{Alt>}{ArrowRight}{ArrowRight}{/Alt}");
     const column = [head.closest("th")!, ...screen.getAllByRole("cell").filter((c) => (c as HTMLTableCellElement).cellIndex === 1)];
     for (const cell of column) expect(cell.style.width).toBe("56px");
-    // the new width is said aloud, as a slider says its value (r10 a11y N7)
+    // the new width is said aloud, as a slider says its value
     expect(head.closest("th")!.querySelector("[aria-live='polite']")).toHaveTextContent("Width 56 px");
     await userEvent.keyboard("{Alt>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Alt}");
     expect(head.closest("th")!.style.width).toBe("48px"); // never narrower than its heading's first letters
@@ -98,7 +98,7 @@ describe("TablesTab", () => {
   it("puts every action in one Analyse menu: the table's commands, then its chart", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
     await analyse();
-    // its two conditions are too few for a trend: the item says so (r14 walk-3 R13-14)
+    // its two conditions are too few for a trend: the item says so
     const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
     expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name} (needs 3 or more conditions)`, `${TOOLS.figure.name}…`, `${TOOLS.plan.name}…`, `${TOOLS.agreement.name}…`, "Add another table's columns…", "Chart this table"]);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
@@ -107,13 +107,13 @@ describe("TablesTab", () => {
     expect(screen.getByRole("menuitemcheckbox", { name: "Chart this table" })).toHaveAttribute("aria-checked", "true");
   });
 
-  it("says which way Cliff's δ reads once, as its header's tooltip, never as a sentence over the table (aes T4 #3)", async () => {
+  it("says which way Cliff's δ reads once, as its header's tooltip, never as a sentence over the table", async () => {
     render(<TablesTab files={[file("contrasts.csv")]} tool="domains" run={{ path: "/run", order: ["Treated", "Control"], control: "Control" }} />);
     expect(screen.getByRole("button", { name: /^Cliff's δ/ })).toHaveAttribute("title", "cliffs_delta · δ > 0: first condition higher");
     expect(screen.queryByText(/reads as on Summary/)).not.toBeInTheDocument();
   });
 
-  it("says a table of tests with no rows is a run that saved no tests, every column shown (r14 walk-1 N-5)", () => {
+  it("says a table of tests with no rows is a run that saved no tests, every column shown", () => {
     render(<TablesTab files={[{ ...file("contrasts.csv"), path: "/run/none/contrasts.csv" }]} tool="domains" />);
     expect(screen.getByText("This run saved no tests between conditions: the table has its columns and no rows.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe("TablesTab", () => {
     expect(screen.getByText(/Benjamini–Hochberg FDR across 7 measures; .*Benjamini–Hochberg FDR across 2 measures/)).toBeInTheDocument();
   });
 
-  // r15 walk-6 N7: the cell is the smaller U, the file's U is of the first condition: the heading says which
+  // the cell is the smaller U, the file's U is of the first condition: the heading says which
   it("heads a comparisons table's U as the smaller of the two, as its cells give it", () => {
     TABLES["/run/u.csv"] = { columns: ["metric", "group_a", "group_b", "n_a", "n_b", "U", "q"], rows: [["volume_fraction", "A", "B", 6, 8, 36, 0.01]], truncated: false };
     render(<TablesTab files={[file("u.csv")]} tool="domains" />);
@@ -251,7 +251,7 @@ describe("which tables can be compared", () => {
   });
 });
 
-describe("a long table of condition summaries (walk-4 N1, lead decision 6)", () => {
+describe("a long table of condition summaries", () => {
   it("gives each row its own measure's scale, decimals and unit, and names the table", () => {
     TABLES["/run/long_group_summary.csv"] = {
       columns: ["group", "n", "metric", "mean", "sem"],
@@ -270,7 +270,7 @@ describe("a long table of condition summaries (walk-4 N1, lead decision 6)", () 
     expect(cells).toContain("12,426");
   });
 
-  it("writes each mean as the board does and its SEM at the mean's decimals, never finer (r14 walk-3 R14-6)", () => {
+  it("writes each mean as the board does and its SEM at the mean's decimals, never finer", () => {
     TABLES["/run/coverage_group_summary.csv"] = {
       columns: ["group", "n", "metric", "mean", "sem"],
       rows: [

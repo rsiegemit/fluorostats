@@ -1,5 +1,5 @@
 """What a quant run says or refuses about the layout of its input folder and the files'
-calibration (r17 re-checks, items NL1 to NL6 and S1 to S6): a layout that would be
+calibration: a layout that would be
 measured as something else is named, and the fix with it."""
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ def test_a_condition_named_by_two_folders_is_said_pooled_with_its_fix(tmp_path):
 
 
 def test_a_file_beside_the_condition_folders_is_said_with_its_way_out(tmp_path):
-    # r37 newlab NL-V: a loose file became a third condition, named after the data folder, unsaid
+    # a loose file became a third condition, named after the data folder, unsaid
     layout = {"Ctrl": ["s1.tif", "s2.tif"], "Drug": ["s1.tif", "s2.tif"], ".": ["scan_old.tif"]}
     _images(tmp_path / "in", layout)
     res, out = _quant(tmp_path, "quant2d", "--no-plots")
@@ -249,7 +249,7 @@ def test_files_in_um_and_files_in_pixels_in_one_run_say_the_unit_mix(tmp_path):
 
 
 def test_one_file_of_each_unit_is_said_in_the_singular():
-    # as v0.10.2 also said it: "1 have a pixel size ... and 1 do not"
+    # as an earlier version also said it: "1 have a pixel size ... and 1 do not"
     from fluorostats import report
 
     said = report._mixed_units((1, 1), [{"y", "x"}])
@@ -277,14 +277,14 @@ def test_one_file_of_each_unit_is_said_in_the_singular():
             ["z-step", "--z-step-um", "slices"],
             "pixels",
         ),
-        # r39 app-real L4: "so theirs are in pixel and slices"
+        # "so theirs are in pixel and slices"
         ({}, "pixel size and z-step", ["--pixel-size-um", "--z-step-um"], [], "pixels and slices"),
     ],
     ids=["no z-step", "no pixel size", "neither"],
 )
 def test_the_unit_mix_note_names_what_the_files_without_a_size_lack(
     tmp_path, bare, named, flags, absent, units
-):  # r38 synthetic N2: a missing z-step was called a missing pixel size
+):  # a missing z-step was called a missing pixel size
     root = tmp_path / "in"
     both = {"A": ["cal1.tif", "cal2.tif"], "B": ["cal1.tif", "cal2.tif"]}
     _images(root, both, make=blob_3d, **CALIBRATED_Z)
@@ -307,7 +307,7 @@ def test_a_run_of_one_unit_says_no_unit_mix(tmp_path):
 
 
 def test_a_folder_run_writes_the_path_column_as_a_manifest_run_does(tmp_path):
-    # r38 app-real N7: the interface's per_file.csv ended in `path`, the command line's folder run did not
+    # the interface's per_file.csv ended in `path`, the command line's folder run did not
     _images(tmp_path / "in", {"A": ["a.tif", "b.tif"], "B": ["a.tif", "b.tif"]})
     res, out = _quant(tmp_path, "quant2d", "--no-plots")
     assert res.exit_code == 0, res.output

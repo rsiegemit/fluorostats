@@ -72,7 +72,7 @@ const NOT_SETTINGS = new Set([
   "blank_size_differs",
   // what the run noted on its data: said as notes on the data and in Methods, never as a setting
   "notes",
-  // the stacks at once the run chose (`--workers auto`): said with their count, "Automatic (8)" (r15 walk-6 L20)
+  // the stacks at once the run chose (`--workers auto`): said with their count, "Automatic (8)"
   "workers_auto",
   // the files it could not measure: said as skipped, never as a setting
   "failures",
@@ -101,7 +101,7 @@ function sizeSettings(v: unknown): Setting[] {
 
 const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "Blanks", files: "Files" };
 
-/** The figure kinds that have a name of their own, in the words the board and Methods use (r35 real-data N2). */
+/** The figure kinds that have a name of their own, in the words the board and Methods use. */
 export const FIGURE_KIND_NAMES: Record<string, string> = { strip: "dot plot", box: "box plot" };
 
 /** A table command run that tested a trend alone (its analyses: trend). */
@@ -109,7 +109,7 @@ const trendOnly = (config: Obj) => config.tool === "stats" && Array.isArray(conf
 /** A table command's settings and the one test that reads each (`cli_stats`): a second factor, strata, the bootstrap's
     resamples and seed. */
 const READ_BY: Record<string, string> = { factor: "srh", strata: "stratified", n_boot: "bootstrap", seed: "bootstrap" };
-/** A table command setting that none of its run's tests read (`READ_BY`): never shown, as though it changed a result (r14 walk-4). */
+/** A table command setting that none of its run's tests read (`READ_BY`): never shown, as though it changed a result. */
 const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Array.isArray(source.analyses) && !!READ_BY[key] && !source.analyses.includes(READ_BY[key]);
 
 /** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read,
@@ -141,7 +141,7 @@ function testsWords(config: Obj, analyses: readonly Json[]): string {
 }
 
 /** Settings that act only across a stack's slices (speck removal on the 3D masks, the 2D shortcuts compared with 3D): on
-    single planes they did nothing, so a run of single planes only does not list them (r14 walk-3 R14-4). */
+    single planes they did nothing, so a run of single planes only does not list them. */
 const ACROSS_SLICES = new Set(["opening", "shortcuts_2d"]);
 /** Whether every file of a run was a single plane (`n_slices`, recorded by a run that reads stacks): its files are images. */
 export const planar = (config: Record<string, unknown>) => pairOf(config.n_slices, "min", "max")?.max === 1;
@@ -170,7 +170,7 @@ function commandFact(config: Obj, key: string, v: Json): Setting | null {
   if (config.tool !== "stats") return null;
   if (key === "metrics" && Array.isArray(v)) return { key, label: "Measures", value: v.map((m) => metricInfo(String(m)).label).join("; ") };
   if (key === "analyses" && Array.isArray(v)) return { key, label: "Tests", value: testsWords(config, v) };
-  // the group column in the dialog's and Methods' words ("Condition"), never its file name "group" (r13 paper L1)
+  // the group column in the dialog's and Methods' words ("Condition"), never its file name "group"
   if (key === "group" && typeof v === "string") return { key, label: "Groups come from", value: columnLabel(v, null, false) };
   return null;
 }

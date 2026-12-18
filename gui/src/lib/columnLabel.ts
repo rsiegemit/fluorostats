@@ -17,7 +17,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   window: "Window",
   group_a: "First condition",
   group_b: "Second condition",
-  // the quant commands' plots/pvalues.csv names the same facts so: one naming for every comparisons table (r14 walk-2 L-g)
+  // the quant commands' plots/pvalues.csv names the same facts so: one naming for every comparisons table
   condition_a: "First condition",
   condition_b: "Second condition",
   n_a: "n (first)",
@@ -32,7 +32,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   correction: "Correction",
   reason: "Why not tested",
   not_measured_why: "Why not measured",
-  // samples whose stack ends inside the window: their area covers only part of it (r13 paper N18)
+  // samples whose stack ends inside the window: their area covers only part of it
   n_partial: "Samples short of the window",
   same_as: "Same values as",
   n: "n",
@@ -40,7 +40,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   sem: "SEM",
   sd: "SD",
   depth_um: "Depth (µm)",
-  // a depth run's profile tables (depth_tables): in the board's words, never "Bg subtracted", "Normalized", "Lambda" (r13 walk-6 M5)
+  // a depth run's profile tables (depth_tables): in the board's words, never "Bg subtracted", "Normalized", "Lambda"
   raw_mean: "Raw mean intensity",
   bg_subtracted: PROFILE_AXES.bg_subtracted,
   normalized: PROFILE_AXES.normalized,
@@ -108,7 +108,7 @@ export const COLUMN_WORDS: Record<string, string> = {
   power_at_max_n: "Power at the largest size tried",
   n_pilot_a: `${PILOT_SAMPLES} (first)`,
   n_pilot_b: `${PILOT_SAMPLES} (second)`,
-  // agreement of two methods (its method_a/method_b and a/b only in its own tables: `agreementNamed`, r14 paper G1)
+  // agreement of two methods (its method_a/method_b and a/b only in its own tables: `agreementNamed`)
   subset: "Samples",
   difference: "Difference (first − second)",
   bias: "Bias",
@@ -194,7 +194,7 @@ export function columnLabel(name: string, tool: AnalysisId | null, percent = tru
     return summary.stat === "count" ? label : columnLabel(summary.measure, tool, percent).replace(metricInfo(summary.measure, tool).label, label);
   }
   const info = metricInfo(name, tool);
-  // one form of a name with its unit, as the board says it: "Viability (by area, %)", never "(by area) (%)" (r14 walk-3 N12)
+  // one form of a name with its unit, as the board says it: "Viability (by area, %)", never "(by area) (%)"
   if (info.format === "percent") return percent ? labelWithUnit(info.label, "%") : info.label;
   return info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label;
 }

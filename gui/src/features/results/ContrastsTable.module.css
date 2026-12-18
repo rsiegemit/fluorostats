@@ -48,7 +48,7 @@
   font-weight: var(--weight-strong);
 }
 /* At 1280 the table must fit its pane: a long measure name or pair of conditions wraps within a bounded
-   column, so the words column keeps a readable width and the rows stay a line or two high (L3). */
+   column, so the words column keeps a readable width and the rows stay a line or two high. */
 .table tbody th,
 .table td.pair {
   min-width: 10ch;

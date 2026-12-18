@@ -71,7 +71,7 @@ describe("requestThumb", () => {
     expect(result.current).toEqual([false, false]);
     act(() => requestThumb("/q/a.oib", "pic-a"));
     expect(made).toHaveLength(3);
-    // Regression (M7): an unreadable stack is marked so, and kept for the next page, so it is not fetched again
+    // Regression: an unreadable stack is marked so, and kept for the next page, so it is not fetched again
     expect(renderHook(() => useThumbFailed("/q/a.oib")).result.current).toBe(true);
     expect(readUnreadable(localStorage)).toEqual(expect.arrayContaining(["/q/a.oib", "/q/b.oib", "/q/c.oib"]));
   });

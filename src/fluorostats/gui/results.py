@@ -331,7 +331,7 @@ def _small(p: Path, max_dim: int) -> Response:
     except (OSError, Image.DecompressionBombError):  # not an image, or one too large to open
         return Response(status_code=204)
     except (ValueError, SyntaxError, EOFError, struct.error, ZeroDivisionError) as e:
-        # exception ERR-2: Pillow's decoders fail on a corrupt file in errors of their own
+        # Pillow's decoders fail on a corrupt file in errors of their own
         raise HTTPException(422, f"{p.name} could not be read as an image: {e}") from e
     return Response(buf.getvalue(), media_type="image/png")
 

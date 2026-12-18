@@ -41,7 +41,7 @@ interface ObjectsViewProps {
 type View = "one" | "two";
 
 /** Where a measure's histogram starts: 1 for elongation (never below), else at a round step under the smallest value, so a
-    diameter's axis never opens on empty µm below its smallest object (design r3 R3-13). */
+    diameter's axis never opens on empty µm below its smallest object. */
 export const histStart = (column: string): number | null => (column === "elongation" ? 1 : null);
 
 /** Every per-object measure, picked from a menu named by the metric dictionary: one measure's distribution per condition (a rose for angles), or two against each other. */
@@ -50,7 +50,7 @@ export function ObjectsView({ table, tool, group, order, control, chosen, thresh
   const columns = measures.map((m) => m.column);
   const [view, setView] = useState<View>("one");
   const [one, setOne] = useState("eq_diameter_um");
-  // size against shape, else against depth: never diameter against the volume it is worked out from (design r3 R3-14)
+  // size against shape, else against depth: never diameter against the volume it is worked out from
   const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns.find((c) => c === "centroid_z_um") ?? columns.find((c) => !["eq_diameter_um", "volume_um3", "area_um2"].includes(c)) ?? columns[1] ?? ""]);
   const find = (c: string) => measures.find((m) => m.column === c) ?? measures[0]!;
   if (measures.length === 0) return <p className={x.note}>No {words.things} were measured.</p>;

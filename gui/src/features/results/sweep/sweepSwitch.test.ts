@@ -4,7 +4,7 @@ import { notSweptText, settingValue, sweepable, SWITCH, type SweptParam } from "
 
 const param = (over: Partial<SweptParam>): SweptParam => ({ name: "x", label: "X", help: "", kind: "number", default: null, min: null, max: null, step: null, unit: null, choices: null, choice_labels: null, advanced: false, invert: false, ...over });
 
-describe("a switch the catalog marks is repeated off and on (r14 walk-2 L-j)", () => {
+describe("a switch the catalog marks is repeated off and on", () => {
   const floor = param({ name: "fit_offset", label: "Fit a background floor", kind: "boolean", default: false, sweep: true });
   const welch = param({ name: "parametric", label: "Also run Welch t-tests", kind: "boolean", default: false });
   const analysis = { id: "depth", params: [floor, welch, param({ name: "n_surface", kind: "integer" })] } as unknown as Analysis;
@@ -15,7 +15,7 @@ describe("a switch the catalog marks is repeated off and on (r14 walk-2 L-j)", (
     expect(offered[0]).toMatchObject({ kind: "choice", choices: SWITCH });
   });
 
-  // r15 walk-6 R15-4: never "each condition has its own" blank, which a run of shared blanks contradicts
+  // never "each condition has its own" blank, which a run of shared blanks contradicts
   it("says plainly which settings are not repeated, and why", () => {
     const depth = { params: [param({ name: "channel", label: "Dye channel", kind: "channel" }), param({ name: "auc_windows_um", label: "Depth ranges for the area under the curve", kind: "windows" })], uses_blank: true } as unknown as Analysis;
     expect(notSweptText(depth)).toBe(

@@ -11,7 +11,7 @@ describe("one p and q style everywhere", () => {
     expect(fmtStat(0)).toBe("< 10⁻¹⁵");
     expect(fmtStat(null)).toBe("—");
   });
-  it("never rounds a p or q onto or across the clear level 0.05: a clear one reads below it, an unclear one above it (r13 corr R1)", () => {
+  it("never rounds a p or q onto or across the clear level 0.05: a clear one reads below it, an unclear one above it", () => {
     expect(fmtStat(0.0499)).toBe("0.0499");
     expect(fmtStat(0.0498834)).toBe("0.0499");
     expect(fmtStat(0.04995)).toBe("0.04995");
@@ -22,7 +22,7 @@ describe("one p and q style everywhere", () => {
     expect(fmtStat(0.05)).toBe("0.05");
     expect(fmtStat(0.0494)).toBe("0.049");
   });
-  it("reads a q of exactly 0.05, however floating point stores it, as the level itself and not clear (r14 corr H-A)", () => {
+  it("reads a q of exactly 0.05, however floating point stores it, as the level itself and not clear", () => {
     // Benjamini–Hochberg of p = 1/70 over 7 measures at rank 2
     const q = ((1 / 70) * 7) / 2;
     expect(q).toBeLessThan(0.05);
@@ -33,7 +33,7 @@ describe("one p and q style everywhere", () => {
     expect(belowAlpha(0.0501)).toBe(false);
     expect(belowAlpha(0.01, 0.01)).toBe(false);
   });
-  it("rounds a whole-number mean to three figures as any other, a count kept exact (r13 corr L6)", () => {
+  it("rounds a whole-number mean to three figures as any other, a count kept exact", () => {
     expect(fmtSig(216005, undefined, false)).toBe("216,000");
     expect(fmtSig(210443.5, undefined, false)).toBe("210,000");
     expect(fmtSig(3581)).toBe("3,581");
@@ -83,9 +83,9 @@ describe("format", () => {
     expect(basename("/a/b/c.oib")).toBe("c.oib");
     expect(listed(["a", "b", "c"])).toBe("a, b and c");
     expect(listed([".tif", ".lif", ".czi"], "or")).toBe(".tif, .lif or .czi");
-    // a name two files share is told apart by its folder (r15 walk R3)
+    // a name two files share is told apart by its folder
     expect(namesApart(["/d/A/pic.bmp", "/d/B/pic.bmp", "/d/B/other.bmp"])).toEqual(["A/pic.bmp", "B/pic.bmp", "other.bmp"]);
-    // so is one named like a file among `among` (the stacks kept in the run), which is not itself listed (r33 real-data N-1)
+    // so is one named like a file among `among` (the stacks kept in the run), which is not itself listed
     expect(namesApart(["/d/A/pic.bmp", "/d/B/other.bmp"], ["/d/C/pic.bmp", "/d/B/other.bmp", "/d/C/more.bmp"])).toEqual(["A/pic.bmp", "other.bmp"]);
     expect(dirname("/a/b/c.oib")).toBe("/a/b");
     expect(commonFolder(["/d/exp/Glass/1.oib", "/d/exp/Agar/2.oib"])).toBe("/d/exp");

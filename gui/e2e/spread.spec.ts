@@ -21,7 +21,7 @@ test("measures turned on lead the board, each tested, and the spread is correlat
   await expect(gini.getByRole("button", { name: /^Test/ })).toHaveCount(0);
   await expect(summary.getByRole("region", { name: /^Clustering of objects \(Morisita\)/ })).toBeVisible();
   const agree = summary.getByRole("region", { name: "Spatial statistics compared" });
-  // right under the board's header, above the measures' panels: never behind every card (paper 4)
+  // right under the board's header, above the measures' panels: never behind every card
   const [agreeBox, giniBox] = [await agree.boundingBox(), await gini.boundingBox()];
   expect(agreeBox!.y).toBeLessThan(giniBox!.y);
   await expect(agree.getByText(/^(Unevenness of object spread \(Gini\) (rises|falls) most closely with .+ \(Spearman ρ [+−]?\d\.\d{2}, n = 6 samples\)\.|No statistic varies)/)).toBeVisible();

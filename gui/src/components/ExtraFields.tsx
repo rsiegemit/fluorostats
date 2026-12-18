@@ -259,7 +259,7 @@ export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table, context.values)} />;
   if (p.kind === "column") {
-    // a second factor is never the group column (r15 Live/Dead R15-2): with nothing else, said so
+    // a second factor is never the group column: with nothing else, said so
     const options = columnOptions(p, table, context.values);
     if (table && options.length === 0 && isGrouping(p.name)) return <CheckList param={p} value={[]} onChange={onChange} options={[]} />;
     return <Pick param={p} value={value} onChange={onChange} options={options} labels={table?.columnLabels} />;

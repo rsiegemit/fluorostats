@@ -12,7 +12,7 @@ describe("DepthChart", () => {
   it("says what 1 is on its axis as Methods and the figures do: the mean of the first slices normalised to", () => {
     const { rerender } = render(<DepthChart points={points} nSurface={3} />);
     const caption = screen.getByText(/^Normalised intensity \(1 = mean of the first 3 slices\)/);
-    // one text node, so no reader hears a space before the bracket (desktop r46 AX-4)
+    // one text node, so no reader hears a space before the bracket
     expect(caption.childNodes).toHaveLength(1);
     expect(screen.getByText(/^Normalised intensity \(1 = mean of the first 3 slices\)/)).toBeInTheDocument();
     rerender(<DepthChart points={points} nSurface={1} />);
@@ -21,7 +21,7 @@ describe("DepthChart", () => {
     expect(screen.getByText("Intensity, mean of the first slices = 1")).toBeInTheDocument();
   });
 
-  it("names the slices the profile was normalised to on a short stack, as the engine takes them (r15 ood L8)", () => {
+  it("names the slices the profile was normalised to on a short stack, as the engine takes them", () => {
     expect([surfaceSlicesUsed(3, 40), surfaceSlicesUsed(3, 4), surfaceSlicesUsed(3, 3), surfaceSlicesUsed(3, 2), surfaceSlicesUsed(3, 1)]).toEqual([3, 3, 2, 1, 1]);
     expect(surfaceSlicesUsed(null, 2)).toBeNull();
     render(<DepthChart points={points} nSurface={surfaceSlicesUsed(3, 3)} />);

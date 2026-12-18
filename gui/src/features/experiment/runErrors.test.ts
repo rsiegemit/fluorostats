@@ -18,7 +18,7 @@ describe("why a run stopped, in the app's words", () => {
     expect(runErrorWords("middle.oib is not a stack in Gel")).toBe("middle.oib is not a stack in Gel. Set up the experiment again from that folder.");
   });
 
-  it("says a manifest's files that are gone as how many and their folder's name, never its clauses or paths (r13 walk-2 M1)", () => {
+  it("says a manifest's files that are gone as how many and their folder's name, never its clauses or paths", () => {
     const error = [
       "invalid depth manifest:",
       "- group 'A': background /private/tmp/w/Gel copy/A blank.oib does not exist",

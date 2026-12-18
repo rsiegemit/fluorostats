@@ -32,7 +32,7 @@ type OpenTarget =
 export class GrantUnanswered extends Error {}
 
 /** How long to wait before asking the engine a second time: the first request after it restarts can fail before the
-    window has settled on it (r13 desktop N2). */
+    window has settled on it. */
 const GRANT_RETRY_MS = 1000;
 
 /** Whether the engine answered and refused the paths (a whole disk, a path no longer there), rather than not answering. */
@@ -76,7 +76,7 @@ export function useGrantChosen() {
 const unanswered = (e: unknown) => !(e instanceof ApiError);
 
 /** Asks for one read of an opened path: one the window gave up on is asked again, so a folder macOS holds for minutes opens
-    once it is allowed (r38 tccsim: held 135 s, given up on twice). */
+    once it is allowed (held 135 s, given up on twice). */
 const ASKS = 4;
 
 /** `read`, asked again while it gets no answer at all (`unanswered`), `ASKS` times in all. */
@@ -161,7 +161,7 @@ export function deniedHelp(path: string, platform: Platform, desktop: boolean): 
 }
 
 /** How long a folder may take to list before the window says what it waits for: macOS holds the request while its
-    permission prompt is up, and the window showed Home with nothing said (r37 desktop-window N1). */
+    permission prompt is up, and the window showed Home with nothing said. */
 export const SLOW_LISTING_MS = 3000;
 
 /** What a read the system has not answered is waiting for, as a short line: "Waiting for macOS to let FluoroStats read this folder…". */
@@ -231,7 +231,7 @@ async function firstUsual(stacks: readonly Entry[], headers: (paths: string[]) =
 
 /** The stack a dataset folder opens at: its own first stack (not a blank) with the channels most of them carry, else that
     of its first sub-folder that holds one (a dataset holds one folder per condition, and a folder of blanks is no
-    condition: opened on a blank the analysis would follow the folders' names, not the data, r35 real-data D2). A blank
+    condition: opened on a blank the analysis would follow the folders' names, not the data). A blank
     only when nothing else is there; null when no folder holds a stack. `onSkip` is told of a stack passed over for its odd channels. */
 export async function firstStackOf(folder: string, list: (folder: string) => Promise<Listing>, headers: (paths: string[]) => Promise<StackHeader[]>, onSkip?: (skipped: Entry) => void): Promise<string | null> {
   const first = async (l: Listing) => {
@@ -255,7 +255,7 @@ export async function firstStackOf(folder: string, list: (folder: string) => Pro
   return blank;
 }
 
-/** Why a dataset did not open on its first stack by name, said beside the stack's place in its folder (r37 desktop-window O2). */
+/** Why a dataset did not open on its first stack by name, said beside the stack's place in its folder. */
 export const startNoteText = (skipped: string) => `“${fileStem(basename(skipped))}” was passed over as the first stack: it was imaged with other channels than most of this folder's stacks.`;
 
 /** What is said of a path whose reads were never answered, however often asked. */

@@ -1,5 +1,5 @@
 // A stack that records its in-plane size and no z-step: Explore says its depths in slices, never in px, and never as a
-// pixel size (r33 real-data N-1).
+// pixel size.
 
 import { expect, login, openStack, test } from "./fixtures";
 
@@ -17,7 +17,7 @@ test("a stack with no z-step has its depth ranges and depth readouts in slices, 
 });
 
 for (const [width, height] of [[1280, 800], [1100, 750]] as const) {
-  test(`a warning under Results never scrolls the inspector off its headline at ${width}x${height} (r38 app-real R1)`, async ({ page }) => {
+  test(`a warning under Results never scrolls the inspector off its headline at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await login(page);
     await openStack(page, ["nozstep"], "zonly.tif");

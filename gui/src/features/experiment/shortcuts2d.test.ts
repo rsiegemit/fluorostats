@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Imaging, Param } from "@/api/types";
 import { SHORTCUTS_2D, carriedShortcuts, samplesNoun, shortcutSettings, shortcutsUnavailable, shortcutsWaiting, withShortcuts, withoutFlatShortcuts } from "./shortcuts2d";
 
-// Regression (r14 paper L4): Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
+// Regression: Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
 describe("Explore's settings carried to Experiment", () => {
   it("carry the 2D shortcuts only when switched on", () => {
     expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: false })).toEqual({ threshold: "otsu" });
@@ -10,7 +10,7 @@ describe("Explore's settings carried to Experiment", () => {
     expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: true })).toEqual({ threshold: "otsu", [SHORTCUTS_2D]: true });
   });
 
-  it("are not offered in Explore on a single plane (r15 quant walk S14)", () => {
+  it("are not offered in Explore on a single plane", () => {
     const analysis = { id: "viability", params: [{ name: SHORTCUTS_2D } as Param, { name: "channel" } as Param] };
     expect(withoutFlatShortcuts(analysis, 1).params.map((p) => p.name)).toEqual(["channel"]);
     expect(withoutFlatShortcuts(analysis, 12)).toBe(analysis);
@@ -21,7 +21,7 @@ describe("Explore's settings carried to Experiment", () => {
 const PARAM = { name: SHORTCUTS_2D, label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false } as Param;
 const imaged = (slices: number): Imaging => ({ shape: [2, slices, 64, 64], voxel_um: [1, 1, 1], calibrated: true, channels: [], constant: null });
 
-describe("the 2D shortcuts compared with 3D (r12 paper L4)", () => {
+describe("the 2D shortcuts compared with 3D", () => {
   const stacks = new Map([
     ["/d/a.tif", imaged(30)],
     ["/d/b.tif", imaged(12)],
@@ -40,7 +40,7 @@ describe("the 2D shortcuts compared with 3D (r12 paper L4)", () => {
     expect(withShortcuts({ [SHORTCUTS_2D]: false }, [PARAM], { [SHORTCUTS_2D]: false }, ["/d/a.tif"], stacks)).toEqual({ [SHORTCUTS_2D]: false });
   });
 
-  it("cannot be switched on when every image is a single plane, and are sent off then (r14 walk-3 R14-4)", () => {
+  it("cannot be switched on when every image is a single plane, and are sent off then", () => {
     const planes = new Map([
       ["/d/p.tif", imaged(1)],
       ["/d/q.tif", imaged(1)],
@@ -56,7 +56,7 @@ describe("the 2D shortcuts compared with 3D (r12 paper L4)", () => {
   });
 });
 
-describe("what an experiment's samples are called (r15 Live/Dead R15-6)", () => {
+describe("what an experiment's samples are called", () => {
   it("is images when every one is a single plane, or for an analysis of 2D images", () => {
     const of = (slices: number) => ({ shape: [2, slices, 8, 8] }) as unknown as Imaging;
     const flat = new Map([["/d/a.tif", of(1)], ["/d/b.tif", of(1)]]);

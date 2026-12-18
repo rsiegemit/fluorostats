@@ -63,7 +63,7 @@ def injection_layout(folder):
     return path
 
 
-# Pre-W16 (ca73409) auc_per_stack.csv: (stack, lambda_um, auc_normalized_0_10um,
+# auc_per_stack.csv as an earlier version wrote it: (stack, lambda_um, auc_normalized_0_10um,
 # auc_normalized_0_29um, auc_normalized_full)
 EXPECTED_STACKS = {
     "Glass deep 0": [40.0316, 9.07246, 21.1557, 37.5815],
@@ -78,7 +78,7 @@ EXPECTED_STACKS = {
     "Hollow short 1": [NAN, 9.52607, 24.6543, 24.6543],
 }
 
-# Pre-W16 contrasts.csv: (metric, p_value)
+# contrasts.csv as an earlier version wrote it: (metric, p_value)
 EXPECTED_P = {
     ("auc_normalized", "0_10um"): 0.1,
     ("auc_normalized", "0_29um"): 0.1,

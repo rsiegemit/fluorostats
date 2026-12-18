@@ -1,4 +1,4 @@
-// The settings column as one kind of row and a few labelled groups (design review v0.11, H2 and H3): a label is nearer
+// The settings column as one kind of row and a few labelled groups: a label is nearer
 // its own control than the one above, the advanced settings fold into groups in a sensible order that keep their values
 // and tab order, a size set in pixels or in µm is one row that can never send both, and "Off" says what 0 does.
 

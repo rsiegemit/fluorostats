@@ -9,7 +9,7 @@ describe("a run on the experiment's conditions says how they were named", () => 
   const group = (name: string, named_by?: string) => ({ name, ...(named_by ? { named_by } : {}), stacks: [{ path: `/d/${name}_1.oib` }, { path: `/d/${name}_2.oib` }] });
   const on = (groups: object[]) => ({ ...run, conditions: "/x/conditions.json", resolved: { groups } });
 
-  it("by each file's name when every condition was read from the file names (r29 real-data N34)", () => {
+  it("by each file's name when every condition was read from the file names", () => {
     expect(methodsParagraph(on([group("Ctrl", "filename"), group("Drug", "filename")]))).toContain("grouped into conditions by each file's name.");
   });
 
@@ -25,11 +25,11 @@ describe("a folder run's Methods paragraph", () => {
     expect(text).toContain("One further file (bad.oib) could not be measured and was left out of the results.");
     expect(methodsParagraph(run)).toContain("on 4 z-stacks");
     expect(methodsParagraph(run)).not.toContain("could not be measured");
-    // one file in words of one (r15 quant walk RG1)
+    // one file in words of one
     expect(methodsParagraph({ ...run, tool: "quant2d", files_read: { files: ["/d/A/1.png"] } })).toContain("on 1 image,");
   });
 
-  // Regression (r21 N10): a container or a plane folder is listed once per image it holds; the count is of what was measured
+  // Regression: a container or a plane folder is listed once per image it holds; the count is of what was measured
   it("counts a stack for each entry the record lists, a container once per series and a plane folder once per stack", () => {
     const series = ["/d/A/c1.ome.tif", "/d/A/c1.ome.tif", "/d/A/c1.ome.tif", "/d/B/c2.ome.tif", "/d/B/c2.ome.tif", "/d/B/c2.ome.tif"];
     expect(methodsParagraph({ ...run, files_read: { files: series } })).toContain("on 6 z-stacks");
@@ -46,7 +46,7 @@ describe("a folder run's Methods paragraph", () => {
     expect(methodsParagraph(depthRun)).toContain("B (n = 3)");
   });
 
-  it("quotes a condition named by a number, so that it reads as a name, never a count (r12 ood L12)", () => {
+  it("quotes a condition named by a number, so that it reads as a name, never a count", () => {
     const stacks = (name: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${name}-${i}`, path: `/d/${name}/s${i}.tif`, role: "primary" }));
     const groups = [{ name: "4", stacks: stacks("4", 3) }, { name: "12", stacks: stacks("12", 2) }, { name: "Drug 2", stacks: stacks("Drug 2", 2) }];
     const text = methodsParagraph({ tool: "depth", status: "complete", resolved: { channel: 0, groups } });

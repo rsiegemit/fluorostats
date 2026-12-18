@@ -1,6 +1,6 @@
 // One choice of a condition's blanks: Explore and a fill both call `chooseBlanks`, and a fill reads the stacks whenever
 // its blanks were not all imaged alike, so near but non-transitive slice counts (18, 20, 22) cannot make them differ
-// by the order the blanks are listed in (r33 real-data: Explore's `sharedBlanks` against the run's blank choice).
+// by the order the blanks are listed in (Explore's `sharedBlanks` against the run's blank choice).
 import { describe, expect, it, vi } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { sharedBlanks } from "@/features/analyze/blank";

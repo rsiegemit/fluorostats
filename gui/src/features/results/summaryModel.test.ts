@@ -92,7 +92,7 @@ describe("chartable metrics", () => {
     expect(chartableMetrics("depth", table).map((m) => m.column)).toEqual(["lambda_um", "auc_absolute_0_100um", "mystery_score"]);
   });
 
-  it("lists an area once, in µm² when calibrated and by its pixel column when not, never twice as px² (r14 walk-4 G2)", () => {
+  it("lists an area once, in µm² when calibrated and by its pixel column when not, never twice as px²", () => {
     const areas: Table = { columns: ["condition", "file", "mean_cluster_area_px", "mean_cluster_area_um2"], rows: [["A", "a.png", 164, 164]], truncated: false };
     expect(chartableMetrics("quant2d", areas).map((m) => m.column)).toEqual(["mean_cluster_area_um2"]);
     setPixelUnits(true);

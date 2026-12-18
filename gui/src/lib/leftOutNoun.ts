@@ -5,5 +5,5 @@
 const unusable = (why: string | undefined) => !!why && /^could not be (read|measured)\b/i.test(why.trim());
 
 /** What left-out files are called: `noun` ("stack", "image") when each is one, "file" when any could not be read or measured,
-    which is no stack (a damaged or empty file, a single picture under a z-stack analysis) (r14 walk-1 N-3). */
+    which is no stack (a damaged or empty file, a single picture under a z-stack analysis). */
 export const leftOutNoun = (paths: readonly string[], why: Readonly<Record<string, string>> = {}, noun = "stack") => (paths.some((p) => unusable(why[p])) ? "file" : noun);

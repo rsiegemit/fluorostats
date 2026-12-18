@@ -75,8 +75,8 @@ export function runChoiceHelp(count: number, saved: number): string {
   return "Another run of this app that saved its objects as label images, e.g. the same images with other settings, or a repeat at another threshold method.";
 }
 
-/** "Or one of your runs": the app's 2D and 3D runs that saved label images, those on the same images first; one that saved none is left out (the help says why, r12 paper L22).
-    With none to choose, only the sentence saying so and how to make one, never an empty "None" list (r13 walk-4 N1). */
+/** "Or one of your runs": the app's 2D and 3D runs that saved label images, those on the same images first; one that saved none is left out (the help says why).
+    With none to choose, only the sentence saying so and how to make one, never an empty "None" list. */
 function RunChoice({ runs, chosen, onChange }: { runs: ReturnType<typeof segmentationRuns>; chosen: string; onChange: (v: string) => void }) {
   const id = useId();
   const label = useRunLabel();

@@ -400,7 +400,7 @@ def flag_pseudo_replication(table: pd.DataFrame) -> pd.DataFrame:
 # A measure whose values are, sample by sample, those of a measure before it in the run (a
 # window the stacks fill alike, a count that equals another) is the same test: only the first
 # is tested and counted in its correction family; the twin is listed not tested, for this
-# reason, naming the first (owner decision).
+# reason, naming the first.
 SAME_VALUES_REASON = "same values as {}"
 
 

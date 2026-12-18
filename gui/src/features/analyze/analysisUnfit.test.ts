@@ -5,7 +5,7 @@ const liveDead = { title: "Live/Dead viability", planes: "3d", found_classes: ["
 const depth = { title: "Dye penetration", planes: "3d", found_classes: [] } as unknown as Analysis;
 const coverage = { title: "2D coverage", planes: "2d", found_classes: [] } as unknown as Analysis;
 
-describe("one rule for which analyses fit the stacks, in Explore and Experiment alike (r14 walk-6 N5)", () => {
+describe("one rule for which analyses fit the stacks, in Explore and Experiment alike", () => {
   it("greys Live/Dead for stacks of one channel, with why", () => {
     expect(analysisUnfit(liveDead, 40, 1)).toBe("needs two channels");
     expect(analysisUnfit(liveDead, 40, 2)).toBeNull();
@@ -19,7 +19,7 @@ describe("one rule for which analyses fit the stacks, in Explore and Experiment 
     expect(analysisUnfit(depth, 40, 1)).toBeNull();
   });
 
-  it("greys Live/Dead for a single picture (PNG, JPEG, BMP), which only an analysis of 2D images reads (r15 Live/Dead R15-4)", () => {
+  it("greys Live/Dead for a single picture (PNG, JPEG, BMP), which only an analysis of 2D images reads", () => {
     expect(analysisUnfit(liveDead, 1, 3, true)).toBe("needs TIFF, OIB, CZI, LIF or ND2 files");
     expect(analysisUnfit(liveDead, 1, 3, false)).toBeNull();
     expect(analysisUnfit(coverage, 1, 3, true)).toBeNull();

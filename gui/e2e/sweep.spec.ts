@@ -38,12 +38,12 @@ test("a run repeated at two other values shows each measure against the setting"
   const share = panel.getByRole("region", { name: "Share of material volume" });
   await expect(share.getByRole("img", { name: /against “Brighter than surroundings by” for Control, Treated/ })).toBeVisible();
   await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No pair of conditions differs clearly/)).toBeVisible();
-  // Regression (corr L8, L9.1): a value with no clear pair states its Kruskal–Wallis q, or has none to state (two conditions)
+  // Regression: a value with no clear pair states its Kruskal–Wallis q, or has none to state (two conditions)
   const noPair = share.getByText(/^No pair of conditions differs clearly/);
   if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \((the two conditions|the highest mean against the lowest|.+ against .+), q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^;)]+)?\)/);
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
-  // as wide as its numbers, never spread over the panel (r13 walk-3 N7)
+  // as wide as its numbers, never spread over the panel
   const [tableBox, shareBox] = [await share.getByRole("table").boundingBox(), await share.boundingBox()];
   expect(tableBox!.width).toBeLessThan(shareBox!.width * 0.75);
 
@@ -53,14 +53,14 @@ test("a run repeated at two other values shows each measure against the setting"
   await tab(page, "Sweep").click();
   await expect(tabPanel(page).getByRole("list", { name: "The runs of this sweep" }).getByText("2 ×", { exact: true })).toBeVisible();
 
-  // Regression (r13 walk-3 R13-7): the repeat's record says in words what it changed, and names the run it repeats
+  // Regression: the repeat's record says in words what it changed, and names the run it repeats
   await tab(page, "Record").click();
   const about = tabPanel(page).locator("dl").first();
   await expect(about).toContainText(/Repeated at\s*Brighter than surroundings by 2/);
   await expect(about).toContainText(`Repeat of${LABEL}`);
   await expect(tabPanel(page)).not.toContainText("(sweep)");
 
-  // Regression (r13 walk-3 L9): the Runs list keeps each repeat's value, its title fitted by the width its row draws
+  // Regression: the Runs list keeps each repeat's value, its title fitted by the width its row draws
   await page.getByRole("banner").getByRole("button", { name: /^Runs/ }).click();
   for (const value of ["1.3", "2"]) {
     const row = page.getByRole("button", { name: `Open results: ${LABEL} · Brighter than surroundings by ${value}` }).first();
@@ -69,7 +69,7 @@ test("a run repeated at two other values shows each measure against the setting"
   }
 });
 
-// Regression (design review v0.11): the dialog was drawn by the footer's button, which goes with the run index when the
+// Regression: the dialog was drawn by the footer's button, which goes with the run index when the
 // window is narrow (1100 px, 200 % zoom): the Record's own button then opened nothing
 test("the Record's Repeat button opens its dialog when the run index has folded away", async ({ page }) => {
   test.setTimeout(240_000);
@@ -81,7 +81,7 @@ test("the Record's Repeat button opens its dialog when the run index has folded 
 });
 
 test("a sweep of many conditions reads each value's test across all of them", async ({ page }) => {
-  // Regression (corr L8, L9.1): with no clear pair among many conditions, the verdict states the run's own
+  // Regression: with no clear pair among many conditions, the verdict states the run's own
   // Kruskal–Wallis q (or that the conditions differ overall), never only the pair's
   test.setTimeout(420_000);
   const run = await runJob({ kind: "quant2d", label: `E2E many sweep ${Date.now()}`, input_dir: path.join(dataRoot(), "many"), params: { no_overlays: true, workers: "1" } }, 150_000);

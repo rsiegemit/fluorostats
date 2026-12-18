@@ -14,7 +14,7 @@ import { sampleNoun } from "@/lib/sampleNoun";
 /** What the whole experiment would cost with these settings, on one line beside the button ("616 MB", or
     "14 stacks · about 3 minutes"), and in full in its tooltip ("14 stacks in this dataset, about 3 minutes here; this
     stack needs about 615.5 MB of memory"; "image" for a single plane, `planes` 1). Single pictures count only for an
-    analysis of images (`analysis.planes` "2d"), as a fill leaves them out of a z-stack analysis (r31 real-data G-2). The time shows once a run of this
+    analysis of images (`analysis.planes` "2d"), as a fill leaves them out of a z-stack analysis. The time shows once a run of this
     analysis has finished on this computer; the memory for analyses that can pool pixels (`estimate`, of the open stack). */
 export function RunCost({ kind, estimate, planes = null, analysis = null }: { kind: string; estimate?: PreviewEstimate | null; planes?: number | null; analysis?: CheckedAnalysis | null }) {
   const noun = sampleNoun(analysis, planes === 1);
@@ -22,10 +22,10 @@ export function RunCost({ kind, estimate, planes = null, analysis = null }: { ki
   const tree = useTreeStacks();
   const left = analysis?.planes === "2d" ? [] : tree.pictures;
   const opened = tree.readable.filter((p) => !looksLikeBlank(p) && !left.includes(p));
-  // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack (r13 ood M6)
+  // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack
   const headers = useHeaders(opened);
   const read = opened.filter((p) => headers.get(p)?.state !== "unreadable");
-  // and that the analysis can measure, as a fill counts them (`unmeasurable`): a lone 2D image is no z-stack (r35 real-data)
+  // and that the analysis can measure, as a fill counts them (`unmeasurable`): a lone 2D image is no z-stack
   const unfit = unmeasurable(headerImaging(new Map(), headers), analysis);
   const readable = read.filter((p) => !unfit.has(p));
   // each image a file holds is a stack the run measures (an OME-TIFF's series), as Experiment and the Runs list count them
@@ -50,8 +50,7 @@ export function RunCost({ kind, estimate, planes = null, analysis = null }: { ki
   return (
     <Tooltip content={sentence} className={s.costTip}>
       <p className={s.cost}>
-        {/* the count, then the time or memory on a line of its own under it: both whole, never cut ("24 stacks · un…":
-            r13 desktop X11, aes X15) */}
+        {/* the count, then the time or memory on a line of its own under it: both whole, never cut ("24 stacks · un…") */}
         <span aria-hidden="true" className={s.costLine}>
           {count && <span className={s.costCount}>{count}</span>}
           {rest && <span className={s.costRest}>{rest}</span>}

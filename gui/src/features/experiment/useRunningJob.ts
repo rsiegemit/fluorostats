@@ -10,7 +10,7 @@ import { useRunPlans } from "./runPlan";
 import { rememberRun } from "./runEstimate";
 
 /** What is announced when a run ends on screen, its samples in the run's own word: "1 image measured" for single 2D
-    images, never "1 stack" (r14 walk-4). */
+    images, never "1 stack". */
 export const finishedWords = (done: number, noun: string) => `Run finished: ${done} ${noun}${done === 1 ? "" : "s"} measured. Results are open.`;
 
 /** The run shown on the Running screen: its job, live log and plan, the time left, and

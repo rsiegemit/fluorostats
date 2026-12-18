@@ -1,4 +1,4 @@
-// A bright-region run's settings in Methods: each by the one name the settings form and the Record give it (r15 paper N16).
+// A bright-region run's settings in Methods: each by the one name the settings form and the Record give it.
 
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param } from "@/api/types";

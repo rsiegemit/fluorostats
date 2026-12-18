@@ -113,7 +113,7 @@
 
 /* forced colours flatten fills: the primary button keeps its boundary */
 @media (forced-colors: active) {
-  /* every button keeps a boundary when the system draws backgrounds as the page (r13 walk-4) */
+  /* every button keeps a boundary when the system draws backgrounds as the page */
   .primary,
   .secondary,
   .quiet {

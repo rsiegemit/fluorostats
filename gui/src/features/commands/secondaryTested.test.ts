@@ -1,4 +1,4 @@
-// A trend or test sent from the board names only the measures it tests as corrected apart (r29 app-real N2).
+// A trend or test sent from the board names only the measures it tests as corrected apart.
 import { describe, expect, it } from "vitest";
 import { secondaryTested } from "./commandModel";
 

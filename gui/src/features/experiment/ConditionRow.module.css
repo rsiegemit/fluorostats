@@ -481,7 +481,7 @@
     bottom: auto;
     left: var(--space-1);
   }
-  /* both corner buttons flush with the tile's top: no sliver of the pick left above them (2.5.8, r13 a11y L8) */
+  /* both corner buttons flush with the tile's top: no sliver of the pick left above them (2.5.8) */
   .leaveOut {
     top: 0;
   }

@@ -49,7 +49,7 @@ export function takeSettingLabels(analyses: readonly { params: readonly { name: 
 
 /** `text` with each setting it names by its manifest key said as its form does, a switch as "the switch “…”" and any
     other setting by its label ("set seg.min_diameter_um to a size in the sample or a smaller min_size": the pixel form of
-    that setting, which the form has not, is "a smaller value"; r38 app-real plainMessage). */
+    that setting, which the form has not, is "a smaller value"). */
 export function inSettingWords(text: string): string {
   const named = [...settings].sort((a, b) => b[0].length - a[0].length).reduce((out, [key, said]) => out.split(key).join(said), text);
   return named.replace(/\ba smaller min_size\b/g, "a smaller value");

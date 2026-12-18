@@ -175,7 +175,7 @@ def test_a_right_to_left_name_is_reordered_once_however_often_it_is_made_drawabl
 
 def test_a_matplotlib_that_lays_text_out_itself_is_given_names_as_written(monkeypatch):
     # matplotlib 3.11 orders right-to-left text and joins Arabic letters itself: a name
-    # put in visual order first would be drawn backwards and unjoined (r15 depth walk N5)
+    # put in visual order first would be drawn backwards and unjoined
     assert figure_text._LAYS_OUT == hasattr(figure_text.FT2Font, "_layout")
     monkeypatch.setattr(figure_text, "_LAYS_OUT", True)
     fig, ax = plt.subplots()

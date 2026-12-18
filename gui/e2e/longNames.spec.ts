@@ -1,4 +1,4 @@
-// Long names in the library drawer and the stack rail (r37 desktop-window F5): the rail wraps a name at its parts and never
+// Long names in the library drawer and the stack rail: the rail wraps a name at its parts and never
 // hyphenates inside a word, a crumb of the drawer's path keeps a readable width and never lies under the next, and a file name
 // that is cut keeps its extension.
 
@@ -46,7 +46,7 @@ async function openedFolder(page: Page, folder: string): Promise<void> {
   await opened(page, folder);
 }
 
-test("a long path and long file names in the drawer keep their crumbs apart and their extensions (r37 desktop-window F5)", async ({ page }, info) => {
+test("a long path and long file names in the drawer keep their crumbs apart and their extensions", async ({ page }, info) => {
   await withLongNames(page, info.project.name, async (tables) => {
     await openedFolder(page, tables);
     const library = page.getByRole("dialog", { name: "Library" });
@@ -54,7 +54,7 @@ test("a long path and long file names in the drawer keep their crumbs apart and 
     const crumbs = trail.getByRole("button");
     await expect(crumbs.first()).toBeVisible();
 
-    // a path of more than three folders folds the ones between its first and last two into one "…", its tooltip naming them (r38 app-real F5)
+    // a path of more than three folders folds the ones between its first and last two into one "…", its tooltip naming them
     const fold = trail.getByRole("button", { name: /^Show the folders between/ });
     await expect(fold).toHaveText("…");
     await expect(fold).toHaveAttribute("title", /^Long names .* \/ A study folder with a long name$/);
@@ -87,7 +87,7 @@ test("a long path and long file names in the drawer keep their crumbs apart and 
   });
 });
 
-test("a long stack name keeps its extension in the narrow name column beside its picture, and a name that fits has no gap in its middle (r38 app-real F5, N2)", async ({ page }, info) => {
+test("a long stack name keeps its extension in the narrow name column beside its picture, and a name that fits has no gap in its middle", async ({ page }, info) => {
   await withLongNames(page, info.project.name, async (_tables, stacks) => {
     // the folder holding both, opened as a folder of folders: its drawer lists the one of stacks
     await openedFolder(page, path.dirname(stacks));
@@ -121,7 +121,7 @@ test("a long stack name keeps its extension in the narrow name column beside its
   });
 });
 
-test("the rail wraps a name at its parts and never hyphenates inside a word (r37 desktop-window F5)", async ({ page }, info) => {
+test("the rail wraps a name at its parts and never hyphenates inside a word", async ({ page }, info) => {
   await withLongNames(page, info.project.name, async (_tables, stacks) => {
     await openedFolder(page, stacks);
     const rail = page.getByRole("complementary", { name: "Stacks" });
@@ -151,7 +151,7 @@ test("the rail wraps a name at its parts and never hyphenates inside a word (r37
     });
     expect(lines.join("|")).toMatch(/^(image-\|final_0000|image-final_\|0000|image-final_0000)$/);
 
-    // the dataset's heading: a word of 12 letters is whole in the rail's width, never broken ("permabilit" / "y", r38 app-real F5)
+    // the dataset's heading: a word of 12 letters is whole in the rail's width, never broken ("permabilit" / "y")
     const heading = await rail.locator("[class*=folder]").evaluate((el) => {
       const range = document.createRange();
       const text = el.firstChild as Text;

@@ -75,7 +75,7 @@ def test_stats_all_analyses_write_tables_lines_and_record(table, tmp_path):
 
 
 def test_stats_records_the_mann_whitney_method_the_environment_sets(table, tmp_path, monkeypatch):
-    # Regression (cycle engine #3): FLUOROSTATS_MWU_METHOD changed every p with no record.
+    # Regression: FLUOROSTATS_MWU_METHOD changed every p with no record.
     monkeypatch.setitem(stats._MWU_DEFAULT, "method", "exact")  # the CLI sets it: put back
     monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")
     assert _run("stats", table, "--output", tmp_path / "s").exit_code == 0
@@ -149,7 +149,7 @@ def test_stats_measure_where_filters_one_measure_only(table, tmp_path):
     assert trend.loc["m2", "n"] == 18 and trend.loc["m2", "n_groups"] == 3
     # each metric's order is the groups its test ran on
     assert (trend.loc["m1", "order"], trend.loc["m2", "order"]) == ("A < B", "A < B < C")
-    # m1 has values in 2 of the 3 ordered groups: not a trend, not tested (corr M1)
+    # m1 has values in 2 of the 3 ordered groups: not a trend, not tested
     assert np.isnan(trend.loc["m1", "p"]) and np.isnan(trend.loc["m1", "statistic"])
     assert trend.loc["m1", "reason"] == "values in 2 of the 3 ordered groups: not a trend"
     ref = stats_trend.spearman_trend([df.loc[df.group == g, "m2"] for g in "ABC"])

@@ -129,7 +129,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   if (param.kind === "channel") value = channelText(v, channelNames, leaf);
   else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "On" : "Off";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
-  // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
+  // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um")
   else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = OFF;
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${unitShown(leaf, param.unit, asGiven)}`;
@@ -154,7 +154,7 @@ export function withChosenChannels(settings: Setting[], used: { live: readonly s
   });
 }
 
-/** The settings of a record as dotted paths ("seg.sigma"); a map with a dot in one of its keys ("Dose 0.5") stays one value, so a key is never split inside a name (r38 real-data R1). */
+/** The settings of a record as dotted paths ("seg.sigma"); a map with a dot in one of its keys ("Dose 0.5") stays one value, so a key is never split inside a name. */
 export function flatten(obj: Obj, prefix = ""): [string, Json][] {
   return Object.entries(obj).flatMap(([k, v]) =>
     isObj(v) && !Object.keys(v).some((name) => name.includes(".")) ? flatten(v, `${prefix}${k}.`) : ([[`${prefix}${k}`, v]] as [string, Json][]),

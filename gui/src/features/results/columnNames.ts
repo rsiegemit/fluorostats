@@ -56,7 +56,7 @@ const SWITCHED = `${SWITCHED_ON.charAt(0).toUpperCase()}${SWITCHED_ON.slice(1)}`
  * measure (`secondary_built_in`), or one switched on for the run; "Secondary" when the analysis is not known yet.
  */
 export function familyText(v: string, analysis?: Analysis, metric?: Scalar, correction?: Scalar): string {
-  // a family of one test corrects nothing together: "Main" beside "none (single test; q = p)" (r15 paper T3)
+  // a family of one test corrects nothing together: "Main" beside "none (single test; q = p)"
   if (v === "main" && typeof correction === "string" && /^none\b/i.test(correction)) return "Main";
   if (v !== SECONDARY) return FAMILY_WORDS[v] ?? v;
   if (!analysis) return `Secondary (${SEPARATELY})`;
@@ -65,7 +65,7 @@ export function familyText(v: string, analysis?: Analysis, metric?: Scalar, corr
 }
 
 /** The counting methods a Live/Dead run records (`viability._COUNTERS`), as its settings (`catalog.COUNT_LABELS`) and its
-    measures ("Live cells (separate blobs)") name them: one name per method (r13 walk-3 R13-6). */
+    measures ("Live cells (separate blobs)") name them: one name per method. */
 const COUNT_WORDS: Record<string, string> = { cc: "Separate blobs", watershed: "Blobs split", maxima: "Bright peaks" };
 const COUNT_METHOD = /^(count_method(_live|_dead)?|regime_method)$/;
 const COUNT_REASON = /^(count_reason_(live|dead)|regime_reason)$/;
@@ -106,17 +106,17 @@ export const correctionText = (v: string) =>
     .replace(/across (\d+) stratum x metric x group-pair tests/, (_, n: string) => `across ${n} tests (stratum × measure × condition pair)`)
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
     .replace(/across (\d+) window x group-pair tests/, (_, n: string) => `across ${n} tests (window × condition pair)`)
-    // any other family's grid ("switched-on measure x group-pair tests") in the same words, never ASCII "x" (r13 paper N18)
+    // any other family's grid ("switched-on measure x group-pair tests") in the same words, never ASCII "x"
     .replace(/across (\d+) (.+?) x group-pair tests/, (_, n: string, noun: string) => `across ${n} tests (${noun} × condition pair)`)
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
-    // one noun for a pair everywhere: "condition pair", never "group pairs" beside it (r13 corr, r12 L9)
+    // one noun for a pair everywhere: "condition pair", never "group pairs" beside it
     .replace(/across (\d+) group pairs/, "across $1 condition pairs")
     .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
 /** The decimals a column of measured values is shown with, all alike: its smallest value's three
     significant figures, at most 3 decimals, so no value reads coarser than the board writes it ("101.0" beside
-    "88.1", never "101" beside "88": r13 walk-6 M6b); undefined when a value is tiny or huge (each keeps its
+    "88.1", never "101" beside "88"); undefined when a value is tiny or huge (each keeps its
     scientific form) or there is none. */
 export function columnDecimals(values: readonly number[]): number | undefined {
   const finite = values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs);
@@ -126,7 +126,7 @@ export function columnDecimals(values: readonly number[]): number | undefined {
 }
 
 /** A table column's decimals (`columnDecimals`), or `SCIENTIFIC` for a column of values below 1 some of which are tiny:
-    every one of them then in scientific notation, never "6.70×10⁻⁴" beside "0.00157" (r14 walk-6 L25). */
+    every one of them then in scientific notation, never "6.70×10⁻⁴" beside "0.00157". */
 export const SCIENTIFIC = -1;
 export function tableDecimals(values: readonly number[], column?: Column, tool: AnalysisId | null = null): number | undefined {
   if (column && isAngle(column, tool)) return ANGLE_DECIMALS;
@@ -135,7 +135,7 @@ export function tableDecimals(values: readonly number[], column?: Column, tool: 
 }
 
 /** An angle and its spread in degrees, at one decimal in every row: never "0.00160" and "3.70120" beside "90.0" and
-    "4.1" because one condition's mean lies near 0° (r15 ood N14). */
+    "4.1" because one condition's mean lies near 0°. */
 const ANGLE_DECIMALS = 1;
 
 /** Whether a column holds an angle (`circular`) or a condition summary of one, its count aside. */
@@ -197,7 +197,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
   if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
-  // so is a statistic column's Jonckheere–Terpstra J or U beside a ρ: "241", never "241.000" (r15 paper N24)
+  // so is a statistic column's Jonckheere–Terpstra J or U beside a ρ: "241", never "241.000"
   if (n !== null && column.name === "statistic" && /^(Jonckheere|Mann)/.test(String(row?.("test") ?? ""))) return uText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
@@ -216,7 +216,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
   if (n !== null && column.name === "ci") return `${Math.round(n * 100)}%`;
-  // a fit's R² at its two decimals, as every view gives it: a fit of no use is 0.00, never −0.0000000536 (r14 ood L7)
+  // a fit's R² at its two decimals, as every view gives it: a fit of no use is 0.00, never −0.0000000536
   if (n !== null && column.name === "lambda_r_squared") return realMinus(metricValue(metricInfo(column.name, tool), n).value);
   // the file keeps "<0-based index> (<name>)"; the screen names the channel as the menus do
   if (column.name === "channel_used") return channelUsed(v) ?? formatCell(v, column);
@@ -234,9 +234,9 @@ export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[]
   new Set(columns.filter((c) => rows.every((r) => r[c.index] === null || r[c.index] === undefined || r[c.index] === "")).map((c) => c.index));
 
 /** Columns that hold values but say nothing a reader needs, so they start hidden: a count of partial samples that is 0
-    in every row (r12 paper L10); a per-channel counting reason that only repeats the consensus mode beside the
-    chooser's own reason, so Per stack has one "why" column (r12 walk-4 N10); "Sample or extra field" when every row is a
-    sample (r13 walk-3 R13-16). */
+    in every row; a per-channel counting reason that only repeats the consensus mode beside the
+    chooser's own reason, so Per stack has one "why" column; "Sample or extra field" when every row is a
+    sample. */
 export function quietColumns(columns: readonly Column[], rows: readonly Scalar[][]): Set<number> {
   const all = (c: Column, ok: (v: Scalar | undefined) => boolean) => rows.length > 0 && rows.every((r) => ok(r[c.index]));
   const chooser = columns.some((c) => c.name === "regime_reason");

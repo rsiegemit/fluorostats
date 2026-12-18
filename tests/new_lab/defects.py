@@ -1,7 +1,6 @@
 """The known defects of the grid, each the cases that break one invariant today.
 
-A case that breaks an invariant is marked ``xfail(strict=True)`` naming the defect (TST-4
-exception, see the package's docstring): fixing the defect makes the case pass, which strict
+A case that breaks an invariant is marked ``xfail(strict=True)`` naming the defect (see the package's docstring): fixing the defect makes the case pass, which strict
 turns into a failure, and the fix removes the entry here. A case that breaks an invariant and is
 in no entry fails as a new defect.
 

@@ -151,7 +151,7 @@ describe("AnalyzePanel", () => {
     expect(useApp.getState().index.z).toBe(10);
   });
 
-  it("says a blank in one sentence: no readout, no blank of its own, no empty Results (r13 walk-2 L13)", async () => {
+  it("says a blank in one sentence: no readout, no blank of its own, no empty Results", async () => {
     useApp.setState({ stackPath: "/data/Agar/no dye.oib" });
     renderPanel();
     expect(await screen.findByText(/^This is a blank: it is subtracted from the dye stacks, not measured\./)).toBeInTheDocument();

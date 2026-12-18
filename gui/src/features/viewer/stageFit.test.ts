@@ -51,7 +51,7 @@ describe("the image and its depth column in a stage", () => {
     row.remove();
   });
 
-  // r3 L4: a token of 0 read as missing, and a stage shorter than the gap gave a negative height
+  // a token of 0 read as missing, and a stage shorter than the gap gave a negative height
   it("takes a width of 0 as 0, and never a negative height on a tiny stage", () => {
     const row = document.createElement("div");
     row.style.setProperty("--depth-strip-gap", "0px");

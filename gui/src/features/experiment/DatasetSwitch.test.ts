@@ -17,7 +17,7 @@ describe("an experiment from another dataset", () => {
   });
 
   it("never takes a folder with no stacks for the dataset open (a folder of tables)", () => {
-    // Regression (r11 R4): opening a folder of tables offered "Start from" it
+    // Regression: opening a folder of tables offered "Start from" it
     expect(openDataset("/d/Cells", "/d/Tables", ["/d"], false)).toBe("/d/Cells");
     expect(openDataset(null, "/d/Tables", ["/d"], false)).toBeNull();
     // the stack's own dataset is open whatever the folder shown holds

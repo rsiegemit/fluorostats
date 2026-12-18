@@ -15,7 +15,7 @@ const out = (mode: "detect" | "first_slice"): DepthOut => ({
   warnings: [],
 });
 
-describe("a detected surface's profile (r14 walk-6 L4)", () => {
+describe("a detected surface's profile", () => {
   it("says the surface slice is left out, so a slice never goes without a word", () => {
     const { unmount } = render(<PreviewResults result={{ kind: "depth", out: out("detect") } as unknown as PreviewResult} meta={undefined} />);
     expect(screen.getByText(SURFACE_SLICE_NOTE)).toBeInTheDocument();

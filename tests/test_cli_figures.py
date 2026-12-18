@@ -91,7 +91,7 @@ def test_each_kind_writes_its_figures_and_run_config(tmp_path, tables, kind, tab
     record = json.loads((out / "run_config.json").read_text())
     assert record["tool"] == "figure" and record["kind"] == kind
     assert record["table"] == str((tables / table).resolve())
-    # a strip or box states how many values each group drew, for the figure's Methods (r37 real-data N1)
+    # a strip or box states how many values each group drew, for the figure's Methods
     assert ("n_per_group" in record) == (kind in ("strip", "box"))
 
 
@@ -361,7 +361,7 @@ def test_a_strip_figure_names_crowded_conditions_apart_and_leaves_room_alone(tmp
 
 
 def test_table_figures_look_like_the_board_titled_by_the_measure(tmp_path, tables, monkeypatch):
-    # S14: the table figure is titled by its measure, names its group axis after the group
+    # the table figure is titled by its measure, names its group axis after the group
     # column and draws a --control group grey, as the board does
     from matplotlib.colors import to_hex
 

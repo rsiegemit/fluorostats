@@ -1,4 +1,4 @@
-"""Named sets of settings for one kind of sample, chosen on data and citing it (REU-5).
+"""Named sets of settings for one kind of sample, chosen on data and citing it.
 
 A preset fills a command's settings; any setting given as well wins (`cli_options.preset_option`,
 and the interface's preset menu, which fills its form and leaves every setting editable). A run

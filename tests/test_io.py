@@ -216,7 +216,7 @@ class TestSupportedFormatsAndDirs:
 
 
 def test_the_note_names_the_pixel_size_and_the_z_step_when_both_are_missing(tmp_path):
-    # r37 real-data N2: "Check the pixel size" alone, though the z-step is missing too
+    # "Check the pixel size" alone, though the z-step is missing too
     p = tmp_path / "plain.tif"
     tifffile.imwrite(p, np.zeros((3, 8, 8), np.uint16), photometric="minisblack")
     with pytest.warns(DataNote) as caught:
@@ -314,7 +314,7 @@ def test_imagej_zcyx_hyperstack_channels_by_name(tmp_path, n_z):
 
 
 def test_imagej_slice_labels_name_the_channels_only_of_one_plane_each(tmp_path):
-    # r33 app-real N3: a two-channel picture's ImageJ Labels ("Live", "Dead") are its channel names
+    # a two-channel picture's ImageJ Labels ("Live", "Dead") are its channel names
     two = _two_channel("CZYX", 1)[:, 0]
     p = tmp_path / "pair.tif"
     tifffile.imwrite(p, two, imagej=True, metadata={"axes": "CYX", "Labels": ["Live", "Dead"]})
@@ -437,7 +437,7 @@ def test_ome_unknown_unit_is_uncalibrated_and_named_never_taken_as_um(tmp_path):
     ]
     assert meta["voxel_size_um"] == (1.0, 0.5, 0.5)
     assert meta["voxel_size_source"] == "z:default,y:file,x:file"
-    # r33 real-data N-1: only the z-step is missing, so the note names it, in slices, not a pixel size
+    # only the z-step is missing, so the note names it, in slices, not a pixel size
     said = str(caught[0].message)
     assert "along z are in slices, not µm" in said
     assert said.endswith("Check the z-step the microscope saved with the file.")
@@ -464,7 +464,7 @@ def test_the_uncalibrated_note_carries_the_unread_unit_as_a_field_in_the_run_rec
 
 
 def test_a_stack_with_only_the_z_step_missing_names_only_the_z_quantities(tmp_path):
-    # r33 real-data N1: the in-plane size is read, so no area is in pixel units
+    # the in-plane size is read, so no area is in pixel units
     p = _ome_with_units(tmp_path, PhysicalSizeX=0.5, PhysicalSizeY=0.5)
     with notes.recording():
         load_volume(p)
@@ -662,7 +662,7 @@ def test_load_auto_falls_back_to_image_on_a_read_error_and_records_it(monkeypatc
 
 
 def test_load_auto_raises_a_reader_bug_instead_of_reading_2d(monkeypatch, tmp_path):
-    # Regression (cycle engine #7): any exception, a reader's KeyError or a MemoryError
+    # Regression: any exception, a reader's KeyError or a MemoryError
     # included, was retried as a 2D read, so a stack could come back as one plane.
     path = tmp_path / "img.tif"
     path.write_bytes(b"")

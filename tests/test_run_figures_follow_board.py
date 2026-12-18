@@ -1,4 +1,4 @@
-"""The figures a run writes follow the board (W38): measures named from the one shared
+"""The figures a run writes follow the board: measures named from the one shared
 dictionary, shares in %, the board's colours and order with the control grey, a white
 page, a legible overlay and depth axes that hold their labels and their deepest stack."""
 
@@ -220,9 +220,7 @@ def test_measure_names_and_units_come_from_the_shared_dictionary():
     assert measures.label("nucleus_vol_um3_median") == "Nucleus volume median (µm³)"
     assert measures.label("density_per_mm3") == "Density per mm³"
     assert measures.label("nn_dist") == "NN distance"
-    assert (
-        measures.label("condensed_nucleus_frac") == "Condensed nucleus fraction"
-    )  # r15 quant walk S9
+    assert measures.label("condensed_nucleus_frac") == "Condensed nucleus fraction"
     assert measures.label("um") == "µm" and measures.label("_") == ""
     assert measures.label("Fläche [µm²]") == "Fläche [µm²]"
     assert measures.label("weird_window_0_5um") == "Weird window 0 5um"
@@ -244,7 +242,7 @@ def test_box_plots_name_the_measure_in_words_with_a_dark_median():
     df, labels = plots.as_percent(_two_groups(), ["live_cov_frac"])
     fig = plots.boxplot_by_condition(df, "live_cov_frac", ylabel=labels["live_cov_frac"])
     ax = fig.axes[0]
-    # the axis names the measure, so no title repeats it (N29)
+    # the axis names the measure, so no title repeats it
     assert ax.get_title() == "" and ax.get_ylabel() == "Live coverage (%)"
     assert [t.get_text() for t in ax.get_xticklabels()] == ["Glass", "Agar 1%", "Agar 2%"]
     # two values each: dots in the condition's colour and an ink mean, as on the board; a

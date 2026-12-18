@@ -21,7 +21,7 @@ const job = (over: Partial<Job>): Job => ({
   ...over,
 });
 
-describe("the name a run's saves carry (r14 desktop X18)", () => {
+describe("the name a run's saves carry", () => {
   it("is the run's shown title, never its folder's name", () => {
     const title = shownRunTitle(job({}), null, "/app/jobs/j1/output", kindLabel);
     expect(title).not.toBe("output");

@@ -156,7 +156,7 @@ pub async fn save_file(
         match data_folder_holding(&path, &data_in) {
             None => break (path, false),
             Some(folder) if confirm_into_data(&app, &path, folder) => break (path, true),
-            // asked again where it first opened, never in Documents after a save elsewhere (r13 desktop L2)
+            // asked again where it first opened, never in Documents after a save elsewhere
             Some(_) => continue,
         }
     };

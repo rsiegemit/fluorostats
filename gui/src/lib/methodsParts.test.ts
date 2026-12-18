@@ -25,7 +25,7 @@ describe("a run's Methods in parts", () => {
     expect(methodsParts("Each condition (Conditions: A) was run")).toHaveLength(1);
   });
 
-  it("parts a depth run's measuring from the areas it compared and from the censoring rule (design r3 R3-26)", () => {
+  it("parts a depth run's measuring from the areas it compared and from the censoring rule", () => {
     const depth =
       "Profiles were normalised to the first 3 slices. Full-depth areas were compared only between conditions whose stacks reach one depth. A single-exponential decay was fitted. A well-fitting λ longer than the stack is deep was treated as right-censored. Conditions: GelMA (n = 3).";
     expect(methodsParts(depth).map((p) => p.split(" ").slice(0, 2).join(" "))).toEqual(["Profiles were", "Full-depth areas", "A well-fitting", "Conditions: GelMA"]);

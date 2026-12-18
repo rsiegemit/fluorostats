@@ -7,7 +7,7 @@ const SAME_SCALE = 1e-9;
 
 /**
  * The tests of a measure in µm² ("mean_cluster_area_um2") that the run made of its twin in pixels ("…_px"), as the
- * µm² measure's own (r13 ood M3): when every sample's µm² value is its pixel value times one same factor (one pixel
+ * µm² measure's own: when every sample's µm² value is its pixel value times one same factor (one pixel
  * size), each rank test (p, q, Cliff's δ, U) of the one is the other's, so the board gives the µm² row its verdict and
  * never "Tested in px". None when the measure is tested itself, has no tested twin, or the samples differ in pixel size.
  */

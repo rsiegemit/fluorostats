@@ -3,7 +3,7 @@ import { middleTruncate } from "./distinctNames";
 
 /**
  * The canvas font an element draws its text in, built from the longhands: WebKit (the desktop app's WKWebView)
- * returns "" for the computed `font` shorthand, which would leave a canvas at its 10 px default (r13 walk-3 H1).
+ * returns "" for the computed `font` shorthand, which would leave a canvas at its 10 px default.
  */
 export function canvasFont(css: Pick<CSSStyleDeclaration, "fontStyle" | "fontWeight" | "fontSize" | "fontFamily">): string {
   return [css.fontStyle, css.fontWeight, css.fontSize, css.fontFamily].filter(Boolean).join(" ");

@@ -19,11 +19,11 @@ from . import io as iq_io
 from . import notes, parallel, report, segment, skeleton, stats
 from .cli_conditions import CONDITION_FROM  # the --condition-from registry, importable from here
 
-# REU-5: no committed benchmark table chose these result-changing defaults yet (an
+# no committed benchmark table chose these result-changing defaults yet (an
 # open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
-# Every command that writes an output folder takes the same --overwrite (CFG-1); the
+# Every command that writes an output folder takes the same --overwrite; the
 # options several commands share are defined once in cli_options.
 _overwrite_option = cli_options.overwrite_option
 # The manifest commands' --output, and the options quant2d and quant3d share.
@@ -551,7 +551,7 @@ _parse_channel = cli_options.parse_channel
 cli.add_command(cli_stats.stats_cmd)
 cli.add_command(cli_stats.power_cmd)
 
-# The figure commands live in their own modules (MOD-1; cli.py stays within MOD-6).
+# The figure commands live in their own modules.
 from .cli_figures import figure  # noqa: E402
 from .cli_project import project  # noqa: E402
 from .cli_render import render  # noqa: E402

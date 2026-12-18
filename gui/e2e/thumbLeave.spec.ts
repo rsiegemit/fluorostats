@@ -1,5 +1,5 @@
 // Leaving a page while its stacks' pictures are still on their way: WebKit failed each as "…/api/stack/thumb… due to
-// access control checks", 24 page errors over a walk through the app (r14 walk-2 L-f). The pictures are dropped first.
+// access control checks", 24 page errors over a walk through the app. The pictures are dropped first.
 
 import path from "node:path";
 import { dataRoot, expect, login, test } from "./fixtures";

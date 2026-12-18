@@ -1,4 +1,4 @@
-// r15 desktop N5: figures follow the screen. Every condition has the board's colour in every figure the interface asks
+// figures follow the screen. Every condition has the board's colour in every figure the interface asks
 // for, for any number of conditions, and the engine draws from the same palette (src/fluorostats/condition_colors.json).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

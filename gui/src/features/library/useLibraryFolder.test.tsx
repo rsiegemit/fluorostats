@@ -11,7 +11,7 @@ vi.mock("@/api/hooks", () => ({
   useFiles: () => ({ data: { entries: listed.entries, parent: null } }),
 }));
 
-describe("the library's open dataset (r12 walk-2 M4)", () => {
+describe("the library's open dataset", () => {
   beforeEach(() => {
     useApp.getState().setFolderPath(null);
     listed.entries = [];
@@ -33,7 +33,7 @@ describe("the library's open dataset (r12 walk-2 M4)", () => {
     await waitFor(() => expect(useApp.getState().folderPath).toBe("/data/exp"));
   });
 
-  it("counts a root that holds stacks itself, a flat dataset chosen in the library (r13 walk-2 M3)", async () => {
+  it("counts a root that holds stacks itself, a flat dataset chosen in the library", async () => {
     listed.entries = [{ kind: "volume", path: "/lab/Flat set/A_1.tif", name: "A_1.tif" }];
     renderHook(() => useLibraryFolder("/lab/Flat set"));
     await waitFor(() => expect(useApp.getState().folderPath).toBe("/lab/Flat set"));
@@ -41,7 +41,7 @@ describe("the library's open dataset (r12 walk-2 M4)", () => {
 });
 
 describe("the library's count of other files", () => {
-  it("counts those the filter typed would show, never every one in the folder (r13 desktop L11)", () => {
+  it("counts those the filter typed would show, never every one in the folder", () => {
     listed.entries = [
       { kind: "volume", path: "/data/exp/a.tif", name: "a.tif" },
       { kind: "other", path: "/data/exp/notes.pdf", name: "notes.pdf" },

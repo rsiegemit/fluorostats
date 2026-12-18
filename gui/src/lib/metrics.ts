@@ -19,7 +19,7 @@ const table = fromVocabulary(({ measures }) => {
     metrics,
     units: measures.units as Record<string, string>,
     words: measures.words as Record<string, string>,
-    // a label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9)
+    // a label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with
     prose: new Map(Object.values(metrics).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : []))),
     labels: new Set(Object.values(metrics).map((m) => m.label)),
   };
@@ -131,7 +131,7 @@ export type PixelUnits = boolean | "slices";
 
 /** The unit depth is shown in for a stack lacking a size on the axes `missing` (its `missing_axes`, or a run's
     `uncalibrated` note's `axes`): µm while its z-step is known, slices when it is not, whatever the in-plane size: depth
-    runs along z, so only the z-step decides (r37 walk F-3). */
+    runs along z, so only the z-step decides. */
 export const depthUnitsOf = (missing: ReadonlySet<string>): PixelUnits => (missing.has("z") ? "slices" : false);
 
 /** Whether the run shown measured files that record no pixel size (1 µm per pixel assumed): its lengths, areas and
@@ -166,7 +166,7 @@ export function setPixelUnits(on: PixelUnits): void {
 
 /** One of two twin columns of one measure ("mean_cluster_area_px" beside "…_um2") whose twin is shown in its place: the
     µm² one when the files are calibrated, the pixel one when not (1 µm per pixel assumed, so its µm² twin is the same
-    number, never shown as px²). Each area is listed, tested and trended once (r13 ood M4, r14 walk-4 G2). */
+    number, never shown as px²). Each area is listed, tested and trended once. */
 export const twinShownInstead = (column: string, columns: readonly string[]): boolean => {
   const [unit, twin] = inPixels ? ["_um2", "_px"] : ["_px", "_um2"];
   return column.endsWith(unit) && columns.includes(`${column.slice(0, -unit.length)}${twin}`);
@@ -209,7 +209,7 @@ export const isKnownMeasure = (column: string): boolean => {
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && table().metrics[`${analysis}:${column}`]) || table().metrics[column]) return { info: metricInfo(column, analysis), window: null };
   const base = windowBase(column);
-  // in pixels as `metricInfo` reads a column (r15 desktop M1)
+  // in pixels as `metricInfo` reads a column
   return base ? { info: inPixels || inSlices ? pixelUnits(table().metrics[base]!) : table().metrics[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 
@@ -264,7 +264,7 @@ export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: s
 
 /**
  * What a panel says of an angle (`circular`) in place of a ranking or a test: never ranked, compared or tested for a
- * trend, as the run leaves it untested (`report._NOT_RANKED`: 179° and 1° lie close, ranked far apart) (r13 corr M-new1).
+ * trend, as the run leaves it untested (`report._NOT_RANKED`: 179° and 1° lie close, ranked far apart).
  */
 export const ANGLE_NOT_RANKED = "An angle: not ranked or tested (179° and 1° lie close)";
 
@@ -279,7 +279,7 @@ export function inProse(label: string): string {
 }
 
 /** A measure named mid-sentence by its column: a label of the catalogue in prose ("penetration constant λ"); a column the
-    catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats") (r15 paper RG2). */
+    catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats"). */
 export function columnInProse(column: string, label: string): string {
   return isCatalogued(column, label) ? inProse(label) : label;
 }
@@ -295,5 +295,5 @@ const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|F
 export const conditionName = (name: string) => (/^[\s\p{Nd}.,%+−-]+$/u.test(name) && /\p{Nd}/u.test(name) ? `“${name.trim()}”` : name);
 
 /** A condition's name in a sentence: one holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is
-    never read as part of it (r14 ood L14). */
+    never read as part of it. */
 export const namedCondition = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));

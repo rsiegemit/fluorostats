@@ -56,7 +56,7 @@ export function originRun(jobs: readonly Job[], path: string | null): string | n
 /**
  * A stats run's own order of its groups, for a table no run of this app wrote: the order it was given (a trend's, as
  * its dialog set it), else its groups as a series in the order that dialog offers (the base first: `orderedSeries`), so
- * every pair reads the later group against the earlier, as the dialog says (r14 walk-4). Empty when neither applies.
+ * every pair reads the later group against the earlier, as the dialog says. Empty when neither applies.
  */
 export function ownOrder(config: Run["config"]): string[] {
   const listed = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
@@ -83,7 +83,7 @@ export function useSourceConditions(config: Run["config"], path: string | null =
  * The measures a stats run tested whose values do not compare between all samples in the table it read (`comparesAcross`:
  * a full depth over stacks of different depths, which its depth run itself tests only between stacks of one depth), the
  * board's note on them, and which pairs of conditions (in `group`) do reach one depth: only their tests are read in the
- * answer above the tables, as the run reads its own (r14 walk-6 N2).
+ * answer above the tables, as the run reads its own.
  */
 export function notComparable(table: Table | null, metrics: unknown, group: unknown = "group"): Pick<Conditions, "notComparable" | "depthNote" | "sameDepth"> {
   if (!table) return {};
@@ -115,10 +115,10 @@ export function DepthNote({ conditions, tool }: { conditions: Conditions; tool: 
 export function censoredTrendReason(trend: Table | null | undefined): string | null {
   if (!trend) return null;
   const at = (name: string) => trend.columns.indexOf(name);
-  // the table API sends an empty cell as "" (r13 corr M6), a hand-built table may hold null
+  // the table API sends an empty cell as "", a hand-built table may hold null
   const blank = (v: unknown) => v === null || v === undefined || v === "";
   const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && blank(r[at("p")]) && !blank(r[at("reason")]));
-  // the banner says "not tested as a trend" itself: the reason's own ": not a trend" is not said twice in its parenthesis (r14 corr L-b)
+  // the banner says "not tested as a trend" itself: the reason's own ": not a trend" is not said twice in its parenthesis
   return row ? String(row[at("reason")]).replace(/:\s*not a trend$/, "") : null;
 }
 
@@ -129,7 +129,7 @@ export function CensoringNote({ config, trend = null }: { config: Run["config"];
   const table = useTable(path).data;
   const notTested = censoredTrendReason(useTable(trend?.path ?? null).data) ?? undefined;
   const n = table ? censoredSamples(table, config?.metrics) : 0;
-  // inset as the board's notices are, so its icon starts on the content's edge (r10 walk-5 L15)
+  // inset as the board's notices are, so its icon starts on the content's edge
   return n > 0 ? (
     <div className={st.noticeInset}>
       <Notice title="Some λ values lie beyond the stack">{censoredNote(n, notTested)}</Notice>
@@ -137,7 +137,7 @@ export function CensoringNote({ config, trend = null }: { config: Run["config"];
   ) : null;
 }
 
-/** A trend chart's notation (`chartNumbers`), from its means as the board's from its conditions' means: "368 k", "51.2 k" (r14 walk-6 N4). */
+/** A trend chart's notation (`chartNumbers`), from its means as the board's from its conditions' means: "368 k", "51.2 k". */
 export const trendNumbers = (rows: readonly DotRow[], format: ValueFormat): ChartNumbers => chartNumbers(rows.map((r) => ({ mean: r.value, points: [] }) as unknown as StripGroup), format);
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
@@ -145,7 +145,7 @@ function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; 
   const rows = trendMeans(means, conditions.order, conditions.control, boardColour(conditions.order, conditions.control, conditions.chosen ?? {})).find((m) => m.metric === metric)?.rows ?? [];
   const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
-  // the board's notation for the means, ticks and words alike ("368 k" on a "100 k" axis: r14 walk-6 N4)
+  // the board's notation for the means, ticks and words alike ("368 k" on a "100 k" axis)
   const axis = metricAxis(metric, tool);
   const numbers = trendNumbers(rows, axis.format);
   const legend = (
@@ -172,11 +172,11 @@ export function trendDirection(tr: Trend): string {
   return sign > 0 ? "Rises" : "Falls";
 }
 
-/** A measure's row in the trend table: its name with its unit, as the dialog and the chart's axis say it (r15 quant walk N-L3). */
+/** A measure's row in the trend table: its name with its unit, as the dialog and the chart's axis say it. */
 export const trendRowLabel = (metric: string, tool: AnalysisId | null) => axisTitle(metricInfo(metric, tool));
 
 /** A q in the trend table's columns: at least two significant figures, trailing zeros kept, so "0.030" stands beside
-    "0.032" (r15 quant walk N-L5); `statText`'s own figures near the clear level, and its scientific form, as given. */
+    "0.032"; `statText`'s own figures near the clear level, and its scientific form, as given. */
 export function trendQText(v: number | null): string {
   const t = statText(v);
   return /^0\.0*[1-9]$|^[1-9]$/.test(t) ? Number(t).toPrecision(2) : t;

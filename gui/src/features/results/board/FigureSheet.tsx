@@ -25,7 +25,7 @@ import s from "./FigureSheet.module.css";
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
 /**
  * Save the figure as drawn. Its caption is copied with its own button: a second download right after the first is
- * dropped by some browsers, so a caption "saved beside it" could silently never arrive (r7 #27).
+ * dropped by some browsers, so a caption "saved beside it" could silently never arrive.
  */
 async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOptions["format"], size: ReturnType<typeof figureSize>): Promise<void> {
   // every format at the printed size: the SVG in millimetres, the PNG with its 600 dpi written in
@@ -123,7 +123,7 @@ function OtherKinds({ kinds, onShow }: { kinds: Variant[]; onShow: (() => void) 
   const names = kinds.map((k) => k.label);
   const named = listed(names);
   return (
-    // the link alone (aes T4 #4): which kinds it leads to is its tooltip, never a sentence on the sheet
+    // the link alone: which kinds it leads to is its tooltip, never a sentence on the sheet
     <p className={s.kindNote}>
       {onShow ? (
         <button type="button" className={s.link} title={`${named}: charts of the run’s effect sizes`} onClick={onShow}>
@@ -163,7 +163,7 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
   };
   const wider = widerFigure(o, (width) => namesCut(drawnAt(width)));
   const title = `${metric.label} figure`;
-  // named after the run too, as its tables are, so two runs' figures never collide (r14 desktop L12)
+  // named after the run too, as its tables are, so two runs' figures never collide
   const file = inRun(useRunSaveName(), metric.label);
 
   const save = () => {
@@ -209,7 +209,7 @@ function FigureFooter({ format, onFormat, onSave, tested, caption }: { format: F
           { value: "png", label: "PNG", title: "An image at 600 dpi" },
           { value: "svg", label: "SVG", title: "Vector, for editing in Illustrator or Inkscape" },
           // the screen font cannot be embedded (a system font the page has no file of): the PDF sets its text in the standard
-          // PDF fonts, Helvetica and Symbol, as the figure is set (--fig-font), and says so (r12 paper L7)
+          // PDF fonts, Helvetica and Symbol, as the figure is set (--fig-font), and says so
           { value: "pdf", label: "PDF", title: "Vector, at the printed size; its text in Helvetica, a standard PDF font every reader has, so not embedded; where a journal asks for embedded fonts, export PNG" },
         ]}
       />
@@ -245,7 +245,7 @@ interface FormProps {
   order: readonly string[];
 }
 
-/** The pairs in the conditions' order (the board's and the table's), each by its earlier condition, then its later (r13 paper N15). */
+/** The pairs in the conditions' order (the board's and the table's), each by its earlier condition, then its later. */
 export function pairsInOrder<T extends { a: string; b: string }>(tests: readonly T[], order: readonly string[]): T[] {
   const at = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
   const span = (t: T) => [Math.min(at(t.a), at(t.b)), Math.max(at(t.a), at(t.b))] as const;

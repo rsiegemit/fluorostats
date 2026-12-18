@@ -1,4 +1,4 @@
-// r15 desktop L13: on the same stack, Explore and Experiment describe the settings alike: one count of further settings,
+// on the same stack, Explore and Experiment describe the settings alike: one count of further settings,
 // the dye's name set from the channel's name and the 2D shortcuts compared on z-stacks in both.
 import { describe, expect, it } from "vitest";
 import type { Analysis, Imaging, Param, StackMeta } from "@/api/types";

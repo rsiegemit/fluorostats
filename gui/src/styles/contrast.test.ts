@@ -1,5 +1,5 @@
 // Small text keeps 4.5:1 (WCAG 1.4.3). tokens.css keeps --ink-3 (3.7:1) for 15 px and up or
-// non-essential marks, so no rule may set it on the 11 or 12 px type (r13 a11y M1); and the
+// non-essential marks, so no rule may set it on the 11 or 12 px type; and the
 // inks that small text does take clear 4.5:1 on every surface text sits on.
 
 import { readdirSync, readFileSync } from "node:fs";

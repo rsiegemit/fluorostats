@@ -64,7 +64,7 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
     m = domains_manifest(p)
     m["groups"][0]["stacks"].append({"label": "a2", "path": p["a2"]})
     m["groups"][1]["stacks"].append({"label": "b3", "path": p["b3"]})
-    # named by its record's title, never the folder a script wrote it to (r13 walk-1 M-k)
+    # named by its record's title, never the folder a script wrote it to
     m["title"] = "Gel run"
     folder = run_elsewhere(env, {"kind": "domains", "manifest": m}, "registered_output")
     c = client([env["root"], env["results"]], env["tmp"] / "work")
@@ -75,7 +75,7 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
         "missing": None,
     }
     data, beside = listing(env["root"]), listing(env["results"])
-    # its values are checked as they are typed, from its record (r15 ood N11)
+    # its values are checked as they are typed, from its record
     check = {"path": str(folder), "setting": "enrich"}
     said = c.post("/api/sweep/check", json={**check, "values": [-1]}).json()["problem"]
     assert said == "-1 is below what brighter than surroundings by accepts"
@@ -99,7 +99,7 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
 
 
 def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
-    # Regression (paper M4): an opened depth/domains run whose data folder moved said
+    # Regression: an opened depth/domains run whose data folder moved said
     # "cannot be repeated" with one raw clause per stack and blank, and no way to point at it
     p = env["paths"]
     folder = run_elsewhere(env, {"kind": "domains", "manifest": domains_manifest(p)}, "Gel run")
@@ -111,7 +111,7 @@ def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
     assert said["missing"] == str(env["root"])
     assert said["why"].startswith("the 2 stacks and 1 blank this run read in ")
-    # a folder that does not hold them keeps the way to choose another (r13 walk-6 M3)
+    # a folder that does not hold them keeps the way to choose another
     empty = env["tmp"] / "empty"
     empty.mkdir()
     wrong = c.get("/api/run/repeat", params={"path": str(folder), "input": str(empty)}).json()
@@ -154,7 +154,7 @@ def test_the_folder_gone_is_the_highest_missing_one(tmp_path):
 
 
 def test_blanks_shared_by_several_groups_are_counted_once(tmp_path):
-    # Regression (r13 paper N1): 6 blanks shared by 4 conditions were said as "24 blanks"
+    # Regression: 6 blanks shared by 4 conditions were said as "24 blanks"
     gone = tmp_path / "gone"
     blanks = [str(gone / f"blank{i}.tif") for i in range(2)]
     groups = [{"name": n, "background": blanks, "stacks": [str(gone / n / "s.tif")]} for n in "ABC"]
@@ -165,7 +165,7 @@ def test_blanks_shared_by_several_groups_are_counted_once(tmp_path):
 
 
 def test_one_file_gone_is_said_in_the_singular():
-    """(cycle server, prose) "the 1 stack this run read in “gone” are no longer there"."""
+    """Never "the 1 stack this run read in “gone” are no longer there"."""
     with pytest.raises(MissingInput) as said:
         relocated({"groups": [{"name": "A", "stacks": ["/gone/A/s.tif"]}]}, (Path("/"),))
     assert str(said.value) == (
@@ -268,7 +268,7 @@ def test_a_run_that_cannot_be_repeated_says_why(env):
 
 @pytest.mark.parametrize("grouped", [False, True])
 def test_an_older_run_whose_folder_moved_is_repeated_on_the_folder_chosen_now(env, grouped):
-    # Regression (walk S17, walk-2 M3): an older results folder (its record names no analysis
+    # Regression: an older results folder (its record names no analysis
     # and no status; its input folder since moved) offered no Repeat at all
     p = env["paths"]
     gone = env["tmp"] / "moved away"
@@ -355,7 +355,7 @@ def test_a_folder_runs_record_gives_back_its_changed_options():
 
 
 def test_a_job_id_never_names_a_path_outside_the_jobs_folder(env, monkeypatch):
-    """(cycle server #3) /sweep/check read ``<jobs>/<job>/spec.json`` before asking whether
+    """/sweep/check read ``<jobs>/<job>/spec.json`` before asking whether
     the job is one: an id such as "../../x" read a file outside the jobs folder."""
     c = client([env["root"]], env["tmp"] / "work")
     jobs = c.app.state.jobs

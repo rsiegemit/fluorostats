@@ -44,7 +44,7 @@ def describe(values: ArrayLike, axis: int | None = None) -> dict:
 
 # A condition mean's spread is drawn as its SD, not its SEM, when every condition with a
 # value has fewer than this many: an SEM bar that small hides how far the samples scatter.
-# The owner's rule (no benchmark: a display choice) for the board's condition-means chart and
+# A display choice (no benchmark) for the board's condition-means chart and
 # the run's figures alike; the interface reads it from the catalog (`test_limits`).
 SD_BELOW_N = 10
 

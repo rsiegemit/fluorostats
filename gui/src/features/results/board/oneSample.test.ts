@@ -17,7 +17,7 @@ const g = (name: string, values: number[], over: Partial<StripGroup> = {}): Stri
 const pieces: MetricSpec = { column: "n_components", label: "Separate pieces", unit: "", format: "number", help: "" };
 const euler: MetricSpec = { column: "euler", label: "Euler characteristic", unit: "", format: "number", help: "" };
 
-describe("a run whose every condition has one sample (r9 paper supp 7)", () => {
+describe("a run whose every condition has one sample", () => {
   it("is told apart from a run with something to test", () => {
     expect(oneSampleEach([g("Gyroid", [3]), g("Diamond", [5]), g("Primitive", [1])])).toBe(true);
     expect(oneSampleEach([g("Gyroid", [3]), g("Diamond", [5, 6])])).toBe(false);
@@ -35,7 +35,7 @@ describe("a run whose every condition has one sample (r9 paper supp 7)", () => {
   });
 });
 
-describe("a run of one sample per condition, one condition alone included (design r3 R3-5)", () => {
+describe("a run of one sample per condition, one condition alone included", () => {
   it("is told apart, so its values are a table, never a chart of one dot per measure", () => {
     expect(oneSampleRun([g("HT29", [0.3])])).toBe(true);
     expect(oneSampleRun([g("Gyroid", [3]), g("Diamond", [5])])).toBe(true);
@@ -44,7 +44,7 @@ describe("a run of one sample per condition, one condition alone included (desig
   });
 });
 
-describe("the views a one-sample run offers (design r4 R4-2)", () => {
+describe("the views a one-sample run offers", () => {
   it("knows one sample each, one condition alone, and how many samples a scatter would have", async () => {
     const { oneSampleDesign } = await import("../SummaryTab");
     const of = (groups: StripGroup[]) => oneSampleDesign({ groupsOf: () => groups, spec: { labelColumn: "label" } as never });

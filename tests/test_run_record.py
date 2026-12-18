@@ -8,7 +8,7 @@ from fluorostats import domains_batch, manifest, run_record, viability_manifest
 
 
 def test_a_manifest_run_records_its_dataset_folder(tmp_path):
-    # r29 real-data L-n: a one-condition run's stacks share only the condition's folder, so the
+    # a one-condition run's stacks share only the condition's folder, so the
     # record names the dataset itself; the manifest of any batch driver may carry it
     for fields in (manifest.DEPTH_FIELDS, viability_manifest.FIELDS, domains_batch.FIELDS):
         assert "data_folder" in fields

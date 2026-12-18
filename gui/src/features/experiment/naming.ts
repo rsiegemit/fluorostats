@@ -100,7 +100,7 @@ export function withoutSharedWords(names: readonly string[]): string[] {
   const [lead, many] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
   if (many < 2 || !lead) return [...names];
   // whole words, one rule for every row: a name that is only the shared words stays whole ("Dextran" beside "Dextran
-  // deep"), and a copy's number keeps the word before it ("deep (1)", never "(1)") (r15 paper L18)
+  // deep"), and a copy's number keeps the word before it ("deep (1)", never "(1)")
   const words = (n: string) => n.match(/[^\s_.-]+[\s_.-]*/g) ?? [n];
   const bare = (w: string) => w.replace(/[\s_.-]+$/, "");
   const group = names.filter((n) => firstWord(n) === lead).map(words);

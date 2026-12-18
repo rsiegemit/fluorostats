@@ -81,7 +81,7 @@ describe("the shortcuts sheet", () => {
     desktop.mockRestore();
   });
 
-  it("calls ⌘? the Help menu's search in the Mac app, where macOS keeps it, and Help elsewhere (r13 desktop X4)", async () => {
+  it("calls ⌘? the Help menu's search in the Mac app, where macOS keeps it, and Help elsewhere", async () => {
     const user = userEvent.setup();
     const desktop = vi.spyOn(host, "desktop", "get").mockReturnValue(true);
     const platform = vi.spyOn(host, "platform", "get").mockReturnValue("mac");

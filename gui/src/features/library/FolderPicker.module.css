@@ -89,7 +89,7 @@
 .tick {
   color: var(--accent);
 }
-/* wraps rather than pushing a long "Save in “…”" past the sidebar (r12 a11y N7) */
+/* wraps rather than pushing a long "Save in “…”" past the sidebar */
 .foot {
   display: flex;
   flex-wrap: wrap;

@@ -118,7 +118,7 @@ def test_overlays_of_same_named_files_in_different_conditions_are_kept(tmp_path,
 
 @pytest.mark.parametrize("other", ["quant3d", None])
 def test_quant_refuses_a_folder_another_run_wrote_unless_overwrite(tmp_path, other):
-    # Regression (M1): quant2d replaced another tool's (or the user's) per_file.csv and
+    # Regression: quant2d replaced another tool's (or the user's) per_file.csv and
     # run_config.json without notice.
     make_dataset(tmp_path / "in", blob_2d)
     out = tmp_path / "out"
@@ -163,7 +163,7 @@ def test_a_file_that_cannot_be_measured_is_listed_and_the_run_exits_1(tmp_path):
 
 
 def test_a_quant_run_that_writes_nothing_leaves_no_output_folder(tmp_path, monkeypatch):
-    # Regression (C3): the output folder was created before anything was written.
+    # Regression: the output folder was created before anything was written.
     from fluorostats import cli_measure
 
     def fail(*a, **k):
@@ -181,7 +181,7 @@ def test_a_quant_run_that_writes_nothing_leaves_no_output_folder(tmp_path, monke
     "cmd,maker,extra", [("quant2d", blob_2d, []), ("quant3d", blob_3d, ["--no-skeleton"])]
 )
 def test_quant_run_config_records_the_files_read(tmp_path, cmd, maker, extra, monkeypatch):
-    # Regression (M1): run_config.json was said to name the files read, but the quant
+    # Regression: run_config.json was said to name the files read, but the quant
     # commands dropped the file list.
     make_dataset(tmp_path / "in", maker)
     monkeypatch.chdir(tmp_path)
@@ -202,7 +202,7 @@ def test_quant_run_config_records_the_files_read(tmp_path, cmd, maker, extra, mo
 def test_an_interrupted_quant_run_leaves_a_marker_and_the_rerun_is_accepted(
     tmp_path, monkeypatch, overlays
 ):
-    # Regression (M3): a run killed after writing overlays or tables left no
+    # Regression: a run killed after writing overlays or tables left no
     # run_config.json, so the next run of the same tool refused the folder.
     from fluorostats import cli as cli_mod
 
@@ -224,7 +224,7 @@ def test_an_interrupted_quant_run_leaves_a_marker_and_the_rerun_is_accepted(
 
 
 def test_a_quant_run_where_every_file_fails_writes_failures_and_the_marker_only(tmp_path):
-    # Regression (L5): a run that measured nothing wrote empty tables and a full
+    # Regression: a run that measured nothing wrote empty tables and a full
     # record claiming the folder.
     for cond in ("A", "B"):
         (tmp_path / "in" / cond).mkdir(parents=True)
@@ -240,7 +240,7 @@ def test_a_quant_run_where_every_file_fails_writes_failures_and_the_marker_only(
 
 
 def test_a_rerun_does_not_follow_a_symlinked_folder_under_overlays(tmp_path):
-    # Regression (L7): on Python 3.10-3.12 rglob followed directory symlinks, so a
+    # Regression: on Python 3.10-3.12 rglob followed directory symlinks, so a
     # rerun deleted *_overlay.png files outside the output folder.
     make_dataset(tmp_path / "in", blob_2d)
     out = tmp_path / "out"

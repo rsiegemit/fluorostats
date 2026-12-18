@@ -17,7 +17,7 @@ function viability(extra: Record<string, unknown>, n = 2): Record<string, unknow
   };
 }
 
-describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
+describe("Live/Dead Methods on single planes", () => {
   it("never says maximum-projected over depth, or a 3D opening, for single-plane images", () => {
     const text = methodsParagraph(viability({ n_slices: { min: 1, max: 1 } }));
     expect(text).toContain("Each channel of the single-plane images was segmented with otsu thresholding, cleaned by morphological opening (a disk of radius 1 pixel),");
@@ -25,7 +25,7 @@ describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
     expect(text).not.toMatch(/maximum-projected|projections|\(3d|3D \(/i);
   });
 
-  it("calls a sample an image, never a stack, on single-plane images (r14 hc L-q)", () => {
+  it("calls a sample an image, never a stack, on single-plane images", () => {
     const text = methodsParagraph(viability({ n_slices: { min: 1, max: 1 }, resolved: { ...viability({}).resolved as object, figures: true } }));
     expect(text).toContain("Values are reported per image, and the tables give each condition's mean with its SEM.");
     expect(text).toContain("over its images (for fewer than 5 images, the images and their mean)");
@@ -52,12 +52,12 @@ describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
   });
 });
 
-describe("Methods say what each chart and figure draws (r10)", () => {
+describe("Methods say what each chart and figure draws", () => {
   it("says ± SD where the condition-means chart draws it, ± SEM otherwise, and the run's own figures", () => {
     const small = methodsParagraph(viability({}, 3));
     expect(small).toContain("The condition-means chart draws each mean ± SD (the SEM × √n, as every condition has fewer than 10 samples); the per-measure charts draw every stack's value.");
     expect(methodsParagraph(viability({}, 12))).toContain("The condition-means chart draws each mean ± SEM; the per-measure charts draw every stack's value.");
-    // a condition with no stack does not decide it, as on the chart (r14 corr M-A)
+    // a condition with no stack does not decide it, as on the chart
     const empty = { ...viability({}, 3), resolved: { count_method: "cc", seg: { method: "otsu", opening: "ball" }, groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: [] }] } };
     expect(methodsParagraph(empty)).toContain("The condition-means chart draws each mean ± SD (the SEM × √n");
     const drawn = methodsParagraph({ ...viability({}, 3), resolved: { ...(viability({}, 3).resolved as object), figures: true } });
@@ -65,7 +65,7 @@ describe("Methods say what each chart and figure draws (r10)", () => {
     expect(small).not.toContain("± SD in the condition charts");
   });
 
-  it("names the depth-profile chart, ± SEM, for a depth run, which has no other condition-means chart (r13 walk-6 M7)", () => {
+  it("names the depth-profile chart, ± SEM, for a depth run, which has no other condition-means chart", () => {
     const depth = { tool: "depth", resolved: { auc_windows_um: [[0, 100]], groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: stacks(3) }] } };
     const text = methodsParagraph(depth);
     expect(text).toContain("and the tables give each condition's mean with its SEM. The depth-profile chart shades each condition's mean ± SEM; the per-measure charts draw every stack's value");
@@ -76,7 +76,7 @@ describe("Methods say what each chart and figure draws (r10)", () => {
     expect(methodsParagraph(many)).toContain("the run's figures draw each condition's mean ± SEM (no whisker");
   });
 
-  it("names the control the user chose, by its flag or the manifest's control, and only then (r13 walk-6 M8)", () => {
+  it("names the control the user chose, by its flag or the manifest's control, and only then", () => {
     const groups = [{ name: "B", stacks: stacks(3) }, { name: "A", control: true, stacks: stacks(3) }];
     const said = "A was taken as the control (for display only; it does not change the tests).";
     expect(methodsParagraph({ ...viability({}), resolved: { ...(viability({}).resolved as object), groups } })).toContain(said);
@@ -86,7 +86,7 @@ describe("Methods say what each chart and figure draws (r10)", () => {
   });
 });
 
-describe("Live/Dead channels named only by a laser line or colour (P9)", () => {
+describe("Live/Dead channels named only by a laser line or colour", () => {
   const guess = (stack: string, roles: Record<string, string>) => ({ group: "A", stack, role: "primary", guessed: roles });
 
   it("says a channel every stack names only by its laser line is a guess, never identified by its name", () => {
@@ -101,14 +101,14 @@ describe("Live/Dead channels named only by a laser line or colour (P9)", () => {
   });
 });
 
-describe("depth Methods on the windows' reach (FC4)", () => {
+describe("depth Methods on the windows' reach", () => {
   const depth = (windows: unknown[], depths: { shallowest: number; deepest: number } | null) => ({
     tool: "depth",
     resolved: { auc_windows_um: windows, n_surface: 3, groups: [{ name: "A", stacks: stacks(2) }] },
     ...(depths ? { stack_depth_um: depths } : {}),
   });
 
-  it("says the windows were fitted to the shallowest stack, from the depth the run recorded (FC4)", () => {
+  it("says the windows were fitted to the shallowest stack, from the depth the run recorded", () => {
     const analysis = { id: "depth", input: "manifest", previewable: true, uses_blank: true, tested_metrics: [], params: [{ name: "auc_windows_um", default: [[0, 100], [0, 200], "full"] }] };
     const fitted = { ...depth([[0, 70], [0, 140], "full"], { shallowest: 144, deepest: 144 }), auc_windows_fitted_to_um: 144 };
     const text = methodsParagraph(fitted, [analysis as never]);
@@ -119,7 +119,7 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     expect(readRecord(fitted)!.settings.map((s) => s.key)).not.toContain("auc_windows_fitted_to_um");
   });
 
-  it("lists how a time-lapse was read once, as its form names it, kept in the manifest and beside it (r14 ood N2)", () => {
+  it("lists how a time-lapse was read once, as its form names it, kept in the manifest and beside it", () => {
     const analysis = { id: "depth", title: "Depth", params: [{ name: "time_points", label: "Time-lapse files", kind: "choice", choice_labels: { first: "First time point", max: "Maximum over time" } }] };
     const kept = { ...depth([[0, 100]], null), time_points: "max", resolved: { auc_windows_um: [[0, 100]], time_points: "max", groups: [{ name: "A", stacks: stacks(2) }] } };
     const said = readRecord(kept, [analysis as never])!.settings.filter((s) => s.key === "time_points");
@@ -144,7 +144,7 @@ describe("depth Methods on the windows' reach (FC4)", () => {
   });
 });
 
-describe("the correction after the measures (r14 corr L-b)", () => {
+describe("the correction after the measures", () => {
   it("follows a semicolon, never a second parenthesis, when the last measure ends in one", () => {
     const groups = [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: stacks(3) }];
     const analysis = { ...CATALOG.find((a) => a.id === "viability")!, tested_metrics: ["live_cov_frac", "viability_area"] };

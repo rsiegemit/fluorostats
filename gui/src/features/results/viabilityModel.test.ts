@@ -11,7 +11,7 @@ const perStack: Table = {
   truncated: false,
 };
 
-describe("an extra field kept out of the means (carry-over corr-r8 H2)", () => {
+describe("an extra field kept out of the means", () => {
   it("feeds none of the counting or projection checks", () => {
     const t: Table = {
       columns: ["group", "stack", "role", "live_frac_3d", "live_frac_mip", "viability_area", "viability_count_consensus"],
@@ -46,7 +46,7 @@ describe("pairedRows", () => {
     expect(meanDifference([])).toBeNull();
   });
 
-  it("gives the gap per condition too (paper #7: 8.9 points on day 1, 24.4 on day 5)", () => {
+  it("gives the gap per condition too (8.9 points on day 1, 24.4 on day 5)", () => {
     const rows = pairedRows(perStack, ["viability_area", "viability_count_consensus"], ["Day 1", "Day 5"]);
     const each = groupDifferences(rows);
     expect(each.map((g) => g.group)).toEqual(["Day 1", "Day 5"]);
@@ -73,7 +73,7 @@ describe("counting regime", () => {
     expect(regimeRows({ ...perStack, columns: ["group", "stack"] })).toEqual([]);
   });
 
-  it("gives the library's reason for each stack's counting, once when live and dead agree (r10 cells I-g)", () => {
+  it("gives the library's reason for each stack's counting, once when live and dead agree", () => {
     const table: Table = { ...perStack, columns: ["group", "stack", "role", "regime_method", "count_reason_live", "count_reason_dead"], rows: [
       ["A", "s1", "primary", "cc", "low noise, few touching cells", "low noise, few touching cells"],
       ["A", "s2", "primary", "watershed", "crowded", "sparse"],
@@ -82,7 +82,7 @@ describe("counting regime", () => {
     expect(regimeRows(table).map((r) => r.reason)).toEqual(["low noise, few touching cells", "live: crowded; dead: sparse", ""]);
   });
 
-  it("gives each stack's own reason for the method its images call for, not the run's mode said on every row (r11 M5)", () => {
+  it("gives each stack's own reason for the method its images call for, not the run's mode said on every row", () => {
     const mode = "every counting method run; the viability is their median";
     const table: Table = { ...perStack, columns: ["group", "stack", "role", "regime_method", "regime_reason", "count_reason_live", "count_reason_dead"], rows: [
       ["Day 1", "a", "primary", "cc", "defaulting to robust CC (SNR 6.1, crowding 1.20)", mode, mode],
@@ -153,12 +153,12 @@ describe("2D shortcuts against 3D", () => {
     expect(shortcutBias({ ...viab, rows: [] }, VIABILITY_SHORTCUTS)).toBe("");
   });
 
-  it("gives each condition's 3D value beside the pooled one (carry-over cells M3)", () => {
+  it("gives each condition's 3D value beside the pooled one", () => {
     const two = { ...viab, rows: [...viab.rows, ["Day 5", "c", 0.9, 0.9, 0.9, 0.9, 0.9]] };
     expect(shortcutBias(two, VIABILITY_SHORTCUTS, ["Day 1", "Day 5"])).toMatch(/^Against 3D viability \(66\.7 %, 3 stacks; 55\.0 % in Day 1, 90\.0 % in Day 5\): /);
   });
 
-  it("leaves single-plane images out of the 3D comparisons (carry-over walk M4)", () => {
+  it("leaves single-plane images out of the 3D comparisons", () => {
     const t: Table = { columns: ["group", "n_z", "live_frac_3d"], rows: [["A", 1, 0.5], ["A", 12, 0.4]], truncated: false };
     expect(stacksOnly(t).rows).toEqual([["A", 12, 0.4]]);
     expect(stacksOnly({ ...t, columns: ["group", "x", "live_frac_3d"] }).rows).toHaveLength(2);

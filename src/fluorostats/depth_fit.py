@@ -138,7 +138,7 @@ def _fit_quality(y: np.ndarray, model: np.ndarray) -> tuple[float, float]:
 
 # Default minimum R² for an accepted λ fit (see `fit_penetration_depth`). Chosen on
 # collaborator hydrogel profiles; no committed benchmark table records that choice
-# yet (REU-5, an open item).
+# yet.
 FIT_R2_THRESHOLD = 0.85
 
 # A profile of fewer slices than this is not fitted: a 2-parameter exponential passes

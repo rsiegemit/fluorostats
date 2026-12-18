@@ -72,7 +72,7 @@ describe("filling again after leaving Experiment to change the analysis", () => 
   });
 });
 
-describe("a run name typed for another dataset (r13 walk-3 L-c)", () => {
+describe("a run name typed for another dataset", () => {
   it("is dropped when the experiment is filled from another folder, kept for a first fill or the same folder", async () => {
     const setTitleEdit = vi.fn();
     fillFromFolder.mockResolvedValueOnce(filled("A", "/one")).mockResolvedValueOnce(filled("A", "/one")).mockResolvedValueOnce(filled("B", "/two"));
@@ -115,7 +115,7 @@ describe("a run name typed while the fill lands", () => {
   });
 });
 
-describe("a pixel size or z-step given for another dataset (r38 newlab NL-W)", () => {
+describe("a pixel size or z-step given for another dataset", () => {
   it("is dropped, with no other setting, when the experiment is filled from another folder, kept for the same folder", async () => {
     let overrides: ExperimentSetup["overrides"] = { quant3d: { pixel_size_um: "0.5", z_step_um: "2", sigma: 1 }, depth: { pixel_size_um: "0.5" } };
     const setOverrides = vi.fn((next: SetStateAction<ExperimentSetup["overrides"]>) => {
@@ -133,7 +133,7 @@ describe("a pixel size or z-step given for another dataset (r38 newlab NL-W)", (
   });
 });
 
-describe("a folder of single pictures (r15 hardcoded G2)", () => {
+describe("a folder of single pictures", () => {
   it("opens the general analysis of 2D images, says why, and is not filled again for it", async () => {
     // the analysis chosen is the one rendered next, as the experiment's state does
     let images = false;

@@ -98,7 +98,7 @@ def test_manifest_rejects_an_unknown_role(tmp_path):
 
 
 def test_an_aux_stack_is_measured_but_kept_out_of_the_statistics(tmp_path):
-    # H2: a stack the run should not count (e.g. the wrong stains) is written, as aux,
+    # a stack the run should not count (e.g. the wrong stains) is written, as aux,
     # and left out of the group summary and the contrasts.
     mp = two_group_manifest(tmp_path)
     man = json.loads(mp.read_text())
@@ -174,7 +174,7 @@ def test_count_segmentation_follows_seg_method(tmp_path, monkeypatch):
     out = viability_batch.run(one_stack_manifest(tmp_path, seg={"method": "li", "min_size": 5}))
     cfg = json.loads((out / "run_config.json").read_text())
     assert seen == ["li"] and cfg["count_seg_method"] == "li"
-    # stacks at once given, never chosen by the run: the record says so (r15 walk-6 L20)
+    # stacks at once given, never chosen by the run: the record says so
     assert cfg["workers"] == 1 and cfg["workers_auto"] is False
 
 
@@ -312,7 +312,7 @@ def test_unnamed_channels_fall_back_to_0_1_with_a_warning(tmp_path, capsys):
         out = viability_batch.run(mp)
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     assert (row["live_channel_name"], row["dead_channel_name"]) == ("Ch1", "Ch2")
-    # H2: never silent: the table, the log and the record each say so
+    # never silent: the table, the log and the record each say so
     assert row["channel_note"].startswith("no channel name shows a live or dead dye")
     assert "=== Channels to check ===" in capsys.readouterr().out
     flags = json.loads((out / "run_config.json").read_text())["channel_flags"]
@@ -398,7 +398,7 @@ def test_a_failed_rerun_leaves_no_earlier_outputs_or_run_config(tmp_path, monkey
     with pytest.raises(RuntimeError, match="unreadable stack"):
         viability_batch.run(mp)
     assert not any((out / n).exists() for n in names[:-1])
-    marker = {"tool": "viability", "status": "incomplete"}  # M3: still this tool's folder
+    marker = {"tool": "viability", "status": "incomplete"}  # still this tool's folder
     assert json.loads((out / "run_config.json").read_text()) == marker
     monkeypatch.undo()
     assert json.loads((viability_batch.run(mp) / "run_config.json").read_text())["status"] == (
@@ -424,7 +424,7 @@ def test_seg_opening_disk_measures_single_slice_cells_in_3d(tmp_path):
 
 
 def test_coverage_is_reported_as_a_fraction_only(tmp_path):
-    """EXP-1: coverage columns are fractions; the removed _pct duplicates are gone."""
+    """Coverage columns are fractions; the removed _pct duplicates are gone."""
     import csv
 
     out = viability_batch.run(one_stack_manifest(tmp_path))
@@ -482,7 +482,7 @@ def test_run_config_records_the_absolute_stack_paths_read(tmp_path, monkeypatch)
 
 
 def test_run_refuses_a_folder_another_tool_or_the_user_wrote(tmp_path, capsys):
-    """M1: a viability run must not silently replace files it did not write."""
+    """A viability run must not silently replace files it did not write."""
     mp = one_stack_manifest(tmp_path)
     out = tmp_path / "o"
     out.mkdir()
@@ -507,7 +507,7 @@ def test_manifest_rejects_non_string_text_fields(tmp_path, key):
 
 
 def test_a_failed_run_leaves_no_new_output_folder(tmp_path, monkeypatch):
-    """C3: the output folder is created only once every stack has been analysed."""
+    """The output folder is created only once every stack has been analysed."""
 
     def boom(path, cfg):
         raise RuntimeError("unreadable stack")
@@ -519,7 +519,7 @@ def test_a_failed_run_leaves_no_new_output_folder(tmp_path, monkeypatch):
 
 
 def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path, monkeypatch):
-    # P9: "488 nm" is how the microscope names the channel, not a live dye: the record says
+    # "488 nm" is how the microscope names the channel, not a live dye: the record says
     # the live channel was a guess by that line, and nothing else is flagged
     vol = blob_stack(3, 3)
     meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file"}
@@ -559,7 +559,7 @@ def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path,
 
 
 def test_counting_every_way_writes_no_empty_single_count_rows(tmp_path):
-    # carry-over: count_method "all" has no single count, so the group summary has no
+    # count_method "all" has no single count, so the group summary has no
     # n_live / n_dead rows of n = 0 and NaN means; each method's counts are summarised
     out = viability_batch.run(one_stack_manifest(tmp_path, count_method="all"))
     summary = pd.read_csv(out / "viability_group_summary.csv")
@@ -569,7 +569,7 @@ def test_counting_every_way_writes_no_empty_single_count_rows(tmp_path):
 
 
 def test_the_record_names_the_folder_the_run_wrote(tmp_path):
-    # carry-over: an output folder given at the command line is the one recorded
+    # an output folder given at the command line is the one recorded
     out = viability_batch.run(one_stack_manifest(tmp_path), str(tmp_path / "elsewhere"))
     cfg = json.loads((out / "run_config.json").read_text())
     assert cfg["resolved"]["output_dir"] == str((tmp_path / "elsewhere").resolve())
@@ -673,7 +673,7 @@ def test_an_extra_field_it_cannot_measure_is_noted_and_the_run_completes(tmp_pat
 
 
 def test_single_planes_write_no_3d_readouts(tmp_path, capsys):
-    """Regression (r14 walk-3 R14-4): a single-plane image has no 3D reading to flatten,
+    """Regression: a single-plane image has no 3D reading to flatten,
     yet its "3D" columns repeated its one plane (a projection "overstating" by 1.00x).
     They are NaN (not applicable), and the console lists none; stacks keep theirs."""
     groups = []
@@ -737,7 +737,7 @@ def test_manifest_seg_label_switches_must_be_true_or_false():
 
 
 def test_a_manifest_with_the_old_single_label_switch_reads_it_for_both_channels(tmp_path):
-    # Regression (r31 synthetic N38): the one switch is now one per channel; an old manifest keeps its meaning
+    # Regression: the one switch is now one per channel; an old manifest keeps its meaning
     import json
 
     from fluorostats import notes, viability_manifest

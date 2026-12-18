@@ -63,7 +63,7 @@ def test_a_folder_chosen_in_the_app_becomes_readable_and_is_remembered(layout):
 
 
 def test_a_root_moved_away_while_the_app_runs_is_no_longer_offered(layout):
-    """(r14 walk-2 L-i): the folder picker still offered a chosen folder after it had been moved."""
+    """The folder picker still offered a chosen folder after it had been moved."""
     home, drive, other, work = layout
     c = client_for(GuiSettings.create([home], work, desktop=True))
     c.post("/api/roots/grant", json={"paths": [str(other)]})
@@ -100,7 +100,7 @@ def test_only_the_desktop_app_grants_and_never_a_whole_disk_or_a_missing_folder(
 
 
 def test_a_page_cannot_grant_itself_a_folder_through_the_remembered_state(layout, tmp_path):
-    """(cycle server #1) A grant is the app's Open dialog or a drop, never a value a page
+    """A grant is the app's Open dialog or a drop, never a value a page
     writes: keys outside the interface's own are refused, and a whole disk saved by hand
     is not granted at the next launch."""
     import json

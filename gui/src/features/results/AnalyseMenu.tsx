@@ -49,7 +49,7 @@ function analyseItems({ file, table, target, run, charting, onChart }: AnalyseMe
   const ofResults: Chosen | null = preset ? { command: "figure", input: file.path, variant: preset.variant, given: preset.values } : null;
   const commands: ActionItem[] = TABLE_COMMANDS.flatMap((c) => {
     const chosen = c.id === "figure" && ofResults ? ofResults : target ? { command: c.id, input: target, given: c.given } : null;
-    // a trend across too few conditions is refused by its dialog: the item says so and is not offered (r14 walk-3 R13-14)
+    // a trend across too few conditions is refused by its dialog: the item says so and is not offered
     const few = c.key === "trend" && target ? tooFewForTrend(target === file.path ? groupsIn(table) : (run?.order?.length ?? null)) : null;
     return chosen ? [{ key: c.key, label: few ?? c.text, disabled: !!few, onSelect: () => choose(chosen) }] : [];
   });

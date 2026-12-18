@@ -131,7 +131,7 @@ def test_auto_crop_uniform_image_returns_unchanged():
 
 @pytest.mark.parametrize("shape", [(1, 512), (512, 1), (1, 1)])
 def test_auto_crop_leaves_a_one_row_or_column_image_alone_without_a_numpy_warning(shape):
-    # r38 synthetic N4: no line noise to measure along a single row, so "Mean of empty slice" leaked
+    # no line noise to measure along a single row, so "Mean of empty slice" leaked
     img = np.arange(np.prod(shape), dtype=np.float64).reshape(shape)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -325,7 +325,7 @@ def test_green_channel_index_warns_only_when_guessing_by_position():
 
 
 def test_a_channel_taken_because_the_others_are_nuclear_stains_is_a_note():
-    """N7: [DAPI, an unlisted tracer] measured the tracer by elimination, said nowhere."""
+    """[DAPI, an unlisted tracer] measured the tracer by elimination, said nowhere."""
     from fluorostats import notes
 
     with notes.collecting() as got:
@@ -350,7 +350,7 @@ def test_denoise_refuses_other_than_2d_or_3d(shape):
 
 
 def test_the_signal_channel_names_are_read_from_dyes_json():
-    # cycle engine #15: one vocabulary of channel names, shared with the interface.
+    # one vocabulary of channel names, shared with the interface.
     import json
     from pathlib import Path
 

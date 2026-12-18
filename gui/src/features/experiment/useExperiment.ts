@@ -39,7 +39,7 @@ import { imagingCalibration } from "@/lib/calibration";
 
 /**
  * The channels the settings are named by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack; before a
- * fill, those most of the open dataset's stacks hold (never one odd stack last seen in Explore: r13 walk-3 I-o), else
+ * fill, those most of the open dataset's stacks hold (never one odd stack last seen in Explore), else
  * the stack the settings were tuned on (or the one open in Explore), never "Channel 1" for the same channel.
  */
 function useSettingsChannels(setup: ExperimentSetup, firstStack: string | null, dataset: string | null) {
@@ -49,7 +49,7 @@ function useSettingsChannels(setup: ExperimentSetup, firstStack: string | null, 
   const meta = useMeta(firstStack ?? setup.tunedOn ?? openStack);
   const read = !firstStack && common.length ? common : meta.isLoading ? null : (meta.data?.channels ?? []);
   // while a stack's channels are read (after a fill), the names shown before stay, else the setting says it reads them:
-  // never a stand-in "Channel 1" (r14 walk-1 N-4)
+  // never a stand-in "Channel 1"
   const shown = useRef<ChannelInfo[]>([]);
   if (read?.length) shown.current = read;
   return read ?? (shown.current.length ? shown.current : null);
@@ -58,13 +58,13 @@ function useSettingsChannels(setup: ExperimentSetup, firstStack: string | null, 
 /** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
 export function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[]): MappedProblem[] {
   const blankSaid = new Set(checked.filter((p) => p.blank && !p.missing).map((p) => p.conditionId));
-  // a file already said to be missing is never said again as one that cannot be read, nor counted twice (r14 walk-3 R14-2)
+  // a file already said to be missing is never said again as one that cannot be read, nor counted twice
   const missing = new Set(checked.filter((p) => p.missing && !p.blank).flatMap((p) => p.stackIds));
   return stacks.filter((p) => !(p.blankless && blankSaid.has(p.conditionId)) && !p.stackIds.every((id) => missing.has(id)));
 }
 
 /** The blank Explore subtracted where the experiment was tuned (`UsedBlank`), or on the stack open there when the settings
-    came over unchanged (its blank is no setting, so no tune is recorded: r13 walk-1 M-h): chosen there, or left to its
+    came over unchanged (its blank is no setting, so no tune is recorded): chosen there, or left to its
     default; null with no stack. */
 export function useExploreBlank(tunedOn: string | null): UsedBlank | null {
   const chosen = useAnalyze((st) => st.blanks);
@@ -93,14 +93,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
-  // the analyses that take blanks named where a fill leaves a blank out for want of one (`blankTakers`: r15 walk-6 N6)
+  // the analyses that take blanks named where a fill leaves a blank out for want of one (`blankTakers`)
   const { fill, nesting, updating, pooledQuestion } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d", analyses.find((a) => a.general && a.planes === "2d"), useMemo(() => analyses.filter((a) => a.uses_blank).map((a) => a.title), [analyses]));
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  // windows Explore carried at the catalog's own were not fitted there: the experiment fits them (r39 app-real N1)
+  // windows Explore carried at the catalog's own were not fitted there: the experiment fits them
   const { settings: windowed, deep, shallow, fittedTo, reference, pending: windowsPending, fitError: windowsFitError, refit: refitWindows } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides, fromExplore(setup, kind, overrides).tuned, choice.params.find((p) => p.name === WINDOWS)?.default);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
@@ -120,7 +120,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
   // z-stacks of several slices compare their 2D shortcuts with 3D (the methods paper's Fig 4a), where the analysis offers
   // it; single planes cannot (`unavailable`: shown off, with why)
-  // a time-lapse answer only while a stack has time points: never carried to another dataset (r15 Live/Dead R15-8)
+  // a time-lapse answer only while a stack has time points: never carried to another dataset
   const { settings, unavailable } = useShortcutSettings(withTimeAnswer(saved.settings, imaging), choice.params, overrides, samples, imaging);
   const effectiveInput = inputDir ?? draft.folder;
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras, folder: effectiveInput });
@@ -168,10 +168,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
     given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [saved.settings, "the label images"], [settings, "the stacks' slices"]], fromExplore(setup, kind, overrides).tuned, overrides, fromExplore(setup, kind, overrides).from), // what the app set: never a change
-    // named as the run is: the folder, the run and its zip agree; the time-lapse setting only where a stack has time points (r14 walk-6 L11)
+    // named as the run is: the folder, the run and its zip agree; the time-lapse setting only where a stack has time points
     // calibration: the pixel size and z-step every stack shares (or the run is given), for a size changed to the other unit
     noun: samplesNoun(analysis, samples, imaging), calibration: imagingCalibration(imaging, settings), channelAsk: channelAsk(choice.params, settings, settingsChannels), unavailable, outputPreview: outputIn(check.title), timeLapse: hasTimeLapse(imaging),
-    // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
+    // pickers start in the dataset open now, else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !choice.loading,
   };

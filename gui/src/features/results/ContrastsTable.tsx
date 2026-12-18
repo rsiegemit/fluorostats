@@ -15,11 +15,11 @@ const REASONS: Record<string, string> = {
   "all values tied": "not tested: every sample has the same value",
 };
 
-// a twin's reason ("same values as …") in words, naming the measure tested in its place (r15 correctness N4)
+// a twin's reason ("same values as …") in words, naming the measure tested in its place
 export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${reasonInWords(t.reason, t.metric, null, t.window !== "")}` : "not tested");
 
 /** The tests between conditions with what p, q and Cliff's δ mean, in plain words; a pair column when several pairs were tested. */
-/** `caption` names the table for a screen reader's list of tables, never "table, table" (r13 a11y L10). */
+/** `caption` names the table for a screen reader's list of tables, never "table, table". */
 export function ContrastsTable({ tests, metrics, caption }: { tests: Contrast[]; metrics: readonly MetricSpec[]; caption: string }) {
   const pairs = new Set(tests.map((t) => `${t.a}\u0000${t.b}`)).size > 1;
   return (
@@ -94,7 +94,7 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>
       <td className={s.r}>{deltaText(t.delta)}</td>
-      {/* a measure switched on for the run is corrected in its own family: said on its row, as on its panel (walk-4 N5) */}
+      {/* a measure switched on for the run is corrected in its own family: said on its row, as on its panel */}
       <td className={s.words}>{t.p === null ? notTested(t) : isSecondary(t) ? `${inWords(t)} · ${SEPARATELY}` : inWords(t)}</td>
     </tr>
   );

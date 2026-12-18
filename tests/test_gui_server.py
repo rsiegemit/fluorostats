@@ -65,7 +65,7 @@ def test_fit_serves_the_engines_defaults_rule(env):
     assert sizes.json() == {"values": {"min_diameter_um": 0.8}, "reference_um": []}
     odd = {"values": {}, "stacks": [{"shape": [1], "voxel_size_um": [1]}]}
     assert c.post("/api/fit", json=odd).status_code == 422
-    # nothing to fit to is said, never the values handed back as if fitted (r38 app-real N1)
+    # nothing to fit to is said, never the values handed back as if fitted
     none = c.post("/api/fit", json={"values": {"auc_windows_um": windows}, "stacks": []})
     assert none.status_code == 422 and "no stack" in none.json()["detail"]
     flat = {"shape": [1, 1, 64, 64], "voxel_size_um": [5, 1, 1]}  # one plane: no depth
@@ -255,7 +255,7 @@ def test_files_lists_and_classifies(env, monkeypatch):
     os.symlink(root / "missing", root / "dangling")
     (root / "blank MIP.png").write_bytes((root / "image.png").read_bytes())
     # an OIF copied without its data folder cannot be opened: the picture of its name is
-    # a sample, never its copy (r15 quant walk G-new-1)
+    # a sample, never its copy
     (root / "lone.oif").write_text("x")
     (root / "lone.png").write_bytes((root / "image.png").read_bytes())
     listing = c.get("/api/files", params={"path": str(root)}).json()
@@ -263,8 +263,8 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert listing["parent"] is None
     assert kinds["A"] == "folder" and kinds["run1"] == "run"
     assert kinds["blank.tif"] == "volume" and kinds["image.png"] == "image"
-    # a PNG named after a raw stack beside it is its preview: no analysis reads it (M4);
-    # one named otherwise is a sample, whatever lies beside it (r14 walk-4 G1)
+    # a PNG named after a raw stack beside it is its preview: no analysis reads it;
+    # one named otherwise is a sample, whatever lies beside it
     derived = {e["name"]: e["derived_from"] for e in listing["entries"] if e["derived"]}
     assert derived == {"blank MIP.png": "blank.tif"}
     assert kinds["experiment.json"] == "manifest" and kinds["other.json"] == "other"
@@ -476,7 +476,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["depth"].tested_metrics == ["auc_normalized", "lambda_um"]
     assert "n_branches" not in by_id["quant3d"].tested_metrics
     # the manifest keys each driver accepts, so the interface can tell manifests apart; how
-    # a run reads its files goes as its job options (r14 ood N2)
+    # a run reads its files goes as its job options
     from fluorostats.manifest import RUN_FIELDS
 
     def form(fields):
@@ -539,7 +539,7 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     from fluorostats.manifest import window_problems
 
     by_id = {a.id: {p.name: p for p in a.params} for a in catalog()}
-    # every slice average in words, as the Record says it (r13 walk-6 L10)
+    # every slice average in words, as the Record says it
     reducer = by_id["depth"]["reducer"]
     assert reducer.choice_labels == {c: c.capitalize() for c in reducer.choices}
     windows = by_id["depth"]["auc_windows_um"]
@@ -549,7 +549,7 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     via = by_id["viability"]
     assert via["count_method"].default == viability_batch.DEFAULT_COUNT_METHOD == "all"
     assert via["count_method"].choices == list(viability_batch.COUNT_MODES)
-    # short enough to show whole in the inspector's select (r10 walk review)
+    # short enough to show whole in the inspector's select
     assert (via["count_method"].choice_labels or {})["all"] == "All, with consensus"
     # the seg defaults the driver uses when a manifest leaves them out (viability._mask's)
     used = inspect.signature(viability._mask).parameters
@@ -832,7 +832,7 @@ def test_the_interfaces_catalog_labels_fixture_is_what_the_server_serves():
 
 
 def test_an_analysis_of_single_2d_images_calls_its_samples_images():
-    # hardcoded r13 L-q: its tables and its "at once" setting say images, a z-stack analysis's stacks
+    # its tables and its "at once" setting say images, a z-stack analysis's stacks
     from fluorostats.gui.catalog import catalog, in_images
 
     by_planes = {a.planes: a for a in catalog() if a.general}
@@ -847,7 +847,7 @@ def test_an_analysis_of_single_2d_images_calls_its_samples_images():
 
 
 def test_the_2d_threshold_says_which_suits_separate_objects():
-    # r14 paper L5: the 2D default (Li) stays the CLI's; where it is chosen, the help says Otsu suits nuclei
+    # the 2D default (Li) stays the CLI's; where it is chosen, the help says Otsu suits nuclei
     from fluorostats.gui.catalog import catalog
 
     flat = next(a for a in catalog() if a.id == "quant2d")

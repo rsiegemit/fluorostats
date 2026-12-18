@@ -35,7 +35,7 @@ describe("a table of tests reads as the board reads it", () => {
     expect(orientTable(perStack, [], null)).toEqual({ table: perStack, swapped: 0 });
   });
 
-  it("reads a fold-change table as its fold divides, numerator first, never swapped (r11 paper 9)", () => {
+  it("reads a fold-change table as its fold divides, numerator first, never swapped", () => {
     // median(b) ÷ median(a): 3 ÷ 1 = 2.25 sat beside "First condition 1, Second condition 3"
     const fold = table(["metric", "group_a", "group_b", "n_a", "n_b", "fold_change_median"], [["sprouts", "1", "3", 4, 4, 2.25]]);
     expect(orientTable(fold, ["1", "3"], "1")).toEqual({ table: fold, swapped: 0 });

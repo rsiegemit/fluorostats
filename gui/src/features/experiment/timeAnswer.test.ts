@@ -4,7 +4,7 @@ import { withTimeAnswer } from "./timeAnswer";
 
 const of = (time_points: number) => ({ shape: [2, 4, 8, 8], time_points }) as unknown as Imaging;
 
-describe("a time-lapse answer (r15 Live/Dead R15-8)", () => {
+describe("a time-lapse answer", () => {
   it("goes with a run only while a stack has time points", () => {
     const answered = { time_points: "max", workers: "1" };
     expect(withTimeAnswer(answered, new Map([["/d/lapse.tif", of(3)]]))).toEqual(answered);

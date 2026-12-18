@@ -43,7 +43,7 @@ describe("the WebGL compositor", () => {
     expect(freed).toEqual(expect.arrayContaining(["deleteBuffer", "deleteVertexArray", "deleteProgram"]));
   });
 
-  // r3 M1: StrictMode (the dev server) disposes and creates again on the same canvas, whose one context a loss would end
+  // StrictMode (the dev server) disposes and creates again on the same canvas, whose one context a loss would end
   it("draws again when created anew on the same canvas, still in the page, after a dispose", async () => {
     const calls: string[] = [];
     const gl = lostOnceGone(calls);

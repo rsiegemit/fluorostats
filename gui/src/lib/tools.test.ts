@@ -5,7 +5,7 @@ import { TOOLS } from "./tools";
 // the board's tools that are a command of their own, by that command's id (catalogLabels.json is the served catalog)
 const COMMAND_OF: Partial<Record<keyof typeof TOOLS, string>> = { compare: "stats", plan: "power", agreement: "agreement", figure: "figure", score: "validate" };
 
-describe("a board tool's one name (r13 hc L-i)", () => {
+describe("a board tool's one name", () => {
   it("is its command's title in the catalog, for every tool that is a command", () => {
     const titles = new Map((labels as { id: string; title: string }[]).map((c) => [c.id, c.title]));
     const named = Object.entries(COMMAND_OF).map(([tool, command]) => [TOOLS[tool as keyof typeof TOOLS].name, titles.get(command!)]);

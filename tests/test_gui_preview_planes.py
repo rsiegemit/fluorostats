@@ -24,7 +24,7 @@ def test_a_2d_preview_after_channels_was_answered_says_one_reading_not_two(tmp_p
 
 
 def test_a_2d_preview_says_a_missing_calibration_once_in_the_words_of_2d(tmp_path):
-    # r19 N9: the stack's read and the measurement's re-read each said it, in two wordings
+    # the stack's read and the measurement's re-read each said it, in two wordings
     env = served(tmp_path)
     c, path = env["client"], env["root"] / "flat.tif"
     tifffile.imwrite(path, (np.random.default_rng(0).random((64, 64)) * 4000).astype("uint16"))
@@ -34,7 +34,7 @@ def test_a_2d_preview_says_a_missing_calibration_once_in_the_words_of_2d(tmp_pat
 
 
 def test_a_viability_preview_after_channels_was_answered_counts_the_two_channels(tmp_path):
-    # r19 N3: the preview read the file again without the answer ("one channel (Ch1)")
+    # the preview read the file again without the answer ("one channel (Ch1)")
     env = served(tmp_path)
     c, path = env["client"], env["root"] / "live_dead.tif"
     tifffile.imwrite(path, (np.random.default_rng(0).random((2, 64, 64)) * 4000).astype("uint16"))
@@ -56,7 +56,7 @@ def _masked_field(shape):
 
 @pytest.mark.parametrize(("kind", "shape"), [("quant2d", (96, 96)), ("quant3d", (6, 96, 96))])
 def test_a_preview_says_nan_voxels_once_in_the_words_of_the_analysis(tmp_path, kind, shape):
-    # r23 N15: the reading's note and the analysis's own each said them, in two wordings
+    # the reading's note and the analysis's own each said them, in two wordings
     env = served(tmp_path)
     c, path = env["client"], env["root"] / "masked.tif"
     tifffile.imwrite(path, _masked_field(shape))

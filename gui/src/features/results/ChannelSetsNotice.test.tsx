@@ -8,7 +8,7 @@ vi.mock("./hooks", () => ({ useSummarySpec: () => ({ perSample: "per_file.csv", 
 
 const run = { tool: "quant3d", path: "/r", files: [{ name: "per_file.csv", path: "/r/per_file.csv", kind: "table" }] } as unknown as Run;
 
-describe("the board says when conditions were measured on different channels (r13 walk-2 M4)", () => {
+describe("the board says when conditions were measured on different channels", () => {
   it("names them above the results", () => {
     table.current = {
       columns: ["condition", "shape", "channel_used", "role"],
@@ -22,7 +22,7 @@ describe("the board says when conditions were measured on different channels (r1
     render(<ChannelSetsNotice run={run} />);
     expect(screen.getByText("Conditions measured on different channels or stains.")).toBeInTheDocument();
     expect(screen.getByText(/Stained on channel 2 of 3 \(Alexa Fluor 488\); Dyed on channel 1 of 2 \(Alexa Fluor 568\)\./)).toBeInTheDocument();
-    // the title says it once: the body does not repeat it (r15 depth walk R1)
+    // the title says it once: the body does not repeat it
     expect(screen.queryByText(/The conditions were measured on different channels/)).toBeNull();
     expect(screen.getByText(/imaged with different stain sets, so one channel may not show the same thing in each/)).toBeInTheDocument();
   });

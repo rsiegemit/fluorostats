@@ -23,7 +23,7 @@ describe("the object under the pointer", () => {
   });
 });
 
-// r3 L7: the status line was kept as Details under the server's own words too
+// the status line was kept as Details under the server's own words too
 describe("a refusal's status line", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("is kept as its detail only where the server gave no words of its own", async () => {
@@ -54,7 +54,7 @@ describe("readBytes", () => {
   });
 });
 
-describe("a preview the server refuses (r14 walk-3 L-q)", () => {
+describe("a preview the server refuses", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("asks for the refusal as an answer, so no failed request is logged, and throws it as the refusal it is", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "a.tif: no live or dead dye" }), { headers: { "X-Refusal-As-Answer": "422" } }));
@@ -65,7 +65,7 @@ describe("a preview the server refuses (r14 walk-3 L-q)", () => {
     expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
   });
 
-  // r31 real-data G-3: opening a file that cannot be read logged "422" for the memory estimate
+  // opening a file that cannot be read logged "422" for the memory estimate
   it("asks the memory estimate of a stack it cannot read the same way, and throws the reason", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read c.tif: the file is cut short" }), { headers: { "X-Refusal-As-Answer": "422" } }));
     vi.stubGlobal("fetch", fetch);
@@ -73,7 +73,7 @@ describe("a preview the server refuses (r14 walk-3 L-q)", () => {
     expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
   });
 
-  it("asks the same of a stack it cannot read and of a run into its data: no failed request logged (r15 quant walk S4)", async () => {
+  it("asks the same of a stack it cannot read and of a run into its data: no failed request logged", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read m.oif: its data folder is missing" }), { headers: { "X-Refusal-As-Answer": "422" } }));
     vi.stubGlobal("fetch", fetch);
     expect(await api.meta("/d/m.oif").catch((e: unknown) => e)).toMatchObject({ status: 422, message: "cannot read m.oif: its data folder is missing" });
@@ -84,7 +84,7 @@ describe("a preview the server refuses (r14 walk-3 L-q)", () => {
     expect(isDataFolderRefusal(err)).toBe(true);
   });
 
-  it("asks for a folder's run record the same way: a folder of a script's tables has none, and that is no failed request (r29 real-data N-2)", async () => {
+  it("asks for a folder's run record the same way: a folder of a script's tables has none, and that is no failed request", async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "/d/tables is not a results folder" }), { headers: { "X-Refusal-As-Answer": "404" } }));
     vi.stubGlobal("fetch", fetch);
     expect(await api.run("/d/tables").catch((e: unknown) => e)).toMatchObject({ status: 404, message: "/d/tables is not a results folder" });
@@ -111,7 +111,7 @@ describe("a refusal with a reason", () => {
 });
 
 describe("a stack's picture", () => {
-  it("asks for every channel of a stack, and for a saved figure's PNG only its one plane (r12 walk-2 L15)", () => {
+  it("asks for every channel of a stack, and for a saved figure's PNG only its one plane", () => {
     expect(api.pictureUrl("/d/A/s1.tif", 96)).toContain("all_channels=true");
     expect(api.pictureUrl("/d/run/fig_auc.PNG", 96)).not.toContain("all_channels");
   });

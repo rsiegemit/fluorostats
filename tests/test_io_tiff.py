@@ -72,7 +72,7 @@ def test_imagej_xy_resolution_is_read_with_its_unit(tmp_path, unit, scale):
     vol, meta = io.load_volume(p)
     assert meta["voxel_size_um"] == pytest.approx((3.0 * scale, 0.25 * scale, 0.5 * scale))
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"
-    # a 2D image is one plane: a z-stack is refused as one (r15 hardcoded G9)
+    # a 2D image is one plane: a z-stack is refused as one
     plane = tmp_path / "plane.tif"
     tifffile.imwrite(
         plane,
@@ -277,7 +277,7 @@ def test_2d_read_does_not_warn_about_the_z_spacing(tmp_path, kwargs):
     tifffile.imwrite(p, np.zeros((5, 8, 8), np.uint16), resolution=(2.0, 2.0), **kwargs)
     with warnings.catch_warnings(record=True) as rec, pytest.raises(ValueError, match="z-stack"):
         warnings.simplefilter("always")
-        io.load_image(p)  # refused as a z-stack (r15 hardcoded G9), and silent on its z spacing
+        io.load_image(p)  # refused as a z-stack, and silent on its z spacing
     assert not [w for w in rec if "z voxel size" in str(w.message) or "spacing" in str(w.message)]
     with pytest.warns(RuntimeWarning, match="z voxel size|spacing|length unit .ell."):
         io.load_volume(p)  # the volume read still says it
@@ -442,7 +442,7 @@ def test_a_header_read_refuses_what_a_load_refuses_and_leaves_other_formats_to_t
 
 
 def test_tifffiles_own_log_lines_never_reach_the_console_raw(tmp_path, capfd):
-    """r15 walk N2: "<tifffile.TiffPages @…> …" is said as the file's refusal, never raw."""
+    """A log line such as "<tifffile.TiffPages @…> …" is said as the file's refusal, never raw."""
     import logging
 
     logging.getLogger("tifffile").error("<tifffile.TiffPages @8> invalid offset to first page")
@@ -454,7 +454,7 @@ def test_tifffiles_own_log_lines_never_reach_the_console_raw(tmp_path, capfd):
 
 
 # ---------------------------------------------------------------------------
-# Calibration of TIFF flavours other than OME and ImageJ (gen-engine S14, S15)
+# Calibration of TIFF flavours other than OME and ImageJ
 # ---------------------------------------------------------------------------
 
 

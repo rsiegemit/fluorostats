@@ -85,7 +85,7 @@ function useGoOn(setStep: (step: Step | null) => void, check: { checking: boolea
   };
 }
 
-/** Run's question about channels no name says (r15 ood L22): the answer sets them for the run, then `then` goes on. */
+/** Run's question about channels no name says: the answer sets them for the run, then `then` goes on. */
 const rolesQuestion = (ex: Experiment, then: () => void) =>
   ex.channelAsk && {
     ask: ex.channelAsk,
@@ -216,7 +216,7 @@ export function useRunQuestions(ex: Experiment) {
     ...countsOf(due, imaging.zOnly, odd.length ? channelsPhrase(odd) : TOPICS.channels),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
-    // the files named like blanks, their question still unanswered: never counted as samples by this one (r14 walk-1 M-j)
+    // the files named like blanks, their question still unanswered: never counted as samples by this one
     extras: { n: extras, blankNamed: due.blanks && blanks ? blanks.files : [], onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
     // keeping them all out would leave nothing to count: then counting them is the answer offered first

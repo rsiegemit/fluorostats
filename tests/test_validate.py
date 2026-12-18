@@ -88,7 +88,7 @@ def test_an_intensity_image_is_told_apart_from_labels_and_masks():
 
 
 def _match_by_masks(pred, gt, iou_threshold):
-    """The matcher before cycle engine #2: one full mask per label (the reference)."""
+    """The earlier matcher: one full mask per label (the reference)."""
     pids = sorted((p for p in np.unique(pred) if p != 0), key=lambda p: -int((pred == p).sum()))
     matched, ious = set(), []
     for p in pids:
@@ -109,7 +109,7 @@ def _match_by_masks(pred, gt, iou_threshold):
 @pytest.mark.parametrize("seed", range(6))
 @pytest.mark.parametrize("threshold", [0.0, 0.3, 0.5])
 def test_match_instances_equals_the_mask_by_mask_matcher(seed, threshold):
-    # Regression (cycle engine #2): the overlap-count matcher gives the same greedy
+    # Regression: the overlap-count matcher gives the same greedy
     # matches as one mask per label, on crowded random labels with gaps in the ids.
     rng = np.random.default_rng(seed)
     shape = (3, 12, 12) if seed % 2 else (16, 16)

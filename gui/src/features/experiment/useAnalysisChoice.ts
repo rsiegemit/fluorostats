@@ -13,7 +13,7 @@ import type { ExperimentSetup } from "./useExperimentSetup";
  * With neither, the experiment's first stack once it is filled decides by the same rule (a folder of single 2D images
  * opens on the general analysis of 2D images, one named for a live and a dead dye on Live/Dead, a one-channel z-stack
  * with a no-dye stack in its folder on Dye penetration with depth); until then none is shown (`settling`: the general
- * default flashed first, with the blanks it leaves out, r33 real-data F1).
+ * default flashed first, with the blanks it leaves out).
  */
 function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn, draft, elsewhere }: ExperimentSetup) {
   const openStack = useApp((st) => st.stackPath);
@@ -24,7 +24,7 @@ function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnal
   // Explore's rule and reads, the same hook: planes, channels, and no-dye stacks beside it
   const found = useDefaultAnalysis(analyses, analysisId ? null : atHand).analysis;
   const filled = !atHand && !analysisId ? (draft.conditions.flatMap((c) => c.stacks)[0]?.path ?? null) : null;
-  // the same rule and reads as Explore's for that stack, its folder's blank-named stacks included (r31 real-data G1)
+  // the same rule and reads as Explore's for that stack, its folder's blank-named stacks included
   const forFilled = useDefaultAnalysis(analyses, filled);
   const settling = !!filled && !forFilled.settled;
   const byPlanes = filled ? forFilled.analysis : undefined;
@@ -45,7 +45,7 @@ export function useAnalysisChoice(analyses: Analysis[], setup: ExperimentSetup) 
   const { analysisId, overrides, setOverrides } = setup;
   const { opening, settling, general } = useOpeningAnalysis(analyses, setup);
   const analysis = analyses.find((a) => a.id === analysisId) ?? opening;
-  // while the first stack of a filled folder decides the analysis, the fill's own "Reading…" holds: nothing shown that would then switch (r33 real-data F1)
+  // while the first stack of a filled folder decides the analysis, the fill's own "Reading…" holds: nothing shown that would then switch
   const loading = setup.loading ?? (settling ? `Reading ${basename(setup.inputDir ?? setup.draft.folder ?? "")}…` : null);
   const kind = analysis?.id ?? null;
   const manifestKind = kind && isManifestAnalysis(analysis) ? kind : null;

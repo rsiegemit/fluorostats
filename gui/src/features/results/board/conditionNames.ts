@@ -6,7 +6,7 @@ import { withoutSharedPrefix } from "@/lib/distinctNames";
 import type { Contrast, StripGroup } from "../summaryModel";
 
 /**
- * `names` as the results list says them (r9 I3): without the start they all share ("_stain_14D › Soft", "_stain_14D › Stiff"
+ * `names` as the results list says them: without the start they all share ("_stain_14D › Soft", "_stain_14D › Stiff"
  * → "Soft", "Stiff"), unless that leaves a name with no letter in it ("Day 1", "Day 5" → "1", "5": other names than the
  * charts'). Index for index with `names`; the whole of them when nothing would be left of one, or when there is one.
  */

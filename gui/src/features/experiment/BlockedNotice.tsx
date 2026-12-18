@@ -45,7 +45,7 @@ function OtherAnalysis({ ex, describedBy }: { ex: Experiment; describedBy: strin
   );
 }
 
-/** One reason with its own answer: remove the blank, remove the condition, or leave the files out (r15 ood N9). */
+/** One reason with its own answer: remove the blank, remove the condition, or leave the files out. */
 function PartNotice({ part, id, ex, onLeftOut, offerOther }: { part: BlockedPart; id: string; ex: Experiment; onLeftOut: () => void; offerOther: boolean }) {
   const conditions = ex.draft.conditions.filter((c) => part.ids.includes(c.id));
   const names = conditions.map((c) => c.name.trim() || "it");
@@ -113,7 +113,7 @@ function OneNotice({ ex, onJump, onLeftOut }: BlockedProps) {
           )}
           {first && (
             <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
-              {/* the condition, at the note that says why it cannot run (r15 quant walk S14) */}
+              {/* the condition, at the note that says why it cannot run */}
               {`See why in ${first.name || "it"}`}
             </Button>
           )}

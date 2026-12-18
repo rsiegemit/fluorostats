@@ -38,7 +38,7 @@ function stackProblem(file: string, channels: number, settings: LiveDeadSettings
 }
 
 /** Each stack's channel count, but for the files whose unlabelled planes are still to be answered: the count is as they
-    are read until then (z-slices, so one channel), and says nothing the answer would not change (r19 N7). */
+    are read until then (z-slices, so one channel), and says nothing the answer would not change. */
 export function channelCounts(read: readonly (readonly [string, Pick<StackMeta, "shape" | "unlabelled_planes" | "planes">])[]): Map<string, number> {
   return new Map(read.filter(([, m]) => !((m.unlabelled_planes ?? 0) > 0 && !m.planes)).map(([p, m]) => [p, m.shape[0]]));
 }

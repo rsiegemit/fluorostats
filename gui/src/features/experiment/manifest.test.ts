@@ -186,7 +186,7 @@ describe("loadManifest", () => {
     const strip = (x: Draft) => x.conditions.map((c) => ({ ...c, id: "", stacks: c.stacks.map((s) => ({ ...s, id: "" })) }));
     expect(strip(back.draft)).toEqual(strip(d));
     const again = buildManifest({ kind: back.kind, analysis: analysis(back.kind), draft: back.draft, settings: back.settings, title: "T", colors: COLORS, extras: back.extras });
-    // the folder it was loaded in is the dataset folder it now records (r29 real-data L-n)
+    // the folder it was loaded in is the dataset folder it now records
     expect(again).toEqual({ ...m, data_folder: "/d" });
   });
 
@@ -250,7 +250,7 @@ describe("the control", () => {
     const more = colours(CONDITION_COLOURS + 2);
     expect(more[0]).toBe(paper[CONTROL_SERIES]);
     expect(new Set(more.slice(1))).toEqual(new Set([paper[0]]));
-    // a dose or time series is written along the board's ramp, so the spec gives each condition the board's colour (r13 walk-4 N3)
+    // a dose or time series is written along the board's ramp, so the spec gives each condition the board's colour
     const ramp = ["#000000", "#ffffff"];
     const series = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: many(4, (i) => `Day ${i + 1}`), settings: DOMAIN_SETTINGS, title: "T", colors: paper, ramp }).groups.map((g) => g.color);
     expect(series).toEqual([paper[CONTROL_SERIES], "#000000", "#808080", "#ffffff"]);

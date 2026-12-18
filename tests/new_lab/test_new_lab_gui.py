@@ -2,7 +2,7 @@
 the same runs as ``test_new_lab_cli``: the counts match the command line's, blanks are asked
 about by their served words, the analysis follows the dye names, and an unreadable file says why.
 
-TST-4 exception: the ``xfail(strict=True)`` cases are tracked defects (``defects``)."""
+the ``xfail(strict=True)`` cases are tracked defects (``defects``)."""
 
 from __future__ import annotations
 

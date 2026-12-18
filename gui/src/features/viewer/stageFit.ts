@@ -13,7 +13,7 @@ const STRIP_GAIN = 1.1;
 /** A custom property's number of px, from the row's style (declared in tokens.css as plain px so it reads back as written). */
 const px = (style: CSSStyleDeclaration | null, name: string, fallback: number) => {
   const v = parseFloat(style?.getPropertyValue(name) ?? "");
-  // 0 is a width, only a missing or unreadable one falls back (r3 L4)
+  // 0 is a width, only a missing or unreadable one falls back
   return Number.isFinite(v) ? v : fallback;
 };
 

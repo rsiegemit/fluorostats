@@ -1,4 +1,4 @@
-// Run's question when no channel name says which channel an analysis measures (r15 ood L22): the run would take it by
+// Run's question when no channel name says which channel an analysis measures: the run would take it by
 // position, a guess; asked before it starts, as a missing pixel size is, never only disclosed in a banner and Methods.
 
 import type { ChannelInfo, Param } from "@/api/types";

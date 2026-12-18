@@ -83,7 +83,7 @@ const list = listed;
 export function conditionScoreRows(scores: readonly ConditionScore[], measure: "f1" | "dice", order: readonly string[], control: string | null, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[] = conditionColors): DotRow[] {
   const names = scores.map((c) => c.condition);
   const colours = conditionSeries(names, control, order);
-  // an ordered series along the board's ramp, so a condition is one colour on the board and here (r13 walk-4 N3)
+  // an ordered series along the board's ramp, so a condition is one colour on the board and here
   const ramp = orderedSeries(names, control) ? pick(names, true, control) : [];
   return scores.map((c, i) => {
     const e = c[measure];
@@ -92,7 +92,7 @@ export function conditionScoreRows(scores: readonly ConditionScore[], measure: "
   });
 }
 
-/** Whether any row of a chart has an interval drawn: its key names the interval only then (r15 quant walk S11). */
+/** Whether any row of a chart has an interval drawn: its key names the interval only then. */
 export const anyInterval = (rows: readonly DotRow[]): boolean => rows.some((r) => r.low !== null && r.low !== undefined && r.high !== null && r.high !== undefined);
 
 /** Why a whole folder's mean scores (validation_summary.csv) have no interval, said once under their chart: "" when every one has one. */

@@ -223,7 +223,7 @@ const synonyms = (a: Analysis): string =>
     a.fits_windows ? "lambda λ penetration constant decay length auc area under the curve censored beyond the stack" : "",
     a.found_classes?.includes("live") && a.found_classes.includes("dead") ? "live dead viability cells survival" : "",
     a.planes === "2d" ? "2d image plane" : a.planes === "3d" ? "3d z-stack volume" : "",
-    // its Blank setting found by the word (r15 walk-6 L23)
+    // its Blank setting found by the word
     a.uses_blank ? BLANK_WORDS : "",
   ].join(" ");
 
@@ -259,7 +259,7 @@ export const stackCommands = (paths: string[], group: string, openStack: (path: 
     title: basename(path),
     detail: inDataset ? basename(dirname(path)) : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
     icon: i === 0 ? <FileStack {...ICON} /> : null,
-    // a stack named like a blank ("no fluoro") found by the word, as Experiment takes it (r15 walk-6 L23)
+    // a stack named like a blank ("no fluoro") found by the word, as Experiment takes it
     ...(isBlankName(path) && { keywords: BLANK_WORDS }),
     run: () => {
       focusStageNext();

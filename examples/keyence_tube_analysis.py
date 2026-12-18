@@ -410,7 +410,7 @@ def analyze_folder(in_dir, out_dir, downsample: int = 3, name: str | None = None
 
 def batch(samples: dict, out_dir, downsample: int = 3, geometry: str | None = None):
     """Analyse every sample folder and write the cross-sample table. A sample that
-    fails is kept as a row whose ``error`` column says why (ERR-3), not dropped."""
+    fails is kept as a row whose ``error`` column says why, not dropped."""
     out_dir = Path(out_dir)
     rows = []
     for name, folder in samples.items():

@@ -66,7 +66,7 @@ export function distinctTitle(title: string, taken: readonly string[], traits: r
   return uniqueTitle(`${title}, ${traits.join(", ")}`, taken);
 }
 
-/** The default name runs had before 2026-12-09: "<analysis title>, 2026-12-08". */
+/** The default name older runs had: "<analysis title>, 2026-12-08". */
 const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
 
 /** A run's name: its label, or (for a run named by the old default) its dataset and analysis. */
@@ -119,7 +119,7 @@ export function fmtWhen(seconds: number | null | undefined, now: Date = new Date
 export const RUN_HEAD_CHARS = 24;
 
 /** `text` within `max` characters, cut after its last whole word with an ellipsis, so every row of one sweep is cut at the
-    same word ("Hydrogel permability…"), never at a width that differs by a value's digits ("— Dy…", "— Dye…": design r4 R4-10). */
+    same word ("Hydrogel permability…"), never at a width that differs by a value's digits ("— Dy…", "— Dye…"). */
 export function wordCut(text: string, max = RUN_HEAD_CHARS): string {
   if (text.length <= max) return text;
   const room = text.slice(0, max + 1);

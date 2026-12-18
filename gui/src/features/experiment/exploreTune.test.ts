@@ -16,7 +16,7 @@ describe("exploreTune", () => {
     expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu", save_labels: true });
   });
 
-  it("never carries the 2D shortcuts' comparison left off, so the experiment's stacks set it as a fill does (r13 walk-3 R13-4)", () => {
+  it("never carries the 2D shortcuts' comparison left off, so the experiment's stacks set it as a fill does", () => {
     useAnalyze.getState().setValues("viability", { threshold: "otsu", shortcuts_2d: false });
     useAnalyze.setState({ analysis: "viability" });
     expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu" });

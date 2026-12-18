@@ -25,7 +25,7 @@ describe("unreadable stacks", () => {
     expect(clean!.text).toBe("cut.tif cannot be read: the file is truncated or damaged. Leave it out to run the rest.");
   });
 
-  it("say a picture beside a raw file that cannot be read is measured in its place (r29 real-data R2)", () => {
+  it("say a picture beside a raw file that cannot be read is measured in its place", () => {
     const beside: Draft = {
       folder: "/d",
       control: null,

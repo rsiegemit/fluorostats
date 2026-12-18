@@ -9,23 +9,23 @@ const caveat = (...args: Parameters<typeof runCaveatParts>) => {
   return parts && [parts.head, parts.why].filter(Boolean).join(" ");
 };
 
-describe("a count's tied conditions (r13 paper N13)", () => {
+describe("a count's tied conditions", () => {
   it("say a whole mean of whole counts whole, never with decimals", () => {
     const count: MetricSpec = { column: "n_components", label: "Separate pieces", format: "number", help: "" };
     const one = (name: string, s: number) => group(name, s, [1, 1]);
     expect(findingLead(count, [group("A", 0, [3, 3]), one("B", 1), one("C", 2), one("D", 3)], [])).toMatch(/^Highest in A, lowest in 3 conditions \(1\)/);
     // samples that differ keep the mean's figures, as a measurement's
     expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
-    // means that only read alike are no tie: the highest named, the other close (r15 quant walk S12)
+    // means that only read alike are no tie: the highest named, the other close
     const cv: MetricSpec = { column: "cv", label: "CV", format: "number", help: "" };
     expect(findingLead(cv, [group("A", 0, [1.141, 1.141]), group("B", 1, [1.139, 1.139]), group("C", 2, [0.5, 0.5])], [])).toMatch(/^Highest in A \(1\.14\), with B close, lowest in C/);
     // one condition's whole count, whole
     expect(findingSentence(count, [group("A", 0, [31, 31])], [])).toMatch(/^Mean 31 in A,/);
-    // one sample: its value, never the mean "from 1 sample" (design r3 R3-5)
+    // one sample: its value, never the mean "from 1 sample"
     expect(findingSentence(count, [group("A", 0, [6639])], [])).toBe("6,639 in A (one sample).");
   });
 
-  it("give the means of one sentence one precision (r15 ood L3)", () => {
+  it("give the means of one sentence one precision", () => {
     const area: MetricSpec = { column: "area", label: "Area", format: "number", help: "" };
     const at = (name: string, s: number, v: number) => group(name, s, [v - 0.001, v + 0.001]);
     const four = [at("A", 0, 4), at("B", 1, 4), at("C", 2, 0.5), at("D", 3, 0.5)];
@@ -33,7 +33,7 @@ describe("a count's tied conditions (r13 paper N13)", () => {
     expect(findingSentence(area, [at("A", 0, 4), at("B", 1, 2), at("C", 2, 0.5)], [])).toMatch(/^Highest in A \(4\.00\), lowest in C \(0\.50\)\./);
   });
 
-  it("says that a condition named highest or lowest rests on one sample (r17 synthetic S5)", () => {
+  it("says that a condition named highest or lowest rests on one sample", () => {
     const area: MetricSpec = { column: "area", label: "Area", format: "number", help: "" };
     const groups = [group("Drug F", 0, [9]), group("Drug A", 1, [5, 6]), group("Ctrl", 2, [1, 2])];
     expect(findingLead(area, groups, [])).toMatch(/^Highest in Drug F \(1 sample\), lowest in Ctrl\b/);
@@ -46,7 +46,7 @@ describe("a count's tied conditions (r13 paper N13)", () => {
   });
 });
 
-describe("a run that counted time points as samples (r8 correctness M1)", () => {
+describe("a run that counted time points as samples", () => {
   it("reads none of its tests as clear, and says what a test of its files could reach", () => {
     const table = { columns: ["file", "condition"], rows: ["A", "B"].flatMap((c) => ["s1.tif", "s2.tif"].flatMap((f) => [1, 2, 3, 4, 5].map((t) => [`${f} [t ${t}]`, c]))) };
     const files = filesPerCondition(table, "condition", "file");
@@ -99,7 +99,7 @@ const overlap = group("Gel B 1%", 1, [20, 200, 380]);
 
 // Words that claim a difference; never allowed unless q < 0.05.
 const CLAIM = /significan|differs|is higher than|clear difference|difference is clear|clearly/i;
-// The house style: short sentences, numbers in parentheses, no semicolons.
+// A sentence with a semicolon in it.
 const STYLE = /;/;
 // A caption as read: the Unicode isolates that keep a right-to-left name in place are invisible.
 const plain = (s: string) => s.replace(/[\u2068\u2069]/g, "");
@@ -114,7 +114,7 @@ describe("finding sentences", () => {
   });
 
   it("writes a bracketed name's value after a colon, never two pairs of brackets", () => {
-    // Regression (L4): "Highest in immuno 14D (100%) (33.0 %)"
+    // Regression: "Highest in immuno 14D (100%) (33.0 %)"
     const bracketed = group("immuno 14D (100%)", 1, [300, 310, 320]);
     expect(findingSentence(metric, [gel, low, bracketed], [])).toMatch(/^Highest in immuno 14D \(100%\): 310, lowest in Gel A \(18\.0\)\./);
   });
@@ -156,7 +156,7 @@ describe("finding sentences", () => {
     expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in Gel B 1.5% (309), lowest in Gel A (18.0).");
     const one = group("Gel A", 6, [18]);
     expect(findingSentence(metric, [one, high], [test("Gel A", "Gel B 1.5%", null, null)])).toBe("Higher mean in Gel B 1.5% (309) than in Gel A (18.0).");
-    // one condition in all: the list's note says there is nothing to compare, so no card repeats it (r29 real-data N6)
+    // one condition in all: the list's note says there is nothing to compare, so no card repeats it
     expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in Gel A, from 3 samples.");    expect(findingSentence(metric, [group("Empty", 0, [])], [])).toBe("No sample has a value for this measure.");
   });
 
@@ -179,7 +179,7 @@ describe("finding sentences", () => {
     const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % Gel A, 37 °C, day 14";
     const shown = shortName(long);
     expect(shown).toBe("A very long condition…°C, day 14");
-    // cut at word breaks, never inside a word (aes A12)
+    // cut at word breaks, never inside a word
     const fibro = shortName("Primary human dermal fibroblasts, passage 11, 10 ng per mL");
     expect(fibro.length).toBeLessThanOrEqual(40);
     const whole = new Set("Primary human dermal fibroblasts, passage 11, 10 ng per mL".split(/[\s,]+/));
@@ -196,10 +196,10 @@ describe("finding sentences", () => {
     expect(captionLine([test("Gel A", "Gel B 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of Gel A has a value for this measure.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("Gel A", "Gel B 1.5%", 0.01, -1)])).toBe("Higher in Gel B 1.5%");
-    // values beyond the depths sampled cannot be ranked: the list says why there is no test (r10 desktop N17)
+    // values beyond the depths sampled cannot be ranked: the list says why there is no test
     const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
     expect(gist([gel, beyond], [test("Gel A", "72 h", null, null)])).toBe("Not tested (censored)");
-    // one pair tested beside the censored condition: its verdict, never "Not tested" beside its effect (r15 ood N13)
+    // one pair tested beside the censored condition: its verdict, never "Not tested" beside its effect
     expect(gist([gel, high, beyond], [test("Gel A", "Gel B 1.5%", 0.2, -0.78), test("Gel A", "72 h", null, null)])).toBe("No clear difference; 72 h censored");
     // a condition with no value at all (no accepted fit) is never passed over in silence
     const flat = { ...group("24 h", 3, []), nPrimary: 6 };
@@ -235,26 +235,26 @@ describe("finding sentences", () => {
     expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on.");
   });
 
-  it("gives the results list the effect of the pair the panel is about, never another pair's (r8 injection N6)", () => {
+  it("gives the results list the effect of the pair the panel is about, never another pair's", () => {
     const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
     expect(effectText(tests, [gel, low, high])).toBe("large effect");
     expect(effectText(tests)).toBe("samples don't overlap");
-    // the panel's pair (highest vs lowest) not tested: the pair the effect is of is named (r13 walk-6 L16)
+    // the panel's pair (highest vs lowest) not tested: the pair the effect is of is named
     expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, high])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
   });
 
-  it("names the pair beside conditions whose values lie beyond the stack, which the row names first (r15 walk-6 L16)", () => {
+  it("names the pair beside conditions whose values lie beyond the stack, which the row names first", () => {
     const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
     // the one pair tested is the panel's own (the two with a value), yet the row's words are of 72 h
     expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, beyond])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
   });
 
-  it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
+  it("gives an older run's p when it recorded no q, never 'could not be run'", () => {
     const old = { ...test("Gel A", "Gel B 1.5%", 0.4, -1), q: null, p: 0.00004 };
     expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p = 4.0×10⁻⁵ but no q, so it is not read as clear or not.");
   });
 
-  it("never says a measure is not a main one when the run tested its name in other units (r8: Mean cluster area)", () => {
+  it("never says a measure is not a main one when the run tested its name in other units (Mean cluster area)", () => {
     const units = new Map([["Mean cluster area", "px"]]);
     expect(captionLine([], [gel, high], ["Mean cluster area", "Coverage"], "Mean cluster area", units)).toBe("Not tested: the run tested Mean cluster area in px, not in these.");
   });
@@ -271,7 +271,7 @@ describe("the run's caveat", () => {
     // the board says the headline and gives the reason on request
     expect(runCaveatParts([t(3, 5, 0.094)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "The tests compare 3–5 samples per condition, so the smallest p any can reach before correction is 0.0357." });
     expect(runCaveatParts([t(6, 6, 0.3)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "" });
-    // a measure named as a place is never preceded by a second "in" (r14 corr R1); a q of exactly 0.05 is not clear (r14 corr H-A)
+    // a measure named as a place is never preceded by a second "in"; a q of exactly 0.05 is not clear
     const overall = [{ label: "in separate pieces", q: 0.01 }, { label: "Coverage", q: 0.02 }, { label: "Other", q: ((1 / 70) * 7) / 2 }];
     expect(runCaveatParts([t(6, 6, 0.3)], overall)!.head).toBe("The conditions differ overall in separate pieces and coverage (Kruskal–Wallis, largest q = 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
   });
@@ -285,7 +285,7 @@ describe("Compare conditions", () => {
     expect(defaultPair([test("Gel A", "Gel B 1%", 0.2, -0.5)], [], "Gel A")).toEqual({ a: "Gel B 1%", b: "Gel A" });
     expect(defaultPair([], ["X", "Y"], null)).toEqual({ a: "X", b: "Y" });
     expect(defaultPair([], ["X"], null)).toBeNull();
-    // Plan opens on the pair the finding names: the highest mean against the lowest (A5)
+    // Plan opens on the pair the finding names: the highest mean against the lowest
     expect(findingPair([gel, low, high])).toEqual({ a: "Gel B 1.5%", b: "Gel A" });
     expect(findingPair([gel])).toBeNull();
   });
@@ -328,7 +328,7 @@ describe("Compare conditions", () => {
       ["Gel B 0.5%", "Gel B 0.5% higher in every sample", 0.13],
       ["Gel B 1%", "Little difference", 0.67],
     ]);
-    // δ says A's samples tend higher, yet B's mean is higher (one large value): never "A higher on average" (r10 injection N2)
+    // δ says A's samples tend higher, yet B's mean is higher (one large value): never "A higher on average"
     const [a, b] = [group("A", 0, [5, 6, 7]), group("B", 1, [1, 2, 30])];
     const skew = otherPairs([a, b, gel], [test("A", "B", 0.5, 0.33)], { a: "A", b: "Gel A" });
     expect(skew.map((r) => r.phrase)).toEqual(["A tends higher"]);
@@ -351,7 +351,7 @@ describe("Plan sample size", () => {
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });
 
-  it("says a chance of 99 % or more as almost certain, never about a 100 % chance (walk-2 L4)", () => {
+  it("says a chance of 99 % or more as almost certain, never about a 100 % chance", () => {
     const sure = [3, 4, 5].map((n, i) => ({ n, power: [0.4, 0.995, 1][i]! }));
     expect(planVerdict(sure, 0.8)).toBe("Four samples per condition would almost certainly (≥\u00a099\u00a0%) give a clear result, if the difference is as large as the one measured.");
   });
@@ -482,7 +482,7 @@ describe("a panel's sentences with a name written right to left", () => {
   });
 });
 
-describe("a simulated chance's error (r13 walk-6 L21)", () => {
+describe("a simulated chance's error", () => {
   it("says every or no simulated experiment found it, never ± 0.0 points", () => {
     expect(simulationError(1)).toBe("found in all of 1,000 simulated experiments");
     expect(simulationError(0)).toBe("found in none of 1,000 simulated experiments");

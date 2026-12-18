@@ -126,7 +126,7 @@ export function exploreTune(stackPath: string | null): PendingRun | null {
   if (!stackPath || !id || !ofOwner(stackPath)) return null;
   // saving the objects off is the run's default, never a tune: carried, it would read as the user's choice
   // nor comparing the 2D shortcuts left off, which a single stack never needs: the experiment's stacks decide it, as on
-  // a fill from a folder (r13 walk-3 R13-4)
+  // a fill from a folder
   const { [SAVE_LABELS]: save, [SHORTCUTS_2D]: shortcuts, ...rest } = values[id] ?? {};
   const settings = { ...rest, ...(save === false || save === undefined ? {} : { [SAVE_LABELS]: save }), ...(shortcuts === true ? { [SHORTCUTS_2D]: true } : {}) };
   return { analysis: id, settings, stackPath, changed: values[id] !== undefined && changed[id] !== false };
@@ -182,7 +182,7 @@ function useSeedOnLeaving(elsewhere: boolean) {
   }, [elsewhere]);
   useEffect(
     () => () => {
-      // where the router is going, never the browser's address, which a transition may not have changed yet (r3 L6)
+      // where the router is going, never the browser's address, which a transition may not have changed yet
       if (seedsExplore(committedPath(), useApp.getState().stackPath, apart.current)) seedExplore();
     },
     [],

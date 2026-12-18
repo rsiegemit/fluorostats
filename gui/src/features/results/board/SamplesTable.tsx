@@ -16,7 +16,7 @@ export function samplesCsv(metric: MetricSpec, groups: readonly StripGroup[]): s
 /**
  * A run of one sample per condition: nothing can be tested, so its values are the result, as a results sheet lists a
  * one-sample column (Prism): one row per measure, one column per condition, its sample named above its values. With one
- * condition this is the whole board; with more, each card below still draws its measure across them (design r3 R3-5).
+ * condition this is the whole board; with more, each card below still draws its measure across them.
  */
 export function OneSampleTable({ metrics, groupsOf, anchors = false }: { metrics: readonly MetricSpec[]; groupsOf: (column: string) => StripGroup[]; anchors?: boolean }) {
   const columns = oneSampleRows(metrics, groupsOf);
