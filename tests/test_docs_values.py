@@ -58,10 +58,15 @@ def test_the_preset_table_is_the_presets_values():
 def test_the_readme_gives_the_presets_values():
     q3 = DENSE["quant3d"]
     row = next(line for line in README.splitlines() if line.startswith("| `--preset`"))
-    flags = dict(re.findall(r"--([a-z0-9-]+) ([^ `]+)", row.split("`dense_nuclei`", 1)[1]))
+    given = row.split("`dense_nuclei`", 1)[1]
+    flags = dict(re.findall(r"--([a-z0-9-]+) ([^ `]+)", given))
     for flag, value in flags.items():
         expect = q3[flag.replace("-", "_")]
         assert (flag, _value(value)) == (flag, expect), flag
+    # the row names every setting the preset fills (--noise-guard has no value to print), but
+    # the pixel radius it clears (0, as the µm one replaces it)
+    named = {flag.replace("-", "_") for flag in re.findall(r"--([a-z0-9-]+)", given)}
+    assert {k for k in q3 if k != "bg_radius"} - named == set()
     prose = " ".join(README.split("### Dense nuclei / spheroids", 1)[1].split("```", 1)[0].split())
     assert f"an {q3['bg_radius_um']:g} µm background radius" in prose
     assert f"{q3['min_size_um3']:g} µm³ size limit" in prose
@@ -114,3 +119,37 @@ def test_the_noise_guard_row_gives_segments_constants():
     assert f"or within {words[segment.NOISE_DETECT_SIGMA]} level" in row
     assert f"more than {words[segment.NOISE_PIECES]} as many" in row
     assert f"raised in {words[segment.NOISE_STEP_SIGMA]} noise levels" in row
+
+
+# The analysis commands (README, "Every analysis command") and where "All CLI Options" documents
+# each: quant3d and quant2d a table, one row an option, the first column naming it; depth, domains
+# and viability a shared block of prose and command lines.
+ANALYSES = {
+    "quant3d": "quant3d",
+    "quant2d": "quant2d",
+    "depth": "depth / viability / formats",
+    "domains": "depth / viability / formats",
+    "viability": "depth / viability / formats",
+}
+
+
+def _documented(command: str) -> set[str]:
+    section = README.split("## All CLI Options", 1)[1].split("\n## ", 1)[0]
+    block = section.split(f"<summary>fluorostats {ANALYSES[command]}</summary>", 1)[1]
+    block = block.split("</details>", 1)[0]
+    if command in ("quant3d", "quant2d"):  # a row's first column, not any mention in a description
+        block = " ".join(r.split("|")[1] for r in block.splitlines() if r.startswith("| `"))
+    return set(re.findall(r"--[a-z0-9-]+", block))
+
+
+@pytest.mark.parametrize("command", ANALYSES)
+def test_every_option_of_an_analysis_command_is_in_the_readmes_options(command):
+    # a hidden option (click's own flag) is documented nowhere by design; none is hidden now
+    options = {
+        o
+        for p in cli.commands[command].params
+        if not getattr(p, "hidden", False)
+        for o in (*p.opts, *p.secondary_opts)
+        if o.startswith("--")
+    }
+    assert options - _documented(command) == set(), command
