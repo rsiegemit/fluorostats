@@ -136,6 +136,8 @@ type DraftAction =
   | { type: "addCondition"; name?: string }
   | { type: "renameCondition"; id: string; name: string }
   | { type: "setColor"; id: string; color: number }
+  /** Back to the colour the run gives it (its step of an ordered series, or its turn): the user's choice forgotten. */
+  | { type: "autoColor"; id: string }
   | { type: "removeCondition"; id: string }
   | { type: "moveCondition"; id: string; delta: -1 | 1 }
   /** Dragged by its grip: to before the condition at `index` (past the last, to the end). */
@@ -268,6 +270,8 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
       return mapCondition(d, a.id, (c) => ({ ...c, name: a.name }));
     case "setColor":
       return mapCondition(d, a.id, (c) => ({ ...c, color: a.color, colorChosen: true }));
+    case "autoColor":
+      return mapCondition(d, a.id, (c) => ({ ...c, colorChosen: false }));
     case "removeCondition":
       return { ...d, control: d.control === a.id ? null : d.control, conditions: d.conditions.filter((c) => c.id !== a.id) };
     case "moveCondition":
