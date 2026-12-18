@@ -31,7 +31,7 @@ export function colourChoices(c: Pick<Condition, "color" | "colorChosen">, hex: 
 }
 
 /** The open choice of colours: a radio group, focus on the ticked one. */
-function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSpanElement>; label: string; choices: Choice[]; onChosen: () => void }) {
+function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSpanElement>; label: string; choices: Choice[]; onChosen: (byKeyboard: boolean) => void }) {
   return (
     <span ref={group} className={s.colors} role="radiogroup" aria-label={label}>
       {choices.map((o) => (
@@ -47,9 +47,10 @@ function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSp
           className={clsx(s.dotButton, s.swatch, o.checked && s.swatchOn)}
           data-mark
           style={{ "--dot": o.colour } as CSSProperties}
-          onClick={() => {
+          // a click that is a key's (Enter or Space on the swatch) has no pointer: its detail is 0
+          onClick={(e) => {
             o.choose();
-            onChosen();
+            onChosen(e.detail === 0);
           }}
         />
       ))}
@@ -68,9 +69,11 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const group = useRef<HTMLSpanElement>(null);
-  const close = useCallback(() => {
+  // focus goes back to the dot; shown (its ring) when the menu was closed by a key, whatever the engine's own guess from what came
+  // before (Firefox kept no ring after Escape on a menu a pointer had opened), and not when it was closed by a pointer
+  const close = useCallback((byKeyboard: boolean) => {
     setOpen(false);
-    trigger.current?.focus();
+    trigger.current?.focus({ focusVisible: byKeyboard } as FocusOptions);
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -92,7 +95,7 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && open) {
       e.stopPropagation();
-      close();
+      close(true);
     }
     const at = choices.findIndex((o) => o.checked);
     const to = open ? stepOf(e.key, at, choices.length) : undefined;

@@ -14,6 +14,13 @@ describe("SizeHistogram", () => {
     expect(within(table).getByRole("row", { name: /Gel B/ })).toHaveTextContent("48.1");
   });
 
+  // a name too long for the row is cut after a whole word, as a run's is on Home, never in the middle of one
+  it("cuts a long condition's name after a whole word", () => {
+    const groups = [{ name: "Hydrogel permabilities deep", series: 0, values: [10, 20, 30], excluded: 0 }];
+    const { container } = render(<SizeHistogram groups={groups} threshold={null} unit="µm" />);
+    expect(container.querySelector("svg text[class*=category]")?.textContent).toBe("Hydrogel…");
+  });
+
   it("writes the size threshold's label leftward when the line is near the chart's right edge, so it is never clipped", () => {
     const groups = [{ name: "Gel A", series: 0, values: [10, 20, 30, 40, 50], excluded: 0 }];
     const label = (threshold: number) => {

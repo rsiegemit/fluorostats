@@ -138,7 +138,7 @@ function StackView({ meta }: { meta: StackMeta }) {
         {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} strip={compact} />}
       </div>
       {/* in every view, so the layout does not jump when 3D opens */}
-      <PointerLine meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />
+      <PointerLine strip={compact ? step : null} meta={meta} withDepth={ortho || axis !== "z"} projection={mip && mode !== "3d" ? `Maximum projection of ${axisLength(meta.shape, layout.panes[0]!.axis)} slices` : null} />
     </div>
   );
 }
