@@ -984,7 +984,7 @@
    "format": "number",
    "help": "Nuclei in the outermost of 5 shells of the spheroid, per cubic millimetre of that shell."
   },
-  "area_um2": {
+  "quant2d:area_um2": {
    "label": "Area",
    "unit": "µm²",
    "format": "number",
