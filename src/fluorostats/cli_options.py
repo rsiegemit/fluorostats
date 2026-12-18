@@ -11,6 +11,7 @@ the figure commands, and the parsing of a ``--channel`` value and of ``GROUP=#RR
 from __future__ import annotations
 
 import functools
+import inspect
 import re
 from pathlib import Path
 
@@ -30,9 +31,12 @@ overwrite_option = click.option(
 
 
 def device_option(f):
-    """--device, which every analysis command takes: the run (and its worker processes)
-    computes on that device (`backend.using`). Unset: the manifest's ``device``, else the
+    """--device, which quant3d, quant2d and the manifest commands (depth, domains, viability)
+    take: the run (and its worker processes) computes on that device (`backend.using`).
+    Unset: the manifest's ``device`` (a command with a manifest only), else the
     ``FLUOROSTATS_DEVICE`` environment variable (the interface's setting), else auto."""
+    # a command that takes a manifest reads its device there before the environment
+    unset = "the manifest's device, else " if "manifest" in inspect.signature(f).parameters else ""
 
     @functools.wraps(f)
     def run(*args, device, **kwargs):
@@ -54,8 +58,7 @@ def device_option(f):
         help="Where the heavy image steps run: auto (an NVIDIA GPU when one is set up, else "
         "the CPU), cpu, or gpu (refused without one). On the benchmark data the GPU's counts "
         "and masks matched the CPU's and its measurements agreed to rounding, so a GPU run "
-        "can differ in the last digits; cpu for the CPU's exactly. Unset: the manifest's "
-        "device, else the "
+        f"can differ in the last digits; cpu for the CPU's exactly. Unset: {unset}the "
         f"{backend.DEVICE_ENV} environment variable, else auto",
     )(run)
 
