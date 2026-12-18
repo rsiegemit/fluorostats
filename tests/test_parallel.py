@@ -144,16 +144,55 @@ def test_windows_memory_comes_from_global_memory_status(monkeypatch):
     assert parallel.physical_memory_bytes() is None
 
 
-def test_one_worker_is_a_plain_loop_announcing_each_item_as_it_starts():
+def test_one_worker_is_a_plain_loop_announcing_each_item_as_it_starts_on_a_terminal():
     seen = []
 
     def fn(x):
         seen.append(("run", x))
         return -x
 
-    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("start", i)))
+    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("start", i)), after=False)
     assert out == [-1, -2]
     assert seen == [("start", 0), ("run", 1), ("start", 1), ("run", 2)]
+
+
+# a stack's line counts it measured to whoever reads the log (the GUI's: its progress, its rows, its time left): with one worker
+# it came as the stack started, so a one-stack run was "1 of 1 stacks measured" while it measured, and a note the stack wrote
+# ("background removed from 139 of 180 planes") read as a later one's
+def test_one_worker_announces_each_item_as_it_finishes_when_the_output_is_a_pipe():
+    seen = []
+
+    def fn(x):
+        seen.append(("run", x))
+        return -x
+
+    out = parallel.map_stacks(fn, [(1,), (2,)], 1, lambda i: seen.append(("done", i)), after=True)
+    assert out == [-1, -2]
+    assert seen == [("run", 1), ("done", 0), ("run", 2), ("done", 1)]
+    # by the output when it is not said: pytest's is not a terminal
+    seen.clear()
+    parallel.map_stacks(fn, [(3,)], 1, lambda i: seen.append(("done", i)))
+    assert seen == [("run", 3), ("done", 0)]
+
+
+def test_one_worker_announces_as_it_starts_where_the_output_is_a_terminal(monkeypatch):
+    seen = []
+    monkeypatch.setattr(parallel.sys.stdout, "isatty", lambda: True, raising=False)
+    parallel.map_stacks(
+        lambda x: seen.append(("run", x)), [(1,)], 1, lambda i: seen.append(("start", i))
+    )
+    assert seen == [("start", 0), ("run", 1)]
+
+
+def test_a_stack_that_raises_is_not_announced_either_way():
+    seen = []
+
+    def fn(x):
+        raise ValueError("no")
+
+    with pytest.raises(ValueError):
+        parallel.map_stacks(fn, [(1,)], 1, seen.append, after=True)
+    assert seen == []
 
 
 def test_workers_return_results_in_input_order_and_announce_each():
