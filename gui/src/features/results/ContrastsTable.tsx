@@ -1,4 +1,5 @@
 import { SIGNIFICANT, deltaText, isSecondary, statText } from "./board/words";
+import { TableScroll } from "./TableScroll";
 import { SEPARATELY } from "@/lib/copy";
 import { MISSING, isClear } from "@/lib/format";
 import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
@@ -23,7 +24,7 @@ export function ContrastsTable({ tests, metrics, caption }: { tests: Contrast[];
   const pairs = new Set(tests.map((t) => `${t.a}\u0000${t.b}`)).size > 1;
   return (
     <div className={s.wrap}>
-      <div className={s.scroll}>
+      <TableScroll label={caption}>
         <table className={s.table}>
           <caption className="visually-hidden">{caption}</caption>
           <ContrastsHead pairs={pairs} />
@@ -40,7 +41,7 @@ export function ContrastsTable({ tests, metrics, caption }: { tests: Contrast[];
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <ContrastNotes tests={tests} pairs={pairs} />
     </div>
   );

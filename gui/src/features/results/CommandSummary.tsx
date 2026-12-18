@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { TableScroll } from "./TableScroll";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
@@ -142,7 +143,7 @@ function StatsSummary({ run }: { run: Run }) {
 
 function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
   return (
-    <div className={ct.scroll}>
+    <TableScroll label="Samples needed">
       <table className={ct.table}>
         <caption className="visually-hidden">Samples needed</caption>
         <thead>
@@ -168,7 +169,7 @@ function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 
