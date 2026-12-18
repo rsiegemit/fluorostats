@@ -198,6 +198,8 @@
     grid-auto-rows: max-content;
     height: 100%;
     overflow-y: auto;
+    /* the Run foot sticks to the window's edge (RunPanel.module.css): a control Tab reaches scrolls clear of it (WCAG 2.4.11) */
+    scroll-padding-bottom: calc(var(--sticky-foot-h) + 2 * var(--control));
   }
   /* each part at its content's height, so the column scrolls rather than squeezing them */
   .sheet,

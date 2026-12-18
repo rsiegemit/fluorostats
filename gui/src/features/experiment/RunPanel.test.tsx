@@ -204,7 +204,7 @@ describe("RunPanel", () => {
     const ask = { settings: [{ name: "channel", label: "Channel to measure", guess: 1 }], channels: [{ index: 0, name: "C1" }, { index: 1, name: "C2" }] };
     const ex = { ...experiment(run), counts: { conditions: 2, suggestions: 0 }, channelAsk: ask, setSetting } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    expect(screen.getByText("Ready to run · 1 question first (which channel to measure).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run. 1 question comes first: which channel to measure.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.getByRole("combobox", { name: "Channel to measure" })).toHaveValue("1");
@@ -217,7 +217,7 @@ describe("RunPanel", () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
     // a question is still to come: never "Ready to run." above it
-    expect(screen.getByText("Ready to run · 1 question first (extra fields).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run. 1 question comes first: extra fields.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();

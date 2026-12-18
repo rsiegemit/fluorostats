@@ -5,7 +5,7 @@ import type { BlankAnswer } from "./blankQuestion";
 import { duplicatePaths } from "./Duplicates";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
-import { NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
+import { channelsPhrase, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { LABELS_WHY } from "@/lib/copy";
 
 /** The experiment's stacks named like label images or masks (marked by the fill): Run asks whether to measure them. */
@@ -111,7 +111,7 @@ const TOPICS: Record<Step, string> = {
   labels: "label images",
   extras: "extra fields",
   blanks: "files named like blanks",
-  channels: "channels",
+  channels: "stacks on other channels",
   roles: "which channel to measure",
   time: "time points",
   calibration: "pixel size",
@@ -119,11 +119,15 @@ const TOPICS: Record<Step, string> = {
   surface: "stacks above the sample",
 };
 
-/** All Run will ask when pressed (it never says "Ready" before them), with what they are about. */
-const countsOf = (due: Record<Step, boolean>, zOnly: boolean) => ({
-  due: ORDER.filter((st) => due[st]).length,
-  topics: ORDER.filter((st) => due[st]).map((st) => (st === "calibration" && zOnly ? "z-step" : TOPICS[st])),
-});
+/** All Run will ask when pressed (it never says "Ready" before them), with what they are about. A question that is the only
+    one says which stacks it is about (`channels`), so the footer's one line is the whole matter. */
+const countsOf = (due: Record<Step, boolean>, zOnly: boolean, channels: string) => {
+  const steps = ORDER.filter((st) => due[st]);
+  return {
+    due: steps.length,
+    topics: steps.map((st) => (st === "calibration" && zOnly ? "z-step" : st === "channels" && steps.length === 1 ? channels : TOPICS[st])),
+  };
+};
 
 /** The questions shown since Run was pressed, in order, so "Question 2 of 3" counts on while answers change the experiment:
     which one shows of all this Run asks (those shown so far and those still due); `reset` at a new Run or the run. */
@@ -209,7 +213,7 @@ export function useRunQuestions(ex: Experiment) {
     of: order.of(shown, due),
     aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [], // left out as blanks: no copies to ask about
     // files that lack only the z-step (their `missing_axes`) are asked for it, not for a pixel size
-    ...countsOf(due, imaging.zOnly),
+    ...countsOf(due, imaging.zOnly, odd.length ? channelsPhrase(odd) : TOPICS.channels),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     // the files named like blanks, their question still unanswered: never counted as samples by this one (r14 walk-1 M-j)
