@@ -19,7 +19,7 @@ test("Explore shows each counted object in its own colour, the one under the poi
   await expect(overlay(page)).toHaveAttribute("src", /\/objects-overlay\?/);
 
   // the line under the image names the object under the pointer
-  const image = page.getByRole("group", { name: /Arrow keys step a slice/ });
+  const image = page.locator('[role="group"][aria-roledescription="image"]');
   const box = (await image.boundingBox())!;
   const line = page.locator("p[aria-live=off]").first();
   // each point rested on asks the server which object is there (null on background): the first that names one is the line's
