@@ -87,7 +87,7 @@ def write_label_tiff(target, labels: np.ndarray, voxel_size_um: tuple[float, ...
     # ImageJ's format holds no 32-bit integers, and a TIFF's resolution no z-step: OME-TIFF
     # names every axis's size (the TIFF's own resolution, per cm, as well for other readers)
     sizes = dict(zip(axes, voxel_size_um[-data.ndim :]))
-    physical = {f"PhysicalSize{a}": float(v) for a, v in sizes.items()}
+    physical: dict[str, float | str] = {f"PhysicalSize{a}": float(v) for a, v in sizes.items()}
     physical |= {f"PhysicalSize{a}Unit": "µm" for a in sizes}
     tifffile.imwrite(
         target,
