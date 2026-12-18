@@ -38,6 +38,9 @@ const ancestorsOf = (el: Element) => {
   return out;
 };
 
+/** How long after a control is drawn away a control of the same id drawn again has the focus back. */
+const RETURN_MS = 3000;
+
 /** How often, and how many times, to look again for a heading still loading after a route change. */
 const RETRY_MS = 100;
 const RETRIES = 20;
@@ -100,11 +103,33 @@ export function installFocusRescue(): () => void {
     if (to) land(to);
     else if (tries > 0) window.setTimeout(() => rescue(ancestors, tries - 1), RETRY_MS);
   };
+  // A screen drawn anew under the focus (the settings column while an experiment's analysis settles) takes the focused control
+  // with it; the same control drawn again, by its id, within a moment and before the user pressed or clicked anything, has
+  // the focus back: from the page, or from the heading the rescue chose meanwhile. A control with another id is left to the rescue.
+  let returning: { id: string; asked: number; until: number } | null = null;
+  const giveBack = () => {
+    if (!returning) return;
+    const { id, asked, until } = returning;
+    if (asked !== inputs || Date.now() > until) {
+      returning = null;
+      return;
+    }
+    const to = document.getElementById(id);
+    const now = document.activeElement;
+    const rescued = adrift() || (now instanceof HTMLElement && now.tabIndex < 0);
+    if (to && rescued && !lost(to)) {
+      returning = null;
+      to.focus({ preventScroll: true });
+    }
+  };
   const observer = new MutationObserver(() => {
-    if (!held || held.el.isConnected) return;
-    const { ancestors } = held;
-    held = null;
-    window.setTimeout(() => rescue(ancestors, RETRIES));
+    if (held && !held.el.isConnected) {
+      const { el, ancestors } = held;
+      held = null;
+      if (el.id) returning = { id: el.id, asked: inputs, until: Date.now() + RETURN_MS };
+      window.setTimeout(() => rescue(ancestors, RETRIES));
+    }
+    giveBack();
   });
   // focus moved away on purpose (a click on the image, another window): nothing to rescue later;
   // but a control disabled or hidden under it (Run, Stop) drops focus to the page: rescue that
