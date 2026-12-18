@@ -96,7 +96,8 @@ test.describe("a Live/Dead run with a stack on other stains", () => {
       if (r.url().includes("/api/stack/thumb") && r.ok() && asked.startsWith(stains())) pictured.add(asked);
     });
     await login(page, `/experiment?folder=${encodeURIComponent(stains())}`);
-    await page.getByRole("button", { name: /^Analysis: / }).click();
+    // the analysis the stacks open on waits for their headers, held here: the menu names none until one is chosen
+    await page.getByRole("button", { name: "Analysis, Change" }).click();
     await page.getByRole("menuitemradio", { name: "Live/Dead viability" }).click();
     const day5 = page.getByRole("region", { name: /^Condition Day5/ });
     await expect(day5.getByRole("button", { name: /^b3(, extra field)?$/ })).toBeVisible();
