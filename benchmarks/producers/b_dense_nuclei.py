@@ -315,7 +315,7 @@ def main() -> None:
     with ProcessPoolExecutor(int(os.environ.get("WORKERS", 16))) as pool:
         res = list(pool.map(one, js))
     per = pd.DataFrame([r["row"] for r in res])
-    ious = {(r.set, r.volume, r.method): r._ious for r in per.itertuples()}
+    ious = dict(zip(zip(per.set, per.volume, per.method), per["_ious"]))
     per = per.drop(columns="_ious")
     order = {m: i for i, m in enumerate([PRESET, DEFAULT, *BASELINES.values()])}
     sets_order = {n: i for i, n in enumerate(SETS)}
