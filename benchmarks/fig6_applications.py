@@ -155,7 +155,7 @@ def draw_panel_b(ax, d):
     ax.set_ylim(0, 1.48)
     ax.set_xlabel("incubation time (h)")
     ax.set_ylabel("AUC (0–200 µm), fold-change vs 4 h")
-    ax.annotate("raw intensity:\ngain-confounded\n(12 h imaged dim)", xy=(1, af_m[1]), xytext=(1.25, 0.60),
+    ax.annotate("raw intensity:\ngain-confounded\n(12 h imaged dim)", xy=(1, af_m[1]), xytext=(0.66, 0.66),
                 fontsize=FS["annot"], color="#666", va="center", ha="left", linespacing=1.05,
                 arrowprops=dict(arrowstyle="-", color=GREY, lw=0.7))
     ax.text(0.97, 0.045, f"Spearman ρ = {rho:.3f}\np = {p:.1e}  (n = {len(a)})",
@@ -230,13 +230,13 @@ def draw_panel_d(ax, d):
     ax.plot([-0.16, 0.84], means["live"], color=LIVE, lw=1.0, zorder=4)
     ax.plot([0.16, 1.16], means["dead"], color=DEAD, lw=1.0, zorder=4)
     ax.text(1.24, means["live"][1], "live", color=LIVE, fontsize=FS["small"], va="center", ha="left")
-    ax.text(1.24, means["dead"][1], "dead", color=DEAD, fontsize=FS["small"], va="center", ha="left")
+    ax.text(1.29, means["dead"][1], "dead", color=DEAD, fontsize=FS["small"], va="center", ha="left")
     yb = 39.5                            # significance bracket on the live series only
     ax.plot([-0.16, -0.16, 0.84, 0.84], [means["live"][0] + 2.5, yb, yb, means["live"][1] + 2.5],
             color="#333", lw=0.7)
     u, p = day_mwu(v, "live_cov_pct")
     ax.text(0.34, yb + 0.6, f"U = {u:.0f}, p = {p:.2g}", ha="center", va="bottom", fontsize=FS["small"])
-    ax.set_xlim(-0.55, 1.55)
+    ax.set_xlim(-0.55, 1.6)
     ax.set_ylim(0, 44)
     ax.set_xticks([0, 1])
     ax.set_xticklabels(DAYS)
