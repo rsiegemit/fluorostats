@@ -113,3 +113,17 @@ export function fmtWhen(seconds: number | null | undefined, now: Date = new Date
   if (age > 0 && age < 7 * DAY) return `${fmtWeekday(d)} ${time}`;
   return fmtDate(d);
 }
+
+/** The most characters of a run's name a home-screen row keeps before what sets it apart (a sweep's value): about what the
+    narrowest card (`--card-w`) holds beside the longest value. */
+export const RUN_HEAD_CHARS = 24;
+
+/** `text` within `max` characters, cut after its last whole word with an ellipsis, so every row of one sweep is cut at the
+    same word ("Hydrogel permability…"), never at a width that differs by a value's digits ("— Dy…", "— Dye…": design r4 R4-10). */
+export function wordCut(text: string, max = RUN_HEAD_CHARS): string {
+  if (text.length <= max) return text;
+  const room = text.slice(0, max + 1);
+  const at = room.search(/\s\S*$/);
+  return `${(at > 0 ? room.slice(0, at) : text.slice(0, max)).replace(/[\s—–·,:;-]+$/u, "")}…`;
+}
+

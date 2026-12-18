@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import type { Job } from "@/api/types";
 import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel } from "@/features/jobs/jobModel";
 import { topRuns, useRunLabel } from "@/features/jobs/runLabel";
-import { datasetName, fmtDateTime } from "@/lib/runName";
+import { datasetName, fmtDateTime, wordCut } from "@/lib/runName";
 import s from "./RecentRuns.module.css";
 
 /** How many runs the home screen lists (the rest are in Results). */
@@ -44,7 +44,7 @@ export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
             <li key={job.id}>
               <button type="button" className={s.run} onClick={() => navigate(resultsHref(job.id))}>
                 <span className={s.name} title={title}>
-                  <span className={s.head}>{nameParts(title)[0]}</span>
+                  <span className={s.head}>{nameParts(title)[1] ? wordCut(nameParts(title)[0]) : nameParts(title)[0]}</span>
                   <span className={s.tail}>{nameParts(title)[1]}</span>
                 </span>
                 <span className={s.detail}>{runDetailLine(job, title, detail, state, alike)}</span>

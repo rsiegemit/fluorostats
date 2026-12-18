@@ -135,6 +135,8 @@ describe("figure titles and navigation", () => {
     // a figure of a measure is captioned with the metric dictionary's name
     expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
     expect(figureTitle("figures/auc_absolute_0_200um")).toBe("Absolute AUC, 0–200 µm");
+    // a scoring run's figure by what it shows, never its file stem "Scores f1" (design r5 R5-3)
+    expect(figureTitle("scores_f1")).toBe("F1 per image");
     expect(figureTitle("fig_lambda_um")).toBe("Penetration constant λ");
     // the signal left at a depth asked for, as its own figure (r14 paper L9)
     expect(figureTitle("fig_retention_240um")).toBe("Signal left at 240 µm");
