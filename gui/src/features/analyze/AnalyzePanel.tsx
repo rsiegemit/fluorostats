@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
@@ -85,9 +85,19 @@ function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const engine = useDataset(stackPath);
   const datasetOf = useDatasetOf(stackPath);
   const dataset = engine.isPending && !engine.errorUpdateCount ? null : datasetOf;
-  const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
+  const { analysis: shown, owner, claim, chosenFor, settleAnalysis, renameOwner } = useAnalyze();
+  // the folder that stood in for this stack's dataset while the engine could not say it (`DatasetNote`'s Retry may then)
+  const standIn = useRef<{ stack: string; dataset: string } | null>(null);
+  if (dataset && !engine.data && engine.errorUpdateCount) standIn.current = { stack: stackPath, dataset };
   const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
   const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
+  useEffect(() => {
+    // the same stack's dataset found at last: what was tuned on the stand-in is kept, not dropped as for another dataset
+    const was = standIn.current;
+    if (!engine.data || !was || was.stack !== stackPath) return;
+    standIn.current = null;
+    renameOwner(was.dataset, engine.data.path);
+  }, [engine.data, stackPath, renameOwner]);
   useEffect(() => {
     if (dataset) settleAnalysis(dataset, opening?.id ?? null);
   }, [dataset, opening, settleAnalysis]);
