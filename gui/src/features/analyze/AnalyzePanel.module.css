@@ -55,6 +55,12 @@
 .pad > .loading {
   padding: 0;
 }
+.loadingNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
 
 .top {
   display: grid;
@@ -223,8 +229,8 @@
   margin-top: var(--space-2);
 }
 
-.blankSelect {
-  max-width: var(--blank-select-max-w);
+.blankRow {
+  padding-block: var(--space-2);
 }
 
 .results {

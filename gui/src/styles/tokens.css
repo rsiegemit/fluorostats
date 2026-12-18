@@ -281,7 +281,6 @@
   --menu-min-w: 220px; /* a menu of choices hanging from a button, at its narrowest */
   --suggest-panel-w: 240px; /* the panel a suggested extra field opens */
   --display-menu-max-w: 180px; /* the stage's channel-display button, before its name is cut */
-  --blank-select-max-w: 168px; /* the blank picker's menu in the inspector */
   --brand-mark-w: 112px; /* the logo on the sign-in message */
   --stack-col-min: 112px; /* a stack's tile in the start screen's list, at its narrowest */
   --summary-col-min: 380px; /* a panel of the Summary board at its narrowest */

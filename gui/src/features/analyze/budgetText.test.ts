@@ -10,10 +10,10 @@ describe("the memory a preview needs, in words", () => {
     expect(memoryText(SMALL)).toMatch(/^about 3(\.\d)? MB of memory$/);
   });
 
-  it("gives the run line a short memory, whole from 10 units up, short enough for the 90 px beside its button (r38 app-real R2)", () => {
-    expect(costLine({ ...SMALL, analysis_bytes: 471.9e6 })).toBe("472 MB");
-    expect(costLine({ ...SMALL, analysis_bytes: 3.4e6 })).toBe("3.4 MB");
-    expect(costLine({ ...SMALL, peak_bytes: 34e9, fits: false })).toBe("34 GB, too big");
+  it("gives the run line its memory as a figure of memory, whole from 10 units up", () => {
+    expect(costLine({ ...SMALL, analysis_bytes: 471.9e6 })).toBe("472 MB of memory");
+    expect(costLine({ ...SMALL, analysis_bytes: 3.4e6 })).toBe("3.4 MB of memory");
+    expect(costLine({ ...SMALL, peak_bytes: 34e9, fits: false })).toBe("34 GB of memory, too big");
   });
 
   it("says the whole peak against the limit when it does not fit", () => {
