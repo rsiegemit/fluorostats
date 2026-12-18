@@ -111,8 +111,9 @@ jobs:
         env:
           PW_PROJECT: ${{ matrix.browser }}
           FLUOROSTATS_PYTHON: python
+      # WebKit's too, when its retries passed: the trace of a first failure is kept only there (playwright.config.ts)
       - name: Upload the Playwright report
-        if: failure()
+        if: failure() || (!cancelled() && matrix.browser == 'webkit')
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-${{ matrix.browser }}
