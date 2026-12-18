@@ -25,8 +25,6 @@
     "min_branch_length",
     "local_block_um",
     "bg_radius_um",
-    "min_size_um3",
-    "min_size_um2",
     "extent_local_otsu_um",
     "z_trim"
   ]

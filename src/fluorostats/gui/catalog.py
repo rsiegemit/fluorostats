@@ -276,7 +276,7 @@ QUANT2D_TEXT: dict[str, Text] = {
         label="Ignore specks smaller than (area)",
         help="Objects smaller than this are removed as noise: an area in the sample, so it holds "
         "at any magnification, or a pixel count from the menu beside the value. Without a "
-        "calibration, in pixels. 0 removes none.",
+        "calibration, in pixels. At 0 the limit in pixels applies.",
         unit="µm²",
         range=(0.0, 100.0, 1.0),
     ),
