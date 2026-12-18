@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, fileRow, login, runJob, test } from "./fixtures";
+import { dataRoot, expect, fileRow, login, resultPanel, runJob, test, violations } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const summary = (page: Page) => page.getByRole("tabpanel", { name: "summary" });
@@ -51,6 +51,11 @@ test.describe("a 2D run that saved its objects as label images", () => {
     await expect(perImage.getByRole("columnheader", { name: "True objects" })).toBeVisible();
     await expect(perImage.getByRole("row")).toHaveCount(7); // header + 6 images
     await expect(perImage).not.toContainText("n_gt");
+    // its wide table scrolls from the keyboard (design r5 R5-2): axe finds nothing, the figure is titled by what it shows
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("tab", { name: /^Figures/ }).click();
+    await expect(resultPanel(page).getByText("F1 per image", { exact: true }).first()).toBeVisible();
+    expect(await violations(page)).toEqual([]);
   });
 });
 
