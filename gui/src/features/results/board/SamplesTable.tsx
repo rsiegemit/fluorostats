@@ -27,7 +27,7 @@ export function OneSampleTable({ metrics, groupsOf, anchors = false }: { metrics
       <h2 id="one-sample-title" className={s.oneSampleHead}>
         {title}
       </h2>
-      <p className={s.oneSampleLede}>{one ? "One sample, so nothing can be tested or charted: these are its values as measured." : "Every condition has one sample, so no difference can be tested: these are the values as measured."}</p>
+      <p className={s.oneSampleLede}>{one ? "One sample, so nothing can be tested: these are its values as measured." : "Every condition has one sample, so no difference can be tested: these are the values as measured."}</p>
       <div className={s.samples} tabIndex={0} role="region" aria-label={`${title}, every measure`}>
         <table className={clsx(s.table, s.oneSampleTable)}>
           <thead>
