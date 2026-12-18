@@ -22,8 +22,15 @@ describe("the image and its depth column in a stage", () => {
     expect(depthHeight).toBeNull();
   });
 
-  it("keeps the column where the strip would gain little, and takes none where there is no depth", () => {
-    expect(stageBox({ width: 96, height: 96 }, { width: 544, height: 484 }, true, shape).compact).toBe(false);
+  // Live/Dead's toolbar has a legend row, so the row is 252 px tall at 200 % zoom: 252 px of image against the column's 218
+  it("narrows it where the gain is a sixth, as at 200 % zoom with Live/Dead's legend row, and not where it is a few percent", () => {
+    const { box, compact } = stageBox({ width: 96, height: 96 }, { width: 350, height: 252 }, true, shape);
+    expect([compact, box.width]).toEqual([true, 252]);
+    expect(stageBox({ width: 96, height: 96 }, { width: 560, height: 440 }, true, shape).compact).toBe(false);
+  });
+
+  it("keeps the column where the strip would gain nothing, and takes none where there is no depth", () => {
+    expect(stageBox({ width: 96, height: 128 }, { width: 544, height: 484 }, true, shape).compact).toBe(false);
     const flat = stageBox({ width: 96, height: 96 }, room, false, shape);
     expect(flat.compact).toBe(false);
     expect(flat.box).toEqual({ width: 302, height: 302 });
