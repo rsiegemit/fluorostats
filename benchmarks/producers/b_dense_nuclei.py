@@ -10,7 +10,8 @@ Methods:
     ``presets.py``).
   - ``fluorostats(raw Otsu+CC)``: ``common.raw_otsu_cc`` (Otsu on the raw image, objects of >= 30 voxels,
     connected components), the first row of the earlier spheroid check, computed in this process.
-    The first two run the installed CLI, one process per volume (``--workers 1``, skeleton, overlays and plots off:
+    The first two run the installed CLI (``REUSE_RUNS=1`` re-scores runs this same checkout made and kept
+    under ``RUNS``, with their recorded seconds, instead of rerunning them), one process per volume (``--workers 1``, skeleton, overlays and plots off:
     they do not change the labels; ``--save-labels``); seconds are that process's wall clock on the machine
     in run.json, other volumes running beside it, so they are not one core's alone.
   - Baselines, re-scored here from stored label predictions made on a GPU elsewhere (``BASELINES``):
@@ -123,6 +124,10 @@ def run_quant3d(name: str, stem: str, method: str) -> tuple[np.ndarray, float, s
     """(labels, wall seconds, voxel size the run used) of one ``quant3d`` run on one volume."""
     s = SETS[name]
     out = RUNS / ("preset" if method == PRESET else "default") / name / stem
+    if os.environ.get("REUSE_RUNS") == "1" and (out / "seconds.json").exists():
+        # a run of this same checkout kept from before (checked below), so a re-scoring need not rerun it
+        labels, vox = finished(out, stem)
+        return labels, json.loads((out / "seconds.json").read_text())["seconds"], vox
     shutil.rmtree(out, ignore_errors=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -145,11 +150,18 @@ def run_quant3d(name: str, stem: str, method: str) -> tuple[np.ndarray, float, s
         sec = time.perf_counter() - t0
     if done.returncode:
         raise SystemExit(f"quant3d failed on {name}/{stem}:\n{done.stdout[-2000:]}\n{done.stderr[-2000:]}")
-    vox = str(pd.read_csv(out / "per_file.csv")["voxel_size_um"].iloc[0])
+    (out / "seconds.json").write_text(json.dumps({"seconds": sec}))
+    labels, vox = finished(out, stem)
+    return labels, sec, vox
+
+
+def finished(out: Path, stem: str) -> tuple[np.ndarray, str]:
+    """(labels, voxel size) of a finished quant3d run, which must have run this checkout's fluorostats."""
     ran = json.loads((out / "run_config.json").read_text())["_environment"]["fluorostats_commit"]
     if str(ran)[:7] != git_commit()[:7]:
         raise SystemExit(f"quant3d ran fluorostats {ran}, not this checkout's {git_commit()}")
-    return tifffile.imread(out / "labels" / f"{stem}.tif").astype(np.int32), sec, vox
+    vox = str(pd.read_csv(out / "per_file.csv")["voxel_size_um"].iloc[0])
+    return tifffile.imread(out / "labels" / f"{stem}.tif").astype(np.int32), vox
 
 
 def truth(name: str, stem: str) -> np.ndarray:
