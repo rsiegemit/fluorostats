@@ -3,7 +3,7 @@
 // (r35 desktop-window F2 and F3).
 
 import path from "node:path";
-import { asDesktopApp, opened, windowTitle } from "./desktopHost";
+import { asDesktopApp, opened, sheets, windowTitle } from "./desktopHost";
 import { dataRoot, expect, test } from "./fixtures";
 import { TOKEN } from "./env";
 
@@ -74,4 +74,49 @@ test("a folder the system holds back says what it waits for after a few seconds,
   answer();
   await expect(page.getByRole("complementary", { name: "Stacks" })).toBeVisible();
   await expect(notice).toHaveCount(0);
+});
+
+// WebKit gives up on a request at 60 s ("The request timed out."), and macOS holds the reads of a folder under Downloads
+// while its prompt is up: held 135 s, the listing of the folder and of its parent were given up on twice, and the window
+// stayed where it was with nothing said (r38 tccsim). Each give-up comes here after 2 s.
+test.describe("a folder the window gives up on while the system holds it", () => {
+  test.use({ expectedConsoleErrors: [/Failed to load resource|timed out/] });
+
+  /** Give up on the listings of `folder` and of the folder holding it, the first `times` asks of each (`Infinity`: every one). */
+  async function giveUp(page: import("@playwright/test").Page, folder: string, times: number) {
+    const left = new Map([folder, path.dirname(folder)].map((f) => [f, times]));
+    await page.route("**/api/files?*", async (route) => {
+      const asked = new URL(route.request().url()).searchParams.get("path") ?? "";
+      const n = left.get(asked) ?? 0;
+      if (n <= 0) return route.continue();
+      left.set(asked, n - 1);
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.abort("timedout");
+    });
+  }
+
+  test("asks again, says what it waits for, and opens once the system answers", async ({ page }) => {
+    await asDesktopApp(page);
+    await page.goto(`/?token=${TOKEN}`);
+    await expect(page).toHaveURL(/\/$/);
+    const folder = inFixtures("experiment");
+    await giveUp(page, folder, 2);
+    await opened(page, folder);
+    await expect(page.getByRole("status").filter({ hasText: /Waiting for (macOS|the system) to let FluoroStats read “experiment”/ })).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByRole("complementary", { name: "Stacks" })).toBeVisible({ timeout: 30_000 });
+    expect(await sheets(page)).toEqual([]);
+  });
+
+  test("never answered: says so in a sheet with a Retry, never a silent stay", async ({ page }) => {
+    await asDesktopApp(page);
+    await page.goto(`/?token=${TOKEN}`);
+    await expect(page).toHaveURL(/\/$/);
+    const folder = inFixtures("experiment");
+    await giveUp(page, folder, Infinity);
+    await opened(page, folder);
+    await expect.poll(() => sheets(page), { timeout: 45_000 }).toEqual([
+      { message: expect.stringMatching(/could not read “experiment” in time/), buttons: { OkCancelCustom: ["Retry", "Cancel"] } },
+    ]);
+    await expect(page.getByRole("status").filter({ hasText: /Waiting for/ })).toHaveCount(0);
+  });
 });

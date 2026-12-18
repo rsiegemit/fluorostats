@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
 import { useOpenPaths } from "./openPaths";
+import { host } from "./index";
 import { RECENT_DATASETS_KEY } from "@/lib/recent";
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), grantRoots: vi.fn(), stackHeaders: vi.fn().mockResolvedValue([]) } }));
@@ -91,5 +92,35 @@ describe("while the system holds the read of an opened folder (r37 desktop-windo
     });
     expect(failed).toEqual(new Error("down"));
     expect(useApp.getState().opening).toBeNull();
+  });
+});
+
+// WebKit gives up on a request at 60 s ("The request timed out."): a folder macOS holds for longer while its prompt is up
+// failed with no answer at all, twice, and the dataset never opened, with nothing said (tccsim, 135 s)
+describe("a read the window gave up on while the system held it", () => {
+  const timedOut = () => Promise.reject(new TypeError("The request timed out."));
+  const listed = (p: string) => Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] });
+
+  it("is asked again, and the dataset opens once the system answers", async () => {
+    const left: Record<string, number> = { "/data": 2, "/data/Set B": 2 };
+    api.files.mockImplementation((p: string) => ((left[p] ?? 0) > 0 ? (left[p]!--, timedOut()) : listed(p)));
+    await open("/data/Set B");
+    expect(useApp.getState().stackPath).toBe("/data/Set B/Gel/b1.tif");
+    expect(useApp.getState().opening).toBeNull();
+  });
+
+  it.each([
+    ["its folder and itself", (p: string) => p === "/data" || p === "/data/Set B"],
+    ["itself only, once known to be a folder", (p: string) => p === "/data/Set B"],
+  ])("never answered (%s): says so with a Retry, which asks again", async (_, held) => {
+    api.files.mockImplementation((p: string) => (held(p) ? timedOut() : listed(p)));
+    const confirm = vi.spyOn(host, "confirm").mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await open("/data/Set B");
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm.mock.calls[0]![0]).toMatchObject({ ok: "Retry", message: expect.stringMatching(/could not read “Set B” in time/) });
+    // nothing opened in its place, and nothing left named as opening
+    expect(useApp.getState().stackPath).toBe("/data/Set A/Control/a1.tif");
+    expect(useApp.getState().opening).toBeNull();
+    confirm.mockRestore();
   });
 });
