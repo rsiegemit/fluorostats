@@ -43,12 +43,22 @@ function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number
 }
 
 /** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
-/** The 2D image as a focus stop for the viewer's keys, named with what they do. */
+const KEYS_ID = "stage-keys";
+
+/** What the viewer's keys do: the stage's description, so its name is the stack's name alone and the keys are read after it. */
+const StageKeys = () => (
+  <span id={KEYS_ID} hidden>
+    Arrow keys step a slice, + and − zoom, F fits, O shows outlines, 1 to 9 channels.
+  </span>
+);
+
+/** The 2D image as a focus stop for the viewer's keys, named for its stack, the keys its description. */
 const imageFocus = (path: string) => ({
   tabIndex: 0,
   role: "group",
   "aria-roledescription": "image",
-  "aria-label": `${basename(path)}. Arrow keys step a slice, + and − zoom, F fits, O shows outlines, 1 to 9 channels.`,
+  "aria-label": basename(path),
+  "aria-describedby": KEYS_ID,
 });
 
 export function Viewer() {
@@ -131,6 +141,7 @@ function StackView({ meta }: { meta: StackMeta }) {
           style={box ?? undefined}
           {...(mode === "3d" ? {} : imageFocus(meta.path))}
         >
+          <StageKeys />
           {mode === "3d" ? (
             <Volume3D />
           ) : (
