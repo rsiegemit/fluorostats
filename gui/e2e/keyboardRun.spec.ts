@@ -34,10 +34,12 @@ test("the first Tab stop is a skip link that takes the keyboard to Run", async (
 
 test("elsewhere the skip link goes to the workspace's title", async ({ page }) => {
   await login(page, "/results");
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press(keys(page).tab);
+  // the link goes to the title once it shows (pressed before, it lands on <main> itself). That it is the first Tab stop is
+  // the test above: here, with runs on the server, Results opens the latest and lands focus on its title meanwhile, which
+  // moves where a Tab from the page would start
+  await expect(page.locator("main").locator("h1, h2").first()).toBeVisible();
   const skip = page.getByRole("link", { name: "Skip to content" });
-  await expect(skip).toBeFocused();
+  await skip.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("main").locator(":focus")).toHaveCount(1);
 });
