@@ -186,3 +186,16 @@ describe("Run's question about label images", () => {
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Gel A: a_mask.tif and b_mask.tif", "Gel B 1 %: c_mask.tif"]);
   });
 });
+
+describe("the analysis while the stacks are read", () => {
+  it("is named nowhere, heading or menu, until the one the stacks open on is known", () => {
+    const LIVE_DEAD = { id: "viability", title: "Live/Dead", summary: "", params: [] };
+    const ex = (loading: string | null) => experiment({ analyses: [LIVE_DEAD], analysisId: null, loading });
+    const { rerender } = render(<RunPanel ex={ex("Reading Gel…")} onJump={() => {}} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Analysis" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analysis, Change" })).toBeInTheDocument();
+    rerender(<RunPanel ex={ex(null)} onJump={() => {}} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Live/Dead" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analysis: Live/Dead, Change" })).toBeInTheDocument();
+  });
+});
