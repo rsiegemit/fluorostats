@@ -249,13 +249,15 @@ def refine_options(ndim: int):
 
 
 def refine_of(config: dict) -> split_refine.Refine:
-    """The `split_refine.Refine` of a command's parameters ``config``."""
+    """The `split_refine.Refine` of a command's parameters ``config`` (a setting it lacks, as
+    an older run's record: the default, which refines nothing)."""
+    d = split_refine.Refine()
     return split_refine.Refine(
-        flood=config["split_flood"],
-        extent_um=config["extent_local_otsu_um"],
-        core_fraction=config["split_core_fraction"],
-        opening=config["object_opening"],
-        z_trim=config.get("z_trim", 0.0),
+        flood=config.get("split_flood", d.flood),
+        extent_um=config.get("extent_local_otsu_um", d.extent_um),
+        core_fraction=config.get("split_core_fraction", d.core_fraction),
+        opening=config.get("object_opening", d.opening),
+        z_trim=config.get("z_trim", d.z_trim),
     )
 
 
@@ -280,12 +282,7 @@ def counts_objects(config: dict) -> bool:
         or opts.get("spheroid_geometry")
     )
     split = splits(config["split_min_distance_um"], config["split_seeds"])
-    redrawn = (
-        config.get("split_flood", "distance") != "distance"
-        or config.get("object_opening", "none") != "none"
-        or config.get("z_trim", 0.0) > 0
-    )
-    return bool(config["count_objects"] or split or redrawn or asked)
+    return bool(config["count_objects"] or split or refine_of(config).active or asked)
 
 
 def object_analyses(

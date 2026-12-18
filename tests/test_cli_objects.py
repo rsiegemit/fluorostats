@@ -287,6 +287,19 @@ def test_a_label_stack_of_three_or_four_slices_reads_back_as_slices(tmp_path, pl
         np.testing.assert_array_equal(tif.asarray(), labels)
 
 
+def test_counts_objects_takes_the_refinements_own_rule(monkeypatch):
+    # one source: whether a refinement redraws the objects is `Refine.active`'s to say
+    import json
+    from pathlib import Path
+
+    from fluorostats import cli_objects, split_refine
+
+    config = json.loads((Path(__file__).parent / "counts_objects_cases.json").read_text())["base"]
+    assert not cli_objects.counts_objects(config)
+    monkeypatch.setattr(split_refine.Refine, "active", property(lambda self: True))
+    assert cli_objects.counts_objects(config)
+
+
 def test_counts_objects_reads_the_shared_cases():
     # the Record's countsObjects (gui/src/lib/recordCompute.test.ts) reads these alike
     import json
