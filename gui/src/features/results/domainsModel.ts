@@ -98,7 +98,8 @@ export function binEdges(groups: readonly SizeGroup[], threshold: number | null,
   const [lo, largest] = extent(values);
   // a long tail clipped at the 99th percentile: its few largest values are counted in the last bar (`binCounts`)
   const top = clip && values.length >= CLIP_FROM ? Math.min(largest, percentile99(values)) : largest;
-  const start = from ?? lo;
+  // from the smallest value, or the large-size line when it lies below it, so the line is always on the axis
+  const start = from ?? Math.min(lo, threshold ?? lo);
   const hi = Math.max(threshold ?? start, top);
   if (!(hi > start)) return [];
   const t = scaleLinear().domain([start, hi]).ticks(target);
