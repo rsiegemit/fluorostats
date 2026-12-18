@@ -106,6 +106,21 @@ describe("AnalyzePanel", () => {
     expect(screen.getByRole("combobox", { name: /^Change analysis/ })).toBeInTheDocument();
   });
 
+  // the stack's folder stood in for the dataset: said in a line, with a way to ask the engine again
+  it("says when it shows the stack's folder for want of its dataset, and asks again on Retry", async () => {
+    const answer = api.dataset.getMockImplementation()!;
+    api.dataset.mockRejectedValue(new ApiError(403, "FluoroStats may not read this folder."));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const note = await screen.findByText(/Couldn’t read the whole dataset; showing this folder only/, {}, { timeout: 3000 });
+    const asked = api.dataset.mock.calls.length;
+    api.dataset.mockImplementation(answer);
+    fireEvent.click(within(note).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(/Couldn’t read the whole dataset/)).not.toBeInTheDocument());
+    expect(api.dataset.mock.calls.length).toBeGreaterThan(asked);
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
+  });
+
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();

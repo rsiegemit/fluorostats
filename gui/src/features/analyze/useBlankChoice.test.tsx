@@ -36,4 +36,21 @@ describe("the blank Explore takes for a depth stack", () => {
     expect(result.current.blank).toBe(`${FOLDER}/A blank 20st.tif`);
     expect(api.meta).toHaveBeenCalledTimes(2);
   });
+
+  // a request dropped on its way (no answer at all) is asked again: one lost answer never sets the blank aside for the session
+  it("keeps a blank whose header was dropped once", async () => {
+    listAs([...stacks, "A blank 8st.tif", "A blank 20st.tif"]);
+    const read = api.meta.getMockImplementation()!;
+    let dropped = false;
+    api.meta.mockImplementation(async (path: string) => {
+      if (path.endsWith("A blank 20st.tif") && !dropped) {
+        dropped = true;
+        throw new TypeError("Load failed");
+      }
+      return read(path);
+    });
+    const { result } = renderHook(() => useBlankChoice(`${FOLDER}/A_1.tif`, true, true, {}), { wrapper });
+    await waitFor(() => expect(result.current.blankSettled).toBe(true), { timeout: 4000 });
+    expect(result.current.blank).toBe(`${FOLDER}/A blank 20st.tif`);
+  });
 });
