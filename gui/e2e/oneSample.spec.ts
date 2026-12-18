@@ -24,6 +24,12 @@ test("one condition's one sample is a table of its values, with its objects' siz
   await expect(list.getByText("One condition: no tests")).toBeVisible();
   await expect(list.getByText("Not tested", { exact: true })).toHaveCount(0);
 
+  // the means view: one sample's value, its key the value alone, never "± SD" or a median of one
+  await showView(page, "Means");
+  const key = summary.getByRole("list", { name: "Key" });
+  await expect(summary.getByText("The value of 1 sample each")).toBeVisible();
+  await expect(key.getByRole("listitem")).toHaveText(["value"]);
+
   // the objects: a count axis, and more than the diameter to chart (size, centre)
   await showView(page, "Objects");
   const objects = summary.getByRole("combobox", { name: "Object measure" });
