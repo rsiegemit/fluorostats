@@ -53,7 +53,9 @@ async def once(request: Request, run: Callable[[Request], Awaitable[Response]]) 
             _asks.move_to_end(key)
             mine = False
     if mine:
-        await request.body()  # read now: the window may give up on this request before it is answered
+        await (
+            request.body()
+        )  # read now: the window may give up on this request before it is answered
         # its own task: the window giving up on the request never stops the computation
         task = asyncio.ensure_future(run(request))
         task.add_done_callback(lambda t: _settle(made, t))
@@ -82,12 +84,11 @@ def kept_bytes() -> int:
 
 
 def _settle(made: Future, task: asyncio.Task) -> None:
-    if made.done():
-        return
+    """``made`` settled as ``task`` ended: cancelled (the engine shutting down), failed or answered."""
     if task.cancelled():
         made.cancel()
     elif task.exception() is not None:
-        made.set_exception(task.exception())  # type: ignore[arg-type]
+        made.set_exception(task.exception())
     else:
         made.set_result(task.result())
     with _lock:
