@@ -336,17 +336,17 @@ export function useCommands(): Command[] {
   }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses, onScreen, target, shape, measuresOf, measureRun, boardColumns]);
 }
 
-/** Recent stacks, kept in localStorage and updated whenever a stack is opened. */
-function useRecentStacks(): string[] {
+/** Keep each stack opened among the recent ones (localStorage), from the moment it opens: Home's Recent and the palette
+    read them, so this runs on every screen, the palette open or not. */
+export function useRecordRecentStacks(): void {
   const stackPath = useApp((st) => st.stackPath);
-  const [recent, setRecent] = useState<string[]>(() => readRecent(safeLocalStorage()));
   useEffect(() => {
-    if (!stackPath) return;
-    setRecent((list) => {
-      const next = withRecent(list, stackPath);
-      writeRecent(safeLocalStorage(), next);
-      return next;
-    });
+    if (stackPath) writeRecent(safeLocalStorage(), withRecent(readRecent(safeLocalStorage()), stackPath));
   }, [stackPath]);
+}
+
+/** Recent stacks, as kept by `useRecordRecentStacks` when the palette opened. */
+function useRecentStacks(): string[] {
+  const [recent] = useState<string[]>(() => readRecent(safeLocalStorage()));
   return recent;
 }
