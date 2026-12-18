@@ -304,10 +304,13 @@ def test_a_label_tiff_of_more_than_65535_objects_keeps_its_calibration(tmp_path)
     with tifffile.TiffFile(tmp_path / "l.tif") as tif:
         np.testing.assert_array_equal(tif.asarray().reshape(labels.shape), labels)
         assert tif.asarray().dtype == np.uint32
-        page = tif.pages[0]
-        assert page.tags["ResolutionUnit"].value == tifffile.RESUNIT.CENTIMETER
-        x = page.tags["XResolution"].value
-        assert x[0] / x[1] == pytest.approx(5000.0)  # 2 µm per pixel
+    # every axis's size reads back, the z-step too (OME-TIFF: ImageJ's format holds no 32-bit
+    # integers, and a TIFF's resolution has no z)
+    from fluorostats import io as iq_io
+
+    _, meta = iq_io.load_volume(tmp_path / "l.tif")
+    assert tuple(meta["voxel_size_um"]) == pytest.approx((3.0, 2.0, 2.0))
+    assert not report.missing_axes(meta["voxel_size_source"])
 
 
 def test_uncalibrated_labels_carry_no_calibration(tmp_path):
