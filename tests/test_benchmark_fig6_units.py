@@ -58,3 +58,20 @@ def test_the_committed_tables_have_six_hydrogels_per_group(stem):
     df = df[df.role.fillna("primary") == "primary"]
     assert (df["unit"] == df["stack"].map(fig6_units.unit)).all()
     assert (fig6_units.per_hydrogel(df).groupby("group").size() == 6).all()
+
+
+@pytest.mark.parametrize(
+    "unit, n, printed",
+    [
+        ("hydrogel", 24, ["rho = 0.904", "U = 0, p = 0.0022", "5.66 -> 34.65%"]),
+        ("stack", 26, ["rho = 0.913", "p = 0.0012", "(per stack)"]),
+    ],
+)
+def test_figure_6_counts_and_tests_over_its_unit(unit, n, printed):
+    sys.path.insert(0, str(Path(__file__).parents[1] / "benchmarks"))
+    import fig6_applications
+
+    d = fig6_applications.load(unit)
+    assert len(d["auc"]) == n
+    caption = fig6_applications.caption_text(d)
+    assert all(s in caption for s in printed), caption

@@ -13,10 +13,11 @@ copies the drivers' own CSVs under ``fig6_*`` names, adds the hydrogel ``unit`` 
   first stack, i.e. the same exponential fit with the range guard not applied,
   reported to show what an unguarded fit would claim.
 
-With the hydrogel as the unit (``fig6_units``), it also writes
+Figure 6 takes the hydrogel as the unit (``fig6_units``), so its primary summaries are
 ``fig6_depth_group_summary_per_hydrogel``, ``fig6_depth_lambda_timecourse_per_hydrogel`` and
-``fig6_viability_group_summary_per_hydrogel`` beside the per-stack ones, from the
-``fig6_*`` tables in results/. Run with neither variable set, it does only that (and adds
+``fig6_viability_group_summary_per_hydrogel``, which this producer writes from the
+``fig6_*`` tables in results/; the per-stack summaries beside them are the drivers' own
+and feed only the supplementary per-stack figure. Run with neither variable set, it does only that (and adds
 ``unit`` to the per-stack tables already there), so no driver run is needed.
 
 Each table's .run.json carries the driver's run record: tool, fluorostats commit

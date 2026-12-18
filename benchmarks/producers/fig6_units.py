@@ -5,9 +5,9 @@ second region of a hydrogel already imaged:
 
 - dextran 72 h: ``72h #2`` and ``72h #3`` (files ``72 h (2)`` and ``72 h (3)``, acquired
   as ``1_1`` and ``1_2``; 105 and 100 sections) are two regions of one hydrogel;
-- dextran 4 h ``4h #7`` and Live/Dead day 1 ``Day1 #7`` are each a second region of a
-  hydrogel the acquisition record does not name, so their unit is ``4h-H?`` and
-  ``Day1-H?`` and they are set aside in the per-hydrogel analysis;
+- dextran 4 h ``4h #7`` and Live/Dead day 1 ``Day1 #7`` (``DAY1_SET_ASIDE``) are each a
+  second region of a hydrogel the acquisition record does not name, so their unit is
+  ``4h-H?`` and ``Day1-H?`` and they are set aside in the per-hydrogel analysis;
 - every other stack is one hydrogel.
 
 ``unit`` names a hydrogel after the stack of its first region (``72h #2`` and
@@ -19,11 +19,14 @@ from __future__ import annotations
 
 import pandas as pd
 
-SECOND_REGION_UNNAMED = frozenset({"4h #7", "Day1 #7"})
+# the day-1 stack set aside: "Day1 #7" (file (7)), or "Day1 #1" if the seventh acquired is file (1);
+# after changing it, rerun producers/fig6_tables.py and fig6_applications.py
+DAY1_SET_ASIDE = "Day1 #7"
+SECOND_REGION_UNNAMED = frozenset({"4h #7", DAY1_SET_ASIDE})
 SAME_HYDROGEL = {"72h #3": "72h #2"}
 RULE = (
-    "hydrogel = independent unit: 4h #7 and Day1 #7 (second regions of unnamed hydrogels) "
-    "set aside; 72h #2 and 72h #3 (two regions of one hydrogel) averaged"
+    f"hydrogel = independent unit: 4h #7 and {DAY1_SET_ASIDE} (second regions of unnamed "
+    "hydrogels) set aside; 72h #2 and 72h #3 (two regions of one hydrogel) averaged"
 )
 
 
