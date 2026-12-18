@@ -145,14 +145,19 @@ export interface Analysis {
 export interface PreviewOut {
   id: string;
   seconds: number;
-  scale: number; // stack pixels per preview-grid pixel in Y and X
-  shape: [number, number, number]; // the preview grid's (z, y, x) planes: the overlay has no plane past them
+  /** Stack pixels per preview-grid pixel in Y and X. */
+  scale: number;
+  /** The preview grid's (z, y, x) planes: the overlay has no plane past them. */
+  shape: [number, number, number];
   summary: Record<string, Scalar>;
   table: Record<string, Scalar>[];
   warnings: string[];
-  per_slice?: number[]; // how many structures each z slice cuts through, top slice first (3D previews)
-  region?: Region | null; // the central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack
-  objects?: number | null; // how many objects it counted, which the viewer can show one by one; null or absent: none
+  /** How many structures each z slice cuts through, top slice first (3D previews). */
+  per_slice?: number[];
+  /** The central region previewed, [y0, y1, x0, x1] in stack pixels; null for the whole stack. */
+  region?: Region | null;
+  /** How many objects it counted, which the viewer can show one by one; null or absent: none. */
+  objects?: number | null;
 }
 
 export type Region = [number, number, number, number]; // [y0, y1, x0, x1] in stack pixels
@@ -200,5 +205,6 @@ export interface DepthOut {
 export interface Mesh {
   positions: Float32Array; // x, y, z in µm
   indices: Uint32Array;
-  inks?: Uint8Array; // counted objects: each vertex's ink, 1 to the number of --object-* inks
+  /** Counted objects: each vertex's ink, 1 to the number of --object-* inks. */
+  inks?: Uint8Array;
 }
