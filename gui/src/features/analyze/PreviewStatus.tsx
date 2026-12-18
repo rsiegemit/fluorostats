@@ -6,12 +6,17 @@ import { ELAPSED_TICK_MS, estimate, fmtRemaining } from "@/lib/eta";
 import { fmtDuration } from "@/lib/format";
 import s from "./AnalyzePanel.module.css";
 
+/** How long a preview with no estimate runs before the line says it may take minutes. */
+const UNKNOWN_SAID_AFTER_S = 15;
+
 /** "Computing… 4 s, about 5 s left": the time left from how long previews took before; "(slower than last)" once it
     has run past a time a preview of this analysis took here (`timed`), never past a guess from the stack's size;
     nothing more when unknown. */
 function computingText(elapsed: number, expected: number | null, timed: boolean): string {
   const left = estimate(elapsed, expected).remaining;
-  const tail = left !== null ? `, ${fmtRemaining(left)}` : timed && expected !== null && expected > 0 && elapsed > expected ? " (slower than last)" : "";
+  // no grounds for a time left (settings never timed here: a preset can take minutes where the defaults took seconds)
+  const unknown = expected === null && elapsed >= UNKNOWN_SAID_AFTER_S ? ", this may take a few minutes" : "";
+  const tail = left !== null ? `, ${fmtRemaining(left)}` : timed && expected !== null && expected > 0 && elapsed > expected ? " (slower than last)" : unknown;
   return `Computing… ${Math.floor(elapsed)} s${tail}`;
 }
 
