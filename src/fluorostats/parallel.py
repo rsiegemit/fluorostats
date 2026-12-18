@@ -141,18 +141,25 @@ class WorkerLost(RuntimeError):
     """A worker process was stopped from outside (killed, or out of memory) mid-run."""
 
 
+# Held while a pool's workers start with the share `_native_threads` sets: callers of
+# `map_stacks` in several threads each start theirs with their own share.
+_STARTING = threading.Lock()
+
+
 @contextlib.contextmanager
 def _native_threads(threads: int) -> Iterator[None]:
     """While a pool starts its workers, their native thread pools are ``threads`` each (one
-    the user set is left as set); this process's environment is then as it was."""
-    given = [v for v in NATIVE_THREADS if v not in os.environ]
-    # exception CFG-3: spawned workers read the size from the environment they start with
-    os.environ.update(dict.fromkeys(given, str(threads)))
-    try:
-        yield
-    finally:
-        for v in given:
-            os.environ.pop(v, None)
+    the user set is left as set); this process's environment is then as it was. One caller
+    at a time (`_STARTING`), and only while its workers start."""
+    with _STARTING:
+        given = [v for v in NATIVE_THREADS if v not in os.environ]
+        # exception CFG-3: spawned workers read the size from the environment they start with
+        os.environ.update(dict.fromkeys(given, str(threads)))
+        try:
+            yield
+        finally:
+            for v in given:
+                os.environ.pop(v, None)
 
 
 def map_stacks(
@@ -183,18 +190,19 @@ def map_stacks(
     context = multiprocessing.get_context("spawn")
     with (
         _stop_cleanly(),
-        _native_threads(threads),
         ProcessPoolExecutor(
             workers, mp_context=context, initializer=init_worker, initargs=(threads,)
         ) as pool,
     ):
-        futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
+        with _native_threads(threads):  # the workers start as the items are submitted
+            futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
         try:
             _follow(futures, announce)
         except BrokenProcessPool as e:
             raise WorkerLost(
                 "a worker process was stopped from outside before it finished (killed, or "
-                "the computer ran out of memory); nothing was written. Run it again, with "
+                "the computer ran out of memory); no table was written; overlays or labels of "
+                "finished stacks may exist. Run it again, with "
                 "fewer stacks at a time (--workers) if it happens again"
             ) from e
     registry: dict = {}  # what the warning filters have shown, across the items
