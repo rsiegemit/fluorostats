@@ -1,9 +1,9 @@
-// The help of the setting the keyboard is on: said in a line of constant height at the foot of the
-// settings panel, never in a tooltip over the rows above, and never moving a row.
+// The help of the setting the keyboard is on: said, whole, in a line over the foot of the settings panel, never in a tooltip
+// over the rows above, and never moving a row.
 
 import type { Page } from "@playwright/test";
 import path from "node:path";
-import { dataRoot, expect, login, openStack, test, violations } from "./fixtures";
+import { dataRoot, expect, login, openSettingGroups, openStack, test, violations } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const line = (page: Page) => inspector(page).locator("[data-focus-help]");
@@ -44,6 +44,46 @@ test("Tab onto a setting says its name and help in the line over the panel's foo
   await threshold.evaluate((el) => (el as HTMLElement).blur());
   await expect(line(page)).toBeEmpty();
   expect((await line(page).boundingBox())?.height ?? 0).toBe(0);
+  expect(await violations(page)).toEqual([]);
+});
+
+// the catalog's helps run to 380 characters (a switch's, a radius's): the line is as tall as its sentence, never a cut one
+test("the help of every setting of Live/Dead is whole in the line when the keyboard reaches it, and the setting stays in view", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await openStack(page, ["livedead", "Day1"], "d1_1.tif");
+  const panel = inspector(page);
+  const picker = panel.getByRole("combobox", { name: "Change analysis" });
+  await picker.selectOption("viability");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await openSettingGroups(panel);
+  await picker.focus();
+  const stops: { name: string | null; cut: boolean; hidden: boolean; said: number }[] = [];
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press("Tab");
+    const stop = await panel.evaluate((root) => {
+      const el = document.activeElement as HTMLElement;
+      if (!root.contains(el)) return null;
+      const note = root.querySelector("[data-focus-help]") as HTMLElement;
+      const said = (note.textContent ?? "").trim().length;
+      const box = el.getBoundingClientRect();
+      const lineBox = note.getBoundingClientRect();
+      return {
+        name: el.getAttribute("aria-label") ?? el.id,
+        said,
+        // cut: the text does not fit its box (a clamp, or a fixed height)
+        cut: note.scrollHeight > note.clientHeight + 1,
+        // hidden: the focused control lies under the line, out of the list's view
+        hidden: said > 0 && box.bottom > lineBox.top + 1,
+      };
+    });
+    if (!stop) break;
+    if (stop.said > 0) stops.push(stop);
+  }
+  // most settings carry a help, and a long one among them: the check had something to find
+  expect(stops.length).toBeGreaterThan(10);
+  expect(Math.max(...stops.map((st) => st.said))).toBeGreaterThan(200);
+  expect(stops.filter((st) => st.cut || st.hidden)).toEqual([]);
   expect(await violations(page)).toEqual([]);
 });
 
