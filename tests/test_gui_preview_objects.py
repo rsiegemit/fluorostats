@@ -160,6 +160,35 @@ def test_quant2d_preview_keeps_the_objects_it_counted(env, tmp_path):
     assert plain["objects"] is None
 
 
+def test_a_previews_object_caches_are_filled_once_and_counted_in_the_budget(monkeypatch):
+    # filled without the store's lock, two requests worked them out twice; and their bytes
+    # sat outside the preview budget
+    import threading
+    import time
+
+    from fluorostats.gui import preview_objects, preview_store
+
+    labels = _two_touching()
+    res = Result(labels > 0, (1.0, 1.0, 1.0), 1, objects=labels)
+    assert res.nbytes > (labels > 0).nbytes + labels.nbytes  # the caches' room is counted
+    calls = []
+    real = preview_store.distinct_colours
+
+    def slow(*a):
+        calls.append(1)
+        time.sleep(0.05)
+        return real(*a)
+
+    monkeypatch.setattr(preview_store, "distinct_colours", slow)
+    threads = [threading.Thread(target=preview_store.object_inks, args=(res,)) for _ in range(4)]
+    threads += [threading.Thread(target=preview_objects.object_sizes, args=(res,)) for _ in range(4)]  # fmt: skip
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1 and res.inks is not None and res.sizes is not None
+
+
 def test_a_calibrated_images_labels_keep_its_pixel_size(env):
     # a one-plane image has no z-step to give: the app saved its labels without the 0.5 µm
     # pixel size the command line writes
