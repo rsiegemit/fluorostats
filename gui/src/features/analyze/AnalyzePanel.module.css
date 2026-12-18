@@ -223,8 +223,8 @@
   margin-top: var(--space-2);
 }
 
-.blankSelect {
-  max-width: var(--blank-select-max-w);
+.blankRow {
+  padding-block: var(--space-2);
 }
 
 .results {
