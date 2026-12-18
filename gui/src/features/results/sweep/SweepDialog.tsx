@@ -146,7 +146,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
       ) : (
         <div className={s.form}>
           {relocated && <p className={s.note}>{readsFrom(relocated.folder, relocated.stacks)}</p>}
-          <SettingField params={params} setting={setting} onSetting={choose} />
+          <SettingField params={params} all={analysis?.params ?? []} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {notSwept && <p className={s.note}>{notSwept}</p>}
           {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} param={param} error={text.trim() !== "" ? problem : null} />}
@@ -198,11 +198,12 @@ function NotRepeatable({ refused, missing, onRelocate }: { refused: string | nul
 /** The label of the menu's first section: the settings a form shows before its groups. */
 const MAIN_SETTINGS = "Main settings";
 
-function SettingField({ params, setting, onSetting }: { params: Param[]; setting: string; onSetting: (name: string) => void }) {
+/** `all`: every setting of the analysis, for a size's name, which its other unit's setting (left out of `params`) gives. */
+function SettingField({ params, all, setting, onSetting }: { params: Param[]; all: readonly Param[]; setting: string; onSetting: (name: string) => void }) {
   const id = useId();
   const option = (p: Param) => (
     <option key={p.name} value={p.name}>
-      {p.kind === "folder" ? "Folder (the same analysis on other folders)" : optionLabel(p, params)}
+      {p.kind === "folder" ? "Folder (the same analysis on other folders)" : optionLabel(p, all)}
     </option>
   );
   // the settings form's own sections: the settings it shows first, then its labelled groups of the rest
