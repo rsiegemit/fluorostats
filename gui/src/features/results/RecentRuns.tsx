@@ -28,21 +28,19 @@ export function nameParts(title: string): [string, string] {
 }
 
 /** A run's name on its row, whole in the page (the row's button is named by all of it) and cut by the stylesheet's ellipsis: after a
-    whole word, to the room the row has beside what sets the run apart (kept whole), so every row of one sweep is cut at the same
-    word and a wide row loses none of it; by the width alone before the row has been laid out. */
-function RunName({ title }: { title: string }) {
+    whole word, to the room the row has beside what sets the run apart (kept whole). `tails`: those of every listed run that shares
+    its name (a sweep's), of which the widest is what the room is reckoned beside, so the runs of one sweep, which differ in a digit,
+    are all cut at the same word; a wide row loses none of it. By the width alone before the row has been laid out. */
+function RunName({ title, tails }: { title: string; tails: readonly string[] }) {
   const box = useRef<HTMLSpanElement>(null);
-  const tailRef = useRef<HTMLSpanElement>(null);
   const [head, tail] = nameParts(title);
-  const width = useWordFitWidth(box, tailRef, head);
+  const width = useWordFitWidth(box, head, tails);
   return (
     <span ref={box} className={s.name} title={title}>
       <span className={s.head} style={tail && width !== null ? { maxWidth: width } : undefined}>
         {head}
       </span>
-      <span ref={tailRef} className={s.tail}>
-        {tail}
-      </span>
+      <span className={s.tail}>{tail}</span>
     </span>
   );
 }
@@ -54,6 +52,7 @@ export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
   const runs = topRuns(sortJobs(jobs)).slice(0, RUNS_SHOWN);
   if (runs.length === 0) return null;
   const titles = runs.map((job) => label(job).title);
+  const sharing = (title: string) => titles.map(nameParts).filter(([head]) => head === nameParts(title)[0]).map(([, tail]) => tail);
   return (
     <>
       <h2 className={s.title}>Runs</h2>
@@ -66,7 +65,7 @@ export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
           return (
             <li key={job.id}>
               <button type="button" className={s.run} onClick={() => navigate(resultsHref(job.id))}>
-                <RunName title={title} />
+                <RunName title={title} tails={sharing(title)} />
                 <span className={s.detail}>{line}</span>
               </button>
             </li>

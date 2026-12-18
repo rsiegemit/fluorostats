@@ -3,10 +3,12 @@ import { fittedBox } from "./layout";
 /** The depth column's gap from the image and its width, where the style names none (`--depth-col-w`, narrower under 1000 px). */
 const DEPTH_GAP = 20;
 const DEPTH_COL = 140;
-/** The strip it narrows to (`--depth-strip-w`, `--depth-strip-gap`), and how much larger the image must come for the strip to be worth its words. */
+/** The strip it narrows to (`--depth-strip-w`, `--depth-strip-gap`), and how much larger the image must come for the strip to be worth
+    its words: a tenth. The room is what the line under the image leaves (it is there in either layout), which the Live/Dead toolbar's
+    legend row cuts to 252 px at 200 % zoom: 252 against the column's 218 is a gain of 1.16, and the image was back to 218 at 1.2. */
 const STRIP_COL = 40;
 const STRIP_GAP = 8;
-const STRIP_GAIN = 1.2;
+const STRIP_GAIN = 1.1;
 
 /** A custom property's number of px, from the row's style (declared in tokens.css as plain px so it reads back as written). */
 const px = (style: CSSStyleDeclaration | null, name: string, fallback: number) => {

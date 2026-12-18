@@ -77,3 +77,23 @@ test("at 200 % zoom a square stack's image is at least 80 % of the stage's width
   expect(over.filter((c) => /plate|marker/i.test(String(c)))).toEqual([]);
   expect(await violations(page)).toEqual([]);
 });
+
+// Live/Dead's toolbar has a legend row (which ink is live, which dead), so the row under it is shorter: the column of words leaves
+// the image 218 px there, the strip 252. The strip wins where it gives a clearly larger image, the line under the image counted.
+test("at 200 % zoom Live/Dead's image is a strip's, 250 px and more, with its legend row in the toolbar", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 720, height: 450 });
+  await login(page);
+  await openStack(page, ["livedead", "Day1"], "d1_1.tif");
+  const panel = inspector(page);
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("viability");
+  await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+  // the legend row: which ink is a live cell's, which a dead one's
+  await expect(page.getByRole("list", { name: "Outline colours" })).toBeVisible();
+  const box = (await image(page).boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(250);
+  const strip = (await page.getByRole("slider", { name: "Depth" }).boundingBox())!;
+  expect(strip.width).toBeLessThanOrEqual(40);
+  expect(strip.x).toBeGreaterThanOrEqual(box.x + box.width);
+  expect(await violations(page)).toEqual([]);
+});
