@@ -23,6 +23,24 @@ export interface OddChannels {
   channels: string[];
 }
 
+/** " (DAPI, Alexa Fluor 647)", or nothing when the file names none. */
+export const channelsOf = (o: OddChannels) => (o.channels.length ? ` (${o.channels.join(", ")})` : "");
+
+/** What the server's channel note says of a stack the run will refuse for its channels (`viability.channel_note`). */
+const CANNOT_MEASURE = "cannot be measured";
+
+/** Whether the run will refuse these stacks for their channels (no live or dead dye), rather than read them by position. */
+export const refused = (odd: readonly OddChannels[]) => odd.every((o) => o.note.includes(CANNOT_MEASURE));
+
+/** The stacks of the channel question in a few words, without a full stop: "GelMA 5 days (1) has no live or dead dye"
+    (`named`: with its channels, "… (DAPI, Alexa Fluor 647)"), or that they may be measured on the wrong channels. */
+export function channelsPhrase(odd: readonly OddChannels[], named = false): string {
+  const one = odd.length === 1;
+  const who = one ? odd[0]!.label : `${odd.length} stacks`;
+  const channels = named && one ? channelsOf(odd[0]!) : "";
+  return refused(odd) ? `${who} ${one ? "has" : "have"} no live or dead dye${channels}` : `${who}${channels} may be measured on the wrong channels`;
+}
+
 /** Why a stack on other channels was left out (the channel question or note), for the run's record. */
 export const NO_DYE_WHY = "no live or dead dye in its channel names";
 

@@ -26,14 +26,16 @@ interface TagProps {
   label?: string;
   /** A clickable tag's tooltip: what pressing it means. */
   title?: string;
+  /** -1 where another control reaches it by key (a tile's menu), so Tab passes it by. */
+  tabIndex?: number;
 }
 
 /** The product's one tag ("Extra field" on a stack). Rare by rule: never for a role a sentence already states. */
-export function Tag({ children, on = true, onClick, className, label, title }: TagProps) {
+export function Tag({ children, on = true, onClick, className, label, title, tabIndex }: TagProps) {
   const cls = clsx(s.tag, !on && s.ghost, className);
   if (!onClick) return <span className={cls}>{children}</span>;
   return (
-    <button type="button" className={cls} aria-pressed={on} aria-label={label} title={title} onClick={onClick}>
+    <button type="button" className={cls} aria-pressed={on} aria-label={label} title={title} tabIndex={tabIndex} onClick={onClick}>
       {children}
     </button>
   );

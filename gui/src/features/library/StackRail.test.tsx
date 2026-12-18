@@ -110,6 +110,26 @@ describe("StackRail", () => {
     expect(useApp.getState().stackPath).toBe(`${Agar}/control.oib`);
   });
 
+  it("is one Tab stop, on the open stack, and ↑ ↓ Home End move among its tiles (jsdom lays nothing out, so each tile is on its own row in order)", async () => {
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
+    const [a, b] = within(list).getAllByRole("button");
+    // the blank is the last tile, under its own heading: the arrows pass from the samples to it
+    const c = screen.getByRole("button", { name: "control" });
+    // the open stack ("dextran 1") is the one Tab takes; the others are reached by the arrows
+    expect([a, b, c].map((t) => t!.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
+    a!.focus();
+    fireEvent.keyDown(a!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(a); // no layout: every tile has the same top, so none is below another
+    fireEvent.keyDown(a!, { key: "End" });
+    expect(document.activeElement).toBe(c);
+    expect(c!.getAttribute("tabindex")).toBe("0");
+    expect(a!.getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(c!, { key: "Home" });
+    expect(document.activeElement).toBe(a);
+  });
+
   it("shows another condition's stacks in place, and opens the library from Library", async () => {
     const onLibrary = vi.fn();
     wrap(<StackRail onLibrary={onLibrary} />);
