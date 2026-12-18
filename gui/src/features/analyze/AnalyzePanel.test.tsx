@@ -81,6 +81,16 @@ describe("AnalyzePanel", () => {
     expect(screen.getByText("Open a stack from the library to analyse it here.")).toBeInTheDocument();
   });
 
+  // a slow stack leaves the panel waiting for seconds: it says what for, in words anyone can read, not only to a screen reader
+  it("says in visible words what it waits for", () => {
+    api.analyses.mockReturnValue(new Promise(() => undefined));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const waiting = screen.getByRole("status");
+    expect(waiting).toHaveTextContent("Loading analyses");
+    expect(within(waiting).getByText("Loading analyses")).not.toHaveClass("visually-hidden");
+  });
+
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
