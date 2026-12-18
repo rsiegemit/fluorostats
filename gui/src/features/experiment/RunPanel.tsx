@@ -110,7 +110,8 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         <h2 className={s.title}>{held ? "Analysis" : (ex.analysis?.title ?? "Analysis")}</h2>
         <Menu
           label="Analysis"
-          value={ex.analysis?.id ?? ""}
+          // held, the menu names none either: its name never says one the heading does not, then switches
+          value={held ? "" : (ex.analysis?.id ?? "")}
           items={ex.analyses.map((a) => {
             // an analysis of depth on 2D pictures (or 2D coverage on z-stacks, Live/Dead on one channel) is greyed with why,
             // never offered to fail later: Explore's rule (r14 walk-6 N5)

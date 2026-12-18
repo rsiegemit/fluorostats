@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { RunFile, Table } from "@/api/types";
@@ -70,6 +70,26 @@ describe("a table's column widths", () => {
     await userEvent.keyboard("{Alt>}{Home}{/Alt}");
     expect(head.closest("th")!.style.width).toBe("");
     expect(head.closest("th")!.querySelector("[aria-live='polite']")).toHaveTextContent("Own width");
+  });
+
+  it("never sorts on the click that ends a drag of an edge, wherever it lands (Firefox: the next heading)", () => {
+    render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
+    const ths = screen.getAllByRole("columnheader");
+    const edge = ths[0]!.querySelector<HTMLElement>("[title^='Drag to resize']")!;
+    edge.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(edge, { pointerId: 1, clientX: 100 });
+    fireEvent.pointerMove(edge, { pointerId: 1, clientX: 180 });
+    fireEvent.pointerUp(edge, { pointerId: 1, clientX: 180 });
+    fireEvent.click(within(ths[1]!).getByRole("button"));
+    expect(ths[1]).toHaveAttribute("aria-sort", "none");
+    // a click after the drag has ended sorts as ever
+    return new Promise<void>((done) =>
+      setTimeout(() => {
+        fireEvent.click(within(ths[1]!).getByRole("button"));
+        expect(ths[1]).toHaveAttribute("aria-sort", "ascending");
+        done();
+      }),
+    );
   });
 });
 
