@@ -11,7 +11,8 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import cli_paths, sample_names
+from fluorostats import cli_conditions
+from fluorostats import sample_names
 from fluorostats.cli import cli
 
 CASES = json.loads((Path(__file__).parent / "sample_names_cases.json").read_text("utf-8"))
@@ -33,10 +34,10 @@ def test_a_name_keeps_its_condition_words():
 def test_each_folder_is_split_by_its_own_names(tmp_path):
     a = [tmp_path / "x" / n for n in ("GelA_1.tif", "GelA_2.tif", "GelB_1.tif", "GelB_2.tif")]
     b = [tmp_path / "y" / n for n in ("a1.tif", "b7.tif")]
-    of = cli_paths.name_conditions([*a, *b])
-    assert [cli_paths.get_condition(f, of) for f in a] == ["GelA", "GelA", "GelB", "GelB"]
+    of = cli_conditions.name_conditions([*a, *b])
+    assert [cli_conditions.get_condition(f, of) for f in a] == ["GelA", "GelA", "GelB", "GelB"]
     # names that make no two conditions of two files: each file its own, as before
-    assert [cli_paths.get_condition(f, of) for f in b] == ["a1", "b7"]
+    assert [cli_conditions.get_condition(f, of) for f in b] == ["a1", "b7"]
 
 
 def test_a_name_held_by_one_file_is_a_stray_said_and_never_one_condition_for_the_folder(tmp_path):
@@ -44,8 +45,10 @@ def test_a_name_held_by_one_file_is_a_stray_said_and_never_one_condition_for_the
     names = ("4h_1", "4h_2", "72 h (1)", "72 h (2)", "12 h (2)")
     files = [tmp_path / f"{n}.tif" for n in names]
     with pytest.warns(RuntimeWarning, match=r"12 h \(2\)\.tif: no other file is named '12 h'"):
-        of = cli_paths.name_conditions(files)
-    assert [cli_paths.get_condition(f, of) for f in files] == ["4h"] * 2 + ["72 h"] * 2 + ["12 h"]
+        of = cli_conditions.name_conditions(files)
+    assert [cli_conditions.get_condition(f, of) for f in files] == ["4h"] * 2 + ["72 h"] * 2 + [
+        "12 h"
+    ]
     # still no split when only one name holds two files
     assert sample_names.split_by_name(["A_1.tif", "A_2.tif", "B_1.tif", "C_1.tif"]) is None
 
@@ -54,8 +57,8 @@ def test_a_file_named_like_a_blank_is_no_replicate_and_stands_alone(tmp_path):
     # one name that is no replicate of another made every file a condition of its own
     names = ("Ctrl_1", "Ctrl_2", "Drug_1", "Drug_2", "no fluo 1")
     files = [tmp_path / f"{n}.tif" for n in names]
-    of = cli_paths.name_conditions(files)
-    assert [cli_paths.get_condition(f, of) for f in files] == [
+    of = cli_conditions.name_conditions(files)
+    assert [cli_conditions.get_condition(f, of) for f in files] == [
         *["Ctrl"] * 2,
         *["Drug"] * 2,
         "no fluo 1",

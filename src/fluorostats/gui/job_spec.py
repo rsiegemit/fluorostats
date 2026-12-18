@@ -19,7 +19,7 @@ import click
 
 from .. import parallel
 from ..cli import cli, quant_inputs
-from ..cli_paths import get_condition
+from ..cli_conditions import get_condition
 from ..manifest import READING_FIELDS, names_time_points
 from ..validate_batch import label_files, prediction_root
 from .catalog import catalog, inverted
