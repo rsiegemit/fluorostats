@@ -88,8 +88,8 @@ test("Score against a ground truth runs on the open label image and charts its s
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Score against a ground truth…" }).click();
   const dialog = page.getByRole("dialog", { name: "Score against ground truth" });
   await expect(dialog.getByText("None chosen")).toBeVisible();
-  // the dialog's output folder has a "Choose…" of its own: each is named for what it chooses
-  await expect(dialog.getByRole("button", { name: "Choose… Save in" })).toBeVisible();
+  // where it is saved, chosen as Experiment chooses it: the runs folder, or a folder (design r3 R3-15)
+  await expect(dialog.getByRole("radiogroup", { name: "Save this run in" }).getByRole("radio", { name: "A folder…" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
   const picker = dialog.getByRole("group", { name: "Ground truth" });
   await fileRow(picker.getByRole("listbox"), "truth.tif").click();

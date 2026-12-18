@@ -226,7 +226,7 @@ VALIDATE_TEXT = {
         "count as finding it. Changes results.",
     ),
     "strict_f1": Text(
-        "Add the strict mean F1",
+        "Also report the strict F1 (averaged over overlaps)",
         "The F1 at each overlap from 0.5 to 0.9, averaged: it rewards outlines that fit the "
         "true objects closely. Adds a column; other scores do not change.",
     ),

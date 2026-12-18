@@ -29,7 +29,7 @@ test.describe("a 2D run that saved its objects as label images", () => {
     await expect(dialog.getByText("Choose “Ground truth” before running.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
     // never into a data folder: an empty output keeps it with FluoroStats's runs, or beside the run
-    await expect(dialog.getByRole("textbox", { name: "Save in" })).not.toHaveValue(new RegExp(`^${dataRoot()}`));
+    await expect(dialog.getByRole("radio", { name: "FluoroStats runs" })).toBeChecked();
     await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
     const picker = dialog.getByRole("group", { name: "Ground truth" });
     await fileRow(picker.getByRole("listbox"), "cells2d truth").dblclick();
