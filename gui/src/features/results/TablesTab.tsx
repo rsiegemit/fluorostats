@@ -8,7 +8,7 @@ import { SAVE_VERB } from "@/lib/download";
 import { useAnalyses, useTable } from "@/api/hooks";
 import type { Analysis, AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, conditionRows, liftedColumns, measureRows, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort, cellColumn, cellUnit, shortCorrection, shortFamily, meanDecimals } from "./tableModel";
+import { commandTarget, conditionRows, liftedColumns, correctionsByFamily, measureRows, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort, cellColumn, cellUnit, shortCorrection, shortFamily, meanDecimals } from "./tableModel";
 import { cellText, emptyColumns, fileLabel, quietColumns, shownScale, tableDecimals } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -126,9 +126,10 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   // until the user sorts, the measures in the board's order (strongest first) and the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(measureRows(data, conditionRows(data, run?.order ?? []), measures), sort) : []), [data, sort, run?.order, measures]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
+  const byFamily = useMemo(() => correctionsByFamily(columns, data?.rows ?? []), [columns, data]);
   const hidden = useMemo(() => chosenHidden ?? hiddenAtFirst(columns, data?.rows ?? [], lifted), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
-  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool, undefined, (name) => data?.rows[0]?.[data.columns.indexOf(name)]));
+  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => (c.name === "correction" && byFamily ? perFamily(byFamily, columns, tool) : cellText(data?.rows[0]?.[c.index], c, tool, undefined, (name) => data?.rows[0]?.[data.columns.indexOf(name)])));
   const methodId = useId();
 
   return (
@@ -179,6 +180,12 @@ const TEST_COLUMNS = new Set(["p", "q", "p_value", "q_value"]);
 /** What a table with no rows says: a table of tests with none in it, in words, as the board says it (r14 walk-1 N-5). */
 const noRowsText = (columns: readonly { name: string }[]) =>
   columns.some((c) => TEST_COLUMNS.has(c.name)) ? "This run saved no tests between conditions: the table has its columns and no rows." : "The table has a header but no rows.";
+
+/** Each family's correction in one line: "Main: Benjamini–Hochberg across 7 measures; Switched on: Benjamini–Hochberg across 2 measures". */
+function perFamily(byFamily: ReadonlyMap<Scalar, Scalar>, columns: readonly Column[], tool: AnalysisId | null): string {
+  const [correction, family] = ["correction", "family"].map((name) => columns.find((c) => c.name === name)!);
+  return [...byFamily].map(([fam, cor]) => `${shortFamily(cellText(fam, family!, tool))}: ${cellText(cor, correction!, tool)}`).join("; ");
+}
 
 /** The columns hidden until the user chooses: empty, quiet and lifted ones; none in a table with no rows, which shows every
     column it has, never "Columns 0 of 14" (r14 walk-1 N-5). */

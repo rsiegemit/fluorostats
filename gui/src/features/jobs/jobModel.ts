@@ -229,6 +229,14 @@ export function viewedJob(pathname: string, search: string): string | null {
   return new URLSearchParams(search).get("job");
 }
 
+/** Whether how a run ended is already on screen, so no notice offers to open it: its own results (or Running screen), or,
+    for a repeat of the run on screen, that run's Sweep tab, which reads the repeats back as they finish. */
+export function endOnScreen(job: Pick<Job, "id" | "sweep">, pathname: string, search: string): boolean {
+  const viewed = viewedJob(pathname, search);
+  if (viewed === null) return false;
+  return job.id === viewed || (job.sweep?.parent === viewed && new URLSearchParams(search).get("tab") === "sweep");
+}
+
 /** The kinds of side run set up in a dialog on a table or stack (not in Experiment). */
 const SIDE_RUNS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"];
 

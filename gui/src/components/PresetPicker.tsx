@@ -18,6 +18,14 @@ export function changedFromPreset(analysis: Analysis, values: SettingValues): st
     .map(([name]) => name);
 }
 
+/** "It fills 11 settings below, 7 of them different from the defaults; each stays editable.": the 7 is the count the change
+    sentence over the settings gives when the preset is chosen from the defaults, so the two numbers read as one. */
+function fillsText(analysis: Analysis, settings: Readonly<Record<string, unknown>>): string {
+  const names = Object.keys(settings);
+  const differ = names.filter((name) => JSON.stringify(analysis.params.find((p) => p.name === name)?.default) !== JSON.stringify(settings[name])).length;
+  return `It fills ${names.length} settings below${differ > 0 && differ < names.length ? `, ${differ} of them different from the defaults` : ""}; each stays editable.`;
+}
+
 /** What choosing preset `to` sets, as `presets.chosen_values` does (both held to tests/preset_values_cases.json): the
     settings the current preset filled back to their `defaults`, then those `to` fills (`filled`: each preset's settings),
     so None fills nothing and keeps nothing a preset filled. */
@@ -49,10 +57,17 @@ export function PresetPicker({ analysis, values, onApply }: { analysis: Analysis
     <div className={s.preset}>
       <SettingsForm params={[param]} values={{ [PRESET]: chosen }} onChange={pick} />
       {preset && (
-        <p className={s.note} aria-live="polite">
-          {`${preset.summary} It fills ${Object.keys(preset.settings).length} settings below; each stays editable.`}
-          {changed.length > 0 && ` Changed since: ${listed(changed)}.`}
-        </p>
+        <>
+          <p className={s.note} aria-live="polite">
+            {fillsText(analysis, preset.settings)}
+            {changed.length > 0 && ` Changed since: ${listed(changed)}.`}
+          </p>
+          {/* where it was chosen, one line down: the row reads as the short sentence above */}
+          <details className={s.about}>
+            <summary>About this preset</summary>
+            <p className={s.note}>{preset.summary}</p>
+          </details>
+        </>
       )}
     </div>
   );

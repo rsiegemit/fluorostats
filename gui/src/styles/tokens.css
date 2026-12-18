@@ -134,7 +134,7 @@
   /* Exported figures: the face journals expect, the list the figure code draws with
      (pubfig.FIGURE_FONTS), then its fallbacks for CJK and emoji (figure_text.FALLBACK_FONTS);
      tests/test_pubfig.py holds them equal */
-  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "Hiragino Sans GB", "PingFang SC", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Arial Unicode MS", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  --fig-font: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", "Hiragino Sans", "PingFang SC", "Arial Unicode MS", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans CJK JP", "Source Han Sans SC", "Microsoft YaHei", "Apple Color Emoji", "Noto Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Symbols", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   /* The only sizes. Pair each with its line height. */
   --text-xs: 11px; /* axis ticks and chart annotations only */
@@ -169,6 +169,7 @@
   --space-6: 24px;
   --space-8: 32px; /* between regions only, never inside a dock */
   --space-12: 48px; /* a full page's top margin (Recent) */
+  --space-16: 64px; /* on the grid past the padding scale: a header's least height, a histogram's height */
   --page-gutter-max: 120px; /* a full page's widest side margin */
 
   /* Control metrics */
@@ -237,11 +238,11 @@
   --pair-select-max: 24ch; /* a condition menu inside a sentence ("Compare [A] with [B]") at its widest: a longer name is cut with an ellipsis, whole on hover */
   --name-col-min: 200px; /* Experiment's condition rows: the name column at its narrowest, when the tiles need the room, */
   --name-col-max: 288px; /* and at its widest, when the window has it (a longer name is cut with an ellipsis, whole in its title) */
-  --dot-sm: 8px; /* a condition's colour dot beside its name in a list of pairs */
-  --dot-md: 10px; /* the same dot on an Experiment condition's header */
-  --dot-lg: 16px; /* a colour in a condition's colour menu */
+  --dot-sm: 8px; /* a small dot: a condition's colour beside its name in a list of pairs, the Running row's mark, a found swatch */
+  --dot-md: 10px; /* a dot or key swatch: a condition's header, a chart's key, a histogram's grip */
+  --dot-lg: 16px; /* a colour in a colour menu, and the colour a channel is shown in */
   --badge: 18px; /* the round tick on a selected tile */
-  --mark-w: 3px; /* the bar that marks where a dragged tile would land */
+  --mark-w: 3px; /* a heavy bar or stroke: where a dragged tile would land, the scale bar, a chart's selection stroke */
   --fact-key-min: 140px; /* a Record fact's name column at its narrowest */
   --record-max-w: 1120px; /* the Record tab's page at its widest */
   --record-col-min: 360px; /* the narrowest a column of the Record tab gets before the two stack */
@@ -251,6 +252,55 @@
   --pick-col-min: 220px; /* the narrowest a ticked choice in the Repeat dialog gets */
   --run-menu-min: 220px; /* the narrowest the Results footer's menu gets */
   --index-fold-w: 48px; /* the Results index folded to its button: the button's column */
+  /* Lines, marks and the parts of one component: each named by what it is, so a size drawn twice is one value */
+  --stroke-w: 2px; /* a focus or selection ring, an underline, a tab's bar: a line drawn heavier than a hairline (also the two 1 px edges a bare field overhangs its row by) */
+  --ring-offset: 3px; /* a ring drawn clear of its element, the halo round a focused or drop-target box, a link's underline offset */
+  --dot-xs: 6px; /* the state dot in the jobs list */
+  --state-dot: 7px; /* a notice's tone mark, and the dot that stands for it */
+  --depth-marker: 9px; /* the marker on the found-per-depth plot */
+  --icon-size: 14px; /* the icon scale's default size (components/icon.ts), as a grid column or a box */
+  --icon-size-lg: 16px; /* the icon scale's large size, as a column or a box */
+  --knob-size: 14px; /* a slider's round knob */
+  --handle-w: 14px; /* a drag handle's width on a histogram */
+  --track-h: 4px; /* a slider's or a progress line's track */
+  --chip-h: 20px; /* a small chip: a key cap, a tag, a download link */
+  --run-row-h: 36px; /* a row of the Running table */
+  --notice-w: 440px; /* a short message centred in the stage (the WebGL notice, a refusal over the image) */
+  --status-w: 460px; /* a status card: the sign-in message, the 3D view's loading card */
+  --dialog-w: 560px; /* a dialog's width, and a picker as wide */
+  --dialog-w-lg: 720px; /* a wide dialog, and a sheet's default width */
+  --centre-w: 620px; /* a centred start panel and the command palette */
+  --job-w: 640px; /* a running job's panel at its widest */
+  --job-w-lg: 760px; /* a stopped job's panel at its widest */
+  --log-min-h: 160px; /* a run's log, open, at its shortest (--log-max-h is its tallest) */
+  --slider-max-w: 480px; /* the compare view's slider */
+  --jobs-popover-w: 384px; /* the jobs list hanging from the top bar */
+  --jobs-popover-h: 560px; /* the same list at its tallest, before it scrolls */
+  --palette-h: 520px; /* the command palette's list at its tallest */
+  --popover-min-w: 180px; /* a pop-up menu at its narrowest */
+  --menu-min-w: 220px; /* a menu of choices hanging from a button, at its narrowest */
+  --suggest-panel-w: 240px; /* the panel a suggested extra field opens */
+  --display-menu-max-w: 180px; /* the stage's channel-display button, before its name is cut */
+  --blank-select-max-w: 168px; /* the blank picker's menu in the inspector */
+  --brand-mark-w: 112px; /* the logo on the sign-in message */
+  --stack-col-min: 112px; /* a stack's tile in the start screen's list, at its narrowest */
+  --summary-col-min: 380px; /* a panel of the Summary board at its narrowest */
+  --multiples-col-min: 420px; /* a small multiple of the results at its narrowest */
+  --list-col-min: 260px; /* a ticked list's column, and a chart legend's entries, at their narrowest */
+  --samples-basis: 240px; /* the sentence beside a table's samples: the width it starts at */
+  --sweep-chart-max-w: 720px; /* a sweep's chart of two to four values: no wider than a few points need */
+  --chart-data-max-h: 360px; /* a chart's data table before it scrolls */
+  --columns-max-h: 380px; /* the Tables tab's list of columns before it scrolls */
+  --summary-image-max-h: 420px; /* the picture of a command's summary at its tallest */
+  --artboard-min-h: 404px; /* the figure sheet's artboard at its shortest */
+  --results-table-max-h: 248px; /* Explore's results table before it scrolls */
+  --tip-min-w: 140px; /* a chart's tooltip at its narrowest */
+  --tip-min-w-sm: 108px; /* a tooltip on Explore's results table at its narrowest */
+  --depth-col-w: 140px; /* the found-per-depth column beside the image */
+  --vol-panel-w: 300px; /* the 3D view's settings panel */
+  --vol-pill-h: 30px; /* the button that opens it */
+  --vol-depth-w: 84px; /* the depth readout beside its range */
+  --vol-range-h: 18px; /* the depth range's track */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
        1440px  wide: Home's folders go to three columns

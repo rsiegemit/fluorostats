@@ -12,7 +12,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 import { columnLabel } from "./columnLabel";
-import { countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
+import { countedWords, countsObjects, deviceWords, GPU_FACTS, gpuOf, sizeLimitUnused, sizeReplaced, splitOff, unreadSeed } from "./recordCompute";
 import { defaultSizeLimit } from "./dataNotes";
 import { isBlankName } from "./names";
 import { OFF, ZERO_IS_OFF } from "./offAtZero";
@@ -249,7 +249,8 @@ const NOT_SETTINGS = new Set([
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
 export function settingLabel(key: string, params?: ParamsByName): string {
   const leaf = key.split(".").pop() ?? key;
-  const known = params?.get(leaf)?.label ?? RECORD_LABELS[leaf];
+  // the radius in pixels is the row the form calls by the µm one's name (`UNIT_PAIRS`: one size, two units)
+  const known = (leaf === "bg_radius" && params?.get("bg_radius_um")?.label) || params?.get(leaf)?.label || RECORD_LABELS[leaf];
   const text = known ?? leaf.replace(/_um$/, "").replace(/_/g, " ");
   const label = upperFirst(text);
   const parent = key.includes(".") ? key.split(".")[0] : null;
@@ -473,7 +474,7 @@ const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Arra
 /** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read,
     nor a splitting option the run's seeds did not use (`unreadSeed`). */
 const unusedIn = (source: Obj, key: string) =>
-  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key);
+  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key) || unreadSeed(source, key) || splitOff(source, key) || sizeReplaced(source, key) || sizeLimitUnused(source, key);
 
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
@@ -583,7 +584,7 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: "On (counted by another setting)" }), ...(s.key.endsWith("min_diameter_um") && defaultSizeLimit(config) !== null && { value: `${defaultSizeLimit(config)} px (the default for stacks with no pixel size)` }) })),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions) && !byFileName(conditions))).map((s) => ({ ...s, ...(s.key === "condition_from" && byFileName(conditions) && { value: "File name" }), ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }), ...(s.key === "device" && { value: deviceWords(config) }), ...(s.key === "count_objects" && s.value === "Off" && countsObjects(config) && { value: countedWords(config, settings) }), ...(s.key.endsWith("min_diameter_um") && defaultSizeLimit(config) !== null && { value: `${defaultSizeLimit(config)} px (the default for stacks with no pixel size)` }) })),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),

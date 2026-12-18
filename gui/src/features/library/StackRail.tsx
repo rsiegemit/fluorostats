@@ -99,7 +99,7 @@ function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: Ti
         aria-current={current || undefined}
         data-compared={compared || undefined}
         title={entry.name}
-        aria-label={label}
+        aria-label={label || entry.name}
         onClick={onOpen}
       >
         <span className={clsx(s.thumb, loading && s.loading, unreadable && s.unreadable)} data-loading={loading || undefined}>

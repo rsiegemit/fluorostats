@@ -222,6 +222,8 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   const plotted = groups.some((g) => g.points.length > 0);
   // the lead gives its pair's q: the statistics behind it on hover, never a second line saying it again
   const inLead = leadHasQ(metric, listed.groups, listed.tests);
+  const showCaption = (plotted || (!tested && runReason(tests) !== null)) && (tested ? !inLead : !saysNotMain(caption));
+  const showOmnibus = plotted && !!omnibus;
   // an angle is never ranked "highest / lowest" (r13 corr M-new1)
   const lead = metric.circular ? ANGLE_NOT_RANKED : findingLead(metric, listed.groups, listed.tests, o?.q ?? null, boardCaveat(board) !== null);
   return (
@@ -237,15 +239,20 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
       {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
       {/* a measure the run refused with a reason of its own says it, though no sample has a value to draw (r38 synthetic F2) */}
-      {(plotted || (!tested && runReason(tests) !== null)) && (tested ? !inLead : !saysNotMain(caption)) && (
-        <p className={s.caption} title={[caption, longNames(groups, listed.groups)].filter(Boolean).join("\n")}>
-          {caption}
-        </p>
-      )}
-      {plotted && omnibus && (
-        <p className={s.caption} title={o ? omnibusHow(o) : omnibus}>
-          {omnibus}
-        </p>
+      {/* both at the panel's foot, so panels side by side end their last line on one baseline */}
+      {(showCaption || showOmnibus) && (
+        <div className={s.foot}>
+          {showCaption && (
+            <p className={s.caption} title={[caption, longNames(groups, listed.groups)].filter(Boolean).join("\n")}>
+              {caption}
+            </p>
+          )}
+          {showOmnibus && (
+            <p className={s.caption} title={o ? omnibusHow(o) : omnibus}>
+              {omnibus}
+            </p>
+          )}
+        </div>
       )}
     </>
   );

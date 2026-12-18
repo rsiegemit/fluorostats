@@ -12,7 +12,7 @@
   width: var(--dock-right-w);
 }
 .colCondition {
-  width: 200px;
+  width: var(--name-col-min);
 }
 .colTime {
   width: var(--rail-w);
@@ -26,7 +26,7 @@
   text-align: left;
 }
 .table td {
-  height: 36px;
+  height: var(--run-row-h);
   padding: 0 var(--space-3) 0 0;
   overflow: hidden;
   border-top: 1px solid var(--line-soft);
@@ -47,7 +47,7 @@
   background: var(--accent-subtle);
 }
 .active td:first-child {
-  box-shadow: inset 2px 0 0 var(--accent);
+  box-shadow: inset var(--stroke-w) 0 0 var(--accent);
 }
 /* block flex rows, each centred in its cell: every cell's text then sits on one
    baseline whatever sits beside it (a thumbnail, a dot) */
@@ -68,8 +68,8 @@
   color: var(--ink-2);
 }
 .dot {
-  width: 8px;
-  height: 8px;
+  width: var(--dot-sm);
+  height: var(--dot-sm);
   border-radius: var(--radius-round);
   flex: none;
 }

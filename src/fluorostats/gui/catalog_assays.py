@@ -432,6 +432,7 @@ def _viability_depth_params() -> list[Param]:
             "flattened (MIP) and the true 3D values.",
             kind="boolean",
             default=False,
+            advanced=True,
         ),
         Param(
             name="figures",
@@ -441,6 +442,7 @@ def _viability_depth_params() -> list[Param]:
             kind="boolean",
             # on in the app, so that a run has figures to look at (the manifest's default is off)
             default=GUI_VIABILITY_FIGURES,
+            advanced=True,
         ),
     ]
 
@@ -484,7 +486,6 @@ def _cell_finding_params() -> list[Param]:
             max=50.0,
             step=0.1,
             unit="µm",
-            advanced=True,
         ),
         Param(
             name="threshold_scale",
@@ -496,7 +497,6 @@ def _cell_finding_params() -> list[Param]:
             **viability_batch.BOUNDS["threshold_scale"].param(),
             max=3.0,
             step=0.05,
-            advanced=True,
         ),
         *(
             _um_param(name, top)
@@ -518,7 +518,7 @@ def _cell_finding_params() -> list[Param]:
     ]
 
 
-# Live/Dead has no pixel radius above it for the quant help's "above" and "not both" to name.
+# Live/Dead has no pixel radius, so no unit menu for the quant help to name.
 _VIABILITY_HELP = {
     "bg_radius_um": "Removes the haze around each cell, slice by slice, before thresholding; "
     "set it above the radius of the largest cell. Without a calibration, in pixels. 0 turns it "

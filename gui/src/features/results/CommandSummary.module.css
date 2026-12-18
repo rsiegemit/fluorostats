@@ -20,7 +20,7 @@
   display: block;
   width: 100%;
   height: auto;
-  max-height: 420px;
+  max-height: var(--summary-image-max-h);
   object-fit: contain;
   border-radius: var(--radius-sm);
 }

@@ -74,7 +74,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       )}
       {note && (
         <div className={s.note}>
-          <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>
+          <p>{note}</p>
           <Button size="sm" className={s.noteAction} onClick={() => board.setOpen({ column: metric.column, tool: "plan" })}>
             {TOOLS.plan.name}
           </Button>

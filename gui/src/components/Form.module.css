@@ -135,7 +135,7 @@
 /* A bare number: the slider's value, plain text until hovered or focused */
 /* its field is 24 px inside its 1 px edges (WCAG 2.5.8); the extra 2 px overhang the row */
 .bare {
-  height: calc(var(--hit-min) + 2px);
+  height: calc(var(--hit-min) + var(--stroke-w));
   margin-block: -1px;
   border-color: transparent;
   background: transparent;
@@ -317,24 +317,24 @@
   background: transparent;
 }
 .range::-webkit-slider-runnable-track {
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: linear-gradient(to right, var(--accent) var(--pct), var(--press) var(--pct));
 }
 .range::-moz-range-track {
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: var(--press);
 }
 .range::-moz-range-progress {
-  height: 4px;
+  height: var(--track-h);
   border-radius: var(--radius-hair);
   background: var(--accent);
 }
 .range::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: var(--knob-size);
+  height: var(--knob-size);
   margin-top: calc(-1 * var(--space-1));
   border: 0;
   border-radius: var(--radius-round);
@@ -342,8 +342,8 @@
   box-shadow: var(--knob-shadow);
 }
 .range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: var(--knob-size);
+  height: var(--knob-size);
   border: 0;
   border-radius: var(--radius-round);
   background: var(--knob);
@@ -437,11 +437,11 @@
     color var(--dur-fast) var(--ease-out);
 }
 .seg_md .segment {
-  height: calc(var(--control) - 4px);
+  height: calc(var(--control) - var(--space-1));
   padding: 0 var(--space-3);
 }
 .seg_sm .segment {
-  height: calc(var(--control-sm) - 4px);
+  height: calc(var(--control-sm) - var(--space-1));
   padding: 0 var(--space-2);
 }
 .segment:hover {

@@ -23,7 +23,7 @@
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(var(--space-2));
   }
 }
 .icon {
@@ -63,6 +63,6 @@
 }
 .action:focus-visible,
 .close:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--stroke-w) solid var(--accent);
   outline-offset: 1px;
 }

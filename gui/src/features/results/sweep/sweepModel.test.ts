@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, spreadOf, sweepSpread, unsharedNotes, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, spreadOf, sweepSpread, unsharedNotes, untestedText, valueText, verdict, waitingFor, commonVerdict } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -52,7 +52,14 @@ describe("a sweep's values and settings", () => {
     // the voxel limit a limit in µm³ replaced is not offered: a repeat at other values of it would change nothing
     const sizes = { ...domains, input: "folder", params: [{ name: "min_size", kind: "integer" } as Param, { name: "min_size_um3", kind: "number" } as Param] } as Analysis;
     expect(sweepable(sizes, { min_size: 64, min_size_um3: 50 }).map((p) => p.name)).toEqual(["min_size_um3"]);
-    expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
+    // a limit left at 0 in µm³ is no second entry: one row, in the unit the run used
+    expect(sweepable(sizes, { min_size: 64, min_size_um3: 0 }).map((p) => p.name)).toEqual(["min_size"]);
+    // without the run's settings both units are offered
+    expect(sweepable(sizes).map((p) => p.name)).toEqual(["min_size", "min_size_um3"]);
+    const radius = { ...domains, input: "folder", params: [{ name: "bg_radius", kind: "integer" } as Param, { name: "bg_radius_um", kind: "number" } as Param] } as Analysis;
+    expect(sweepable(radius, { bg_radius: 0, bg_radius_um: 3 }).map((p) => p.name)).toEqual(["bg_radius_um"]);
+    expect(sweepable(radius, { bg_radius: 6, bg_radius_um: 0 }).map((p) => p.name)).toEqual(["bg_radius"]);
+    expect(sweepable(radius, { bg_radius: 0, bg_radius_um: 0 }).map((p) => p.name)).toEqual(["bg_radius_um"]);
     // seed options the run's Split from did not read are not offered: Blob size and Peak height with Shape
     const seeds = { ...sizes, params: ["split_min_distance_um", "seed_sigma_um", "seed_h"].map((name) => ({ name, kind: "number" }) as Param) } as Analysis;
     expect(sweepable(seeds, { split_seeds: "distance", split_min_distance_um: 1 }).map((p) => p.name)).toEqual(["split_min_distance_um"]);
@@ -153,7 +160,7 @@ describe("whether a conclusion holds across the sweep", () => {
     // with no other value tested, the conclusion is not yet tested elsewhere
     const alone = { ...kw, omnibus: kw.omnibus.filter((o) => o.value === 1.5) };
     expect(verdict(readings(alone, "volume_fraction"), 1.5, true).sentence).toBe(
-      "The conclusion (the conditions differ overall) is not yet tested at another value: the run at 1.3 wrote no test across all conditions; the run at 2 did not finish.",
+      "The conclusion (the conditions differ overall) is not tested at another value: the run at 1.3 wrote no test across all conditions; the run at 2 did not finish.",
     );
     // and where another value breaks it, the untested one is still said apart
     const broken = { ...kw, omnibus: [...kw.omnibus.filter((o) => o.value === 1.5), { value: 1.3, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] };
@@ -262,7 +269,8 @@ describe("whether a conclusion holds across the sweep", () => {
       broken: false,
       sentence: "The conclusion (High 1.5% highest) is not yet tested at another value: waiting for 1.3 and 2.",
     });
-    expect(verdict(readings(own, "volume_fraction"), 1.5, false).sentence).toBe("The conclusion (High 1.5% highest) is not yet tested at another value: no other value finished.");
+    // a finished sweep with no other value to test says so plainly: no "yet", no "no other value finished"
+    expect(verdict(readings(own, "volume_fraction"), 1.5, false).sentence).toBe("The conclusion (High 1.5% highest) is not tested at another value.");
     const two = { ...running, means: running.means.filter((m) => m.value !== 2) };
     expect(verdict(readings(two, "volume_fraction"), 1.5, false, { waiting: ["2"] })).toMatchObject({
       holds: false,
@@ -453,7 +461,7 @@ describe("measures some values did not make", () => {
   });
 });
 
-// review r1b M4: the sweep drew ± SEM at n = 3 where the run's own figures draw ± SD
+// the sweep drew ± SEM at n = 3 where the run's own figures draw ± SD
 describe("a sweep's error bars", () => {
   const mean = (n: number, sem: number | null = 0.1) => ({ measure: "m", value: 0, condition: "A", mean: 1, sem, n });
   it("are ± SD when every mean has fewer samples than the figures' rule, ± SEM otherwise", () => {
@@ -463,5 +471,26 @@ describe("a sweep's error bars", () => {
     expect(spreadOf(mean(4, 0.5), "SD")).toBeCloseTo(1);
     expect(spreadOf(mean(4, 0.5), "SEM")).toBe(0.5);
     expect(spreadOf(mean(4, null), "SD")).toBeNull();
+  });
+});
+
+// one verdict sentence was said once for each of 13 measures
+describe("a verdict the measures share", () => {
+  const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
+  const copy = <T extends { measure: string }>(rows: T[]) => [...rows, ...rows.map((r) => ({ ...r, measure: "n_domains" }))];
+  const two = { ...s, measures: ["volume_fraction", "n_domains"], means: copy(s.means), contrasts: copy(s.contrasts), trends: copy(s.trends) };
+  const said = (m: string) => verdict(readings(two, m), 1.5, true);
+  it("is said once when every measure says it", () => {
+    const all = [said("volume_fraction"), said("n_domains")];
+    expect(all[0]!.sentence).toMatch(/holds at all 3 values/);
+    expect(commonVerdict(all)).toBe(all[0]);
+  });
+  it("is not shared by fewer than two measures, nor when one differs or has none", () => {
+    const same = said("volume_fraction");
+    expect(commonVerdict([same])).toBeNull();
+    expect(commonVerdict([])).toBeNull();
+    expect(commonVerdict([same, null])).toBeNull();
+    expect(commonVerdict([same, { ...same, sentence: "another" }])).toBeNull();
+    expect(commonVerdict([same, { ...same, broken: true }])).toBeNull();
   });
 });

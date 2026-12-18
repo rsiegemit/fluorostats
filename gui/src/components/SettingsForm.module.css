@@ -16,6 +16,36 @@
   padding-block: var(--space-2);
 }
 
+/* The settings that only mean something while a switch is on, under it: indented on a hairline of their own, so they read
+   as its parts, never as the next settings of the list */
+.dependants {
+  display: grid;
+  margin-left: var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line-soft);
+}
+.dependants > * {
+  border-top: 1px solid var(--line-soft);
+}
+.dependants > :first-child {
+  border-top: 0;
+}
+.dependants > .stack {
+  padding-block: var(--space-2);
+}
+
+/* "Tiles": rows × columns, two small whole numbers */
+.grid {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+}
+.grid .text {
+  width: calc(2 * var(--space-8));
+  text-align: center;
+}
+
 /* A group of advanced settings: a header row to open it (a chevron, its name, and beside it how many of its settings moved),
    its settings under it on hairlines */
 .fold {
@@ -254,8 +284,8 @@
 }
 .swatchOn,
 .swatch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--stroke-w) solid var(--accent);
+  outline-offset: var(--space-half);
 }
 .optional {
   display: grid;

@@ -79,8 +79,7 @@ test.describe("a folder run with a blank, a truncated stack and a 2D image", () 
     await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Record/ }).click();
     await expect(notice).toBeVisible();
     const panel = page.getByRole("region", { name: "Run" }).getByRole("tabpanel");
-    await expect(panel.getByText(/^Three-dimensional structure was quantified with fluorostats /)).toContainText(
-      "One file (blank.tif) was chosen as a blank (no-dye control) and left out of the samples.",
-    );
+    // Methods is paragraphs now: the sentence on the blank is one of them, not part of the first
+    await expect(panel).toContainText("One file (blank.tif) was chosen as a blank (no-dye control) and left out of the samples.");
   });
 });

@@ -9,7 +9,7 @@
 .progress {
   display: grid;
   gap: var(--space-2);
-  max-width: 640px;
+  max-width: var(--job-w);
 }
 .progressText {
   display: flex;
@@ -37,7 +37,7 @@
 .stopped {
   display: grid;
   gap: var(--space-3);
-  max-width: 760px;
+  max-width: var(--job-w-lg);
 }
 .error {
   display: block;
@@ -63,7 +63,7 @@
   position: relative;
   display: flex;
   flex: 1;
-  min-height: 160px;
+  min-height: var(--log-min-h);
 }
 .log {
   flex: 1;
