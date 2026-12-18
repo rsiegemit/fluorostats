@@ -72,7 +72,7 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
     if kind in MANIFEST_KINDS:  # the manifest, and the job options (--workers)
         manifest = job_dir / MANIFEST_FILE
         # the folder it writes, so the run's record names it (resolved.output_dir), and how
-        # it reads its files, so the experiment file runs again as it ran (r14 ood N2)
+        # it reads its files, so the experiment file runs again as it ran
         reading = {k: _reading_value(k, params[k]) for k in READING_FIELDS if k in params}
         if names_time_points(spec["manifest"]):  # each stack names its time point: no other reading
             reading.pop("time_points", None)

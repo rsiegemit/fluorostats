@@ -210,7 +210,7 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
     notes = {"left_out": list(why), "left_out_why": why}
     # the repeats are named by the run's own title, as its record gives it, never its folder's
-    # name (a script's "depth_surface_registered": r13 walk-1 M-k)
+    # name (a script's "depth_surface_registered")
     title = held.get("title")
     name = title.strip() if isinstance(title, str) and title.strip() else folder.name
     return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
@@ -233,7 +233,7 @@ class SweepCheck(BaseModel):
 def check_sweep(request: Request, body: SweepCheckIn) -> SweepCheck:
     """Whether the run (``job``, else the one in ``path``) can be repeated at ``values`` of
     ``setting``, asked as they are typed: the refusal Start would meet, answered, so the
-    dialog never offers to start what is refused (r15 ood N11, L26). A run whose settings
+    dialog never offers to start what is refused. A run whose settings
     cannot be read is left to Start, which says why."""
     s = request.app.state.settings
     try:

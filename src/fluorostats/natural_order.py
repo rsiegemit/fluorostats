@@ -134,7 +134,7 @@ def natural_sorted(names: Iterable[object]) -> list:
 
 
 # The fewest conditions a dose or time series has (two are a comparison, not a series):
-# the trend test's own minimum, so a figure's series and the trend agree (r14 hc R2).
+# the trend test's own minimum, so a figure's series and the trend agree.
 _SERIES_MIN = MIN_GROUPS
 
 

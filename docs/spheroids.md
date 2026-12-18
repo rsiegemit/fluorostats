@@ -31,9 +31,10 @@ fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei -
    nuclei's median equivalent diameter and the median distance between neighbouring
    nuclei's centres, so the gaps between nuclei close, also where they lie apart, while
    the outline keeps the spheroid's shape; holes are filled and the largest piece is the
-   spheroid. The hull is built on a grid about a quarter of a nucleus diameter per voxel,
-   so large stacks stay quick. When that piece holds fewer than 90% of the nuclei (nuclei
-   too sparse to outline, or several spheroids in the stack), the run says so.
+   spheroid. The hull is built on a grid about a quarter of the median nucleus diameter per
+   voxel (never finer than the stack's own voxels), so large stacks stay quick. When that
+   piece holds fewer than 90% of the nuclei (nuclei too sparse to outline, or several
+   spheroids in the stack), the run says so.
 2. **Shells, core to rim.** Every point of the spheroid has a distance in from the
    outline; divided by the deepest point's distance, it runs from 0 at the rim to 1 at the
    core. Five equal-width shells of it are numbered 1 (core) to 5 (rim). Each nucleus is
@@ -78,10 +79,11 @@ shell's count.
 ## Save the objects and score them
 
 `--save-labels` writes each stack's objects as a label image,
-`labels/<subfolder>/<name>.tif` (0 = background, each object its own number). The image
-carries the stack's pixel size and z-step in the form ImageJ and Fiji read, when the file
-records them; 16-bit, or 32-bit past 65,535 objects. Score a run against a folder of
-annotated label images:
+`labels/<subfolder>/<name>.tif` (0 = background, each object its own number; 16-bit, or
+32-bit past 65,535 objects). When the file records every axis's size, the image carries
+the stack's pixel size and z-step: in the form ImageJ and Fiji read or, past 65,535
+objects, as an OME-TIFF with each axis's `PhysicalSize` (X, Y and Z). Score a run against
+a folder of annotated label images:
 
 ```bash
 fluorostats quant3d --input ./spheroids/ --output ./run/ --preset dense_nuclei --save-labels
@@ -116,6 +118,8 @@ F1 at each IoU from 0.5 to 0.9 in steps of 0.05, averaged (objects matched once,
   Tables tab lists `objects.csv` (every nucleus, sortable, savable) and
   `spheroid_profile.csv`, and Methods describe the shells.
 - **Score against ground truth…** is offered above the results of any run that split
-  touching objects (the Dense nuclei preset does). If the run saved no label images, the
-  app runs it again saving them. The scores include the strict mean F1 and are recorded
-  in the scoring run's Record and Methods.
+  touching objects (the Dense nuclei preset does). If the run saved no label images,
+  choosing it says so and scores nothing; when this app ran the job, the dialog also
+  offers "Run again, saving the objects", which starts the run again with the same
+  settings. The scores include the strict mean F1 and are recorded in the scoring run's
+  Record and Methods.

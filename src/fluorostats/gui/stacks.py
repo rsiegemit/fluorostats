@@ -485,7 +485,7 @@ def get_thumb(
     try:
         st = request_stack(request, path)
     except HTTPException as e:
-        if e.status_code == 404:  # a tile of a moved file: no console error (r15 Live/Dead L-q)
+        if e.status_code == 404:  # a tile of a moved file: no console error
             return Response(status_code=204, headers={UNREADABLE_HEADER: quote(GONE)})
         if e.status_code != 422 and not isinstance(e.detail, dict):
             raise

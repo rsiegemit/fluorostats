@@ -433,7 +433,7 @@ def run(
             OUTPUT_FILES["per_sample"], [report.PRIMARY_ROWS], ["lambda_um:lambda_fit_ok=1"]
         ),
     }
-    # the count it ran with, and whether the run chose it (`--workers auto`: r15 walk-6 L20)
+    # the count it ran with, and whether the run chose it (`--workers auto`)
     auto = workers == parallel.AUTO
     params = {"manifest": Path(manifest_path), "workers": n_workers, "workers_auto": auto}
     report.write_run_config(out_dir, params, nested, tool="depth")

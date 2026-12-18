@@ -64,7 +64,7 @@ def name_conditions(files: list[Path], as_run: bool = True) -> dict[Key, str]:
     `get_condition` reads them; one of names that make no two conditions of two each is a
     condition of its own, by its name (`_stem`, or its series' name), said. With ``as_run`` off (a
     hint reading the names while the run does not split by them) only the files `split_by_name`
-    groups are returned, a stray not said: no name it leaves alone is a condition (r39 app-real N2)."""
+    groups are returned, a stray not said: no name it leaves alone is a condition."""
     by_place: dict[str, dict[str, Key]] = {}
     out: dict[Key, str] = {}
     for f in files:
@@ -85,7 +85,7 @@ def name_conditions(files: list[Path], as_run: bool = True) -> dict[Key, str]:
         samples = [n for n in names if not blank_names.names_a_blank(n)]  # a blank is no replicate
         for condition, members in sample_names.split_by_name(samples, each) or []:
             out.update({names[m]: condition for m in members})
-            # a stray: said, not blocking the split (r35 real-data N5)
+            # a stray: said, not blocking the split
             if len(members) < each and as_run:
                 notes.warn(
                     f"{Path(members[0]).name}: no other file is named {condition!r}, so it is "

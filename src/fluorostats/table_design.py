@@ -178,7 +178,7 @@ class Design:
     def twins(self) -> dict[str, str]:
         """Each metric with the very values of one before it in every row of the groups
         (`stats.twins`, the main metrics first), with that one: the same test, so every
-        analysis tests it once (r15 correctness N4)."""
+        analysis tests it once."""
         labelled = self.df[self.df[self.group].isin(self.groups)]
         main = [m for m in self.metrics if m not in self.apart]
         return stats.twins({m: labelled[m] for m in [*main, *self.apart]})

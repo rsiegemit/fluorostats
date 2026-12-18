@@ -52,7 +52,7 @@ def post_omnibus(body: OmnibusIn) -> list[Omnibus]:
     """Each measure's Kruskal–Wallis test across its conditions, the p corrected across
     the measures sent (Benjamini–Hochberg); a measure with the very values of one sent
     before it (`stats.twins`, its samples in the board's order) is not tested, as a run's
-    own omnibus.csv lists it (r15 correctness N4)."""
+    own omnibus.csv lists it."""
     tests = []
     values = {m.measure: [v for g in m.groups for v in g] for m in body.measures}
     twin_of = stats.twins(values)

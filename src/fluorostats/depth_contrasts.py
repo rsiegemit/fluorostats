@@ -31,7 +31,7 @@ LAMBDA_METRIC = "lambda_um"
 CONTRAST_METRICS = (AUC_METRIC, LAMBDA_METRIC)
 # Why a window is not tested when it ends inside the surface slices every profile is
 # normalised to: it has no normalised AUC for any stack (`depth_batch._window_aucs`), which
-# is no "n<2" (r37 synthetic F2).
+# is no "n<2".
 INSIDE_REFERENCE = "the window ends inside the first {} slices every profile is normalised to"
 # Why a full-depth window is not tested: its stacks differ in depth, so a deeper one sums
 # more and the values do not compare. Two stacks are one depth when they differ by at
@@ -86,7 +86,7 @@ def _n_partial(rows, w, groups: tuple[str, str]) -> int:
     """Primary stacks of the tested ``groups`` with an AUC over window ``w`` that
     covers only part of it; for the full-depth window, which each stack takes over its
     own depth, those that do not reach the deepest tested one's depth (`same_depth`: a
-    stack within one z-step or 1 % of it reaches it, r13 corr r12-L1)."""
+    stack within one z-step or 1 % of it reaches it)."""
     lab = window_label(w)
     prim = [r for r in rows if r["role"] == ROLE_PRIMARY and r["group"] in groups]
     valued = [r for r in prim if r["result"]["auc"][lab]["normalized"] == r["result"]["auc"][lab]["normalized"]]  # fmt: skip

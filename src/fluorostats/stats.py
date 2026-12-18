@@ -346,7 +346,7 @@ _MAX_P_DECIMALS = 9
 def stat_text(v: float, digits: int = 4, style: str = "f") -> str:
     """A p or q for the console, to ``digits`` decimals (``style`` "f") or significant
     figures ("g"), with as many more as it takes never to round it onto or across
-    `ALPHA` ("0.04996", never "0.0500" for a value below it: r13 corr R1)."""
+    `ALPHA` ("0.04996", never "0.0500" for a value below it)."""
     d = digits
     while d < _MAX_P_DECIMALS:
         shown = float(f"{v:.{d}{style}}")
@@ -400,7 +400,7 @@ def flag_pseudo_replication(table: pd.DataFrame) -> pd.DataFrame:
 # A measure whose values are, sample by sample, those of a measure before it in the run (a
 # window the stacks fill alike, a count that equals another) is the same test: only the first
 # is tested and counted in its correction family; the twin is listed not tested, for this
-# reason, naming the first (owner decision, r15 correctness N4).
+# reason, naming the first (owner decision).
 SAME_VALUES_REASON = "same values as {}"
 
 
@@ -429,7 +429,6 @@ SECONDARY_PAIRS_CORRECTION = (
     f"{BENJAMINI_HOCHBERG} FDR across the switched-on measures' tested rows"
 )
 # ... and its main family's, beside it: never "all tested rows" beside a second family
-# (r13 corr, r12 L3)
 MAIN_PAIRS_CORRECTION = f"{BENJAMINI_HOCHBERG} FDR across the main measures' tested rows"
 # The two test families a table names in its ``family`` column, each BH-corrected among its
 # own tests: the analysis's measures, and the secondary (built-in or switched-on) ones.
