@@ -22,7 +22,7 @@ describe("the analysis Explore and Experiment open on", () => {
     expect(defaultAnalysis(analyses.filter((a) => a.id !== "viability"), 30, ["FITC", "PI"])?.id).toBe("quant3d");
   });
 
-  it("finds the general analysis of each shape by the catalog's flags, whatever its id (r13 hc N4)", () => {
+  it("finds the general analysis of each shape by the catalog's flags, whatever its id", () => {
     const renamed = [
       { id: "any-first", title: "first", planes: null },
       { id: "flat-general", title: "flat", general: true, planes: "2d" },

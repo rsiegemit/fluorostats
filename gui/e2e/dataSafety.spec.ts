@@ -9,7 +9,7 @@ const JOB_TIMEOUT = 120_000;
 
 test("Test on an opened results folder writes to FluoroStats's runs, and a folder inside the data is asked about", async ({ page }) => {
   test.setTimeout(3 * JOB_TIMEOUT);
-  // the objects' main direction is an angle: never ranked or tested (r13 corr M-new1), so a side run here is an agreement
+  // the objects' main direction is an angle: never ranked or tested, so a side run here is an agreement
   const params = { count_objects: true, object_shape: true };
   const made = await runJob({ kind: "quant2d", label: `E2E opened ${Date.now()}`, input_dir: path.join(dataRoot(), "cells2d"), params }, JOB_TIMEOUT);
   expect(made.status).toBe("succeeded");

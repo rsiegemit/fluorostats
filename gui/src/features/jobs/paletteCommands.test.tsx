@@ -36,7 +36,7 @@ describe("the palette's commands", () => {
     expect(to).toEqual(["/results?job=7&tool=compare", "/results?job=7&tool=plan", "/results?job=7&tool=figure", "/results?tool=plan"]);
   });
 
-  it("sets up a trend or a score on the run on screen, and says which run (r13 a11y M4)", () => {
+  it("sets up a trend or a score on the run on screen, and says which run", () => {
     const to: string[] = [];
     const go = (t: string) => () => void to.push(t);
     const here = actionCommands(go, "job=7", true);
@@ -74,7 +74,7 @@ describe("the palette's measures of a run", () => {
     expect(ids("area under")[0]).toBe("measure:auc_normalized");
   });
 
-  it("finds every measure on the run's board once its table is read: the absolute AUC and each window (r14 walk-6 L23)", () => {
+  it("finds every measure on the run's board once its table is read: the absolute AUC and each window", () => {
     const board = ["auc_absolute_0_100um", "auc_normalized_0_100um", "auc_absolute_full", "lambda_um"];
     const found = (query: string) => rank(measureCommands(depth, "job=4", "x", () => () => {}, board), query).map((r) => r.item.id);
     expect(found("absolute auc")[0]).toMatch(/^measure:auc_absolute_/);
@@ -128,7 +128,7 @@ describe("a group cut short", () => {
   });
 });
 
-// r15 walk-6 L23: "blank" found only "Run an experiment"
+// "blank" found only "Run an experiment"
 describe("the palette's blanks", () => {
   it("finds the analyses that take a blank, and the stacks named like one, by \"blank\"", () => {
     const depth = { id: "depth", title: "Dye penetration with depth", summary: "How deep the dye gets.", uses_blank: true, params: [], tested_metrics: [], optional_metrics: {} } as unknown as Analysis;

@@ -11,7 +11,7 @@ vi.mock("@/features/experiment/headers", () => ({ useHeaders: () => headers }));
 const estimate = vi.hoisted(() => ({ text: null as string | null }));
 vi.mock("@/features/experiment/runEstimate", () => ({ estimateText: () => estimate.text }));
 
-describe("RunCost (r13 ood M6)", () => {
+describe("RunCost", () => {
   it("counts the stacks whose header reads, as Experiment does, and the rest as files that cannot be read", () => {
     const paths = ["/d/a.tif", "/d/b.tif", "/d/c.tif", "/d/empty.tif"];
     Object.assign(tree, { paths, readable: paths.slice(0, 3) });
@@ -21,7 +21,7 @@ describe("RunCost (r13 ood M6)", () => {
     expect(screen.getAllByText("2 stacks in this dataset, counting its first 3 levels of sub-folders (2 more files cannot be read).").length).toBeGreaterThan(0);
   });
 
-  // r31 real-data G-2: two single pictures and two unreadable files were "2 stacks (2 more files cannot be read)" here, "0 stacks" in the fill
+  // two single pictures and two unreadable files were "2 stacks (2 more files cannot be read)" here, "0 stacks" in the fill
   it("counts single pictures only for an analysis of images, as a fill does", () => {
     const paths = ["/d/P/p.png", "/d/Q/p.png", "/d/P/bad.tif", "/d/Q/bad.tif"];
     Object.assign(tree, { paths, readable: paths, pictures: paths.slice(0, 2) });
@@ -35,7 +35,7 @@ describe("RunCost (r13 ood M6)", () => {
     Object.assign(tree, { pictures: [] });
   });
 
-  // r35 real-data (2): a lone 2D TIFF was a stack here and "1 file that cannot be measured" in the fill
+  // a lone 2D TIFF was a stack here and "1 file that cannot be measured" in the fill
   it("leaves a lone 2D image out of the stacks of a z-stack analysis, as a fill does", () => {
     const paths = ["/d/a.tif", "/d/b.tif", "/d/flat.tif"];
     Object.assign(tree, { paths, readable: paths });
@@ -46,7 +46,7 @@ describe("RunCost (r13 ood M6)", () => {
     expect(screen.getAllByText("2 stacks in this dataset, counting its first 3 levels of sub-folders (1 more file cannot be measured).").length).toBeGreaterThan(0);
   });
 
-  // Regression (r25 N16): 4 files holding 12 series each are 48 stacks, as the Runs list and Experiment count them
+  // Regression: 4 files holding 12 series each are 48 stacks, as the Runs list and Experiment count them
   it("counts the images a file holds, not the files", () => {
     const paths = ["/d/a.ome.tif", "/d/b.ome.tif", "/d/c.ome.tif", "/d/d.ome.tif"];
     Object.assign(tree, { paths, readable: paths });
@@ -56,7 +56,7 @@ describe("RunCost (r13 ood M6)", () => {
     expect(screen.getAllByText("48 stacks in this dataset, counting its first 3 levels of sub-folders.").length).toBeGreaterThan(0);
   });
 
-  it("puts the time on a line of its own under the count, never cut after it (r13 desktop X11)", () => {
+  it("puts the time on a line of its own under the count, never cut after it", () => {
     const paths = ["/d/a.tif", "/d/b.tif"];
     Object.assign(tree, { paths, readable: paths });
     headers.clear();

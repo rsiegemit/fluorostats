@@ -32,7 +32,7 @@ function plain(error: string): string {
 const GONE = /(?:stack|background) (.+) does not exist$/;
 
 /** A manifest the engine refused ("invalid depth manifest:", then one "- …" line per problem): the files the run needs
-    that are gone said as how many and the folder they were in, by its name; any other problem said plainly (r13 walk-2 M1). */
+    that are gone said as how many and the folder they were in, by its name; any other problem said plainly. */
 function manifestWords(text: string): string | null {
   const m = /^invalid \w+ manifest:\s*([\s\S]*)$/.exec(text);
   if (!m) return null;

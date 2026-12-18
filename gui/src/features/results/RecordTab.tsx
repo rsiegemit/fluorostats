@@ -108,7 +108,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length,
     rejected: rejectedFits(table.columns, rows),
     conditions: [...counts],
-    // a time-lapse counted by time point: the files those time points are of (r14 corr M-C)
+    // a time-lapse counted by time point: the files those time points are of
     ...(countsTimePoints(run) && group >= 0 ? { conditionFiles: [...filesPerCondition(table, spec.groupColumn, spec.labelColumn)] } : {}),
     fewestSlices: counted.length ? Math.min(...counted) : null,
     ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
@@ -119,7 +119,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
   };
 }
 
-/** What a run's files are called: "image" for a run of single 2D images, as its header counts them (r14 ood L10), else "stack". */
+/** What a run's files are called: "image" for a run of single 2D images, as its header counts them, else "stack". */
 function useFileNoun(run: Run): string {
   return sampleNoun(useAnalyses().data?.find((a) => a.id === run.tool), !!run.config && planar(run.config));
 }
@@ -188,7 +188,7 @@ export function RecordTab({ run }: { run: Run }) {
   );
 }
 
-/** The commands that read a table, not images: their Methods asks for no imaging details (r15 quant walk S5). */
+/** The commands that read a table, not images: their Methods asks for no imaging details. */
 const TABLE_TOOLS = new Set(["stats", "power", "figure", "agreement", "join"]);
 
 function MethodsSection({ methods, imaging, copied, failed, onCopy }: { methods: string; imaging: boolean; copied: boolean; failed: boolean; onCopy: () => void }) {
@@ -259,7 +259,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         <Fact label="Status">
           <Badge tone={status.tone}>{status.label}</Badge>
         </Fact>
-        {/* the run's one name, as its header gives it (a side run's in full, never "Trend" alone: r14 paper L1); a
+        {/* the run's one name, as its header gives it (a side run's in full, never "Trend" alone); a
             folder this app did not run by its record */}
         {(job || record.title) && <Fact label="Title">{job ? runHeading(job, kindLabel(job.kind)) : record.title}</Fact>}
         {record.sweep && <SweepFacts sweep={record.sweep} />}

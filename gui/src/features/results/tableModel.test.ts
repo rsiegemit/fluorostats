@@ -96,7 +96,7 @@ describe("a table's rows before the user sorts", () => {
   });
 });
 
-describe("a table of tests in the board's order (r13 aes N14)", () => {
+describe("a table of tests in the board's order", () => {
   const tests: Table = {
     columns: ["metric", "window", "group_a", "q"],
     rows: [
@@ -119,7 +119,7 @@ describe("a table of tests in the board's order (r13 aes N14)", () => {
   });
 });
 
-describe("a correction and its family in a word, whole on hover (r13 aes A7)", () => {
+describe("a correction and its family in a word, whole on hover", () => {
   it("shortens the correction to its method and count", () => {
     expect(shortCorrection("Benjamini–Hochberg FDR across 3 measures")).toBe("BH, 3 measures");
     expect(shortCorrection("Benjamini–Hochberg across 6 tests (measure × condition pair)")).toBe("BH, 6 tests");

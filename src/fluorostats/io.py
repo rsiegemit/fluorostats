@@ -173,7 +173,7 @@ def given_voxel_size() -> dict[str, float | None]:
     """The voxel size the run gives for uncalibrated axes, by axis (None: not given)."""
 
     def size(name: str) -> float | None:
-        # exception CFG-3: worker processes inherit the run's reading choices through the environment
+        # worker processes inherit the run's reading choices through the environment
         text = os.environ.get(name, "")
         return float(text) if text else None
 
@@ -185,7 +185,7 @@ def reading_record() -> dict:
     """How this run reads its files, as its record keeps it (`report.write_run_config`):
     a time-lapse read other than at its first time point, what unlabelled planes were
     said to be, and a pixel size or z-step given for files without one; nothing for a run read as the files say."""
-    # exception CFG-3: worker processes inherit the run's reading choices through the environment
+    # worker processes inherit the run's reading choices through the environment
     mode = os.environ.get(TIME_POINTS_ENV, "first")
     given = given_voxel_size()
     planes = os.environ.get(PLANES_ENV)
@@ -254,7 +254,7 @@ def reading(
         PIXEL_SIZE_ENV: None if pixel_size_um is None else repr(float(pixel_size_um)),
         Z_STEP_ENV: None if z_step_um is None else repr(float(z_step_um)),
     }
-    # exception CFG-3: worker processes inherit the run's reading choices through the environment
+    # worker processes inherit the run's reading choices through the environment
     before = {k: os.environ.get(k) for k in wanted}
     os.environ.update({k: v for k, v in wanted.items() if v is not None})
     try:
@@ -618,7 +618,7 @@ def _load_standard_image(path: Path) -> tuple[np.ndarray, dict]:
 
 
 # ---------------------------------------------------------------------------
-# Format registry: the one place each supported format is described (SIN-4).
+# Format registry: the one place each supported format is described.
 # The suffix sets, `load_volume` / `load_image` dispatch, `supported_formats`
 # and the CLI's reader list all derive from it. Insertion order is the order
 # `supported_formats` reports. Defined last so it can name the loaders above.
@@ -697,7 +697,7 @@ FORMATS: dict[str, Format] = {
     ".stk": replace(_TIFF, description="MetaMorph STK"),
 }
 
-# Microscope formats no installed package reads (MIN-4: no new dependency for them), each
+# Microscope formats no installed package reads (no new dependency for them), each
 # with the export its own software writes that the app does read.
 EXPORT_ADVICE = {
     ".oir": "export it from cellSens or FV31S as OME-TIFF",

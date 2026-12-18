@@ -1,5 +1,5 @@
 // A table Excel saves as UTF-16 (CSV or "Unicode text", its byte-order mark first) opens on the table page as its
-// UTF-8 twin would; a file of binary data says it could not be read as a table and offers nothing (r15 paper G5).
+// UTF-8 twin would; a file of binary data says it could not be read as a table and offers nothing.
 
 import { expect, test } from "@playwright/test";
 import { realpathSync, writeFileSync } from "node:fs";

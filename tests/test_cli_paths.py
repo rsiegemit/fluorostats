@@ -42,12 +42,12 @@ def test_get_condition_filename(tmp_path):
 
 @pytest.mark.parametrize("name", ["Ctrl_1.ome.tif", "Ctrl_1.ome.tiff", "Ctrl_1.OME.TIF"])
 def test_get_condition_filename_drops_the_whole_ome_suffix(tmp_path, name):
-    # Regression (C4): Path.stem strips only ".tif", so the label was "Ctrl_1.ome".
+    # Regression: Path.stem strips only ".tif", so the label was "Ctrl_1.ome".
     assert get_condition(tmp_path / name, "filename") == "Ctrl_1"
 
 
 def test_find_files_skips_the_planes_of_an_oif_companion_folder(tmp_path):
-    # Regression (F8): the per-plane TIFFs in "<name>.oif.files" were measured as
+    # Regression: the per-plane TIFFs in "<name>.oif.files" were measured as
     # samples of their own (a spurious condition "Z-03.oif.files" with 18 replicates).
     (tmp_path / "Z-03.oif").write_bytes(b"")
     planes = tmp_path / "Z-03.oif.files"
@@ -62,7 +62,7 @@ def test_find_files_skips_the_planes_of_an_oif_companion_folder(tmp_path):
 
 
 def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(tmp_path):
-    # Regression (M4): a PNG render beside its .oib was measured as a sample of its own,
+    # Regression: a PNG render beside its .oib was measured as a sample of its own,
     # and an earlier run's overlays inside the input folder were read as images.
     mixed, pngs, old = tmp_path / "A", tmp_path / "B", tmp_path / "A" / "results"
     for d in (mixed, pngs, old / "overlays"):
@@ -85,7 +85,7 @@ def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(t
 
 
 def test_an_image_is_left_out_as_a_preview_only_when_named_after_a_stack_beside_it(tmp_path):
-    # Regression (r14 walk-4 G1): every PNG in a folder holding any volume-format file was
+    # Regression: every PNG in a folder holding any volume-format file was
     # left out as a copy of a stack, even beside an empty or an unrelated file.
     empty, other, named = tmp_path / "A", tmp_path / "B", tmp_path / "C"
     for d in (empty, other, named):
@@ -94,9 +94,9 @@ def test_an_image_is_left_out_as_a_preview_only_when_named_after_a_stack_beside_
     for f in pngs:
         f.write_bytes(b"x")
     (empty / "empty.tif").write_bytes(b"")  # no stack: nothing to be a preview of
-    # the PNGs are measured; the empty file is left out, with nothing to read (r14 corr H-B)
+    # the PNGs are measured; the empty file is left out, with nothing to read
     assert find_inputs(empty, {".tif", ".png"}) == (pngs, [empty / "empty.tif"])
-    # samples saved in mixed formats (r14 walk-5 N1): numbered alike, none named after another
+    # samples saved in mixed formats: numbered alike, none named after another
     for f in ("day 3 1.tif", "day 3 2.png", "y0.png", "stack.tif", "s3.jpg", "s4.bmp"):
         (other / f).write_bytes(b"x")
     assert find_inputs(other, {".tif", ".png", ".jpg", ".bmp"})[1] == []
@@ -156,7 +156,7 @@ def test_a_sample_named_like_a_blank_is_measured_and_a_note_says_so(tmp_path):
 
 
 def test_a_sample_with_a_word_that_may_say_blank_is_measured_and_a_note_says_so(tmp_path):
-    # Regression (r19 newlab NL3): "blanco" was measured unsaid; the interface asks about it
+    # Regression: "blanco" was measured unsaid; the interface asks about it
     files = [_touch(tmp_path / "A" / n) for n in ("s1.tif", "blanco 2.tif")]
     with pytest.warns(
         DataNote, match="A/blanco 2.tif: its name has a word that may say it holds no dye"
@@ -173,7 +173,7 @@ def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):
 
 
 def test_a_picture_named_after_a_raw_file_that_cannot_be_opened_is_measured(tmp_path, capsys):
-    # Regression (r15 quant walk G-new-1): a PNG named after an OIF copied without its
+    # Regression: a PNG named after an OIF copied without its
     # data folder was dropped as its preview, so that sample was lost.
     for f in ("lumen.oif", "lumen.png", "flow.oib", "flow.png", "gone.oif", "gone MIP.png"):
         (tmp_path / f).write_bytes(b"x")
@@ -192,7 +192,7 @@ def test_a_picture_named_after_a_raw_file_that_cannot_be_opened_is_measured(tmp_
 
 
 def test_a_picture_saying_more_before_the_stacks_words_is_another_sample(tmp_path, capsys):
-    # Regression (r29 real-data R2, r15 G-new-1): "Cells in channel no flow monolayer.png" was the
+    # Regression: "Cells in channel no flow monolayer.png" was the
     # preview of "Cells in channel flow.oib", a different sample, and was lost from the run.
     for f in (
         "Cells in channel flow.oib",
@@ -218,7 +218,7 @@ def test_a_picture_saying_more_before_the_stacks_words_is_another_sample(tmp_pat
 
 
 def test_pictures_told_apart_by_a_replicate_letter_are_samples(tmp_path):
-    # Regression (r15 walk N12): "gel a.png" and "gel b.png" beside "gel c.tif" were left
+    # Regression: "gel a.png" and "gel b.png" beside "gel c.tif" were left
     # out as its previews, leaving one sample per condition.
     for f in ("Ctrl gel a.png", "Ctrl gel b.png", "Ctrl gel c.tif", "Ctrl gel c MIP.png"):
         (tmp_path / f).write_bytes(b"x")
@@ -230,9 +230,9 @@ def test_pictures_told_apart_by_a_replicate_letter_are_samples(tmp_path):
 
 
 def test_a_volume_run_records_a_stack_preview_it_left_out(tmp_path, capsys):
-    # Regression (r15 paper G8): a 3D run left a stack's preview PNG out with no record
+    # Regression: a 3D run left a stack's preview PNG out with no record
     # line, unlike a 2D run's PREVIEW reason.
-    # and a picture saved again under its name in another format (r15 walk N1 (copies))
+    # and a picture saved again under its name in another format
     for f in ("A/stack 1.tif", "A/stack 1.png", "A/other.png", "A/other.jpg"):
         _touch(tmp_path / f).write_bytes(b"x")
     samples, _, auto = find_samples(tmp_path, volumes=True)
@@ -247,7 +247,7 @@ def test_a_volume_run_records_a_stack_preview_it_left_out(tmp_path, capsys):
 
 
 def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, capsys):
-    """r15 hardcoded G8: a picture that is no stack's preview is said and recorded, never
+    """A picture that is no stack's preview is said and recorded, never
     dropped in silence; a preview stays its stack's."""
     a = tmp_path / "A"
     a.mkdir()
@@ -256,7 +256,7 @@ def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, 
     found, _, auto = find_samples(tmp_path, volumes=True, label_mode="none")
     assert found == [a / "s1.oib"]
     loose = sorted(str(f.resolve()) for f in (a / "unrelated.png", tmp_path / "loose.jpg"))
-    # the loose pictures as pictures; the preview as its stack's (r15 paper G8)
+    # the loose pictures as pictures; the preview as its stack's
     assert sorted(e["file"] for e in auto if e["why"] == PICTURE) == loose
     assert [e["file"] for e in auto if e["why"] != PICTURE] == [str((a / "s1.png").resolve())]
     said = capsys.readouterr().out
@@ -271,7 +271,7 @@ def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, 
 
 
 def test_a_folder_run_says_which_files_it_passes_over(tmp_path, capsys):
-    """r15 walk N2: a sample sheet or notes beside the stacks are named on the console, never
+    """A sample sheet or notes beside the stacks are named on the console, never
     passed over in silence; hidden files, a folder volume's or OIF's own files and an earlier
     run's outputs are no such file."""
     a = tmp_path / "A"
@@ -299,7 +299,7 @@ def _plane_folder(folder, stacks=("s1", "s2")):
 
 
 def test_a_folder_of_several_stacks_planes_is_its_own_condition(tmp_path):
-    # Regression (r19 synthetic N6): Ctrl/ and Drug/ of plane files both read as the dataset folder
+    # Regression: Ctrl/ and Drug/ of plane files both read as the dataset folder
     ctrl, drug = (_plane_folder(tmp_path / "ds" / c) for c in ("Ctrl", "Drug"))
     assert [get_condition(f, "parent") for f in (ctrl, drug)] == ["Ctrl", "Drug"]
     assert get_condition(ctrl, "grandparent") == "ds"
@@ -331,7 +331,7 @@ def test_days_pooled_by_a_file_name_condition_are_said():
 
 
 def test_folders_of_batches_with_one_stack_of_each_name_read_by_name_across_them():
-    # Regression (r33 real-data N3): "Plate A" and "Plate B" each hold one 4h and one 72 h stack
+    # Regression: "Plate A" and "Plate B" each hold one 4h and one 72 h stack
     files = [Path(f"/d/{p}/{n}.tif") for p in ("Plate A", "Plate B") for n in ("4h_1", "72 h (1)")]
     groups = name_conditions(files)
     assert sorted(set(groups.values())) == ["4h", "72 h"]

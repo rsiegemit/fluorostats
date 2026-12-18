@@ -92,8 +92,8 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
 /** The values typed, checked by the server as Start would check them (a bound, what the run's stacks hold): its refusal
-    is said and Start waits, never offering "this starts 2 linked runs" for values Start refuses (r15 ood N11), and never
-    a refusal left in the console (L26). */
+    is said and Start waits, never offering "this starts 2 linked runs" for values Start refuses, and never
+    a refusal left in the console. */
 function useValuesCheck(check: Props["check"], setting: string, values: readonly number[]) {
   const on = !!check && values.length > 0;
   const said = useQuery({ queryKey: ["sweep-check", setting, values], queryFn: () => check!(setting, values), enabled: on, staleTime: Infinity });
@@ -167,7 +167,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
     folder it read is gone (`missing`), the way to say where it is now. */
 function NotRepeatable({ refused, missing, onRelocate }: { refused: string | null; missing: string | null; onRelocate?: (folder: string) => void }) {
   const [picking, setPicking] = useState(false);
-  // the moved folder by its name and the folders it was in, never its whole path (r13 walk-3 R13-12)
+  // the moved folder by its name and the folders it was in, never its whole path
   const said = refused && missing ? refused.split(missing).join(`“${basename(missing)}” in ${lastSeen(missing)}`) : refused;
   const why = said && `${said[0]!.toUpperCase()}${said.slice(1)}.`;
   if (refused && missing && onRelocate)

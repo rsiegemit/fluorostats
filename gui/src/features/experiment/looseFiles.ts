@@ -1,4 +1,4 @@
-// The files a fill finds beside its condition folders, in words (r14 ood N5).
+// The files a fill finds beside its condition folders, in words.
 
 import { basename } from "@/lib/format";
 import type { Draft } from "./draft";
@@ -23,7 +23,7 @@ function filesNoun(paths: readonly string[]): string {
 const STRAY_WHY = "beside the condition folders, so in no condition";
 
 /** `draft` with the files of the data folder itself (`top`) that no condition holds as a stack or a blank (`looseNote` says
-    so) listed as left out with why, from no condition, so the run's record and Methods say it (r37 newlab NL-V). A file
+    so) listed as left out with why, from no condition, so the run's record and Methods say it. A file
     already listed (a copy, a single picture) keeps its own reason. */
 export function withStraysLeftOut(draft: Draft, top: readonly string[]): Draft {
   const held = new Set([...draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks]), ...(draft.leftOut ?? [])]);

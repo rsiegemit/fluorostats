@@ -38,7 +38,7 @@ export function positionText(index: number, count: number): string {
   return count === 1 ? "" : `${index + 1} of ${count}`;
 }
 
-/** How many stacks a folder holds, as a sentence fragment: "6 stacks", "1 stack", in digits as a run's line counts them (design r4 R4-10). */
+/** How many stacks a folder holds, as a sentence fragment: "6 stacks", "1 stack", in digits as a run's line counts them. */
 export const stacksText = (n: number) => count(n, "stack");
 
 /** Whether a folder holds a run's results: tables or a run's record, and no volumes or folders (its pictures are the

@@ -1,5 +1,5 @@
 """A container's every image (OME-TIFF series, LIF images, CZI scenes, ND2 positions) is
-an input of its own (`io.Frame`), never only the first (gen-engine M2)."""
+an input of its own (`io.Frame`), never only the first."""
 
 from __future__ import annotations
 

@@ -10,7 +10,7 @@ vi.mock("@/features/jobs/useNow", () => ({ useNow: () => 1000 }));
 const power = { id: "p1", kind: "power", status: "queued", label: "power", done: 0, total: null } as unknown as Job;
 const big = { id: "r1", kind: "quant3d", status: "running", label: "Sample A network", started: 400, done: 6, total: 12 } as unknown as Job;
 
-describe("Plan sample size while its simulation waits for another run (r13 walk-2 M2)", () => {
+describe("Plan sample size while its simulation waits for another run", () => {
   it("says which run it waits for, never that it is simulating", () => {
     jobs.list = [big, power];
     render(<PlanLeft plan={{ status: "running", job: power }} target={0.8} />);

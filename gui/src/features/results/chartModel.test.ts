@@ -92,7 +92,7 @@ describe("scatter", () => {
     expect(paddedDomain([0.1, 10])[0]).toBe(0);
     expect(paddedDomain([-5, 5])[0]).toBeLessThan(-5);
     expect(paddedDomain([])).toEqual([0, 1]);
-    expect(paddedDomain([15.4])[0]).toBe(0); // one value: from 0 (r15 quant walk S12)
+    expect(paddedDomain([15.4])[0]).toBe(0); // one value: from 0
   });
 
   it("holds a share's axis to 0–100 % when every value is a share, and leaves any other mix alone", () => {
@@ -110,7 +110,7 @@ describe("the spread of a few samples", () => {
     expect(got.spread).toBe("SD");
     expect(got.points.map((p) => p.spread)).toEqual([1, null]);
   });
-  it("is decided by the conditions with a value: a condition of 0 samples does not keep the SEM (r14 corr M-A)", () => {
+  it("is decided by the conditions with a value: a condition of 0 samples does not keep the SEM", () => {
     const got = smallSampleSpread({ metric: "m", spread: "SEM", points: [point(3, 747), point(0, null), point(0, null)] });
     expect(got.spread).toBe("SD");
     expect(got.points[0]!.spread).toBeCloseTo(747 * Math.sqrt(3));
@@ -159,7 +159,7 @@ describe("condition summaries as the run wrote them", () => {
       truncated: false,
     };
     expect(groupSummaries(table)).toEqual([{ metric: "area_fraction", spread: "SD", points: [{ group: "A", series: 0, n: 3, mean: 0.2, spread: 0.02, median: 0.21 }] }]);
-    // an angle is never drawn as a mean ± SD on a straight axis (r14 corr M-B)
+    // an angle is never drawn as a mean ± SD on a straight axis
     const angles: Table = { ...table, columns: [...table.columns, "object_mean_orientation_deg_mean", "texture_orientation_deg_mean"], rows: [["A", 3, 0.2, 0.02, 0.21, null, 0, 15]] };
     expect(groupSummaries(angles).map((s) => s.metric)).toEqual(["area_fraction"]);
   });

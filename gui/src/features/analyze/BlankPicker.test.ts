@@ -35,7 +35,7 @@ describe("the blank select never offers a file that cannot be a blank", () => {
   });
 });
 
-describe("the blanks Explore averages by default, as the Experiment gives them to a condition (r29 real-data E1)", () => {
+describe("the blanks Explore averages by default, as the Experiment gives them to a condition", () => {
   const stack = "/d/12 h (1).oib";
   const imaged = (slices: number, yx: readonly [number, number] = [512, 512]) => ({ slices, yx });
   const entries = [vol("12 h (1).oib"), vol("Matrix  no fluoro (1).oib"), vol("Matrix  no fluoro (2).oib"), vol("Matrix  no fluoro (3).oib"), vol("control.oib")];
@@ -59,7 +59,7 @@ describe("the blanks Explore averages by default, as the Experiment gives them t
   });
 });
 
-// r31 walk E-1: Explore chose the blank for a 30-slice stack by that stack alone, the run by its condition's deepest stack
+// Explore chose the blank for a 30-slice stack by that stack alone, the run by its condition's deepest stack
 describe("the blanks of a stack shallower than its condition's others", () => {
   const entries = [vol("Gel_1.oib"), vol("Gel_2.oib"), vol("Gel no fluo.oib"), vol("Gel no fluo 30st.oib")];
   const imaged = (slices: number) => ({ slices, yx: [512, 512] as const });

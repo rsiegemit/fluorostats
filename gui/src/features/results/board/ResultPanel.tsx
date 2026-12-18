@@ -75,7 +75,7 @@ function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, o
   return (
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {lead && (
-        // named with its measure: the board holds one Compare, or Test, per panel (r9 a11y B7, r13 walk-6 L17)
+        // named with its measure: the board holds one Compare, or Test, per panel
         <button type="button" data-lead="" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={tested ? `${lead.tool.name} on ${metric.label}` : lead.tool.name.replace("this measure", metric.label)} title={lead.tool.name} onClick={lead.run}>
           {lead.tool.word}
         </button>
@@ -87,7 +87,7 @@ function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, o
 
 /**
  * The board's measures the run tested in a family of their own (a secondary measure, one switched on for the run): a test
- * or trend of them on its table corrects them apart too, so the main measures' q stay the run's (r13 walk-1 M-c).
+ * or trend of them on its table corrects them apart too, so the main measures' q stay the run's.
  */
 export function apart(board: Pick<Board, "all" | "testsOf">): { secondary?: string[] } {
   const own = board.all.filter((m) => board.testsOf(m.column).some(isSecondary)).map((m) => m.column);
@@ -126,7 +126,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** A tool closed on this panel (Esc or Close) hands focus back to the button that opens it, never to the page or the panel's
-    heading; a tool opened on another panel keeps the focus the user gave it (design r5 R5-4). */
+    heading; a tool opened on another panel keeps the focus the user gave it. */
 function useFocusBackOnClose(open: PanelTool | null, column: string) {
   const was = useRef(open);
   useEffect(() => {
@@ -153,7 +153,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   const tests = board.testsOf(metric.column);
   const tested = tests.some((t) => t.q !== null);
   // a measure the run did not test (e.g. a quant run's object counts): a side run of Compare groups tests it; never an
-  // angle, which no rank test or trend reads (r13 corr M-new1)
+  // angle, which no rank test or trend reads
   const testable = !metric.circular && tests.length === 0 && groups.filter((g) => g.n >= 2).length >= 2;
   const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
   const actions = (
@@ -206,7 +206,7 @@ function Lead({ lead, full, groups, title }: { lead: string; full: string; group
     <>
       <p className={s.finding} title={title}>
         {lead}
-        {/* a space before "Why", so the sentence never reads "(censored)Why" when copied or read aloud (r14 ood L14) */}
+        {/* a space before "Why", so the sentence never reads "(censored)Why" when copied or read aloud */}
         {more && " "}
         {more && (
           <button type="button" className={s.why} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -221,13 +221,13 @@ function Lead({ lead, full, groups, title }: { lead: string; full: string; group
 
 /** A panel's lead, its chart and the statistics under it; a measure no sample has a value for says so once, with no empty chart. */
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
-  // the sentences name the conditions as the results list does, without the start they all share (r14 desktop L3), and cut
+  // the sentences name the conditions as the results list does, without the start they all share, and cut
   // a long name (whole on hover), so panels side by side keep one height; the dots and the samples keep every name whole
   const listed = listedAs(groups, tests, board.control);
-  // one condition, or one sample in each: the list's note ("One condition: no tests") says why for every card, so none repeats it (r29 real-data N6, r31 real-data F5)
+  // one condition, or one sample in each: the list's note ("One condition: no tests") says why for every card, so none repeats it
   const noTests = groups.filter((g) => g.nPrimary > 0).length < 2 || oneSampleEach(board.groupsOf(board.spec.labelColumn));
   const line = noTests ? "" : captionLine(listed.tests, listed.groups, board.testedNames, metric.label, board.testedUnits, listed.control);
-  // a full-depth window over stacks of different depths: only its pairs of one depth were tested, said on its pairs line (X16, paper L24)
+  // a full-depth window over stacks of different depths: only its pairs of one depth were tested, said on its pairs line
   const caption = tested && mixedDepthNote(board.table, metric.column) && !line.startsWith("Not tested") ? `${line} · ${EQUAL_DEPTH_PAIRS}` : line;
   const o = board.omnibusOf(metric.column);
   // the test across all conditions: one line, for three or more conditions read with no control (with one, each is read against it)
@@ -238,7 +238,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   const inLead = leadHasQ(metric, listed.groups, listed.tests);
   const showCaption = (plotted || (!tested && runReason(tests) !== null)) && (tested ? !inLead : !saysNotMain(caption));
   const showOmnibus = plotted && !!omnibus;
-  // an angle is never ranked "highest / lowest" (r13 corr M-new1)
+  // an angle is never ranked "highest / lowest"
   const lead = metric.circular ? ANGLE_NOT_RANKED : findingLead(metric, listed.groups, listed.tests, o?.q ?? null, boardCaveat(board) !== null);
   return (
     <>
@@ -250,9 +250,9 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} options={sameCountText(board) ? COUNTS_SAID : undefined} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
-      {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
-      {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
-      {/* a measure the run refused with a reason of its own says it, though no sample has a value to draw (r38 synthetic F2) */}
+      {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board */}
+      {/* "not one of the main measures" is said once, on the results list's Not tested heading */}
+      {/* a measure the run refused with a reason of its own says it, though no sample has a value to draw */}
       {/* both at the panel's foot, so panels side by side end their last line on one baseline */}
       {(showCaption || showOmnibus) && (
         <div className={s.foot}>

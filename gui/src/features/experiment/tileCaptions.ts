@@ -20,7 +20,7 @@ function wholeFit(names: readonly string[], room: Room): boolean {
 }
 
 /** A condition's stack names without the condition's name in front, as the row's header already says it, only where that
-    still tells two or more stacks apart: a lone stack keeps its whole name, never "1024x_S…" for "HT29_1024x_…" (design r3 R3-12). */
+    still tells two or more stacks apart: a lone stack keeps its whole name, never "1024x_S…" for "HT29_1024x_…". */
 export function ownNames(names: readonly string[], condition: string): string[] {
   const own = names.map((n) => withoutCondition(n, condition));
   return names.length >= 2 && new Set(own).size === new Set(names).size ? own : [...names];
@@ -29,7 +29,7 @@ export function ownNames(names: readonly string[], condition: string): string[] 
 /** The tiles' captions, cut by the px each draws so none is cut again by its box's ellipsis (long, unicode and numeric
     names). A compact tile drops the words every stack of the row shares first; a full tile keeps whole names that fit,
     else drops them too, so a cut keeps what tells the names apart ("deep", "(1)") rather than the start they all share
-    ("Dext…deep", "Dextra…(1)") (r14 paper L18). */
+    ("Dext…deep", "Dextra…(1)"). */
 export function tileCaptions(own: readonly string[], room: Room, compact: boolean): string[] {
   const shortened = compact || !wholeFit(own, room) ? withoutSharedEnd(withoutSharedWords(own)) : own;
   return fittedCaptions(shortened, room, compact ? COMPACT_TILE_CHARS : TILE_CHARS);
@@ -37,7 +37,7 @@ export function tileCaptions(own: readonly string[], room: Room, compact: boolea
 
 /** `names` without the last words every one of them ends with (a nested layout's "replicate 1 2024-01-15 field_01" …
     "field_01"), when what is left still tells them apart: a cut then keeps the replicate and the date, never "1…" on
-    two tiles (r15 ood L12). */
+    two tiles. */
 function withoutSharedEnd(names: readonly string[]): string[] {
   const words = names.map((n) => n.split(" "));
   const last = (w: readonly string[], k: number) => w[w.length - 1 - k];

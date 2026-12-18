@@ -46,7 +46,7 @@ interface HeaderProps {
 }
 
 /** A condition none of whose stacks is used, said as its note says why: files that read but that the analysis cannot
-    measure (one value throughout, a z-stack for a 2D analysis) are never "No stack that can be read" (r15 ood N8). */
+    measure (one value throughout, a z-stack for a 2D analysis) are never "No stack that can be read". */
 export function noneUsable(stacks: readonly { path: string }[], unfit: ReadonlySet<string> = new Set(), noun = "stack"): string {
   const measured = stacks.filter((st) => unfit.has(st.path)).length;
   const why = measured === stacks.length ? "measured" : measured ? "read or measured" : "read";

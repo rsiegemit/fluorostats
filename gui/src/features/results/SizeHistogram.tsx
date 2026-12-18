@@ -57,7 +57,7 @@ function HistogramRow({ g, i, edges, xs, threshold, things }: { g: SizeGroup; i:
   const most = Math.max(0, ...counts);
   return (
     <g>
-      {/* the count axis: each row's own scale, 0, its middle (with a gridline) and its tallest bar's count (design r3 R3-13, r5 R4-7) */}
+      {/* the count axis: each row's own scale, 0, its middle (with a gridline) and its tallest bar's count */}
       <line className={s.axis} x1={M.left} x2={M.left} y1={ys(0)} y2={ys(Math.max(1, most))} />
       {countTicks(most).map((t, k, all) => (
         <g key={t}>
@@ -107,7 +107,7 @@ interface SizeHistogramProps {
 export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, start = 0 }: SizeHistogramProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = chartWidth(width, MIN_WIDTH.chart);
-  // as many bins as the values hold, the axis clipped at the 99th percentile so a few giants do not squash the rest (r10 cells A-q)
+  // as many bins as the values hold, the axis clipped at the 99th percentile so a few giants do not squash the rest
   const edges = binEdges(groups, threshold, binTarget(groups.reduce((n, g) => n + g.values.length, 0)), start, true);
   if (edges.length < 2) return <p className={s.noData}>{words.empty}</p>;
   const beyond = beyondAxis(groups, edges);
@@ -117,7 +117,7 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
     .domain([edges[0]!, edges[edges.length - 1]!])
     .range([M.left, w - M.right]);
   const withUnit = (v: number | null) => (unit ? `${fmtMeasure(v)} ${unit}` : fmtMeasure(v));
-  // the median of every object pooled, said so: the board's typical size is the mean of each stack's median (r10 cells C-b)
+  // the median of every object pooled, said so: the board's typical size is the mean of each stack's median
   const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median of all ${words.things} ${withUnit(median(g.values))}`).join("; ");
   return (
     <div ref={ref} className={s.plot} data-chart="">

@@ -25,8 +25,8 @@ interface Undo {
 }
 
 /** The names the left-out stacks are listed by: each its own name, except those two or more share ("p" for p.jpg and p.png), which
-    take their whole file names, extension included (`namesApart`), so no two rows read alike (r29 real-data N-1); so do
-    those named like a stack kept in the run (`inRun`), with the folder that tells which file was left out (r31 real-data N-1). */
+    take their whole file names, extension included (`namesApart`), so no two rows read alike; so do
+    those named like a stack kept in the run (`inRun`), with the folder that tells which file was left out. */
 export function leftOutNames(kept: readonly LeftOutStack[], inRun: readonly DraftStack[] = []): string[] {
   const names = kept.map((x) => stackName(x.stack));
   const apart = namesApart([...kept.map((x) => x.stack.path), ...inRun.map((st) => st.path)]);
@@ -47,7 +47,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     const gone = flatStacks(draft).filter(({ stack }) => ids.includes(stack.id));
     if (!gone.length) return;
     const reasons = typeof why === "string" ? Object.fromEntries(ids.map((id) => [id, why])) : why;
-    // files that could not be read or measured are files, never stacks (r14 walk-1 N-3)
+    // files that could not be read or measured are files, never stacks
     const said = leftOutNoun(gone.map(({ stack }) => stack.path), Object.fromEntries(gone.flatMap(({ stack }) => (reasons?.[stack.id] ? [[stack.path, reasons[stack.id]!]] : []))), noun);
     const text = gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} ${said}s left out`;
     setUndo({ draft, text, focus: `[data-stack="${CSS.escape(gone[0]!.stack.id)}"] [role="button"]` });
@@ -62,7 +62,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     const stacks = gone.reduce((n, x) => n + x.stacks.length, 0);
     const text = gone.length > 1 ? `${gone.length} conditions removed${stacks ? `, with their ${count(stacks, noun)}` : ""}` : stacks ? `${name} removed, with its ${count(stacks, noun)}` : `${name} removed`;
     setUndo({ draft, text, focus: `#${CSS.escape(`cond-${c.id}`)} input` });
-    // files that could not be read go on the run's record as left out, with why, before their condition goes (r21 N12)
+    // files that could not be read go on the run's record as left out, with why, before their condition goes
     const dead = gone.flatMap((x) => x.stacks).filter((st) => unusable.has(st.path));
     if (dead.length) dispatch({ type: "removeStacks", stackIds: dead.map((st) => st.id), why: Object.fromEntries(dead.map((st) => [st.id, unusable.get(st.path)!])) });
     for (const x of gone) dispatch({ type: "removeCondition", id: x.id });
@@ -73,7 +73,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void, noun = 
     setUndo({ draft, text, focus: `#${CSS.escape(`cond-${next.conditions[0]?.id ?? ""}`)} input` });
     dispatch({ type: "load", draft: next });
   };
-  /** Undo: the draft as it was, said aloud, and focus on what came back once it is drawn (r13 a11y L3). */
+  /** Undo: the draft as it was, said aloud, and focus on what came back once it is drawn. */
   const restore = () => {
     if (undo) {
       dispatch({ type: "load", draft: undo.draft });
@@ -106,7 +106,7 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
   const kept = draft.leftOutStacks ?? [];
   const names = leftOutNames(kept, draft.conditions.flatMap((c) => c.stacks));
   if (!kept.length || !draft.conditions.length) return null;
-  // "which is measured instead" only of a stack that is measured: not of one left out too (r31 real-data F2)
+  // "which is measured instead" only of a stack that is measured: not of one left out too
   const left = new Set(kept.map((x) => x.stack.path.split(/[\\/]/).pop()!));
   const choices = (path: string) => draft.conditions.map((c) => ({ key: c.id, label: c.name.trim() || "Unnamed condition", onSelect: () => onPutBack(path, c.id) }));
   return (

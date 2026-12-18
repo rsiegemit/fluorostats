@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { orientedNote } from "./TablesTab";
 import { columnLabel } from "@/lib/columnLabel";
 
-describe("one naming for every comparisons table (r14 walk-2 L-g)", () => {
+describe("one naming for every comparisons table", () => {
   it("names the quant commands' condition_a/b as a depth run's group_a/b, beside n (first)/n (second)", () => {
     expect(["condition_a", "condition_b", "n_a", "n_b"].map((c) => columnLabel(c, "quant3d"))).toEqual(["First condition", "Second condition", "n (first)", "n (second)"]);
     expect(["group_a", "group_b"].map((c) => columnLabel(c, "depth"))).toEqual(["First condition", "Second condition"]);
   });
 });
 
-describe("the note under a table whose rows read as the board does (r14 walk-2 L-g)", () => {
+describe("the note under a table whose rows read as the board does", () => {
   it("says of how many rows", () => {
     expect(orientedNote(240, 280)).toMatch(/^240 of 280 rows read as on the board/);
     expect(orientedNote(1, 5)).toMatch(/^1 of 5 rows read as/);

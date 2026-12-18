@@ -5,7 +5,7 @@ import { stackProblems } from "./useExperiment";
 
 const problem = (p: Partial<MappedProblem>): MappedProblem => ({ text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: [], blank: false, ...p });
 
-describe("files of a moved folder (r14 walk-3 R14-2)", () => {
+describe("files of a moved folder", () => {
   const missing = problem({ text: "3 files are missing", stackIds: ["s1", "s2", "s3"], missing: ["/d/a", "/d/b", "/d/c"] });
 
   it("are said once, as missing: never again as files that cannot be read, nor counted as such", () => {

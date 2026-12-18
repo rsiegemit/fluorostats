@@ -71,7 +71,7 @@ describe("why a fit was not accepted", () => {
     expect(fitVerdict(row(82, 0.97, true), 0.85)).toBe("Yes");
     expect(fitVerdict(row(null, 1, false, true), 0.85)).toBe("No: λ outside the depths sampled");
     expect(fitVerdictHelp(row(null, 1, false, true))).toBe("λ is longer than the stack, or shorter than a step.");
-    // M1: a table that says which side gets a verdict that says which
+    // a table that says which side gets a verdict that says which
     // short enough for the table cell, never cut mid-word; the tooltip says it in full
     const above = { ...row(null, 0.98, false, true), lambdaBeyond: { side: "above" as const, bound: 92 } };
     expect(fitVerdict(above, 0.85)).toBe("No: λ > 92 µm (right-censored)");
@@ -147,7 +147,7 @@ describe("fitRows", () => {
   });
 });
 
-describe("where a condition's count drops with depth (r10 injection FA3)", () => {
+describe("where a condition's count drops with depth", () => {
   it("says the stacks left below the shallowest stack's last depth, and nothing when they all end together", () => {
     const curve = (name: string, series: number, end: number) => ({ name, series, n: 1, points: [{ depth: 0, mean: 1, sem: null }, { depth: end, mean: 0.5, sem: null }] });
     const curves = [curve("s1 (A)", 0, 139.2), curve("s2 (A)", 0, 475), curve("s3 (A)", 0, 470), curve("s4 (B)", 1, 300), curve("s5 (B)", 1, 300.5), curve("x (B, extra field)", 1, 50)];

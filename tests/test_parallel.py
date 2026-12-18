@@ -333,7 +333,7 @@ def _warn_holding_a_file(path):
 
 
 def test_a_workers_warnings_reach_the_parent_whatever_they_hold(tmp_path):
-    # r14 corr H-B: a warning holding an open file failed the whole run under several workers
+    # a warning holding an open file failed the whole run under several workers
     import pickle
 
     bad = tmp_path / "bad.png"

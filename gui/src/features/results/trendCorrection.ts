@@ -1,4 +1,4 @@
-// How a trend board's q stands to its p, read from trend.csv's own `correction` column (r14 paper T1).
+// How a trend board's q stands to its p, read from trend.csv's own `correction` column.
 
 import type { Table } from "@/api/types";
 import { num, str } from "./tableCells";

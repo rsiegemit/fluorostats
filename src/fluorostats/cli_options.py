@@ -1,4 +1,4 @@
-"""Click options shared by several commands, defined once (SIN-2).
+"""Click options shared by several commands, defined once.
 
 ``--overwrite`` (every command that writes an output folder), the segmentation
 options ``quant3d`` and ``render`` share (so a render shows the mask quant3d
@@ -21,7 +21,7 @@ from . import backend, ground_truth, preprocess, presets, pubfig, report, segmen
 from .items import split_items, split_pairs
 from .manifest import DEVICE_FIELD, reading_of_file
 
-# Every command that writes an output folder takes the same --overwrite (CFG-1).
+# Every command that writes an output folder takes the same --overwrite.
 overwrite_option = click.option(
     "--overwrite",
     is_flag=True,

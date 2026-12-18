@@ -154,7 +154,7 @@
   box-shadow: var(--focus-ring);
   outline: none;
 }
-/* columns lie beyond the right edge: it fades, as a list that scrolls on (r13 aes A7) */
+/* columns lie beyond the right edge: it fades, as a list that scrolls on */
 .moreRight {
   -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-8)), transparent);
   mask-image: linear-gradient(to right, black calc(100% - var(--space-8)), transparent);

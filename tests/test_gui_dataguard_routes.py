@@ -99,7 +99,7 @@ def _run_of(c, name: str, record: dict) -> Path:
 
 
 def test_a_one_condition_grouped_run_never_writes_into_the_folder_it_was_filled_from(lab):
-    """a11y-r11 R0: the analysed folder of a one-condition experiment is the condition's own,
+    """The analysed folder of a one-condition experiment is the condition's own,
     so the dataset above it, the folder the user filled from, was never guarded."""
     c, library = lab
     dataset = library / "Lab Gel One"
@@ -115,7 +115,7 @@ def test_a_one_condition_grouped_run_never_writes_into_the_folder_it_was_filled_
 
 
 def test_a_table_command_on_a_runs_table_never_writes_into_the_data_that_run_read(lab):
-    """round-11 table-command walk H1: the stacks a run read are guarded for every table command made on its
+    """Table-command the stacks a run read are guarded for every table command made on its
     table, not only the table's own folder and the one above it. Each condition is a folder of
     its own, so no folder holds the stacks for the guard to find by what it holds."""
     c, library = lab
@@ -140,7 +140,7 @@ def test_a_table_command_on_a_runs_table_never_writes_into_the_data_that_run_rea
 
 
 def test_a_run_asks_before_writing_into_a_dataset_it_does_not_read(lab):
-    """round-11 other-dataset walk H1: the guard also protects every other folder that holds stacks or tables,
+    """Other-dataset the guard also protects every other folder that holds stacks or tables,
     and every folder inside one, not only the folders this request reads."""
     c, library = lab
     mine = library / "probe" / "Lab Gel Mine"

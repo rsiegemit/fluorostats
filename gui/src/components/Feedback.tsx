@@ -53,7 +53,7 @@ export function WarnMark({ size = ICON.size, className }: { size?: IconSize; cla
 }
 
 /** A dot for an error; a note's place in the mark column is kept empty, so its text lines up with a warning's beside it and
-    no grey bullet stands before it (design r4 R4-14). */
+    no grey bullet stands before it. */
 function DotMark({ tone }: { tone: "error" | "info" }) {
   return <span className={tone === "error" ? clsx(s.dotMark, s.error) : s.noMark} aria-hidden="true" />;
 }

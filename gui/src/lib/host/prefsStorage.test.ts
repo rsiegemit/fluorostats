@@ -39,7 +39,7 @@ describe("PrefsStorage", () => {
     expect(store.getItem("a")).toBe("1");
   });
 
-  it("says once when a save fails and sends the kept changes again with the next one (cycle lib #21)", async () => {
+  it("says once when a save fails and sends the kept changes again with the next one", async () => {
     const send = vi.fn(async (_: Record<string, string | null>): Promise<unknown> => Promise.reject(new Error("401")));
     const onFail = vi.fn();
     const store = new PrefsStorage({}, send, onFail);

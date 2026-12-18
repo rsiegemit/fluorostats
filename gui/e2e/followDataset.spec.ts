@@ -43,7 +43,7 @@ for (const [kind, folders] of [
   ["a flat one", ["Series A"]],
   ["one of condition folders", ["experiment"]],
 ] as const) {
-  test(`a dataset chosen in the library, ${kind}, is the one Experiment opens on (r13 walk-2 M3)`, async ({ page }) => {
+  test(`a dataset chosen in the library, ${kind}, is the one Experiment opens on`, async ({ page }) => {
     await login(page);
     await showLibrary(page);
     let here = "data";
@@ -62,7 +62,7 @@ for (const [kind, folders] of [
 const documentName = (page: Page) => page.getByRole("banner").locator("[class*=docName]");
 
 test("File › Open Folder… in the desktop app opens that dataset: the title, Experiment and the next launch follow it", async ({ page }) => {
-  // Regression (r11 R3/R4): opening a folder left the one before open, so the title named it and the experiment
+  // Regression: opening a folder left the one before open, so the title named it and the experiment
   // silently took the new dataset's analysis, ready to run, without asking which to keep
   await asDesktopApp(page);
   await login(page, experimentFolder());
@@ -93,7 +93,7 @@ test("File › Open Folder… in the desktop app opens that dataset: the title, 
   await expect(condition(page, "48 h")).toBeVisible();
 });
 
-test("viewing a run of another dataset leaves the open dataset as it was (r14 walk-3 R13-8b)", async ({ page }) => {
+test("viewing a run of another dataset leaves the open dataset as it was", async ({ page }) => {
   // Regression: viewing a run set the window's open dataset to the run's, so Experiment then asked "X is open now"
   test.setTimeout(180_000);
   const id = await runExperimentJob(`E2E open dataset ${Date.now()}`);

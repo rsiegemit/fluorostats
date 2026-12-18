@@ -11,7 +11,7 @@ const DEAD = param("dead_channel", "Dead channel");
 const SIGNAL = param("channel", "Channel to measure");
 const channels = (...names: string[]): ChannelInfo[] => names.map((name, index) => ({ index, name, display_min: 0, display_max: 1 }));
 
-// Regression (r15 ood L22): a channel taken by position was disclosed in banners and Methods but never asked
+// Regression: a channel taken by position was disclosed in banners and Methods but never asked
 describe("Run's question when no channel name says which channel to measure", () => {
   it("asks the settings left to Automatic that no name answers, at the channel the run would take by position", () => {
     expect(channelAsk([LIVE, DEAD], {}, channels("GFP", "RFP"))).toEqual({
@@ -40,7 +40,7 @@ describe("Run's question when no channel name says which channel to measure", ()
     expect(channelAsk([param("associate_channel", "Distance to a second channel")], {}, channels("C1", "C2"))).toBeNull();
   });
 
-  // gen-engine M1 / M6: depth and bright regions leave their channel to the names, as the run reads them (dyes.json)
+  // depth and bright regions leave their channel to the names, as the run reads them (dyes.json)
   it("reads the dye channel as the run does: a signal dye's name, the one stain beside nuclear stains, else asks", () => {
     const DYE = param("channel", "Dye channel");
     expect(channelAsk([DYE], {}, channels("DAPI", "FITC-dextran"))).toBeNull();
@@ -50,7 +50,7 @@ describe("Run's question when no channel name says which channel to measure", ()
     expect(channelAsk([DYE], {}, channels("Ch1", "DAPI", "Ch3"))?.settings).toEqual([{ name: "channel", label: "Dye channel", guess: 0 }]);
   });
 
-  // r16 cells C1: Annexin V marks dying cells, so the run never takes it as live; the question never opens on it
+  // Annexin V marks dying cells, so the run never takes it as live; the question never opens on it
   it("opens on no channel where the run's guess is a stain it never takes as live or dead, and waits for a choice", async () => {
     const onAnswer = vi.fn();
     const ask = channelAsk([LIVE, DEAD], {}, channels("Annexin V-FITC", "PI"))!;

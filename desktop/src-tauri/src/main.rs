@@ -133,7 +133,7 @@ fn main() {
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => close::show_window(handle),
         // Finder's Open With, a drop on the Dock icon, `open -a FluoroStats <path>`
-        // Opening a file or folder brings the app forward, as macOS apps do, even from `open -g` (r37 desktop-window F1; owner-decided).
+        // Opening a file or folder brings the app forward, as macOS apps do, even from `open -g`.
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             opened::receive(handle, opened::from_urls(&urls));

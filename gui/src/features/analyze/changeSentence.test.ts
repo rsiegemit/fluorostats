@@ -40,7 +40,7 @@ describe("changeSentence", () => {
     expect(changeSentence(prev, moved, count)).toBe("Turning on “Count objects”, structures found rose from 7 to 8. 3 results were added.");
   });
 
-  // Regression (r31 synthetic N42): "Turning on the channel is a label image ..., 1 more separate pieces."
+  // Regression: "Turning on the channel is a label image ..., 1 more separate pieces."
   it("names a switch by its label, and says a step of one from and to, never as a plural of one", () => {
     const labels = [...PARAMS, param("channel_is_labels", "The channel is a label image", null, { kind: "boolean" })];
     const prev = snap({ channel_is_labels: false }, "7", "4.1");

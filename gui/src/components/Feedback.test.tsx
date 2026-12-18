@@ -16,7 +16,7 @@ describe("Notice", () => {
   });
 });
 
-describe("a note's mark (design r4 R4-14)", () => {
+describe("a note's mark", () => {
   it("draws no bullet before a note, only an error's dot", () => {
     const { container, rerender } = render(<Notice tone="info">The folder has no sub-folders.</Notice>);
     expect(container.querySelector("[class*='dotMark']")).toBeNull();

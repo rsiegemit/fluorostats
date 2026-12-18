@@ -11,7 +11,7 @@ import { sampleNoun } from "./sampleNoun";
 import { statsSentence } from "./methodsTests";
 import { choiceWord, skippedSentence, versionPhrase, type SentenceFn } from "./methodsCommon";
 
-/** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
+/** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py. */
 const BOX_MIN_N = 5;
 
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */

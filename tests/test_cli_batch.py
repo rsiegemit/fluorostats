@@ -136,7 +136,7 @@ def test_cli_viability_cmd_output_override(tmp_path):
     ],
 )
 def test_a_bad_manifest_is_an_error_message_not_a_traceback(tmp_path, cmd, text, message):
-    # Regression (C1): manifest errors surfaced as a 20-line Python traceback.
+    # Regression: manifest errors surfaced as a 20-line Python traceback.
     m = tmp_path / "m.json"
     m.write_text(text)
     res = CliRunner().invoke(cli, [cmd, str(m), "--output", str(tmp_path / "out")])
@@ -145,7 +145,7 @@ def test_a_bad_manifest_is_an_error_message_not_a_traceback(tmp_path, cmd, text,
 
 
 def test_a_depth_run_that_fails_leaves_no_output_folder(tmp_path):
-    # Regression (C3): the output folder was created before the first stack failed.
+    # Regression: the output folder was created before the first stack failed.
     s0 = tmp_path / "s0.tif"
     decay_stack(s0, n_z=1)  # one slice: too few for the λ fit
     m = tmp_path / "m.json"

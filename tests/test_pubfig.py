@@ -213,7 +213,7 @@ def test_palette_keys():
 
 
 def test_group_colors_are_the_boards_whatever_the_names():
-    # H4: one condition palette for every figure path (scripts included)
+    # one condition palette for every figure path (scripts included)
     names = ["Sample A", "Control", "Gel 2", "Alginate", "Hollow", "Collagen"]
     colors = pubfig.group_colors(names)
     assert list(colors) == names
@@ -232,14 +232,14 @@ def test_darken_and_lighten_move_away_from_the_colour():
 
 @pytest.mark.parametrize("k, coverage", [(1.96, "95%"), (2.576, "99%"), (1.0, "68%")])
 def test_bland_altman_names_the_coverage_of_its_limits(k, coverage):
-    # Regression (L8): the label said "95% LoA" whatever loa_k was.
+    # Regression: the label said "95% LoA" whatever loa_k was.
     fig, ax = plt.subplots()
     pubfig.bland_altman(ax, [1.0, 2.0, 3.0, 4.0], [1.1, 2.3, 2.8, 4.2], loa_k=k)
     assert f"({coverage} LoA)" in ax.texts[0].get_text()
 
 
 def test_text_sizes_come_from_the_one_font_scale():
-    # L8: FS said "never hardcode sizes" while 5.6 and 6 were typed at the call sites.
+    # FS said "never hardcode sizes" while 5.6 and 6 were typed at the call sites.
     fig, ax = plt.subplots()
     pubfig.lollipop(ax, ["a", "b"], [0.9, 0.95])
     pubfig.scalebar(ax, 0.01, "1 µm")
@@ -269,7 +269,7 @@ def test_composite2ch_colours_gamma_and_background_are_parameters():
 
 
 def test_caption_is_written_as_utf8(tmp_path):
-    # W1: text files are opened as UTF-8, never in the locale's encoding.
+    # text files are opened as UTF-8, never in the locale's encoding.
     import os
     import subprocess
     import sys

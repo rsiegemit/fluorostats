@@ -134,7 +134,7 @@ const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind =
 
 /** The analysis that wrote `input`: the run the dialog was opened from, else the record beside the table, else the
     table's file name. A file two analyses write (per_file.csv) is then named in its own analysis's words, as the
-    Tables tab names it ("Per image" for a 2D run, never "Per stack") (r14 hc R1). */
+    Tables tab names it ("Per image" for a 2D run, never "Per stack"). */
 function useTableTool(input: string, parent: ParentRun | undefined): AnalysisId | null {
   const byName = toolOfTable(input, useAnalyses().data);
   const own = parent?.tool ?? null;
@@ -190,7 +190,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       params: valuesToSend(params, secondaryTested(listedMeasures(params, groupAxis(cmd, sent, columnLabels), context.table))),
       output_dir: output.trim() || null,
     });
-  // a refusal is said beside Run, where it is seen, never scrolled away under the settings (ud R6)
+  // a refusal is said beside Run, where it is seen, never scrolled away under the settings
   const refusal = error ? errorInWords(error, cmd.params) : null;
   const footer = <RunFooter problems={problems} refusal={refusal} submitting={submitting} onClose={onClose} onRun={run} runLabel={embed?.run} />;
   const body = (
@@ -244,7 +244,7 @@ function FormNotes({ values, notes }: { values: SettingValues; notes: (string | 
 /** The output field's name, as Experiment names where a run is saved. */
 const SAVE_IN = "Save in";
 
-/** Where the run's files go: the runs folder (`RUNS_FOLDER`) or a folder chosen, with the very control Experiment's "Save in" has (design r3 R3-15). */
+/** Where the run's files go: the runs folder (`RUNS_FOLDER`) or a folder chosen, with the very control Experiment's "Save in" has. */
 function OutputField({ value, onChange, data }: { value: string; onChange: (v: string) => void; data: string }) {
   const [picking, setPicking] = useState(false);
   // the picker opens under the field, in the dialog's scrolling body: brought into view, so its Save button shows

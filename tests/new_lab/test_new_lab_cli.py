@@ -1,7 +1,7 @@
 """The command line on the grid of new-lab datasets: every analysis on every sampled dataset,
 each invariant (``invariants``) its own test, so a defect flips one test when it is fixed.
 
-TST-4 exception: the ``xfail(strict=True)`` cases are tracked defects (``defects``)."""
+the ``xfail(strict=True)`` cases are tracked defects (``defects``)."""
 
 from __future__ import annotations
 

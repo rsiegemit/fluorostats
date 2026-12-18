@@ -132,7 +132,7 @@ describe("firstStackOf", () => {
     expect(await firstStackOf("/e", list, noHeaders)).toBeNull();
   });
 
-  it("opens past a folder of blanks to the first condition holding samples, so the analysis never follows the folders' names (r35 real-data D2)", async () => {
+  it("opens past a folder of blanks to the first condition holding samples, so the analysis never follows the folders' names", async () => {
     const folders: Record<string, Entry[]> = {
       "/b": [entry("/b/blanks", "folder"), entry("/b/Gel A", "folder")],
       "/b/blanks": [entry("/b/blanks/blank 1.tif", "volume"), entry("/b/blanks/blank 2.tif", "volume")],
@@ -151,7 +151,7 @@ describe("firstStackOf", () => {
       paths.map((path) => ({ path, state: "read", reason: "", imaging: { channels: path.endsWith("/add.oib") ? ["Alexa Fluor 488", "Alexa Fluor 568"] : ["Alexa Fluor 488", "PI"] } as Imaging }));
     const skipped: string[] = [];
     expect(await firstStackOf("/o", async () => listing(stacks), headers, (e) => skipped.push(e.name))).toBe("/o/new 5.oib");
-    // the stack passed over is named, so the window can say why the dataset did not open on it (r37 desktop-window O2)
+    // the stack passed over is named, so the window can say why the dataset did not open on it
     expect(skipped).toEqual(["add.oib"]);
     // a tie, or headers that cannot be read, leaves the first by name
     expect(await firstStackOf("/o", async () => listing(stacks.slice(0, 2)), headers, (e) => skipped.push(e.name))).toBe("/o/add.oib");
@@ -195,7 +195,7 @@ describe("folders chosen in the app", () => {
     expect(refuse).toHaveBeenCalledTimes(1);
   });
 
-  it("ask an engine that did not answer once more, then say so rather than call the choice outside (r13 desktop N2)", async () => {
+  it("ask an engine that did not answer once more, then say so rather than call the choice outside", async () => {
     // the first request after a restart fails before the window settles; the second is answered
     const granted = { roots: ["/Users/me", "/Volumes/Lab"], workdir: "/w", start: "/Users/me" };
     const settling = vi.fn().mockRejectedValueOnce(new TypeError("Load failed")).mockResolvedValueOnce(granted);

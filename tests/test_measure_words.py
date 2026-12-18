@@ -28,7 +28,7 @@ def test_an_area_in_pixels_is_in_square_pixels():
 
 
 def test_a_measure_missing_for_too_few_objects_names_the_engines_minimum():
-    # hardcoded r14 R5: "fewer than N objects" is point_patterns.MIN_POINTS wherever it is said
+    # "fewer than N objects" is point_patterns.MIN_POINTS wherever it is said
     table = json.loads((Path(measures.__file__).parent / "measures.json").read_text("utf-8"))
     counts = [
         re.search(r"fewer than (\d+) objects", info.get("missingWhy", ""))

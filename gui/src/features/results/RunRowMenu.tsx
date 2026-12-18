@@ -15,7 +15,7 @@ interface RunMenuItem {
 }
 
 /** What a run row's right-click menu offers, as Finder's does for a file: open it, show its folder (in the desktop app), save it
-    whole, as a .zip named `name` (the run's shown title, never its folder's "output": r14 desktop X18). */
+    whole, as a .zip named `name` (the run's shown title, never its folder's "output"). */
 export function runRowItems(job: Pick<Job, "id" | "output_dir" | "status">, name: string, open: () => void, revealLabel: string | null = host.revealLabel): RunMenuItem[] {
   const done = job.status === "succeeded";
   return [

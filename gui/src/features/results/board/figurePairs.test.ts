@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pairsInOrder } from "./FigureSheet";
 
-describe("the figure's Pair marked list (r13 paper N15)", () => {
+describe("the figure's Pair marked list", () => {
   it("lists the pairs in the conditions' order, never by their q", () => {
     const order = ["4 h", "12 h", "24 h", "72 h"];
     const tests = [

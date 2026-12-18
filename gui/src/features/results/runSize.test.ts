@@ -6,7 +6,7 @@ describe("a run's size in its header", () => {
     // four conditions read through links whose targets all lie in one folder
     const config = { condition_from: "parent", files_read: { files: ["/real/immuno/a.oib", "/real/immuno/b.oib", "/real/immuno/c.oib", "/real/immuno/d.oib", "/real/immuno/e.oib"] } };
     const table = { columns: ["file", "condition"], rows: [["a", "Gel top"], ["b", "Gel middle"], ["c", "Gel C top"], ["d", "Gel C middle"], ["e", "Gel C middle"]], truncated: false };
-    // before its table is read, the files its record lists still give the stack count (carry-over: a folder run's rail had none)
+    // before its table is read, the files its record lists still give the stack count (a folder run's rail had none)
     expect(runSize(config)).toBe("5 stacks in one condition");
     expect(runSize(config, table, "condition")).toBe("5 stacks in four conditions");
   });
@@ -22,7 +22,7 @@ describe("a run's size in its header", () => {
     const table = { columns: ["file", "condition"], rows: [["1", "A"], ["3", "B"]], truncated: false };
     expect(runSize(config, table, "condition")).toBe("2 stacks in two conditions");
     expect(runSize(config, { ...table, rows: [["1", "A"]] }, "condition")).toBe("1 stack in one condition");
-    // a run of single 2D images counts images (r13 walk-4)
+    // a run of single 2D images counts images
     expect(runSize(config, { ...table, rows: [["1", "A"]] }, "condition", null, "image")).toBe("1 image in one condition");
     expect(runSize(config, table, "condition", null, "image")).toBe("2 images in two conditions");
   });
@@ -41,7 +41,7 @@ describe("a run's size in its header", () => {
     expect(runSize(config, { ...table, rows: [...table.rows, ["a", "2D images"]] }, "group")).toBe("3 stacks in three conditions");
   });
 
-  it("counts a time-lapse's files and their time points when the run counted time points as samples (corr L7)", () => {
+  it("counts a time-lapse's files and their time points when the run counted time points as samples", () => {
     const rows = ["A", "B"].flatMap((c) => [`${c}1.tif`, `${c}2.tif`].flatMap((f) => [1, 2, 3, 4, 5].map((t) => [`${f} [t ${t}]`, c])));
     const table = { columns: ["file", "condition"], rows, truncated: false };
     const config = { notes: [{ code: "time_points_as_samples" }] };

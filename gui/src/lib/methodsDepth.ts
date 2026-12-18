@@ -61,7 +61,7 @@ const bounds = (w: unknown): [number, number] | null => (Array.isArray(w) && w.l
  * stack, and a full-depth window over stacks of different depths (`stack_depth_um`): with the run's tests read
  * (`refused`), the rule it compared full depths by and what it left untested; "" for a run that recorded neither, or
  * whose windows lie within every stack. `units`: the stacks record no pixel size (true) or no z-step (`"slices"`, depth runs
- * read it from the notes' axes), so the default windows (set in µm) were applied as the same numbers in pixels or slices, and are said so (r15 depth walk G-7; r38 app-real N-1).
+ * read it from the notes' axes), so the default windows (set in µm) were applied as the same numbers in pixels or slices, and are said so.
  */
 export function windowsReachSentence(r: RecordView, windows: unknown, analysis: Analysis | undefined, refused: DepthRefusals | null = null, units: PixelUnits = false): string {
   if (!Array.isArray(windows)) return "";
@@ -74,7 +74,7 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
   const isDefault = Array.isArray(defaults) && JSON.stringify(defaults) === JSON.stringify(windows);
   if (r.windowsFittedTo !== null && !isDefault) {
     const shown = Array.isArray(defaults) ? listed(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
-    // the full profile is never fitted: only the windows with an end are (r13 walk-2 L24)
+    // the full profile is never fitted: only the windows with an end are
     const ranges = numeric.length ? ` (${listed(numeric.map(range))} µm)` : "";
     sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown}${units ? `, in ${units === "slices" ? "slices" : "pixels"} here` : " µm"})` : ""} do not all lie within it.`);
   } else if (d) {
@@ -96,7 +96,7 @@ interface DepthRefusals {
 
 /** The full-depth window's rule: areas compared only between stacks of one depth, and what the run left untested by it. */
 function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals | null): string {
-  // the stacks' span, when given, in the rule's one parenthesis, never a second one beside it (r13 corr L10)
+  // the stacks' span, when given, in the rule's one parenthesis, never a second one beside it
   const ruleWith = (more = "") => `Full-depth areas were compared only between conditions whose stacks reach one depth (${SAME_DEPTH_RULE}${more})`;
   const rule = ruleWith();
   const spans = d && d.deepest - d.shallowest > 0;

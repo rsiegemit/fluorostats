@@ -4,7 +4,7 @@ import { omnibusOf, rejectedFits, testedOf } from "./methods";
 
 const env = { python: "3.13.5", packages: { fluorostats: "0.9.1" } };
 
-describe("a figure's Methods in words (r33 real-data N3)", () => {
+describe("a figure's Methods in words", () => {
   const figure = { tool: "figure", kind: "strip", table: "/runs/r/final.csv", options: { group: "formulation", metric: ["nn_dist_um"], order: "Vehicle, Dose 0.5, Dose 1.0", center: "mean" }, _environment: env };
 
   it("says what a dot plot shows, never the internal kind name", () => {
@@ -23,7 +23,7 @@ describe("a figure's Methods in words (r33 real-data N3)", () => {
     expect(text).toContain("from the first to the third quartile with the median across");
   });
 
-  it("states n per group from the figure's record, once when the measures agree (r37 real-data N1)", () => {
+  it("states n per group from the figure's record, once when the measures agree", () => {
     const alike = { x: { Vehicle: 3, "Dose 0.5": 3, "Dose 1.0": 3 }, y: { Vehicle: 3, "Dose 0.5": 3, "Dose 1.0": 3 } };
     const text = methodsParagraph({ ...figure, options: { ...figure.options, metric: ["x", "y"] }, n_per_group: alike });
     expect(text).toContain("marks its mean. Each group has n = 3 samples.");
@@ -81,28 +81,28 @@ describe("a command's Methods in words", () => {
     expect(text).not.toContain("“group”");
   });
 
-  it("quotes groups named by a number (r12 ood L12)", () => {
+  it("quotes groups named by a number", () => {
     expect(methodsParagraph({ ...stats, groups: ["1", "2"] })).toContain("groups from the column “Condition”: “1” and “2”");
   });
 
-  it("counts many groups before their column, never in a parenthesis inside the sentence's own (r14 walk-4)", () => {
+  it("counts many groups before their column, never in a parenthesis inside the sentence's own", () => {
     const text = methodsParagraph({ ...stats, groups: Array.from({ length: 30 }, (_, i) => `G${i}`) });
     expect(text).toContain("30 groups from the column “Condition”");
     expect(text).not.toContain("))");
   });
 
-  it("describes the Kruskal–Wallis test a Compare groups of three or more groups writes (round-10 tables-only HIGH)", () => {
+  it("describes the Kruskal–Wallis test a Compare groups of three or more groups writes (tables-only HIGH)", () => {
     const kw = /Kruskal–Wallis test of each measure across all the groups/;
     expect(methodsParagraph({ ...stats, groups: ["A", "B", "C"] })).toMatch(kw);
     expect(methodsParagraph({ ...stats, analyses: ["pairs", "omnibus"], groups: ["A", "B", "C"] }).match(new RegExp(kw.source, "g"))).toHaveLength(1);
     expect(methodsParagraph(stats)).not.toMatch(kw);
   });
 
-  it("names each measure a trend run did not test, and why, from its results (r10 leftovers)", () => {
+  it("names each measure a trend run did not test, and why, from its results", () => {
     const trend = { ...stats, analyses: ["trend"], order: ["A", "B", "C"], groups: ["A", "B", "C"] };
     const refused = [{ metric: "lambda_um", reason: "the values of B and C lie beyond the depths sampled" }];
     expect(methodsParagraph(trend, undefined, null, [], { refused })).toContain("Penetration constant λ was not tested: the values of B and C lie beyond the depths sampled.");
-    // one colon to a sentence (r13 corr L15)
+    // one colon to a sentence
     const gap = [{ metric: "lambda_um", reason: "values in 2 of the 4 ordered groups: not a trend" }];
     expect(methodsParagraph(trend, undefined, null, [], { refused: gap })).toContain("Penetration constant λ was not tested: values in 2 of the 4 ordered groups, not a trend.");
     const two = [...refused, { metric: "auc_normalized_0_100um", reason: "" }];
@@ -197,7 +197,7 @@ describe("the λ fits in Methods", () => {
     expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected; every stack's fit was accepted.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 13 })).toContain("λ was right-censored in 13 stacks.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 1 })).toContain("λ was right-censored in one stack.");
-    // read with the fits, the censored stacks are counted once (r13 paper N5)
+    // read with the fits, the censored stacks are counted once
     const both = methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 }, censored: 13 });
     expect(both).toContain("3 of 26 stacks had no accepted fit, and 13 more had λ beyond the stack (right-censored).");
     expect(both).not.toContain("λ was right-censored in");

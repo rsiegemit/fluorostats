@@ -35,7 +35,7 @@ describe("BlankNotices", () => {
     expect(screen.getByText("2 files left out as blanks.")).toBeInTheDocument();
   });
 
-  it("names each file a folder run left out by itself, and why (r14 corr M-D, H-B)", () => {
+  it("names each file a folder run left out by itself, and why", () => {
     const left_out_auto = [
       { file: "/d/B/empty.png", why: "empty" },
       { file: "/d/A/c1.jpg", why: "copy", kept: "/d/A/c1.png" },
@@ -52,7 +52,7 @@ describe("BlankNotices", () => {
     ]);
   });
 
-  it("never counts again a file the user left out among those the run left out by itself (r15 hardcoded G1)", () => {
+  it("never counts again a file the user left out among those the run left out by itself", () => {
     const left_out_auto = [{ file: "/d/x/empty.tif", why: "empty" }];
     const { container } = render(<BlankNotices analyses={CATALOG} run={run({ tool: "quant2d", left_out_auto })} leftOut={["/d/x/empty.tif"]} />);
     expect(container).toBeEmptyDOMElement();
@@ -72,18 +72,18 @@ describe("BlankNotices", () => {
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
     unfold();
     expect(screen.getAllByText(/^Short blank’s blank is shallower than 1 of its stacks \(by 56\sµm\)/).length).toBeGreaterThan(0);
-    // "Show" is described by its note (a11y R12)
+    // "Show" is described by its note
     expect(screen.getByRole("button", { name: "Hide" })).toHaveAccessibleDescription("Short blank\u2019s blank is shallower than 1 of its stacks (by 56\u00a0µm)");
     const item = within(screen.getByRole("list", { name: "Stacks deeper than their blank" })).getByRole("listitem");
     expect(item).toHaveTextContent("Short blank/sample 1blank to 36 µm of 92 µm");
     expect(screen.queryByRole("list", { name: "Files left out as blanks" })).toBeNull();
   });
 
-  it("names the conditions' blanks and lists each deeper stack once, by how much (paper 11, fd L9)", () => {
+  it("names the conditions' blanks and lists each deeper stack once, by how much", () => {
     const row = (group: string, stack: string, blank: number, depth: number) => ({ group, stack, blankDepth: blank, stackDepth: depth });
     expect(shortTitle([row("Gel A", "a1", 475.2, 480), row("Gel B", "b1", 475.2, 499.2), row("Gel B", "b1", 475.2, 499.2)])).toBe("The blanks are shallower than 2 of the stacks (by 4.8–24\u00a0µm)");
     expect(shortTitle([row("Gel A", "a1", 400, 480), row("Gel A", "a2", 400, 480)])).toBe("Gel A\u2019s blank is shallower than 2 of its stacks (by 80\u00a0µm)");
-    // blanks every condition shares are never one condition's (r13 paper N8)
+    // blanks every condition shares are never one condition's
     expect(shortTitle([row("Gel A", "a2", 400, 480)], 6)).toBe("The shared blanks are shallower than 1 stack (by 80\u00a0µm)");
   });
 
@@ -108,7 +108,7 @@ describe("BlankNotices", () => {
     expect(item).toHaveTextContent("Gel A short 11024 × 1024 pixels; blank 512 × 512");
   });
 
-  it("says conditions named by numbers as conditions (r13 walk-2 L19)", () => {
+  it("says conditions named by numbers as conditions", () => {
     const sized = ["1", "2"].map((group) => ({ group, stack: `${group} a`, stack_yx: [1024, 1024], blank_yx: [512, 512] }));
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_size_differs: sized })} />);
     expect(screen.getByText("The blanks of conditions 1 and 2 were imaged at another size than 2 stacks.")).toBeInTheDocument();

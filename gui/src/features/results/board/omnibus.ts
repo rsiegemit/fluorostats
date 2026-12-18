@@ -45,7 +45,7 @@ export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[
   if (o.p === null || o.h === null) return `${across}: not tested${o.reason ? ` (${o.reason})` : ""}.`;
   // no random arrangement reached H: p is at most 1 / (arrangements + 1), its q at most its value too
   // a bound is rounded up, never down, so it stays true
-  // p and q in one style on one line: both scientific when either is (r15 quant walk S12)
+  // p and q in one style on one line: both scientific when either is
   const sci = [o.p, o.q].some((v) => v !== null && v > 0 && v < P_SCI_BELOW);
   const as = (v: number | null, name: string) => (sci && v !== null && v > 0 ? `${name} = ${sciText(v, 1)}` : qText(v, name));
   const [p, q] = o.p_bound ? [`p ≤ ${statCeil(o.p)}`, `q ≤ ${statCeil(o.q)}`] : [as(o.p, "p"), as(o.q, "q")];

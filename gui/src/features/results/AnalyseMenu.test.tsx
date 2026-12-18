@@ -8,7 +8,7 @@ vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/ho
 const table = (groups: string[]): Table => ({ columns: ["group", "stack", "v"], rows: groups.map((g, i) => [g, `s${i}`, i]), truncated: false });
 const file = { path: "/run/per_stack.csv", name: "per_stack.csv" };
 
-describe("the Analyse menu's trend (r14 walk-3 R13-14)", () => {
+describe("the Analyse menu's trend", () => {
   it("is not offered across fewer than three conditions, and says why", () => {
     render(<AnalyseMenu file={file} table={table(["Day 1", "Day 1", "Day 5"])} target={file.path} charting={false} onChart={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Analyse" }));

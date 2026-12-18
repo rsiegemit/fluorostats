@@ -6,7 +6,7 @@ import { analysisUnfit } from "./requests";
 import { Button, Notice, NoticeActions } from "@/components";
 import { recheck } from "@/features/experiment/thumbs";
 
-/** The question about planes a file does not name: `n` files, the most planes one has (r14 ood M5). */
+/** The question about planes a file does not name: `n` files, the most planes one has. */
 export const planesQuestionText = (n: number, planes: number) =>
   `${n === 1 ? `This file does not say whether its ${planes} planes are` : `${n} files do not say whether their planes (up to ${planes}) are`} z-slices of one stack or channels of one image. Which are they?`;
 
@@ -55,7 +55,7 @@ export function PlanesQuestion({ n, planes, onAnswer, error = null }: { n: numbe
 export const PLANES_WORDS: Record<Planes, string> = { z: "z-slices of one stack", channels: "channels of one image" };
 
 /** Explore's question on the open stack, while its planes are unnamed and unanswered; once answered, the answer with a
-    way to change it, which reads the stack and its previews again (r15 walk N16). After either answer an analysis the
+    way to change it, which reads the stack and its previews again. After either answer an analysis the
     stack no longer fits gives way to one it does (`useRefitAfterPlanes`). */
 export function ExplorePlanes({ path, meta, analyses, analysis, choose }: { path: string; meta: StackMeta | undefined; analyses: readonly Analysis[]; analysis: Analysis; choose: (id: AnalysisId) => void }) {
   const { answer, error } = useAnswerPlanes();
@@ -81,7 +81,7 @@ export function ExplorePlanes({ path, meta, analyses, analysis, choose }: { path
 
 /**
  * Once the open stack's planes are answered and it is read again: an analysis it no longer fits as read (3D network on
- * channels of one image) gives way to the first that does, never kept selected with no word of why (r15 ood N19).
+ * channels of one image) gives way to the first that does, never kept selected with no word of why.
  * Returns what the question's answer calls.
  */
 export function useRefitAfterPlanes(analyses: readonly Analysis[], analysis: Analysis, meta: StackMeta | undefined, choose: (id: AnalysisId) => void) {

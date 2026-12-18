@@ -61,7 +61,7 @@ export function trendDefaults(measures: readonly string[], table: Table | null):
 
 /**
  * The measures of `measures` Compare groups starts ticked on: every one but a full-depth window over stacks of different
- * depths (`trendLeftOut` "depths"), whose test compares only the pairs of one depth (r14 walk-6 N2). When every one is
+ * depths (`trendLeftOut` "depths"), whose test compares only the pairs of one depth. When every one is
  * such a window, all are kept, and the dialog says which pairs are tested.
  */
 export function compareDefaults(measures: readonly string[], table: Table | null): string[] {
@@ -71,7 +71,7 @@ export function compareDefaults(measures: readonly string[], table: Table | null
 }
 
 /**
- * The measures of a trend by name, so two trends of other measures read apart (r15 walk-6 N1): windows of one measure
+ * The measures of a trend by name, so two trends of other measures read apart: windows of one measure
  * once ("Absolute AUC, 0–100 and 0–200 µm"), two others joined ("A and B"); more than two others by their count.
  */
 export function measuresName(names: readonly string[]): string {

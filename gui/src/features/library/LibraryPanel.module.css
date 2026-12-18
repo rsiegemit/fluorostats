@@ -67,7 +67,7 @@
 /* the trail gives way by shortening the long names first (every crumb shrinks, the last too, in proportion to its length), never
    below a few letters and an ellipsis ('Fold…'), and never under the next crumb's glyphs; a path of more than three folders
    folds its middle into one "…" first (`foldCrumbs`), so it clips at its end only when its first and last two cannot fit
-   (r37 desktop-window F5, r38 app-real F5) */
+   */
 .crumb {
   display: inline-flex;
   align-items: center;
@@ -78,7 +78,7 @@
 .crumb:last-child {
   max-width: 70%;
 }
-/* the first folder gives way before the last two (`foldCrumbs`), which are the ones that tell where this is (r38 app-real F5) */
+/* the first folder gives way before the last two (`foldCrumbs`), which are the ones that tell where this is */
 .crumb:first-child {
   flex-shrink: 4;
 }

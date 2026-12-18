@@ -38,7 +38,7 @@ describe("the Running screen of a run set up elsewhere", () => {
     expect(within(screen.getByRole("table", { name: "Stacks" })).getAllByRole("row").map((r) => r.textContent)).toEqual(["StackConditionState", "HT29 aHT-29Measured", "The next stackMeasuring"]);
   });
 
-  // Regression (r25 N21): the log names a file it then could not measure; the table said "Measured" with a check
+  // Regression: the log names a file it then could not measure; the table said "Measured" with a check
   it("shows a file the run could not measure as failed, with why, never as measured", () => {
     const error = "1 of 3 file(s) could not be measured (failures.csv):\nCtrl/Ctrl3.tif: the measured region is too small: 100 of the 9216 pixels hold a number";
     const log = "Processing images\n  [Ctrl] Ctrl3.tif\n  [Ctrl] Ctrl1.tif\n  [Drug] Drug1.tif\n";
@@ -48,7 +48,7 @@ describe("the Running screen of a run set up elsewhere", () => {
     expect(rows.slice(2).map((r) => r.textContent)).toEqual(["Ctrl1.tifCtrlMeasured", "Drug1.tifDrugMeasured"]);
   });
 
-  // Regression (r29 N37): a run refused before any stack was measured listed every stack the log named as Measured, "6 of 6 measured"
+  // Regression: a run refused before any stack was measured listed every stack the log named as Measured, "6 of 6 measured"
   it("shows every stack of a refused run as one that could not be measured, with the refusal, and none counted", () => {
     const error = "Ctrl1.tif: this stack is a mask, not a picture of the material. No stack could be measured: fix the files that fail (re-export a damaged one), or remove them from the manifest.";
     const log = "Processing\n  [Ctrl/primary] Ctrl1\n  [Drug/primary] Drug1\n";
@@ -82,7 +82,7 @@ describe("the Running screen of a run set up elsewhere", () => {
   });
 });
 
-describe("the count of a 2D run (r15 hardcoded G4)", () => {
+describe("the count of a 2D run", () => {
   it("says its samples are images, on screen and to a screen reader", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

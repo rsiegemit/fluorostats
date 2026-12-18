@@ -1,5 +1,5 @@
 """Percentile-bootstrap confidence intervals: a fold change between two groups and one
-group's mean, each from an explicit seed (EXP-4). Imported from `stats` too."""
+group's mean, each from an explicit seed. Imported from `stats` too."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 // Explore's settings for the open stack, set as Experiment sets them for its stacks: one default and one count of the
-// settings on the same stack in both tabs (r15 desktop L13).
+// settings on the same stack in both tabs.
 
 import { useMemo } from "react";
 import { useFit } from "@/api/hooks";

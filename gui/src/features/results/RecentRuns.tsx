@@ -21,7 +21,7 @@ export function runDetailLine(job: Pick<Job, "source" | "started" | "created">, 
 }
 
 /** A run's name in two parts, cut at its last " · ": the run, which loses its end first when the row is short, and what sets it
-    apart (a sweep's "Surface slices to normalise by 5"), kept whole, so runs of one sweep never read alike (design r3 R3-18). */
+    apart (a sweep's "Surface slices to normalise by 5"), kept whole, so runs of one sweep never read alike. */
 export function nameParts(title: string): [string, string] {
   const at = title.lastIndexOf(" · ");
   return at > 0 ? [title.slice(0, at), title.slice(at)] : [title, ""];

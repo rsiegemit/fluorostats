@@ -14,7 +14,7 @@ export const MOST_COLUMNS = 8;
 /**
  * On screen, the widest a condition's column grows (px), as a graphing app keeps a column's
  * pitch: two conditions in a wide panel stand side by side, not a window apart. Wide enough
- * that two conditions fill a board column at 1280 and 1680 px (r10 aesthetic 11, cells A-d);
+ * that two conditions fill a board column at 1280 and 1680 px;
  * a chart that needs less sits at the panel's left, its own width.
  */
 export const MOST_PITCH = 240;
@@ -57,7 +57,7 @@ function wholeWords(text: string, chars: number, end = false): string {
 /**
  * `text` cut to `chars` characters with an ellipsis in its middle, keeping its start and its end: two long names that
  * differ only at their ends ("…, day 7", "…, day 14") still read apart. Cut between words, never inside one ("Primary
- * human…vehicle", never "pas…th vehicle": r13 aes A12), unless whole words would keep less than a third of the room (one
+ * human…vehicle", never "pas…th vehicle"), unless whole words would keep less than a third of the room (one
  * very long word): that is cut in its middle as it is.
  */
 export function ellipsis(text: string, chars: number): string {
@@ -110,7 +110,7 @@ export function nameLayout(names: readonly string[], band: number, px: number, c
   const wrapped = countsFit && chars >= 5 ? names.map((n) => wrap(n, chars)) : null;
   const wrapCut = !wrapped || wrapped.some((l, i) => l.join(" ") !== names[i]);
   // names that would be cut and share a long start are drawn without it, as the results list and the cards say them, so
-  // each keeps what tells it apart ("vehicle", never "Treatment with compound XYZ-1234…" beside "…A": r15 ood N20)
+  // each keeps what tells it apart ("vehicle", never "Treatment with compound XYZ-1234…" beside "…A")
   const rests = wrapCut ? listNames(names) : names;
   if (rests.some((r, i) => r !== names[i])) return { ...nameLayout(rests, band, px, counts, countPx), cut: true };
   // a cut word in a wrapped name reads worse than an angled whole name
@@ -148,8 +148,8 @@ export function countCaption(groups: readonly CountOf[], why = "no value", head 
   const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
   const samples = (n: number) => (n === 1 ? "sample" : "samples");
   // without its head, only what each row's own count leaves out (its rows say how many samples each has)
-  // one condition has its count alone: no "each" of one (r15 Live/Dead R15-10)
+  // one condition has its count alone: no "each" of one
   const counted = !head ? "" : groups.length === 1 ? `${lo} ${samples(lo)}` : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo}–${hi} samples per condition`;
-  // one short line, its parts apart as the board's other lines keep them (r10 aesthetic 31)
+  // one short line, its parts apart as the board's other lines keep them
   return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(" · ");
 }

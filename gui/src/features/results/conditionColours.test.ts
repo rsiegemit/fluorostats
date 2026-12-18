@@ -79,7 +79,7 @@ describe("one colour per condition on every surface", () => {
     });
   });
 
-  it("colours an ordered series' trend in the board's ramp steps, whatever the trend's own order (r13 walk-6 M1)", () => {
+  it("colours an ordered series' trend in the board's ramp steps, whatever the trend's own order", () => {
     const series = ["2 h", "6 h", "12 h", "48 h"];
     const board = Object.fromEntries(boardColours(series.map((name) => ({ name, series: 0, points: [] }) as unknown as Parameters<typeof boardColours>[0][number]), series, null, {}, conditionColors).map((g) => [g.name, g.color]));
     const means = table(

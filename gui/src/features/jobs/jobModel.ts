@@ -67,7 +67,7 @@ const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 
 /** "2 of 12 stacks", "1 stack analysed", "Waiting to start" (`noun`: what one sample is called, `sampleNoun`); a table or stack command
     (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working"; scoring a folder of
-    segmentations counts its images: "3 of 8 images scored" (r14 walk-4). */
+    segmentations counts its images: "3 of 8 images scored". */
 export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kind?: string }, noun = "stack"): string {
   if (job.status === "queued") return "Waiting to start";
   const scored = progress(job);
@@ -274,7 +274,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
     return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
-  // an error inside the app (`gui.jobs.INTERNAL_ERROR`): never sent to fix the data or settings it just cleared (r14 corr L-e)
+  // an error inside the app (`gui.jobs.INTERNAL_ERROR`): never sent to fix the data or settings it just cleared
   if (/an error of its own/i.test(error)) return "Nothing in your data or settings needs changing: run it again, and if it stops on the same error, report it with the log below.";
   if (job.kind === "validate") {
     // `validate_batch`'s refusals when no image found its truth

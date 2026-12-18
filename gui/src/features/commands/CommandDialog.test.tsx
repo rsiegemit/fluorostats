@@ -1,5 +1,5 @@
 // A command dialog names the table it reads as the Tables tab does: a file two analyses write (per_file.csv) in the
-// words of the analysis that wrote it, so a 2D run's table is "per image", never "per stack" (r14 hc R1).
+// words of the analysis that wrote it, so a 2D run's table is "per image", never "per stack".
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";

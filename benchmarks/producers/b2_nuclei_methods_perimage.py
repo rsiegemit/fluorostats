@@ -39,7 +39,7 @@ def threshold_f1(im, fn, gt):
         lab = threshold_cc(im, fn, MIN_SIZE)
     except RuntimeError:
         # threshold_minimum cannot find two histogram peaks on some images: no
-        # segmentation, so no score (NaN; counted in run.json, ERR-3)
+        # segmentation, so no score (NaN; counted in run.json)
         return float("nan")
     return instance_f1(lab, gt)["f1"]
 

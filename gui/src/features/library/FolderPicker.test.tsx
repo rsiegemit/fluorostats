@@ -73,7 +73,7 @@ describe("FolderPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open “stats 1”" }));
     expect(onPick).toHaveBeenCalledWith("/stats 1");
   });
-  it("says what a folder of images holds instead of calling it free to use (r13 ood L1)", async () => {
+  it("says what a folder of images holds instead of calling it free to use", async () => {
     api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work", start: "/lab" });
     const ctrl = "/lab/pngs/Ctrl";
     api.files.mockImplementation((p: string) =>
@@ -110,7 +110,7 @@ describe("FolderPicker", () => {
     expect(screen.getByRole("note")).toHaveTextContent("“Gel set” holds the data this run reads: FluoroStats asks before writing into it.");
     const save = screen.getByRole("button", { name: "Save in “Gel set”" });
     expect(save).not.toHaveClass("primary");
-    // the warning is the button's description, heard where the choice is made (r13 a11y L7)
+    // the warning is the button's description, heard where the choice is made
     expect(save).toHaveAccessibleDescription("“Gel set” holds the data this run reads: FluoroStats asks before writing into it.");
   });
 
@@ -138,7 +138,7 @@ describe("FolderPicker", () => {
     expect(api.dataFolder).not.toHaveBeenCalled();
   });
 
-  it("starts above a folder that is gone, uses the sub-folder chosen in the list, and says what it reads (r14 walk-3 R13-13, R13-12)", async () => {
+  it("starts above a folder that is gone, uses the sub-folder chosen in the list, and says what it reads", async () => {
     const { ApiError } = await import("@/api/client");
     api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work" });
     api.files.mockImplementation((p: string) =>
@@ -155,7 +155,7 @@ describe("FolderPicker", () => {
     expect(onPick).toHaveBeenCalledWith("/lab/out/Copy A moved");
   });
 
-  it("adds a 2D condition's images as images, never as stacks (r15 hardcoded G4)", async () => {
+  it("adds a 2D condition's images as images, never as stacks", async () => {
     api.roots.mockResolvedValue({ roots: ["/imgs"], workdir: "/work" });
     api.files.mockImplementation((p: string) => Promise.resolve({ path: p, parent: null, entries: [entry("/imgs", "a.tif", "volume"), entry("/imgs", "b.tif", "volume")] }));
     api.stackHeaders.mockImplementation(async (paths: string[]) => paths.map((path) => ({ path, state: "unknown", reason: "", imaging: null })));
@@ -167,7 +167,7 @@ describe("FolderPicker", () => {
     expect(onPick).toHaveBeenCalledWith(["/imgs/a.tif", "/imgs/b.tif"]);
   });
 
-  it("opens a folder of tables a script wrote (no run record) as its tables, never a dead end (r14 walk-1 M-l)", async () => {
+  it("opens a folder of tables a script wrote (no run record) as its tables, never a dead end", async () => {
     api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
     const onPick = vi.fn();
     wrap(<FolderPicker title="Open a results folder" start="/data" mode={{ kind: "run", onPick }} onCancel={() => {}} />);

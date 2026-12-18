@@ -10,7 +10,7 @@ afterEach(() => takeTestLimits([{ test_limits: shipped }]));
 // a stats run of three groups: its pairs analysis adds the Kruskal–Wallis test
 const threeGroups = () => methodsParagraph({ ...statsPairs.config, groups: ["A", "B", "C"] });
 
-describe("the rank tests' limits (cycle lib #2)", () => {
+describe("the rank tests' limits", () => {
   it("ship as the catalog serves them", () => {
     for (const a of CATALOG) expect(a.test_limits).toEqual(shipped);
   });

@@ -1,5 +1,5 @@
 """A run's dataset is the folder its experiment was filled from, never one condition's
-folder that happens to hold every stack (r15 Live/Dead R15-11)."""
+folder that happens to hold every stack."""
 
 from __future__ import annotations
 

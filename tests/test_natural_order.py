@@ -25,7 +25,7 @@ from fluorostats.natural_order import natural_key, natural_sorted
         # a metre is not a molar unit: reading order
         (["2 mm", "10 m"], ["2 mm", "10 m"]),
         (["0", "1", "2"], ["0", "1", "2"]),
-        # a decimal comma is a decimal point, an underscore a space (r15 quant walk S15)
+        # a decimal comma is a decimal point, an underscore a space
         (["dose 0,5 a", "Dose_1 a", "dose 0.1 a"], ["dose 0.1 a", "dose 0,5 a", "Dose_1 a"]),
         (["dose 0,5µM", "Dose_1uM", "dose 0.1 µM"], ["dose 0.1 µM", "dose 0,5µM", "Dose_1uM"]),
         ([], []),
@@ -36,7 +36,7 @@ def test_reading_order(names, expected):
 
 
 def test_greek_letters_spelled_out_follow_the_alphabet():
-    # Regression (ood P42): Alpha, Beta, Delta, Epsilon, Gamma (English reading order)
+    # Regression: Alpha, Beta, Delta, Epsilon, Gamma (English reading order)
     names = ["Epsilon", "gamma", "Omega", "Beta", "Alpha", "Delta", "Sigma 2", "Sigma 10", "Rho"]
     assert natural_sorted(names) == [
         "Alpha", "Beta", "gamma", "Delta", "Epsilon", "Rho", "Sigma 2", "Sigma 10", "Omega"
@@ -76,7 +76,7 @@ def test_a_time_word_before_a_number_makes_it_a_time():
 
 
 def test_quant_plots_put_conditions_a_given_order_leaves_out_in_run_order():
-    # gen-engine S20: 100 nM after 10 µM, by text, before
+    # 100 nM after 10 µM, by text, before
     import pandas as pd
 
     from fluorostats.cli_quant import _plot_order

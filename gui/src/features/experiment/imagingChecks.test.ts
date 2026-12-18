@@ -19,7 +19,7 @@ describe("checks across an experiment's stacks", () => {
     expect(imagingNotes(new Map([["/d/A/a.oib", im({ snr: [40, 30] })]]))).toEqual([]);
   });
 
-  it("names two folders' stacks of one file name apart (r29 real-data noticed)", () => {
+  it("names two folders' stacks of one file name apart", () => {
     const imaging = new Map([
       ["/d/A/p.bmp", im({ snr: [40, 3.2] })],
       ["/d/B/p.bmp", im({ snr: [35, 2.9] })],
@@ -63,7 +63,7 @@ describe("checks across an experiment's stacks", () => {
     expect(q2.get("/d/A/good.oib")).toBe(
       "it is a z-stack of 20 planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of it first",
     );
-    // planes still asked about are no z-stack yet: the answer decides, never a note beside the question (r15 walk N15)
+    // planes still asked about are no z-stack yet: the answer decides, never a note beside the question
     const unnamed = new Map([["/d/A/q.tif", im({ shape: [1, 7, 64, 64], unlabelled_planes: 7 })]]);
     expect(unmeasurable(unnamed, { id: "quant2d", planes: "2d" }, false).size).toBe(0);
     expect(isZStackFor2d(unmeasurable(unnamed, { id: "quant2d", planes: "2d" }, true).get("/d/A/q.tif")!)).toBe(true);
@@ -89,7 +89,7 @@ describe("checks across an experiment's stacks", () => {
     expect(p!.text).toBe(
       "Nothing in Flat can be measured by Dye penetration with depth: a.png and b.png are single 2D images, and this analysis measures z-stacks. Remove the condition.",
     );
-    // z-stacks under an analysis of single images: the reason said once, with each one's planes (r13 walk-4 N6)
+    // z-stacks under an analysis of single images: the reason said once, with each one's planes
     const deep = new Map(["/d/Flat/a.oib", "/d/Flat/b.oib", "/d/Flat/c.oib"].map((p, i) => [p, zStackFor2d([10, 11, 28][i]!)]));
     const stacks = { ...draft, conditions: [{ ...draft.conditions[0]!, stacks: [...deep.keys()].map((p, i) => stack(`z${i}`, p)) }] };
     expect(unreadableProblems(stacks, deep, new Set(deep.keys()), "2D coverage")[0]!.text).toBe(
@@ -105,7 +105,7 @@ describe("checks across an experiment's stacks", () => {
     expect(p!.blankless).toBeUndefined();
   });
 
-  it("offers the analysis of single 2D images first when only the files' shape stands in the way (r13 hc N3)", () => {
+  it("offers the analysis of single 2D images first when only the files' shape stands in the way", () => {
     const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
     const flat = unmeasurable(new Map([["/d/Dose 0/img_1.tif", im({ shape: [1, 1, 64, 64] })]]), { id: "quant3d", planes: "3d" });
     const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Dose 0", color: 0, blanks: [], stacks: [stack("a", "/d/Dose 0/img_1.tif")] }] };

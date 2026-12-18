@@ -39,7 +39,7 @@
   display: inline-flex;
   gap: var(--space-1);
 }
-/* each format a quiet button, as the Figures tab draws them, never an underlined link (r10 desktop N11) */
+/* each format a quiet button, as the Figures tab draws them, never an underlined link */
 .link {
   display: inline-flex;
   align-items: center;

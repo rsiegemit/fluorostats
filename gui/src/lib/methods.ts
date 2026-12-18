@@ -24,7 +24,7 @@ export { NO_TESTS, testedOf, type CorrectionFamily, type Tested } from "./method
 export { versionPhrase, type SentenceFn } from "./methodsCommon";
 export { viabilitySentences } from "./methodsLiveDead";
 
-/** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
+/** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py. */
 const SEM_MIN_N = 3;
 
 /** The depth run's dye name for figures when the user gave one: the analysis's own default ("Signal") names nothing. */
@@ -34,7 +34,7 @@ const namedSignal = (label: unknown, analysis: Analysis | undefined) => {
 };
 
 /** The bright-region settings by the names the settings form and the Record give them (`catalog.DOMAIN_SETTINGS`), for
-    a record read before the catalog is: one name per setting everywhere (r15 paper N16). */
+    a record read before the catalog is: one name per setting everywhere. */
 export const DOMAIN_SETTING_NAMES: Record<string, string> = {
   enrich: "Brighter than surroundings by",
   n_sigma: "Noise margin",
@@ -122,7 +122,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, runUnits(m, true)),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
-    // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
+    // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice
     censoring,
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
@@ -210,7 +210,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const found = read ? (read.measured ?? read.paths.length) : null;
     const skipped = r.skipped ?? [];
     const files = found === null ? null : found - skipped.length;
-    // "on 1 image" (r15 quant walk RG1)
+    // "on 1 image"
     const unit = `${is3d ? "z-stack" : "image"}${files === 1 ? "" : "s"}`;
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);

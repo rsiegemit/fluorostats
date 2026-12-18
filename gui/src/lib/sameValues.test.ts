@@ -14,7 +14,7 @@ const KW = "Kruskal-Wallis H, tie-corrected (exact permutation p)";
 const CORRECTION = "Benjamini-Hochberg FDR across all tested rows";
 const TWIN = "same values as n_junctions";
 
-describe("a measure with the very values of one before it, tested once (r15 correctness N4)", () => {
+describe("a measure with the very values of one before it, tested once", () => {
   it("names the measure the run tested in its place: a column, or a window of the same measure", () => {
     expect(sameValuesColumn(TWIN, "n_junction_nodes")).toBe("n_junctions");
     expect(sameValuesColumn("same values as 0_200um", "auc_normalized", true)).toBe("auc_normalized_0_200um");

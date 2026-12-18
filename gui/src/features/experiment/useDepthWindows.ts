@@ -80,7 +80,7 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const fit = useFit(settings, layouts.length ? layouts : null, given);
   const fittedWindows = fit.data?.values[WINDOWS];
   const fitted = useMemo(() => (fittedWindows === undefined || JSON.stringify(fittedWindows) === JSON.stringify(settings[WINDOWS]) ? settings : { ...settings, [WINDOWS]: fittedWindows }), [settings, fittedWindows]);
-  // an answer that left windows nobody set reaching past a stack with a depth was no fit (r38 app-real N1: a 200 with the
+  // an answer that left windows nobody set reaching past a stack with a depth was no fit (a 200 with the
   // catalog's windows): Run waits, and Fit again asks once more
   const reach = Math.max(0, ...(Array.isArray(settings[WINDOWS]) ? settings[WINDOWS] : []).flatMap((w: unknown) => (Array.isArray(w) && typeof w[1] === "number" ? [w[1]] : [])));
   const unfitted = fit.data !== undefined && fitted === settings && !given.includes(WINDOWS) && depths.some((d) => d.depthUm > 0 && d.depthUm < reach);
@@ -99,7 +99,7 @@ export const fitFailure = (what: string, error: Error): string => `The ${what} c
 /**
  * The overrides without the windows Explore carried at the catalog's own (`tuned`: what Explore carried; `catalog`: the
  * analysis's default windows): its fit changed nothing (it failed, or found nothing to change), so they are nobody's
- * choice and the experiment fits them, or holds Run until it has (r39 app-real N1). Windows a fit changed in Explore, or
+ * choice and the experiment fits them, or holds Run until it has. Windows a fit changed in Explore, or
  * the user typed, differ from the catalog's and stay as set.
  */
 export function withoutCarriedWindows(overrides: SettingValues | undefined, tuned: SettingValues | null, catalog: unknown): SettingValues | undefined {

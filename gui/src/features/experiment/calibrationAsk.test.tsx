@@ -1,4 +1,4 @@
-// The pixel-size question asks per axis: a size given answers its own axes only, in either order (r38 real-data N2).
+// The pixel-size question asks per axis: a size given answers its own axes only, in either order.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -46,7 +46,7 @@ describe("the pixel-size question on stacks that lack both sizes", () => {
     }
   });
 
-  it("runs on only once every size the files lack is given: one alone is kept and the other asked for (r39 app-real L1)", () => {
+  it("runs on only once every size the files lack is given: one alone is kept and the other asked for", () => {
     for (const [first, second] of [[[null, 2], [0.5, null]], [[0.5, null], [null, 2]]] as const) {
       localStorage.clear();
       const set: Record<string, unknown> = {};
@@ -71,7 +71,7 @@ describe("the pixel-size question on stacks that lack both sizes", () => {
     expect([both.mock.calls.length, alone.mock.calls.length]).toEqual([1, 1]);
   });
 
-  it("keeps a z-step given before the answer to measure in pixels, for the folder reopened (r38 real-data N2)", () => {
+  it("keeps a z-step given before the answer to measure in pixels, for the folder reopened", () => {
     const set: Record<string, unknown> = {};
     const first = ask(set, (name, v) => (set[name] = v));
     act(() => first.current.calibration(() => {}).onGive(null, 2));

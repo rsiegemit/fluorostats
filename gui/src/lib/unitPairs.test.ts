@@ -60,7 +60,7 @@ describe("a size set in pixels or in µm", () => {
       expect(switchUnit(bg, "um", { bg_radius: 100, bg_radius_um: 0 }, { px: INT, um: NUM }, { xy: 2, z: null })).toEqual({ bg_radius_um: 50, bg_radius: 0 });
     });
 
-    // r45 E45-1: 64 voxels at 2.48 × 2.48 × 4.8 µm (≈1,893 µm³) became the slider's 500 µm³ end, ~7 voxels back
+    // 64 voxels at 2.48 × 2.48 × 4.8 µm (≈1,893 µm³) became the slider's 500 µm³ end, ~7 voxels back
     it("is never held to the slider's range, only to what the command accepts, so it comes back as it went", () => {
       const coarse = { xy: 2.48, z: 4.8 };
       const um3 = { kind: "number", lowest: 0, highest: null, min: 0, max: 500 } as const;

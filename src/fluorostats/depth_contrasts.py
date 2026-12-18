@@ -6,7 +6,7 @@ the windows, and the accepted λ fits); the console summary prints them and
 `write_contrasts_csv` writes them to ``contrasts.csv``. Two groups are one pair; with
 more, every pair (in manifest order) has its rows and the BH family is the whole
 window × pair grid (λ: the pairs). A Welch t-test is printed only when the manifest
-asks for parametric tests (EXP-2).
+asks for parametric tests.
 """
 
 from __future__ import annotations
@@ -424,7 +424,7 @@ def write_contrasts_csv(out: Path, tests: list[dict]) -> None:
 
 def _print_welch(label: str, by_group: dict[str, list[float]]) -> None:
     """Print a descriptive two-group Welch contrast (``by_group`` has 2 groups); only
-    when the manifest asks for parametric tests, the default being non-parametric (EXP-2)."""
+    when the manifest asks for parametric tests, the default being non-parametric."""
     (ga, va), (gb, vb) = [(g, [v for v in vals if not np.isnan(v)]) for g, vals in by_group.items()]
     r = stats.welch_t(va, vb)
     result = (

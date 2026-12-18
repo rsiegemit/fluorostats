@@ -1,6 +1,6 @@
-// Release regressions of the Summary of a table command's run (review rounds 9 to 11): each test fails if its bug returns.
-//   D2  paper r9 H1: a folder scored in several conditions (a crowding series) had no per-condition F1 view, and its headline pooled the levels
-//   D6  walk r10 H2: Compare groups on a table, with its omnibus.csv: the Summary said "No clear difference" while Kruskal-Wallis q < 0.05
+// Regressions of the Summary of a table command's run: each test fails if its bug returns.
+//   - a folder scored in several conditions (a crowding series) had no per-condition F1 view, and its headline pooled the levels
+//   - Compare groups on a table, with its omnibus.csv: the Summary said "No clear difference" while Kruskal-Wallis q < 0.05
 
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -50,7 +50,7 @@ function summary(run: Partial<Run> & { tool: string; config: Record<string, unkn
   );
 }
 
-describe("D2: a folder scored in several conditions leads with each condition's F1, in the conditions' order", () => {
+describe("a folder scored in several conditions leads with each condition's F1, in the conditions' order", () => {
   // a crowding series: four overlap levels, listed out of order in the table; 'all' is the pooled score over every image
   const SUMMARY = table("condition measure n_images mean ci_low ci_high ci_note".split(" "), [
     ["all", "f1", 8, 0.472, 0.261, 0.693, ""],
@@ -98,7 +98,7 @@ describe("D2: a folder scored in several conditions leads with each condition's 
   });
 });
 
-describe("N7: a chart's key names the interval only when one is drawn (r29 real-data N7)", () => {
+describe("N7: a chart's key names the interval only when one is drawn", () => {
   const PER_IMAGE = table(["pred", "truth", "iou_threshold", "dice", "f1"], [["a.tif", "a_t.tif", 0.5, 0.9, 0.883]]);
   const PAIRED = (low: number | null, high: number | null) =>
     table("measure n_images mean_difference ci_low ci_high p_value ci_note".split(" "), [["f1", 3, 0.05, low, high, 0.25, low === null ? "no interval: fewer than 5 images" : ""]]);
@@ -120,7 +120,7 @@ describe("N7: a chart's key names the interval only when one is drawn (r29 real-
   });
 });
 
-describe("D6: the Summary of Compare groups on a table leads with the test across all groups when it says more", () => {
+describe("the Summary of Compare groups on a table leads with the test across all groups when it says more", () => {
   const PAIRS = table(
     ["metric", "group_a", "group_b", "n_a", "n_b", "cliffs_delta", "p", "q", "test", "correction", "reason"],
     [

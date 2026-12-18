@@ -25,7 +25,7 @@ DEFAULTS: dict[str, Any] = {
     "fit_offset": False,
     "fit_r2_threshold": depth.FIT_R2_THRESHOLD,
     "parametric": False,
-    # default [0, 100] µm: no benchmark chose it (REU-5, open)
+    # default [0, 100] µm: no benchmark chose it
     "auc_windows_um": [[0.0, 100.0]],
     "retention_depths_um": [],
 }

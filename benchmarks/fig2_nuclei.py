@@ -177,7 +177,7 @@ axb.text(0.97, 0.06, f"paired Δ {'excludes 0' if diffs_sig else 'CI spans 0'}:\
 panel(axb, "b", f"vs trained deep learning (n = {N_B})", xanchor=0.0315)   # row-leader
 
 # (c) qualitative overlay: raw / GT / fluorostats, 3 crops
-# exception DAT-3: an overlay shows the segmentation on the image itself, so the
+# an overlay shows the segmentation on the image itself, so the
 # display masks are computed here, with the min_size the producers recorded.
 def gt_inst(stem):
     return F.bbbc039_gt_instances(DL/"BBBC039/masks/masks"/f"{stem}.png")

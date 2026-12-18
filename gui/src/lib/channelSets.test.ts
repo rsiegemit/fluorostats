@@ -20,7 +20,7 @@ const mixedStains = (fitc: boolean) => [
   ...(fitc ? [row("Blend 1D", LIVE_DEAD, "0 (FITC)")] : []),
 ];
 
-describe("conditions measured on different channel sets (r13 walk-2 M4, r15 depth walk R1)", () => {
+describe("conditions measured on different channel sets", () => {
   it("flags an immunostain beside a Live/Dead stain on one dye, each condition with only its own channels", () => {
     const sets = channelSets(COLUMNS, mixedStains(false), "condition");
     expect(sets).toEqual([
@@ -45,7 +45,7 @@ describe("conditions measured on different channel sets (r13 walk-2 M4, r15 dept
     expect(channelSetsSentence(sets)).toContain("Blend 1D on channel 1 of 2 (FITC).");
   });
 
-  it("says nothing when conditions mix two- and three-channel stacks of one dye but each shares a set with every other (r14 quant walk)", () => {
+  it("says nothing when conditions mix two- and three-channel stacks of one dye but each shares a set with every other", () => {
     const mixed = [
       ...rows("1-G1", 3, IMMUNO, "1 (Alexa Fluor 488)"),
       row("1-G1", LIVE_DEAD, "0 (Alexa Fluor 488)"),
@@ -56,7 +56,7 @@ describe("conditions measured on different channel sets (r13 walk-2 M4, r15 dept
     expect(channelSets(COLUMNS, mixed, "condition")).toBeNull();
   });
 
-  // r16 depth D-3: stain-first and dye-first stacks of one two-channel stain set measure the same dye
+  // stain-first and dye-first stacks of one two-channel stain set measure the same dye
   it("says nothing when the same dye is measured at another place among as many channels", () => {
     const reordered = [...rows("Matrigel", 3, LIVE_DEAD, "1 (TRITC-dextran 70 kDa)"), ...rows("Collagen", 3, LIVE_DEAD, "0 (TRITC-dextran 70 kDa)")];
     expect(channelSets(COLUMNS, reordered, "condition")).toBeNull();
@@ -69,7 +69,7 @@ describe("conditions measured on different channel sets (r13 walk-2 M4, r15 dept
     expect(channelSets(COLUMNS, both, "condition")).toBeNull();
   });
 
-  it("flags a different dye at the same place (r14 walk-2 L-a)", () => {
+  it("flags a different dye at the same place", () => {
     const sets = channelSets(COLUMNS, [row("Live", LIVE_DEAD, "0 (Calcein)"), row("Immuno", LIVE_DEAD, "0 (Alexa Fluor 488)"), row("Immuno 2", LIVE_DEAD, "0 (Alexa Fluor 488)")], "condition");
     expect(sets).toEqual([
       { channels: [{ place: "channel 1 of 2", names: ["Calcein"], stacks: 1 }], conditions: ["Live"] },

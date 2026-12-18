@@ -46,7 +46,7 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     expect(getByRole("group", { name: /^Structures per mm³\. Gel A: mean 12\.0, 3 samples/ })).toBeTruthy();
     const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")];
     expect(dots.map((d) => d.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1", "-1"]);
-    // a whole number as one, never "10.0" (r10 injection L7)
+    // a whole number as one, never "10.0"
     expect(dots[0]!.getAttribute("aria-label")).toBe("Gel A 1, Gel A: 10 per mm³");
     dots[0]!.focus();
     fireEvent.keyDown(dots[0]!, { key: "ArrowRight" });
@@ -103,7 +103,7 @@ describe("the journal dot chart with many conditions", () => {
     expect(words).not.toMatch(/n = /);
   });
 
-  it("counts each row beside its name when the counts differ, a censored row as so many of its samples (r9 P6)", () => {
+  it("counts each row beside its name when the counts differ, a censored row as so many of its samples", () => {
     const lambda = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" } as MetricSpec;
     const beyond: StripGroup = { ...group("Deep", 9, []), mean: null, n: 0, nPrimary: 6, missing: 6, censoredAbove: 6, censorBound: 475, censorBoundTop: 475, censoredBounds: [475, 475, 475, 475, 475, 475] };
     const rows = [...many.slice(0, 8), group("Three", 8, [3000, 3010, 3020]), beyond];
@@ -112,7 +112,7 @@ describe("the journal dot chart with many conditions", () => {
     expect(counts).toEqual(expect.arrayContaining(["2", "3", "0 of 6"]));
     expect(container.textContent).toContain("samples");
     expect(container.textContent).not.toMatch(/n = /);
-    // the six censored samples of a row drawn as one arrow at the axis's end, their count at its start (walk-5 L18)
+    // the six censored samples of a row drawn as one arrow at the axis's end, their count at its start
     const arrows = [...container.querySelectorAll("[data-censored]")];
     expect(arrows.length).toBe(1);
     expect(arrows[0]!.querySelector("title")?.textContent).toBe("6 samples beyond: Deep: > 475 µm (right-censored)");
@@ -150,7 +150,7 @@ describe("the journal dot chart with many conditions", () => {
   });
 });
 
-describe("whether a figure's names are cut, as laid out (r9 S28)", () => {
+describe("whether a figure's names are cut, as laid out", () => {
   const fig = { axisTitle: "Structures per mm³", fontPx: 9 };
   it("is the drawn chart's answer: rows that hold every name are not crowded, however many", () => {
     const rows = Array.from({ length: 12 }, (_, i) => group(`Blend ${i + 1} d`, i, [1, 2]));
@@ -161,17 +161,17 @@ describe("whether a figure's names are cut, as laid out (r9 S28)", () => {
   });
 });
 
-describe("censored values in columns (r9 FA1)", () => {
+describe("censored values in columns", () => {
   it("are arrows at the axis's top, one a censored sample, each with its own stack's bound", () => {
     const lambda = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" } as MetricSpec;
     const part: StripGroup = { ...group("12 h", 1, [90, 110]), nPrimary: 4, missing: 2, censoredAbove: 2, censorBound: 139, censorBoundTop: 475, censoredBounds: [139, 475] };
     const { container } = render(<JournalDots metric={lambda} groups={[group("4 h", 0, [40, 50, 60]), part]} control={null} height={300} width={400} />);
     const arrows = [...container.querySelectorAll("[data-censored]")];
-    // drawn in rows here: one arrow for the row, from the shallowest bound, with its count (walk-5 L18)
+    // drawn in rows here: one arrow for the row, from the shallowest bound, with its count
     expect(arrows.map((a) => a.querySelector("title")?.textContent)).toEqual(["2 samples beyond: 12 h: > 139 µm (right-censored)"]);
   });
 
-  it("are one arrow a column, its count under it, never a block of heads (r12 aes N9)", () => {
+  it("are one arrow a column, its count under it, never a block of heads", () => {
     const lambda = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" } as MetricSpec;
     const deep: StripGroup = { ...group("B", 1, [90]), nPrimary: 4, missing: 3, censoredAbove: 3, censorBound: 400, censorBoundTop: 475, censoredBounds: [400, 475, 475] };
     const { container } = render(<JournalDots metric={lambda} groups={[group("A", 0, [40, 50, 60]), deep]} control={null} height={300} width={900} />);
@@ -206,7 +206,7 @@ describe("the journal dot chart's mean values", () => {
   });
 });
 
-describe("a board's charts (r13 aes X4)", () => {
+describe("a board's charts", () => {
   const many = Array.from({ length: 10 }, (_, i) => group(`Condition ${i + 1}`, i, [i, i + 1]));
   function Board({ wide }: { wide: boolean }) {
     const orientation = useBoardOrientation();
@@ -236,7 +236,7 @@ describe("a board's charts (r13 aes X4)", () => {
   });
 });
 
-describe("a column chart's counts (r13 aes N11)", () => {
+describe("a column chart's counts", () => {
   it("leaves out the count the board's header says once, never under each name", () => {
     const texts = (c: HTMLElement) => [...c.querySelectorAll("text")].map((t) => t.textContent);
     const said = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} options={COUNTS_SAID} />);

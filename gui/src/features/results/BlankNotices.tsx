@@ -23,7 +23,7 @@ function FileList({ label, paths, why }: { label: string; paths: string[]; why: 
   );
 }
 
-/** Why the run left a file out by itself, beside the file (r14 corr M-D, H-B). */
+/** Why the run left a file out by itself, beside the file. */
 const autoWhy = (e: AutoLeftOut): string =>
   e.why === "empty"
     ? "empty (0 bytes): nothing to read"
@@ -68,7 +68,7 @@ function Folded({ tone, title, children }: { tone: "info" | "warn"; title: strin
   const said = useId();
   return (
     <Notice tone={tone} title={title}>
-      {/* "Show" is described by the note it opens, never a bare name to a screen reader (a11y R12) */}
+      {/* "Show" is described by the note it opens, never a bare name to a screen reader */}
       <span id={said} hidden>
         {title}
       </span>
@@ -83,9 +83,9 @@ function Folded({ tone, title, children }: { tone: "info" | "warn"; title: strin
 /** Stacks of a depth run whose blank was imaged at another (Y, X) size: its per-slice level was subtracted all the same. */
 function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
   const px = ([y, x]: readonly [number, number]) => `${y} × ${x}`;
-  // the blanks by their conditions, never "the blank" when there are several (L21)
+  // the blanks by their conditions, never "the blank" when there are several
   const groups = [...new Set(sized.map((b) => b.group))];
-  // numbers for names are conditions by number ("conditions 1 and 2"), never "the blanks of 1 and 2" (r13 walk-2 L19)
+  // numbers for names are conditions by number ("conditions 1 and 2"), never "the blanks of 1 and 2"
   const named = groups.every((g) => said(g) !== g) ? `condition${groups.length === 1 ? "" : "s"} ${listed(groups)}` : listed(groups.map(said));
   const whose = `The blank${groups.length === 1 ? "" : "s"} of ${named} ${groups.length === 1 ? "was" : "were"}`;
   return (
@@ -128,13 +128,13 @@ function gapSpan(short: readonly ShortBlank[]): string {
 
 /**
  * The deep stacks' notice, naming the condition whose blank it is: "Gel A's blank is shallower than 2 of its stacks (by
- * 4.8–24 µm)"; for several conditions "The blanks are shallower than 6 of the stacks (by 4.8–24 µm)" (paper 11, fd L9).
+ * 4.8–24 µm)"; for several conditions "The blanks are shallower than 6 of the stacks (by 4.8–24 µm)".
  */
 export function shortTitle(short: readonly ShortBlank[], shared = 0): string {
   const stacks = eachOnce(short);
   const groups = [...new Set(stacks.map((b) => b.group))];
   const n = stacks.length;
-  // every condition shares the same blanks (`shared` of them): never one condition's "its blank" (r13 paper N8)
+  // every condition shares the same blanks (`shared` of them): never one condition's "its blank"
   if (shared > 0) return `The shared ${shared === 1 ? "blank is" : "blanks are"} shallower than ${n === 1 ? "1 stack" : `${n} stacks`} (by ${gapSpan(stacks)})`;
   if (groups.length === 1 && groups[0]) return `${groups[0]}\u2019s blank is shallower than ${n} of its stacks (by ${gapSpan(stacks)})`;
   return `The blanks are shallower than ${n} of the stacks (by ${gapSpan(stacks)})`;

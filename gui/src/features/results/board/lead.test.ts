@@ -48,7 +48,7 @@ const h4 = group("4 h", [10, 11, 12]);
 const h12 = group("12 h", [20, 21, 22]);
 const h72 = group("72 h", [50, 52, 54]);
 
-describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A2, r10 aesthetic 3)", () => {
+describe("a panel's lead: one line, the full sentence on request", () => {
   it("says where the means lie, how the samples sit and the pair's q, in one line of about 70 characters", () => {
     const clear = findingLead(metric, [h4, h12, h72], [test("4 h", "72 h", 0.0019, -1)]);
     expect(plain(clear)).toBe("Highest in 72 h, lowest in 4 h · no overlap · clear, q = 0.0019 for highest vs lowest");
@@ -69,7 +69,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(plain(findingLead(metric, [group("A", [1, 2]), group("B", [5, 6, 7])], [test("A", "B", 0.2, -1)]))).toBe("B higher · no overlap · not resolved (n = 3 and 2), q = 0.2");
   });
 
-  it("says a pair that is not clear one way, 'not resolved', leaving 'not clear' to the board's header (r10 aesthetic N26, r13 walk-2 L18)", () => {
+  it("says a pair that is not clear one way, 'not resolved', leaving 'not clear' to the board's header", () => {
     expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)], null, true))).toBe("72 h higher · no overlap · not resolved, q = 0.1");
     const two = [group("A", [1, 5, 9]), group("B", [2, 6, 10])];
     expect(plain(findingLead(metric, two, [test("A", "B", 0.7, -0.2)], null, true))).toBe("B higher · samples overlap · not resolved, q = 0.7");
@@ -82,29 +82,29 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(leadHasQ(metric, [h4, group("B", [11, 11, 11])], [test("4 h", "B", 0.9, 0)])).toBe(false);
   });
 
-  it("never calls a test chosen after the run clear: it is exploratory (carry-over cells N7)", () => {
+  it("never calls a test chosen after the run clear: it is exploratory", () => {
     const after = { ...test("4 h", "72 h", 0.035, -1), afterRun: true };
     expect(plain(findingLead(metric, [h4, h72], [after]))).toBe("72 h higher · no overlap · q = 0.035, test chosen after the run");
     expect(findingSentence(metric, [h4, h72], [after])).toContain("in a test chosen after the run (exploratory).");
     expect(findingSentence(metric, [h4, h72], [after])).not.toMatch(/clear difference/);
   });
 
-  it("says the measurable means with their n, never a ranking, and the censored ones by their bound (λ beyond the stack; r13 walk-2 L17)", () => {
+  it("says the measurable means with their n, never a ranking, and the censored ones by their bound (λ beyond the stack)", () => {
     const beyond = (name: string) => group(name, [], { nPrimary: 6, censoredAbove: 6, censorBound: 475 });
     const lead = findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [150, 160]), beyond("24 h"), beyond("72 h")], []);
     expect(plain(lead)).toBe("Means of the measurable: 12 h 155 µm (2), 4 h 85.0 µm (2) · 24 h and 72 h beyond 475 µm (censored)");
     expect(plain(findingLead(lambda, [group("4 h", [80, 90]), beyond("24 h")], []))).toBe("Measurable only in 4 h (85.0 µm) · 24 h beyond 475 µm (censored)");
-    // only some of a condition's samples beyond: said by their count (r10 correctness L1)
+    // only some of a condition's samples beyond: said by their count
     const some = group("24 h", [300], { nPrimary: 3, censoredAbove: 2, censorBound: 475 });
     expect(plain(findingLead(lambda, [group("4 h", [80, 90]), some], []))).toBe("Means of the measurable: 24 h 300 µm (1), 4 h 85.0 µm (2) · 2 of 3 24 h samples beyond 475 µm (censored)");
   });
 
-  it("gives the bound as a range when the censored stacks reach different depths (r9 FC2)", () => {
+  it("gives the bound as a range when the censored stacks reach different depths", () => {
     const mixed = group("24 h", [], { nPrimary: 3, censoredAbove: 3, censorBound: 139, censorBoundTop: 475 });
     expect(plain(findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), mixed], []))).toBe("Means of the measurable: 12 h 110 µm (2), 4 h 85.0 µm (2) · 24 h beyond their stacks' depths, 139–475 µm (censored)");
   });
 
-  it("never says the means are biased low when the censored condition has no measured sample (r9 FI6)", () => {
+  it("never says the means are biased low when the censored condition has no measured sample", () => {
     const allBeyond = group("24 h", [], { nPrimary: 3, censoredAbove: 3, censorBound: 475 });
     expect(findingSentence(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), allBeyond], [])).not.toContain("biased low");
     const someBeyond = group("24 h", [300], { nPrimary: 3, censoredAbove: 2, censorBound: 475 });
@@ -112,7 +112,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
   });
 });
 
-describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () => {
+describe("a full-depth window over stacks of different depths", () => {
   it("says the window spans different depths, so its values do not compare", () => {
     const table = { columns: ["role", "window_covered_um_full"], rows: [["primary", 139.2], ["primary", 475.2], ["aux", 50]] };
     expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139.2–475.2 µm across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper), and not across all conditions at once.");
@@ -128,11 +128,11 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
     expect(mixedDepthNote(oneStep, "auc_normalized_full")).toBeNull();
     const fiveSteps = { columns: ["role", "voxel_z_um", "window_covered_um_full"], rows: [["primary", 4.8, 475.2], ["primary", 4.8, 499.2]] };
     expect(mixedDepthNote(fiveSteps, "auc_normalized_full")).not.toBeNull();
-    // the share is the engine's own constant (hc L8)
+    // the share is the engine's own constant
     expect(Number(/^SAME_DEPTH = (\S+)/m.exec(readFileSync(resolve(__dirname, "../../../../../src/fluorostats/depth_contrasts.py"), "utf8"))?.[1])).toBe(SAME_DEPTH);
   });
 
-  it("leaves that window out of the run's headline, which only tests that compare can lead (r9 FC1, W45)", () => {
+  it("leaves that window out of the run's headline, which only tests that compare can lead", () => {
     const table = { columns: ["role", "window_covered_um_full"], rows: [["primary", 139.2], ["primary", 475.2]] };
     const full: Contrast = { metric: "auc_normalized", window: "full", a: "A", b: "B", nA: 3, nB: 3, p: 0.002, q: 0.012, delta: 1, test: "", correction: "", reason: "" };
     const shallow: Contrast = { ...full, window: "0_100um", q: 0.3 };
@@ -143,7 +143,7 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
   });
 });
 
-describe("a lead beside a clear test across all conditions (round-10 WALK MED)", () => {
+describe("a lead beside a clear test across all conditions (WALK MED)", () => {
   it("never says 'not clear' while the conditions differ overall", () => {
     const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [9, 10, 11])];
     const t: Contrast = { metric: "m", window: "", a: "C", b: "A", nA: 3, nB: 3, p: 0.1, q: 0.12, delta: 1, test: "", correction: "", reason: "" };
@@ -158,11 +158,11 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
     expect(statCeil(0.012)).toBe("0.012");
     expect(statCeil(0.00041)).toBe("0.00041");
     expect(statCeil(0.000412)).toBe("0.00042");
-    // a bound in scientific form drops a trailing zero, as the fixed form does (r13 aes X10)
+    // a bound in scientific form drops a trailing zero, as the fixed form does
     expect(statCeil(1e-5)).toBe("1×10⁻⁵");
     expect(statCeil(1.96e-5)).toBe("2×10⁻⁵");
     expect(statCeil(1.25e-5)).toBe("1.3×10⁻⁵");
-    // a bound that would round up to the clear level while every value is below it takes one more digit (corr L1)
+    // a bound that would round up to the clear level while every value is below it takes one more digit
     expect(statCeil(0.04912)).toBe("0.0492");
     expect(statCeil(0.0495)).toBe("0.0495");
     expect(statCeil(0.052)).toBe("0.052");
@@ -170,7 +170,7 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
   });
 });
 
-describe("the caption's fold change reads the pair the way its δ does (r9 C5, paper 16)", () => {
+describe("the caption's fold change reads the pair the way its δ does", () => {
   it("divides the first named condition's mean by the second's", () => {
     // the run tested 4 h against 72 h: δ −1.00, so the means are ×0.212, never an unsigned ×4.73
     expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h72]))).toBe("4 h vs 72 h · δ −1.00 · q = 0.01 · means ×0.212");
@@ -181,19 +181,19 @@ describe("the caption's fold change reads the pair the way its δ does (r9 C5, p
 });
 
 describe("why a measure has no test", () => {
-  it("says every condition has one sample, not that one of them does (r9 OOD P33)", () => {
+  it("says every condition has one sample, not that one of them does", () => {
     expect(whyUntested([group("Alpha", [1]), group("Beta", [2]), group("Gamma", [3])], test("Alpha", "Beta", null, null))).toBe("every condition has one sample");
   });
 
-  it("gives a reason for every untested panel: one condition, or a run with no tests (r9 IA1, CA1)", () => {
+  it("gives a reason for every untested panel: one condition, or a run with no tests", () => {
     expect(captionLine([], [h4])).toBe("Not tested: there is only one condition.");
     expect(captionLine([], [h4, h72])).toBe("Not tested: this run saved no tests between conditions.");
-    // one condition of one sample: the one condition is the reason, never its one sample (r15 quant walk S12)
+    // one condition of one sample: the one condition is the reason, never its one sample
     expect(captionLine([], [group("Alpha", [1])])).toBe("Not tested: there is only one condition.");
   });
 });
 
-describe("Compare opens on the pair the panel's finding names (r9 C6, walk-5 P1)", () => {
+describe("Compare opens on the pair the panel's finding names", () => {
   it("prefers the finding's pair, highest against lowest, over another pair that ties on q", () => {
     const tests = [test("24 h", "4 h", 0.0019, 1), test("72 h", "4 h", 0.0019, 1)];
     const groups = [h4, group("24 h", [30, 31, 32]), h72];

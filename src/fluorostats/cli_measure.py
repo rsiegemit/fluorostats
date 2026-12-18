@@ -238,7 +238,7 @@ def measure_or_error(measure, fpath) -> tuple[dict | None, str | None]:
         # its notes on the data name the file; a long stack says how far it has got
         with notes.about(Path(fpath)), preprocess.reporting(report.say_progress):
             return measure(fpath), None
-    # exception ERR-1: one unreadable file must not abort the batch; every
+    # one unreadable file must not abort the batch; every
     # failure is named on the console and in failures.csv, and the command
     # exits 1 (cli_quant.finish).
     except Exception as e:

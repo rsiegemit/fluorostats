@@ -31,7 +31,7 @@ describe("a results folder typed as a path", () => {
     api.run.mockRejectedValue(new ApiError(404, "not a results folder"));
   });
 
-  it("opens a folder of tables a script wrote, as choosing it in the list does (r29 real-data)", async () => {
+  it("opens a folder of tables a script wrote, as choosing it in the list does", async () => {
     api.files.mockResolvedValue(listing(["scores.csv", "tests.tsv"]));
     const onOpen = await typeAndOpen("/d/x");
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("/d/x"));

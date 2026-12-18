@@ -5,7 +5,7 @@ import { colourName, rampHex } from "@/lib/color";
 import { colourChoices } from "./ColorDot";
 import { emptyDraft, reducer } from "./model";
 
-// design r4 R4-6: GelMA drawn gold (the ordered series' first step) was spoken "Gold" on its dot, while its menu ticked
+// GelMA drawn gold (the ordered series' first step) was spoken "Gold" on its dot, while its menu ticked
 // "Sky blue" and offered no gold
 const palette = JSON.parse(readFileSync(join(process.cwd(), "../src/fluorostats/condition_colors.json"), "utf8")) as { series: string[]; ramp: string[] };
 
@@ -38,7 +38,7 @@ describe("the colour menu", () => {
   });
 });
 
-describe("the colour menu's swatches (design r5 R5-6)", () => {
+describe("the colour menu's swatches", () => {
   it("are named once, never with their name again as their description", async () => {
     const { render, screen, fireEvent } = await import("@testing-library/react");
     const { ColorDot } = await import("./ColorDot");

@@ -61,7 +61,7 @@ export function controlOf(config: Config): string | null {
 }
 
 /** The control's default greys as Experiment writes them when the user keeps it: the grey (--c-ctrl), and the older ones. */
-// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker; --legacy-paper-grey: the paper grey runs wrote before the figure palette's 2026-12 contrast check moved it (hc H-R1, L1);
+// --legacy-control: the control's grey as older runs of Experiment wrote it, when --c-ctrl was darker; --legacy-paper-grey: the paper grey older runs wrote, before the figure palette's contrast check moved it;
 // LEGACY_GREYS: the greys of the palettes runs wrote before (condition_colors.json `legacy`)
 const controlGreys = () => [seriesHex()[CONTROL_SERIES], ...legacyGreys(), cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
 
@@ -106,7 +106,7 @@ export function filesReadOf(config: Config): string[] {
 
 /** A stack file as its folder and name: "/d/Sample B/stack 2_2.oib" → "Sample B/stack 2_2". */
 /** Files left out by their whole names ("stack 2_2.oib"), never without their format, so p.jpg and p.png stay two; a name
-    two of them share, or a stack kept in the run has, keeps its folder ("Sample B/stack 2_2.oib") (r12 walk-4 L3, r15 walk G-1, r33 real-data N-1). */
+    two of them share, or a stack kept in the run has, keeps its folder ("Sample B/stack 2_2.oib"). */
 const stackNames = namesApart;
 
 /**
@@ -118,7 +118,7 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
   const flagged = job.flagged ?? [];
   const gone = job.left_out ?? [];
   const one = flagged.length === 1;
-  // "image" for a run of single 2D images, as its header counts them (r14 ood L10)
+  // "image" for a run of single 2D images, as its header counts them
   const noun = leftOutNoun(gone, job.left_out_why, kind);
   return [
     ...(flagged.length ? [`${flagged.length} ${one ? "sample looked like an extra field but was counted as a sample" : "samples looked like extra fields but were counted as samples"}: ${flagged.join(", ")}.`] : []),
@@ -145,7 +145,7 @@ function unusableWords(paths: readonly string[], why: Readonly<Record<string, st
 /**
  * The same notes as one-line warnings for the run's header, each with the files it names to disclose, one a line: a
  * reason every one of them shares said once before them, else each with its own, those of one reason together. Files
- * are counted by their kind: label images as such, else `noun` ("image" for a run of single 2D images) (r13 walk-4 N7).
+ * are counted by their kind: label images as such, else `noun` ("image" for a run of single 2D images).
  */
 export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, noun = "stack", kept: readonly string[] = []): HeaderNote[] {
   const flagged = job.flagged ?? [];
@@ -155,7 +155,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
   const skipped = (job.skipped ?? []).filter((p) => why[p] === undefined || UNUSABLE.test(why[p]));
   const chosen = (job.left_out ?? Object.keys(why)).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
-  // a file that could not be read or measured is no stack: called a file (r14 walk-1 N-3)
+  // a file that could not be read or measured is no stack: called a file
   const count = (paths: readonly string[], unusable = false) =>
     `${paths.length} ${paths.every((p) => why[p] === LABELS_WHY) ? "label image" : unusable ? "file" : leftOutNoun(paths, why, noun)}${s(paths.length)}`;
   // each file with why it was left out, when the run recorded it (an older job did not); a shared reason said once
@@ -167,7 +167,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
   };
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
-    // left out by choice: a plain note, never the warning an unreadable file gets (r10 injection L5/I6)
+    // left out by choice: a plain note, never the warning an unreadable file gets
     ...(chosen.length ? [{ summary: `${count(chosen)} left out`, detail: named(chosen), chosen: true }] : []),
     // left out because it could not be read or measured: the warning, with its reason
     ...(skipped.length ? [{ summary: `${count(skipped, true)} left out (${unusableWords(skipped, why)})`, detail: named(skipped) }] : []),
@@ -235,7 +235,7 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
   const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} › ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
   const counted = flags.filter((f) => f.role !== ROLE.aux);
   const kept = flags.filter((f) => f.role === ROLE.aux);
-  // a run of single planes counts images, never stacks (r15 Live/Dead R15-6)
+  // a run of single planes counts images, never stacks
   const noun = sampleNoun(null, isObj(config) && planar(config));
   const one = (n: number) => (n === 1 ? noun : `${noun}s`);
   const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;

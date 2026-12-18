@@ -23,7 +23,7 @@ function Picker() {
 }
 
 describe("Menu", () => {
-  // r37 walk F-1: a menu whose value is none of its items (the analysis not yet known) said "Analysis: , Change"
+  // a menu whose value is none of its items (the analysis not yet known) said "Analysis: , Change"
   it("is named by its label alone while no item is chosen, never with an empty name after the colon", () => {
     render(<Menu label="Analysis" value="" onChange={vi.fn()} items={[{ value: "a", label: "Apples" }]}>Change</Menu>);
     expect(screen.getByRole("button", { name: "Analysis, Change" })).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe("Menu", () => {
     expect(screen.getByRole("menuitemradio", { name: "Bananas" })).toHaveFocus();
   });
 
-  it("keeps a choice that does not fit in the arrow order, heard as unavailable, and choosing it does nothing (r13 a11y L9)", async () => {
+  it("keeps a choice that does not fit in the arrow order, heard as unavailable, and choosing it does nothing", async () => {
     const onChange = vi.fn();
     render(
       <Menu

@@ -1,5 +1,5 @@
-// A user's own column names are shown as written: never renamed by a dictionary entry meant for one command's output
-// (r14 paper G1), never changed by a capital at the start of a sentence (r14 paper G2).
+// A user's own column names are shown as written: never renamed by a dictionary entry meant for one command's output,
+// never changed by a capital at the start of a sentence.
 
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";

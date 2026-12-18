@@ -34,7 +34,7 @@ describe("SizeHistogram", () => {
     expect(label(12)).toBe("start");
   });
 
-  it("gives each row a count axis, its tallest bar's count, and says what the bars count (design r3 R3-13)", () => {
+  it("gives each row a count axis, its tallest bar's count, and says what the bars count", () => {
     const groups = [{ name: "HT29", series: 0, values: [5, 5.2, 5.4, 9, 9.1, 9.2, 9.3, 10], excluded: 0 }];
     const { container } = render(<SizeHistogram groups={groups} threshold={null} unit="µm" words={{ title: "Object diameter", things: "objects", measure: "Diameter", empty: "" }} start={histStart("eq_diameter_um")} />);
     const texts = [...container.querySelectorAll("text")].map((t) => t.textContent);
@@ -50,7 +50,7 @@ describe("SizeHistogram", () => {
     expect(lone.querySelectorAll("rect")).not.toHaveLength(0);
   });
 
-  it("gives each row's count axis 0, a middle and its tallest count (design r5 R4-7)", () => {
+  it("gives each row's count axis 0, a middle and its tallest count", () => {
     expect(countTicks(632)).toEqual([0, 316, 632]);
     expect(countTicks(1)).toEqual([0, 1]);
     expect(countTicks(0)).toEqual([0, 1]);

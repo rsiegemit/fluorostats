@@ -11,7 +11,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("the notice for a folder the system has not let the app read yet (r37 desktop-window N1)", () => {
+describe("the notice for a folder the system has not let the app read yet", () => {
   it("says nothing at first, then what it waits for and where that is allowed, and goes once the folder is open", () => {
     render(<OpeningNotice />);
     act(() => useApp.getState().setOpening("/Users/me/Downloads/Set A"));

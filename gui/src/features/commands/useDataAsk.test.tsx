@@ -15,7 +15,7 @@ function Probe({ call, onError }: { call: (a: DataAnswer) => Promise<void>; onEr
   );
 }
 
-describe("useDataAsk (r13 ood M1)", () => {
+describe("useDataAsk", () => {
   it("asks before a repeat writes among the data, and sends back the very folders it named", async () => {
     const answers: DataAnswer[] = [];
     const call = vi.fn(async (a: DataAnswer) => {

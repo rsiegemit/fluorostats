@@ -36,7 +36,7 @@ function writeChosen(tool: AnalysisId, chosen: Chosen | null) {
  * The measures on the board, remembered per analysis: the registry's usual set until the
  * user adds or takes off others. Panels follow the usual set's order, then the table's. A usual measure the choice was
  * never offered (another run's depth windows, 0–15 px where it chose among 0–50 µm and 0–100 µm) is on the board:
- * a choice keeps off only what the user took off (r15 desktop M1).
+ * a choice keeps off only what the user took off.
  */
 export function useChosenMetrics(tool: AnalysisId, all: readonly MetricSpec[], usual: readonly MetricSpec[]) {
   const [stored, setStored] = useState<Chosen | null>(() => readChosen(tool));

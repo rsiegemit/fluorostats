@@ -38,7 +38,7 @@ const deltaE = (a: string, b: string, view: number[][]) => {
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 /** CIEDE2000 (Sharma, Wu & Dalal 2005) between two colours as a reader with ``view`` sees them: closer than CIE76 to how
-    apart two hues look, which matters most for the yellows and greens CIE76 overrates (design r3 R3-6). */
+    apart two hues look, which matters most for the yellows and greens CIE76 overrates. */
 function deltaE2000(a: string, b: string, view: number[][]): number {
   const [[l1, a1, b1], [l2, a2, b2]] = [lab(a, view), lab(b, view)] as [[number, number, number], [number, number, number]];
   const cBar = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2;
@@ -85,7 +85,7 @@ describe("the found colours", () => {
     for (const ink of inks) expect(lab(ink, VIEWS.seen!)[0]).toBeGreaterThanOrEqual(55);
   });
 
-  it("keep the object inks 14 or more CIEDE2000 apart for every reader: olive and yellow, olive and salmon read as one at outline scale (design r3 R3-6)", () => {
+  it("keep the object inks 14 or more CIEDE2000 apart for every reader: olive and yellow, olive and salmon read as one at outline scale", () => {
     const inks = [1, 2, 3, 4, 5].map((k) => token(`--object-${k}`)!);
     for (const [name, view] of Object.entries(VIEWS))
       for (const [i, a] of inks.entries()) for (const b of inks.slice(i + 1)) expect(deltaE2000(a, b, view), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(14);

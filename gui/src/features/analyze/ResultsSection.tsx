@@ -30,7 +30,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
         </Notice>
       ) : (
         <div className={clsx(s.results, preview.stale && s.stale)} aria-busy={preview.computing}>
-          {/* never scrolled into view on its own: the panel opens on its headline, the numbers these qualify (r38 app-real R1) */}
+          {/* never scrolled into view on its own: the panel opens on its headline, the numbers these qualify */}
           {warnings.map((w) => (
             <Notice key={w} tone="warn" live>
               {plainMessage(w)}

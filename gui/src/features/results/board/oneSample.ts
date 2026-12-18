@@ -11,7 +11,7 @@ export function oneSampleEach(groups: readonly StripGroup[]): boolean {
 }
 
 /** Whether every condition with a sample has exactly one, one condition alone included: its values are the result, as a table,
-    never a full-width chart of one dot per measure (design r3 R3-5). */
+    never a full-width chart of one dot per measure. */
 export function oneSampleRun(groups: readonly StripGroup[]): boolean {
   const sampled = groups.filter((g) => g.nPrimary > 0);
   return sampled.length >= 1 && sampled.every((g) => g.nPrimary === 1);

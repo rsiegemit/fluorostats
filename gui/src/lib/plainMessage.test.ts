@@ -17,7 +17,7 @@ describe("plainMessage", () => {
   it("drops a reader's byte offsets and says a damaged file plainly", () => {
     expect(plainMessage("broken.tif: the file is truncated or damaged (invalid page offset 1229168)")).toBe("broken.tif: the file is cut short or damaged");
   });
-  describe("the size-limit warning (r38 app-real)", () => {
+  describe("the size-limit warning", () => {
     const WARNING = "Day 1 a.oib: objects under 53 px (6.8 µm across at this pixel size) were dropped, and that removed most of the dead signal; if the cells are that small here (a low magnification), set seg.min_diameter_um to a size in the sample or a smaller min_size.";
     beforeEach(() => takeSettingLabels([{ params: [{ name: "min_diameter_um", label: "Ignore specks smaller than", kind: "number", group: "seg" }] }]));
     afterEach(() => takeSettingLabels([]));

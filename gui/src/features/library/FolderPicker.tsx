@@ -79,7 +79,7 @@ function useBrowse(start: string | null | undefined, kind: PickerMode["kind"], d
   const files = useFiles(folder ?? null);
   const root = folder ? rootOf(folder, rootList) ?? folder : null;
   const [tookFocus, setTookFocus] = useState(false);
-  // the sub-folder the cursor is on: what "Use" means before it is opened (r14 walk-3 R13-13)
+  // the sub-folder the cursor is on: what "Use" means before it is opened
   const [pointed, setPointed] = useState<string | null>(null);
   const go = (p: string | null) => {
     setTookFocus(true);
@@ -89,7 +89,7 @@ function useBrowse(start: string | null | undefined, kind: PickerMode["kind"], d
     if (p && !runs) rememberFolder(p);
   };
   // a place to start that is no longer there (a folder moved or renamed) opens at the nearest one above it that is,
-  // never in a folder that cannot be listed (r14 walk-3 R13-13)
+  // never in a folder that cannot be listed
   const gone = !tookFocus && !!folder && files.isError && isMissing(files.error);
   useEffect(() => {
     if (gone && folder && dirname(folder) !== folder && rootOf(dirname(folder), rootList)) setFolder(dirname(folder));
@@ -130,7 +130,7 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
   // in a dialog it is part of the dialog: the dialog's close and the picker's Cancel, never a third, and no shadow
   const inDialog = useContext(InDialog);
   const { go, setTicked } = browse;
-  // opened under a form (Save in → A folder…), it is brought into view, never left under the footer (r12 a11y L2)
+  // opened under a form (Save in → A folder…), it is brought into view, never left under the footer
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!inDialog) box.current?.scrollIntoView?.({ block: "nearest" });
@@ -195,7 +195,7 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
 
 const noStacks = { title: "No stacks here", body: (formats?: FileFormat[]) => `Open a folder with z-stacks: ${formatsText(formats)}` };
 const EMPTY: Record<PickerMode["kind"], { title: string; body: (formats?: FileFormat[]) => string }> = {
-  // said once: the title says there are none, the body only what follows (r13 walk-3 R13-15)
+  // said once: the title says there are none, the body only what follows
   folder: { title: "No sub-folders", body: () => "Choose this folder anyway, or open another." },
   stacks: noStacks,
   stack: noStacks,
@@ -266,14 +266,14 @@ const shortName = (folder: string) => middleTruncate(basename(folder), BUTTON_NA
 
 /** The picker's buttons: what choosing means depends on the mode. */
 function PickerFoot({ browse: { target: folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: PickerMode; onCancel: () => void }) {
-  // tables written by a script, not by a FluoroStats run (no run record): said so, and they open as tables (r14 walk-1 M-l)
+  // tables written by a script, not by a FluoroStats run (no run record): said so, and they open as tables
   // a folder inside the run's data, or any other the server calls data, stays choosable (the server asks first), but is never the suggested answer
   const inData = mode.kind === "folder" && !!folder && !!mode.data && within(folder, mode.data);
   const guarded = useDataFolder(mode.kind === "folder" && mode.data !== undefined ? folder ?? null : null).data;
   const holder = !inData && folder && guarded?.folder && guarded.holds ? { folder: guarded.folder, holds: guarded.holds } : null;
   const asks = inData || !!holder;
   const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => isTableName(e.name));
-  // the data note describes the action button too, so the warning is heard where the choice is made (r13 a11y L7)
+  // the data note describes the action button too, so the warning is heard where the choice is made
   const dataNote = useId();
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (

@@ -66,8 +66,8 @@ interface DotScales {
 /**
  * One notation for every number a chart writes, its ticks and its mean labels alike: from a largest value of 100,000 in
  * thousands ("368 k", "51.2 k"), from a million in millions ("1.15 M", "0.990 M"), else the values as they are; and the
- * means at the precision the headline writes them, each to three significant figures ("304" beside "92.8", never "93":
- * r14 walk-2 L-e); a mean of counts to one decimal at most, none when every mean is whole.
+ * means at the precision the headline writes them, each to three significant figures ("304" beside "92.8", never "93");
+ * a mean of counts to one decimal at most, none when every mean is whole.
  */
 export interface ChartNumbers {
   /** What each value is divided by, and the multiple's letter after it ("" for none). */
@@ -81,8 +81,8 @@ export interface ChartNumbers {
 const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
 
 /** From this largest value a chart writes thousands ("k"), and from the next millions ("M"); the last: the least value
-    the notation writes (millions down to 0.1 M, so "1.15 M" sits on a "1.5 M" axis, never "1,149 k" on "1,500 k": r13
-    aes N8; never "0.080 M"). */
+    the notation writes (millions down to 0.1 M, so "1.15 M" sits on a "1.5 M" axis, never "1,149 k" on "1,500 k";
+    never "0.080 M"). */
 const COMPACT: readonly [number, number, string, number][] = [
   [1e6, 1e6, "M", 1e5],
   [1e5, 1e3, "k", 1e3],
@@ -93,21 +93,21 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   const k = format === "percent" ? 100 : 1;
   const largest = Math.max(0, ...drawnValues(groups).filter(Number.isFinite).map((v) => Math.abs(v * k)));
   // one prefix for the panel, and never a value below 1 with it ("80 k", never "0.080 M"): the largest prefix that
-  // every non-zero mean and the first tick above 0 reach (r12 walk-2 L22)
+  // every non-zero mean and the first tick above 0 reach
   const firstTick = scaleLinear().domain([0, largest]).nice(TICKS.journal).ticks(TICKS.journal).find((t) => t > 0) ?? largest;
   const least = Math.min(firstTick, ...groups.flatMap((g) => (g.mean === null || g.mean === 0 ? [] : [Math.abs(g.mean * k)])));
   const [, div, suffix] = COMPACT.find(([at, , , floor]) => largest >= at && least >= floor) ?? [0, 1, ""];
   const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
   const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
-  // a fraction of a count to one decimal, never past three significant figures ("2,110", never "2,105.8": r15 quant walk S12);
-  // from 100 every mean to three, a whole one too ("17,200" beside "12,400", never "17,212": r29 real-data N2)
+  // a fraction of a count to one decimal, never past three significant figures ("2,110", never "2,105.8");
+  // from 100 every mean to three, a whole one too ("17,200" beside "12,400", never "17,212")
   const decimals = counts && div === 1 ? (Math.max(...means.map(Math.abs)) >= 100 ? -1 : means.every(Number.isInteger) ? 0 : 1) : -1;
   return { div, suffix, decimals };
 }
 
 /** A number in a chart's notation: "368 k", "51.2 k", "4.5". */
 const inNotation = (v: number, n: ChartNumbers, decimals: number, count = true) =>
-  // zero is "0" in any notation, never "0 k" or "0.0 M" (aes N8); past 999 k in millions to three figures, never "1,149 k" (r13 walk-6 M6)
+  // zero is "0" in any notation, never "0 k" or "0.0 M"; past 999 k in millions to three figures, never "1,149 k"
   v === 0 && n.suffix ? "0" : n.suffix === "k" && Math.abs(v) >= 1e6 ? `${millions(v)}\u00a0M` : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals, count)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
 
 /** `v` in millions to three significant figures, no trailing zeros: "1.15", "1", "1.2". */
@@ -131,7 +131,7 @@ export const drawnValues = (groups: readonly StripGroup[]) =>
 export const censoredText = (g: Pick<StripGroup, "name">, bound: number | null) => `${g.name}: ${boundText({ censorBound: bound })} (right-censored)`;
 
 /** `pitched`: the width the conditions' columns take at their widest pitch, when less than `w`: they are centred in the
-    chart, whose axis and gridlines still span all of `w`, so a chart fills its panel (r12 aes N5, walk-2 L23). */
+    chart, whose axis and gridlines still span all of `w`, so a chart fills its panel. */
 export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins, pitched = w): DotScales {
   const all = drawnValues(groups);
   const lo = Math.min(...all);
@@ -173,7 +173,7 @@ export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFo
   return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Math.abs(v) >= 100 ? -1 : Number.isInteger(v) ? 0 : 1) : -1, false);
 }
 
-/** How far a box's whiskers reach, in box heights (IQR): one number for the box and its caption (hc L7). */
+/** How far a box's whiskers reach, in box heights (IQR): one number for the box and its caption. */
 export const WHISKER_IQR = 1.5;
 
 /** The quartiles and whisker ends (`WHISKER_IQR`, clipped to the data) of some values. */
@@ -206,7 +206,7 @@ const NO_VALUE = "no value";
  */
 export function countLines(g: StripGroup, control: boolean, why = NO_VALUE): string[] {
   const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
-  // time points counted as samples are said as what they are: time points of their files (r10 correctness L3)
+  // time points counted as samples are said as what they are: time points of their files
   const unit = g.files === undefined ? "samples" : "time points";
   const of = g.files === undefined ? "" : ` of ${plural(g.files, "files")}`;
   const counted = `${lacking ? `${g.n} of ${plural(g.nPrimary, unit)}` : plural(g.n, unit)}${of}`;
@@ -222,7 +222,7 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE): str
 }
 
 /** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm); stacks of different depths by their depths, never a
-    range as a bound ("beyond their stacks' depths, 139–475 µm": r13 walk-2 L16); "> the stack" when the run did not record it. */
+    range as a bound ("beyond their stacks' depths, 139–475 µm"); "> the stack" when the run did not record it. */
 const boundText = (g: Pick<StripGroup, "censorBound" | "censorBoundTop">) => {
   if (g.censorBound == null) return "> the stack";
   const span = `${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(sig3(v)))} ${shownUnits("µm")}`;
@@ -246,6 +246,6 @@ export interface DotOptions {
   values: boolean;
   counts: boolean;
   /** The board's header already says every chart's count ("2 samples in each condition"): the caption under the
-      names leaves it out and says only the rest (r12 aes N11). */
+      names leaves it out and says only the rest. */
   countsSaid?: boolean;
 }

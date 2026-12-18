@@ -9,7 +9,7 @@ import s from "./Board.module.css";
  * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
  */
 export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
-  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)" (aes R2, walk-4 N12)
+  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)"
   const full = labelWithUnit(label, unit);
   let head = 0;
   while (head < label.length && label[head] === full[head]) head++;
@@ -18,7 +18,7 @@ export function unitParts(label: string, unit: string | null | undefined): [stri
   return [label.slice(0, head), full.slice(head, full.length - tail), label.slice(label.length - tail)];
 }
 
-/** A range in a name ("0–100 µm"): kept on one line, never broken after its dash (r12 desktop X11). */
+/** A range in a name ("0–100 µm"): kept on one line, never broken after its dash. */
 const RANGE = /(\d[\d.,]*–\d[\d.,]*(?:\s(?:µm|px|slices|h|%))?)/;
 
 /** Text with each range held on one line (`RANGE`), its words otherwise as they are. */
@@ -42,7 +42,7 @@ export function NoBreakRanges({ text }: { text: string }) {
 const unitOf = (metric: Pick<MetricSpec, "format" | "unit">) => (metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit);
 
 /** `MeasureName`'s words as one plain text, for a control's accessible name: its drawn spans would be joined with a stray
-    space before the comma ("(µm) , 0–50 µm") in WebKit (r14 desktop L5). */
+    space before the comma ("(µm) , 0–50 µm") in WebKit. */
 export const measureText = (metric: Pick<MetricSpec, "label" | "format" | "unit">) => unitParts(metric.label, unitOf(metric)).join("");
 
 export function MeasureName({ metric, className, unitClass }: { metric: Pick<MetricSpec, "label" | "format" | "unit">; className?: string; unitClass?: string }) {

@@ -15,7 +15,7 @@ describe("Methods on λ beyond the depths sampled", () => {
     expect(censoredSentence(null)).toBe("");
     expect(censoredSentence(0)).toBe("No stack's λ lay beyond the depths sampled (none was right-censored).");
   });
-  it("says the count once: not again when the fit sentence said it (r13 paper N5)", () => {
+  it("says the count once: not again when the fit sentence said it", () => {
     expect(censoredSentence(13, false, true)).not.toContain("λ was right-censored in");
     expect(censoredSentence(13, false, true)).toMatch(/^A well-fitting λ longer than the stack/);
   });
@@ -40,7 +40,7 @@ describe("Methods on the λ pairs a depth run tested", () => {
     expect(methodsParagraph(run, undefined, testedOf([...auc, lambda(null), lambda(null), lambda(null)]))).toContain(`Penetration constant λ was not tested (${censored}).`);
   });
 
-  it("points to the censoring rule it has just stated rather than repeating it, with no nested parentheses (r14 walk-2 L-d)", () => {
+  it("points to the censoring rule it has just stated rather than repeating it, with no nested parentheses", () => {
     const text = methodsParagraph(run, undefined, testedOf([...auc, lambda(0.04), lambda(null), lambda(null)]), [], { censored: 2 });
     expect(text).toContain("A λ comparison involving a condition with censored stacks was not tested");
     expect(text).toContain("Penetration constant λ was tested for 1 of the 3 pairs; the other 2 were not tested, as the censoring rule above says.");
@@ -81,7 +81,7 @@ describe("λ biased high without a blank", () => {
   });
 });
 
-// gen-engine M1: a dye channel left to the run is named as the run chose it, never left unsaid
+// a dye channel left to the run is named as the run chose it, never left unsaid
 describe("the dye channel a depth or bright-region run chose by name", () => {
   const run = (tool: string) => ({ tool, status: "complete", _environment: env, resolved: { channel: null, groups: ["A", "B"].map((n) => twoStacks(n)) }, files_read: { stacks: [], backgrounds: [] } });
   it("names it as chosen automatically", () => {

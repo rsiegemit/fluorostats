@@ -10,7 +10,7 @@ import { columnLabel, knownColumn, summaryColumn } from "@/lib/columnLabel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
-describe("a depth run's profile tables (r13 walk-6 M5)", () => {
+describe("a depth run's profile tables", () => {
   it("name every column in words, in the board's spelling, never the CSV's", () => {
     const columns = ["raw_mean", "bg_subtracted", "normalized", "n_primary_stacks", "bg_subtracted_mean", "bg_subtracted_sem", "normalized_mean", "normalized_sem", "lambda_mean_um", "lambda_sem_um", "n_lambda_ok", "r_squared_mean", "n_partial"];
     const labels = columns.map((c) => columnLabel(c, "depth"));
@@ -37,7 +37,7 @@ describe("a Live/Dead run's counting columns", () => {
 });
 
 describe("a table column's decimals", () => {
-  it("follow the column's smallest value, so no value reads coarser than the board writes it (r13 walk-6 M6b)", () => {
+  it("follow the column's smallest value, so no value reads coarser than the board writes it", () => {
     const area = col("area_um2");
     const values = [0.143, 2.31, -1.2];
     const d = columnDecimals(values);
@@ -55,7 +55,7 @@ describe("a table column's decimals", () => {
     expect(columnDecimals([0.00004, 0.00007])).toBeUndefined();
     expect(columnDecimals([2e8, 5])).toBeUndefined();
     expect(columnDecimals([])).toBeUndefined();
-    // a column of small values some of them tiny: all in one scientific style, never "6.70×10⁻⁴" beside "0.00157" (r14 walk-6 L25)
+    // a column of small values some of them tiny: all in one scientific style, never "6.70×10⁻⁴" beside "0.00157"
     const sem = { name: "normalized_sem", index: 0, type: "number", integer: false } as const;
     const d = tableDecimals([0.00067, 0.00157, 0.0123]);
     expect(d).toBe(SCIENTIFIC);
@@ -66,7 +66,7 @@ describe("a table column's decimals", () => {
     expect(cellText(0.00004, col("x"), null, undefined)).toBe(cellText(0.00004, col("x"), null));
   });
 
-  it("give an angle and its spread one decimal in every row, a mean near 0° too (r15 ood N14)", () => {
+  it("give an angle and its spread one decimal in every row, a mean near 0° too", () => {
     const mean = col("texture_orientation_deg_mean");
     const sd = col("texture_orientation_deg_std");
     const dm = tableDecimals([89.99557, 0.001597], mean, "quant2d");
@@ -89,7 +89,7 @@ describe("a run's tables in words", () => {
     expect(columnLabel("cliffs_delta", "domains")).toBe("Cliff's δ");
     // a share is shown in % everywhere, tables as on the board
     expect(columnLabel("volume_fraction", "domains")).toBe("Share of material volume (%)");
-    // a name that ends in its own qualifier takes the unit inside it, as the board writes it (r14 walk-3 N12)
+    // a name that ends in its own qualifier takes the unit inside it, as the board writes it
     expect(columnLabel("viability_area", "viability")).toBe("Viability (by area, %)");
     expect(cellText(0.0604, col("live_cov_frac"), "viability")).toBe("6.04");
     expect(cellText(null, col("live_cov_frac"), "viability")).toBe("—");
@@ -111,10 +111,10 @@ describe("a run's tables in words", () => {
     expect(cellText("full", col("window", "text"), "depth")).toBe("full depth");
     expect(cellText("Benjamini-Hochberg FDR across 18 window x group-pair tests", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 18 tests (window × condition pair)");
     expect(cellText("Benjamini-Hochberg FDR across 6 switched-on measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (switched-on measure × condition pair)");
-    // an analysis's built-in secondary family, as the engine names it (r14 walk-1 N-1)
+    // an analysis's built-in secondary family, as the engine names it
     expect(cellText("Benjamini-Hochberg FDR across 6 secondary measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (secondary measure × condition pair)");
     expect(cellText("Benjamini-Hochberg FDR across 1 secondary measure", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 secondary measure");
-    // one noun for a pair (r13 corr, r12 L9)
+    // one noun for a pair
     expect(cellText("Benjamini-Hochberg FDR across 6 group pairs", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 6 condition pairs");
   });
 
@@ -166,7 +166,7 @@ describe("a run's tables in words", () => {
     expect([...quietColumns(columns, [["a", 0], ["b", 2]])]).toEqual([]);
   });
 
-  it("starts Sample or extra field hidden when every row is a sample (r13 walk-3 R13-16)", () => {
+  it("starts Sample or extra field hidden when every row is a sample", () => {
     const columns = [{ ...col("stack", "text"), index: 0 }, { ...col("role", "text"), index: 1 }];
     expect([...quietColumns(columns, [["a", "primary"], ["b", "primary"]])]).toEqual([1]);
     expect([...quietColumns(columns, [["a", "primary"], ["b", "aux"]])]).toEqual([]);
@@ -189,7 +189,7 @@ describe("a run's tables in words", () => {
     expect(fileLabel("objects.csv", labels)).toBe("Per object");
     expect(fileLabel("domains_per_stack.csv", labels)).toBe("Per stack");
     expect(fileLabel("per_file.csv", labels)).toBe("Per stack");
-    // a file an analysis of single 2D images writes too: its run calls its samples images (r13 hc L-q)
+    // a file an analysis of single 2D images writes too: its run calls its samples images
     expect(fileLabel("per_file.csv", fileLabels(TEST_CATALOG, [], "quant2d"))).toBe("Per image");
     expect(fileLabel("per_file.csv", fileLabels(TEST_CATALOG, [], "quant3d"))).toBe("Per stack");
     expect(fileLabel("domains_group_summary.csv", labels)).toBe("Per condition");
@@ -226,7 +226,7 @@ describe("every column the table commands write, in words", () => {
   const snake = /^[a-z0-9]+(_[a-z0-9]+)+$/;
 
   // a column named in its own table's words (an agreement table's two methods, `numeratorFirst`) has no global name,
-  // so a user's own column called a or b keeps its name (r14 paper G1)
+  // so a user's own column called a or b keeps its name
   it.each(written)("%s: %s has a dictionary or table name, and no header shows it raw", (file, column) => {
     const cols = (commandColumns as Record<string, string[]>)[file]!;
     const own = numeratorFirst(cols.map((name, index) => ({ index, name, type: "text" as const, integer: false }))).find((c) => c.name === column)?.label;
@@ -253,7 +253,7 @@ describe("every column the table commands write, in words", () => {
 });
 
 describe("one name for each column", () => {
-  // Regression (L8): the methods and statistics views named columns a second time
+  // Regression: the methods and statistics views named columns a second time
   it("is written only in the dictionary: no results view repeats a column's words", () => {
     const dir = join(process.cwd(), "src", "features", "results");
     const words = [...readFileSync(join(process.cwd(), "src", "lib", "columnLabel.ts"), "utf8").matchAll(/^ {2}\w+: "([^"]{12,})",$/gm)].map((m) => m[1]!);
@@ -270,7 +270,7 @@ describe("one name for each column", () => {
   });
 });
 
-describe("a folder run's tables in the board's words (r8 N5)", () => {
+describe("a folder run's tables in the board's words", () => {
   it("names a condition summary's columns by measure and statistic, a share's in %", () => {
     expect(columnLabel("total_length_um_count", "quant3d")).toBe("Network length, n");
     expect(columnLabel("total_length_um_std", "quant3d")).toBe("Network length, SD (µm)");
@@ -301,13 +301,13 @@ describe("a depth fit's cells read with their row", () => {
     const ok = col("lambda_fit_ok", "number", true);
     expect(cellText(1, ok, "depth", undefined, row({}))).toBe("Yes");
     expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: 0.8149 }))).toBe("No: R² 0.81");
-    // a fit of no use is 0.00, never -0.00 (r33 real-data W-1); a real negative R² keeps its minus
+    // a fit of no use is 0.00, never -0.00; a real negative R² keeps its minus
     expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: -8.4e-7 }))).toBe("No: R² 0.00");
     expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: -0.31 }))).toBe("No: R² −0.31");
     expect(cellText(0, ok, "depth", undefined, row({ lambda_censored: "above", lambda_bound_um: 475.2 }))).toBe("Beyond the stack (> 475 µm)");
     expect(cellText(0, ok, "depth", undefined, row({}))).toBe("No");
   });
-  it("give R² at two decimals, a useless fit 0.00 (r14 ood L7)", () => {
+  it("give R² at two decimals, a useless fit 0.00", () => {
     const r2 = col("lambda_r_squared");
     expect(cellText(-5.36e-8, r2, "depth", undefined, row({}))).toBe("0.00");
     expect(cellText(0.98765, r2, "depth", 3, row({}))).toBe("0.99");
@@ -329,7 +329,7 @@ describe("a depth fit's cells read with their row", () => {
   });
 });
 
-describe("a trend table's statistic column (r15 paper N24)", () => {
+describe("a trend table's statistic column", () => {
   it("gives a Jonckheere–Terpstra J as the count it is beside a ρ at its decimals", () => {
     const row = (test: string) => (name: string) => ({ test })[name];
     const stat = col("statistic");

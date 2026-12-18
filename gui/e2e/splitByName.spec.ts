@@ -1,4 +1,4 @@
-// Folders named as dates, each holding the same file names (r29 real-data N34): the fill says the file names read as
+// Folders named as dates, each holding the same file names: the fill says the file names read as
 // conditions, and one button reads them so, with an Undo, recorded as --condition-from filename names them.
 
 import path from "node:path";
@@ -45,7 +45,7 @@ test("folders named as dates are read as the conditions the file names say, with
   ]);
 });
 
-// r31 real-data G-1: both days hold Ctrl_1 ... Drug_2, so a condition after the split held two stacks of each name, all
+// both days hold Ctrl_1 ... Drug_2, so a condition after the split held two stacks of each name, all
 // labelled alike, and six "Two samples are labelled" problems blocked Run with the tiles reading "1 2 1 2".
 test("stacks of one name from different date folders are labelled apart by their folder, and Run is not blocked", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "sessions"))}`);

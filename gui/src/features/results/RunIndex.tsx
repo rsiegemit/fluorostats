@@ -85,7 +85,7 @@ export function runSize(config: Run["config"] | null, perSample: Table | null = 
   const seen = new Set(names);
   // only a table read whole can say a condition measured nothing
   const empty = names.length && whole ? order.filter((c) => !seen.has(c)).length : 0;
-  // a time-lapse whose time points were counted as samples: its files, and the time points they hold (corr L7)
+  // a time-lapse whose time points were counted as samples: its files, and the time points they hold
   const files = timePointsCounted(config) && whole && label && perSample.columns.includes(label) && group ? [...filesPerCondition(perSample, group, label).values()].reduce((a, n) => a + n, 0) : 0;
   const head = of || (files && stacks ? `${files} ${files === 1 ? "file" : "files"} (${stacks} time points) in ` : stacks ? `${stacks} ${noun}${stacks === 1 ? "" : "s"} in ` : "");
   return `${head}${count(order.length, "condition", undefined, true)}${empty ? `, ${numberWord(empty)} with nothing measured` : ""}`;
@@ -114,7 +114,7 @@ function ParentLink({ job }: { job: Job | null }) {
 
 /**
  * An opened folder's name under its title, when the title its record gives is not that name: two opened runs of one
- * title are told apart (r10 walk-1 L9). Null when the title is the folder's name.
+ * title are told apart. Null when the title is the folder's name.
  */
 export const folderFact = (title: string, path: string): string | null => (basename(path) && basename(path) !== title ? `Folder ${basename(path)}` : null);
 
@@ -132,13 +132,13 @@ const BreakingTitle = ({ title }: { title: string }) =>
   ));
 
 /** One line that warns (or notes a choice); what it names behind a disclosure: a sentence, or a list one item a line,
-    never a run-on paragraph of names (r13 walk-4 N7). */
+    never a run-on paragraph of names. */
 function Note({ note: n }: { note: { summary: string; detail: string | readonly string[]; chosen?: boolean } }) {
   return (
     <details className={s.stackNote}>
       <summary>
         {n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
-        {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, walk-4 L13) */}
+        {/* one chevron, the app's own on every summary (base.css), never a second after the words */}
         {n.summary}
       </summary>
       {typeof n.detail === "string" ? (
@@ -171,8 +171,8 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
-  // a run of single 2D images counts its files as images, never stacks (r13 walk-4), as does one whose every file was a
-  // single plane (r14 walk-3 R14-4)
+  // a run of single 2D images counts its files as images, never stacks, as does one whose every file was a
+  // single plane
   const noun = sampleNoun(useAnalyses().data?.find((a) => a.id === tool), !!run?.config && planar(run.config));
   const moved = useInputMoved(job, run, path, tool);
   const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label, noun), status, timing, moved].filter((f): f is string => !!f);
@@ -217,7 +217,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   );
 }
 
-/** The one name, in both menus that offer it, for saving a whole run (desktop X3): a sheet follows in the app, so its ellipsis. */
+/** The one name, in both menus that offer it, for saving a whole run: a sheet follows in the app, so its ellipsis. */
 export const ZIP_LABEL = `${SAVE_VERB} everything as a .zip${host.desktop ? "…" : ""}`;
 
 /** The one export menu: the run's main tables and record to download, and its folder's path to copy. */

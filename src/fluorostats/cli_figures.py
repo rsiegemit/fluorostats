@@ -51,7 +51,7 @@ def library_default(func: Callable, param: str):
 
 def use_style(style: str, font_scale: float) -> None:
     """Draw in the `pubfig` theme ``style`` from matplotlib's defaults, so a figure
-    does not depend on a theme set earlier in the process (REU-4)."""
+    does not depend on a theme set earlier in the process."""
     plt.rcdefaults()
     pubfig.apply_style(style, font_scale)
 

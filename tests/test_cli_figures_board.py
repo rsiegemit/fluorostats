@@ -18,7 +18,7 @@ def run(*args):
 
 
 def test_figure_draws_what_the_board_draws_with_where_mean_and_percent(tmp_path, monkeypatch):
-    # Regression (A1): the figure sheet's PDF drew extra fields as samples, a median bar,
+    # Regression: the figure sheet's PDF drew extra fields as samples, a median bar,
     # fractions and the raw column name; the board draws primaries, their mean, in %.
     table = tmp_path / "per_stack.csv"
     pd.DataFrame(

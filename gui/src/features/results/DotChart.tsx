@@ -59,7 +59,7 @@ const NOTE_CHAR_W = 5.6;
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 /**
- * The dot chart's layout, named (r10 hardcoded H3): room past the longest label, the narrowest label column, the
+ * The dot chart's layout, named: room past the longest label, the narrowest label column, the
  * chart width from which notes show beside the rows, the narrowest note column as a share of `NOTE_W`, the gap
  * before a note, a row's height with one line and with a second line (or a sub line), and a clipped interval's cap.
  */

@@ -48,7 +48,7 @@ export function sliceMismatch(analysis: Shape, name: string, slices: number | nu
 export const STACK_FORMATS = "TIFF, OIB, CZI, LIF or ND2 files";
 
 /** Why an analysis that reads stack files cannot read a single picture (PNG, JPEG, BMP: `StackMeta.picture`), which only an
-    analysis of 2D images reads; null when it can (r15 Live/Dead R15-4). */
+    analysis of 2D images reads; null when it can. */
 export function pictureMismatch(analysis: Shape, name: string, picture: boolean | undefined): { message: string; fix: string } | null {
   if (!picture || analysis.planes === "2d") return null;
   return { message: `${name} is a single picture, and ${analysis.title} reads ${STACK_FORMATS}.`, fix: "Choose an analysis of 2D images." };
@@ -61,7 +61,7 @@ export function channelMismatch(analysis: Shape, name: string, channels: number 
 }
 
 /** Why an analysis is greyed in a list of analyses for stacks of `slices` and `channels` ("needs a z-stack", "needs two
-    channels"), null when it fits: one rule for Explore's and Experiment's lists (r14 walk-6 N5). */
+    channels"), null when it fits: one rule for Explore's and Experiment's lists. */
 export function analysisUnfit(analysis: Shape, slices: number | null | undefined, channels: number | null | undefined, picture?: boolean): string | null {
   if (sliceMismatch(analysis, "", slices)) return slices === 1 ? "needs a z-stack" : "needs 2D images";
   if (pictureMismatch(analysis, "", picture)) return `needs ${STACK_FORMATS}`;
@@ -74,7 +74,7 @@ const PLACE_NAME = /^\s*(c|ch|channel)\s*\d+\s*$/i;
 /**
  * Why a live/dead count computes no viability on a stack whose channels are all named, none of them for a live or a dead
  * stain (an immunostain: AF405, AF488, AF568), while that role is left to the engine: it would take the role's channel by
- * place and give a viability of stains that are none (r14 walk-2 L-c). Null when it can, when a channel is unnamed (its
+ * place and give a viability of stains that are none. Null when it can, when a channel is unnamed (its
  * stain is unknown: the engine's caveat says so), or the role's channel was chosen in the settings.
  */
 export function dyeMismatch(analysis: Shape, name: string, names: readonly string[] | undefined, values: Readonly<Record<string, unknown>>): { message: string; fix: string } | null {

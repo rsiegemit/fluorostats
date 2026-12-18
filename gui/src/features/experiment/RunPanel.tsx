@@ -63,7 +63,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
               Settings
             </h3>
             {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
-            {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
+            {/* never the catalog's ranges shown as if they were the stacks' */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             {ex.analysis && <PresetPicker analysis={ex.analysis} values={ex.settings} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
             {ex.analysis && <PresetHint analysis={ex.analysis} values={ex.settings} stackPath={ex.draft.conditions[0]?.stacks[0]?.path} folder={dataFolder(ex.draft)} onApply={(set) => Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v))} />}
@@ -81,7 +81,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
 }
 
 /** Depth in slices while no z-step is recorded or given for the run, whatever the in-plane size: the depth windows' help says so, as the run measures them and as
-    Explore says them (r15 ood L4, r33 real-data N-1, r35 prep gaps). */
+    Explore says them. */
 function useDepthInSlices(ex: Experiment) {
   const meta = ex.meta?.data;
   const given = ex.settings ?? {};
@@ -97,12 +97,12 @@ function useDepthInSlices(ex: Experiment) {
 export const inPixels = (asks: Experiment["imagingAsks"], given: Record<string, unknown>): boolean =>
   !!asks && asks.uncalibrated.n > 0 && (asks.uncalibrated.others ?? 0) === 0 && asks.uncalibrated.xy !== false && !given.pixel_size_um;
 
-/** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
+/** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points, and no 2D shortcuts to compare on single planes. */
 const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!ex.manifestKind, timeLapse: ex.timeLapse }).filter((p) => !(p.name === SHORTCUTS_2D && ex.unavailable?.[SHORTCUTS_2D]));
 
 /** The analysis name with a quiet "Change" menu, and one sentence on what it measures. */
 function AnalysisHead({ ex }: { ex: Experiment }) {
-  // the analysis the stacks will open on is not known while they are read: nothing is named that would then change (r33 real-data F1)
+  // the analysis the stacks will open on is not known while they are read: nothing is named that would then change
   const held = !ex.analysisId && !!ex.loading;
   return (
     <section className={s.head} aria-label="Analysis" aria-busy={held || undefined}>
@@ -114,7 +114,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           value={held ? "" : (ex.analysis?.id ?? "")}
           items={ex.analyses.map((a) => {
             // an analysis of depth on 2D pictures (or 2D coverage on z-stacks, Live/Dead on one channel) is greyed with why,
-            // never offered to fail later: Explore's rule (r14 walk-6 N5)
+            // never offered to fail later: Explore's rule
             const unfit = a.id === ex.analysis?.id ? null : analysisUnfit(a, ex.firstSlices, ex.firstChannels, ex.firstPicture);
             return { value: a.id, label: unfit ? `${a.title} (${unfit})` : a.title, disabled: !!unfit };
           })}
@@ -128,14 +128,14 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         </Menu>
       </div>
       {ex.analysis && !held && <p className={s.summary}>{ex.analysis.summary}</p>}
-      {/* first in the column, under what the run measures: never below the fold of a short window (r13 walk-3 L-a) */}
+      {/* first in the column, under what the run measures: never below the fold of a short window */}
       <RunNameField ex={ex} />
     </section>
   );
 }
 
 /** The run's name; one typed for another analysis, or for the stacks of another dataset, is said so, with the way back
-    to this run's own name (r12: a name typed for one dataset carried into a fill from another). */
+    to this run's own name (a name typed for one dataset carried into a fill from another). */
 function RunNameField({ ex }: { ex: Experiment }) {
   const [typed, setTyped] = useState<{ analysis: string | null; dataset: string | null } | null>(null);
   const shownFor = ex.analysis?.title ?? null;
@@ -422,7 +422,7 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
 const UNFITTED = "The depth ranges are fitted to the stacks once they are added.";
 
 /** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run.", or
-    "1 question before the run." when Run asks one (r13 aes X6). */
+    "1 question before the run." when Run asks one. */
 const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
 /** "Ready to run. 1 question comes first: stacks above the sample." One plain line: what comes first, never the detail. */
@@ -433,7 +433,7 @@ const dueText = (topics: readonly string[]) => `Ready to run. ${topics.length ==
 const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
 
 /** The status line while the data question is open: never "Ready to run." under it; short, so it fits the footer at
-    1280 × 800, and true of any folder that holds data, read by the run or not (r13 walk-2 L6). */
+    1280 × 800, and true of any folder that holds data, read by the run or not. */
 export const DATA_ASK_STATUS = "Not started: its folder holds data. Choose above where to keep its files.";
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
@@ -493,7 +493,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         <div ref={status} tabIndex={-1} data-run-status="" aria-live="polite">
           <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
-        {/* the standing notes once the check is final, never one by one under "Checking…" (r13 desktop X6) */}
+        {/* the standing notes once the check is final, never one by one under "Checking…" */}
         {(!q.shown || ex.blocked) && !ex.checking ? notes : null}
         {/* what the planes are may unblock the experiment (planes read as z, unfit for a 2D analysis): asked even then */}
         {(!ex.blocked || q.shown === "planes") && <Question ex={ex} q={q} onJump={onJump} />}

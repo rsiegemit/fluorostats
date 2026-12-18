@@ -21,7 +21,7 @@ describe("a listed run's second line", () => {
   });
 });
 
-describe("a run's name on the home screen (design r3 R3-18)", () => {
+describe("a run's name on the home screen", () => {
   it("keeps what sets a sweep's runs apart whole, the run's name giving way first", () => {
     expect(nameParts("Hydrogel permability — Dye penetration · Surface slices to normalise by 5")).toEqual(["Hydrogel permability — Dye penetration", " · Surface slices to normalise by 5"]);
     expect(nameParts("HT29 — 3D network and coverage")).toEqual(["HT29 — 3D network and coverage", ""]);

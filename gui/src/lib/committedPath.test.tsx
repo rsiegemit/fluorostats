@@ -4,7 +4,7 @@ import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate } from "r
 import { describe, expect, it } from "vitest";
 import { committedPath, useCommittedPath } from "./committedPath";
 
-// r3 L6: Experiment's cleanup read the browser's address to tell where it was left for; the router's own route is read now
+// Experiment's cleanup read the browser's address to tell where it was left for; the router's own route is read now
 describe("the route a view is left for", () => {
   it("is the router's, read in the left view's cleanup, whatever the browser's address says", () => {
     const seen: string[] = [];

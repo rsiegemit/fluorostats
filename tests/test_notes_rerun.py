@@ -1,5 +1,5 @@
 """A run records its own notes even when an earlier run in the same process raised the
-same one (the interface runs commands in-process; ERR-2)."""
+same one (the interface runs commands in-process)."""
 
 from fluorostats import notes
 

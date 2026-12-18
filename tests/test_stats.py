@@ -219,7 +219,7 @@ def test_mann_whitney_empty_y_returns_nan():
 
 
 def test_mann_whitney_does_not_test_a_group_of_one():
-    # Regression (M3): n = 1 vs 1 gave p = 1.0, which entered BH denominators as a
+    # Regression: n = 1 vs 1 gave p = 1.0, which entered BH denominators as a
     # tested row, while compute_pvalues called the same pair "n<2". One rule now.
     res = mann_whitney([5.0], [7.0, 8.0])
     assert np.isnan(res["p"]) and np.isnan(res["u"]) and np.isnan(res["cliffs_delta"])
@@ -241,7 +241,7 @@ def test_twins_name_the_first_measure_with_the_same_values_nan_equal_to_nan():
 
 
 def test_compute_pvalues_tests_a_twin_once():
-    # Regression (r15 correctness N4): a measure equal to an earlier one in every sample
+    # Regression: a measure equal to an earlier one in every sample
     # (n_junction_nodes == n_junctions) was tested twice and counted twice in BH
     rng = np.random.default_rng(11)
     df = pd.DataFrame({"condition": np.repeat(list("abc"), 4)})
@@ -260,7 +260,7 @@ def test_compute_pvalues_tests_a_twin_once():
 
 
 def test_mann_whitney_refuses_an_unknown_alternative():
-    # Regression (S3): a misspelt alternative was swallowed into p = NaN.
+    # Regression: a misspelt alternative was swallowed into p = NaN.
     with pytest.raises(ValueError, match="alternative must be one of"):
         mann_whitney([1.0, 2.0], [3.0, 4.0], alternative="two_sided")
 
@@ -574,7 +574,7 @@ def test_one_reducer_registry_serves_depth_and_the_bootstrap():
 
 
 def test_cliffs_delta_drops_nan_instead_of_counting_it_as_a_tie():
-    # Regression (S1): NaN compared False both ways, so it counted as a tie that
+    # Regression: NaN compared False both ways, so it counted as a tie that
     # stayed in the denominator and pulled delta toward 0 (0.667 here).
     assert cliffs_delta([1.0, 2.0, np.nan], [0.0, 0.0]) == 1.0
     assert np.isnan(cliffs_delta([np.nan], [1.0]))
@@ -596,14 +596,14 @@ def test_stratified_mann_whitney_records_why_a_cell_was_not_tested():
     ],
 )
 def test_bootstraps_refuse_degenerate_sizes_by_name(call, match):
-    # Regression (S4): n_boot=0 raised IndexError, ci>1 numpy's quantile error.
+    # Regression: n_boot=0 raised IndexError, ci>1 numpy's quantile error.
     with pytest.raises(ValueError, match=match):
         call()
 
 
 @pytest.mark.parametrize("x,y", [([1.0], [2.0, 3.0]), ([1.0, 2.0], [])])
 def test_welch_t_follows_the_minimum_n_rule(x, y):
-    # Regression (L3): a group of one gave p NaN with no reason.
+    # Regression: a group of one gave p NaN with no reason.
     res = stats.welch_t(x, y)
     assert np.isnan(res["t"]) and np.isnan(res["p"])
     assert (res["n_x"], res["n_y"], res["reason"]) == (len(x), len(y), f"n<{stats.MIN_N}")
@@ -620,7 +620,7 @@ def test_welch_t_follows_the_minimum_n_rule(x, y):
     ],
 )
 def test_welch_t_reports_an_untestable_pair_instead_of_p_0(x, y, reason):
-    # Regression (cycle engine #1): two constant groups gave t = -inf, p = 0.0 and no
+    # Regression: two constant groups gave t = -inf, p = 0.0 and no
     # reason, so the row joined the BH family with q = 0; equal constants gave p NaN
     # with no reason.
     res = stats.welch_t(x, y)
@@ -666,7 +666,7 @@ def _permutation_p(x, y, alternative):
 
 
 def test_mann_whitney_with_ties_never_goes_below_the_exact_floor():
-    # Regression (H1): three tied zeros against three larger values gave the normal
+    # Regression: three tied zeros against three larger values gave the normal
     # approximation's p = 0.064, below the 0.1 that 3 vs 3 can reach at all.
     tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
     assert stats.mann_whitney(*tied)["p"] == pytest.approx(0.1)
@@ -705,7 +705,7 @@ def test_mann_whitney_above_the_exact_size_uses_the_normal_approximation():
 
 def test_mann_whitney_method_follows_the_entry_points_choice(monkeypatch):
     monkeypatch.setitem(stats._MWU_DEFAULT, "method", "exact")  # put back after the test
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")  # read by entry points only (CFG-3)
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")  # read by entry points only
     tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
     assert stats.mwu_method() == "exact" and stats.method_record() == {}
     stats.use_mwu_method("scipy")

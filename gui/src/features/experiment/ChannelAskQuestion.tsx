@@ -8,7 +8,7 @@ import s from "./RunPanel.module.css";
 const asked = (ask: ChannelAsk) => listed(ask.settings.map((st) => `the ${st.label.charAt(0).toLowerCase()}${st.label.slice(1)}`));
 
 /**
- * Run's question when no channel name says which channel a setting left to Automatic takes (r15 ood L22): a menu of the
+ * Run's question when no channel name says which channel a setting left to Automatic takes: a menu of the
  * stack's channels for each, at the channel the run would take by position, and one answer that sets them for the run.
  */
 export function ChannelAskQuestion({ ask, onAnswer }: { ask: ChannelAsk; onAnswer: (set: Record<string, number>) => void }) {

@@ -1,6 +1,6 @@
 // Fields saved one file per channel ("Ctrl1_C0.tif", "Ctrl1_C1.tif"), which a run refuses (each channel would count as a
 // sample of its own). The package's rule finds them (`POST /api/files/channels`); this says where they sit, beside the
-// condition, and offers to leave out the files of each channel, before the run rather than after it (r19 N5).
+// condition, and offers to leave out the files of each channel, before the run rather than after it.
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -19,7 +19,7 @@ export function useChannelFiles(paths: readonly string[]): { fields: string[][];
 
 /** One problem for every field of a run saved so: what is wrong, beside the first condition holding one, and for each
     channel (by its place in the fields: every field of a run has the same channels) the stacks of every condition to
-    leave out so the other channels are measured, one button per channel (r21 N14). */
+    leave out so the other channels are measured, one button per channel. */
 export function channelFileProblems(draft: Draft, fields: readonly (readonly string[])[]): MappedProblem[] {
   const held = new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)));
   const here = fields.filter((f) => f.some((p) => held.has(p)));

@@ -39,7 +39,7 @@ def test_per_file_csv_has_the_mode_columns_in_order(tmp_path):
 
 
 def test_per_condition_csv_has_the_areas_in_um2_of_a_calibrated_run(tmp_path):
-    # r29 real-data N4: a calibrated 2D run's per-condition table had px² columns only, beside a per-file
+    # a calibrated 2D run's per-condition table had px² columns only, beside a per-file
     # table (and a board) in µm²; a run with no pixel size has no µm² column anywhere
     rows = [
         {
@@ -210,7 +210,7 @@ def test_a_run_records_why_each_stack_was_left_out(tmp_path):
 
 
 def test_a_file_left_out_by_the_run_and_by_the_user_is_recorded_once(tmp_path):
-    """r29 app-real N1: an empty file the run left out by itself and the experiment left out
+    """An empty file the run left out by itself and the experiment left out
     (``left_out_why``, ``skipped``) is in the record once, as the experiment says it."""
     gone, other = tmp_path / "A" / "zero.tif", tmp_path / "B" / "preview.png"
     auto = [{"file": str(gone), "why": "empty"}, {"file": str(other), "why": "preview"}]
@@ -240,7 +240,7 @@ def test_claim_output_dir_removes_an_earlier_run_of_the_same_tool(tmp_path):
     (tmp_path / "mine.txt").write_text("user")
     assert report.claim_output_dir(tmp_path, "depth", owned) == sorted(owned[::2])
     assert not owned[0].exists() and (tmp_path / "mine.txt").exists()
-    marker = {"tool": "depth", "status": "incomplete"}  # M3: the folder stays the tool's
+    marker = {"tool": "depth", "status": "incomplete"}  # the folder stays the tool's
     assert json.loads((tmp_path / "run_config.json").read_text()) == marker
     new = tmp_path / "new"
     assert report.claim_output_dir(new, "depth", [new / p.name for p in owned]) == []
@@ -264,7 +264,7 @@ def test_mark_output_dir_creates_the_folder_and_the_record_completes_it(tmp_path
     ],
 )
 def test_claim_output_dir_refuses_a_folder_another_run_wrote(tmp_path, record, expected):
-    # Regression (M1): a depth run deleted and overwrote another tool's (or a
+    # Regression: a depth run deleted and overwrote another tool's (or a
     # pre-record run's) outputs and left one run_config naming only itself.
     _record(tmp_path, **record)
     (tmp_path / "contrasts.csv").write_text("theirs")
@@ -275,7 +275,7 @@ def test_claim_output_dir_refuses_a_folder_another_run_wrote(tmp_path, record, e
 
 
 def test_claim_output_dir_refuses_owned_names_without_a_record(tmp_path):
-    # Regression (M1): a user's contrasts.csv was replaced without notice.
+    # Regression: a user's contrasts.csv was replaced without notice.
     (tmp_path / "contrasts.csv").write_text("mine")
     owned = [tmp_path / "contrasts.csv", tmp_path / "x.csv", tmp_path / "run_config.json"]
     with pytest.raises(ValueError, match="holds contrasts.csv but no run_config.json"):
@@ -294,7 +294,7 @@ def test_claim_output_dir_treats_an_unreadable_record_as_unrecorded(tmp_path, te
 
 @pytest.mark.parametrize("overwrite", [False, True])
 def test_claim_output_dir_refuses_a_folder_at_an_output_name(tmp_path, overwrite):
-    # Regression (L6): a folder named like an output crashed with PermissionError.
+    # Regression: a folder named like an output crashed with PermissionError.
     (tmp_path / "contrasts.csv").mkdir()
     owned = [tmp_path / "contrasts.csv", tmp_path / "run_config.json"]
     with pytest.raises(ValueError, match="contrasts.csv is a folder"):
@@ -303,7 +303,7 @@ def test_claim_output_dir_refuses_a_folder_at_an_output_name(tmp_path, overwrite
 
 
 def test_claim_output_dir_removes_a_symlink_at_an_output_name_not_its_target(tmp_path):
-    # Regression (L7): a dangling symlink was kept, so the run wrote through it to a
+    # Regression: a dangling symlink was kept, so the run wrote through it to a
     # file outside the output folder.
     out = tmp_path / "out"
     out.mkdir()
@@ -319,7 +319,7 @@ def test_claim_output_dir_removes_a_symlink_at_an_output_name_not_its_target(tmp
 
 
 def test_claim_output_dir_names_files_relative_to_the_folder(tmp_path):
-    # Regression (L8): same-named overlays in different subfolders were listed by
+    # Regression: same-named overlays in different subfolders were listed by
     # base name only, so they read as duplicates.
     owned = [tmp_path / c / "s0_overlay.png" for c in ("A", "B")]
     for p in owned:
@@ -393,7 +393,7 @@ def test_a_runs_folder_names_are_written_once():
 
 def test_the_angles_left_unranked_are_the_dictionarys_circular_measures():
     """The interface never ranks or tests a `circular` measure (an angle), as the run
-    leaves `_NOT_RANKED` untested: one set, kept equal here (r13 corr M-new1)."""
+    leaves `_NOT_RANKED` untested: one set, kept equal here."""
     table = json.loads(
         (Path(fluorostats.__file__).parent / "measures.json").read_text(encoding="utf-8")
     )["measures"]
@@ -404,7 +404,7 @@ def test_the_angles_left_unranked_are_the_dictionarys_circular_measures():
 
 
 def test_per_condition_averages_an_angle_on_the_circle(tmp_path):
-    # r14 corr M-B: 179° and 1° are close axes; their arithmetic mean, 90°, is the other way
+    # 179° and 1° are close axes; their arithmetic mean, 90°, is the other way
     df = pd.DataFrame(
         {
             "condition": ["a", "a", "b", "b", "b", "c"],

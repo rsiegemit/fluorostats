@@ -24,7 +24,7 @@ describe("a depth run's dye name on its figures", () => {
     expect(withSignalLabel({ channel: 0 }, channels, undefined, "Signal")).toEqual({ channel: 0 });
   });
 
-  // r16 depth D-1: the manifest leaves `channel` to the run's names, so the label follows the channel the run resolves
+  // the manifest leaves `channel` to the run's names, so the label follows the channel the run resolves
   it("is the dye channel the run resolves by name when no channel is set, wherever it sits among the channels", () => {
     const unset = { signal_label: "Signal" };
     const stainFirst = [

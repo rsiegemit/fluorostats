@@ -1,4 +1,4 @@
-// r14 desktop L3: the results list names a run's conditions without the start they all share, and the cards' sentences
+// the results list names a run's conditions without the start they all share, and the cards' sentences
 // say each one alike; the dots, samples and every export keep the names whole.
 
 import { render, screen, within } from "@testing-library/react";

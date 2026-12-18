@@ -21,7 +21,7 @@ const retrying = () => {
 };
 
 describe("a bright-regions experiment's structure sizes", () => {
-  // r37 app-real N1, the bright-regions side: a failed size fit let Run go ahead on the catalog's sizes with nothing said, as the depth windows' did
+  // the bright-regions side: a failed size fit let Run go ahead on the catalog's sizes with nothing said, as the depth windows' did
   it("are asked again after a failed fit, and wait meanwhile rather than run on the catalog's sizes", async () => {
     fit.mockClear();
     fit.mockRejectedValueOnce(new Error("503 Service Unavailable"));

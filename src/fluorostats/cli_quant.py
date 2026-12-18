@@ -140,7 +140,7 @@ def _hint_name_split(files: list[Path], condition_from: str) -> None:
             else f"All {len(files)} files are one condition, so none can be tested, but"
         )
         # plate wells are each a condition, never pooled by row: a layout of one condition per
-        # row or column is the user's to say (the owner's decision)
+        # row or column is the user's to say
         wells = all(sample_names.is_well(cli_paths.sample_stem(f)) for f in files)
         rows = (
             " (each plate well a condition of its own; if a row or column of the plate is one "

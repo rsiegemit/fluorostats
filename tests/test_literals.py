@@ -138,7 +138,7 @@ def test_the_interfaces_levels_are_stats():
 
 
 def test_the_interfaces_trend_minimum_is_the_engines():
-    # hardcoded r13 N5: the value the interface holds until the catalog is read is the engine's
+    # the value the interface holds until the catalog is read is the engine's
     from fluorostats import stats_trend
 
     mirror = (REPO / "gui/src/lib/trendMin.ts").read_text(encoding="utf-8")
@@ -147,7 +147,7 @@ def test_the_interfaces_trend_minimum_is_the_engines():
 
 
 def test_the_interfaces_test_limits_are_the_catalogs():
-    # hardcoded r15 G5, cycle lib #2 (SIN-2): the board, the table tests, the Record and Methods read
+    # the board, the table tests, the Record and Methods read
     # the omnibus minimum, the exact-p limit and the χ² group size the catalog serves; the values
     # shipped for before the catalog is read are the engine's
     from fluorostats import stats, stats_omnibus
@@ -187,7 +187,7 @@ def test_the_interfaces_test_limits_are_the_catalogs():
 
 
 def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
-    # hardcoded r14 R3/R4: Methods says how far Mann-Whitney p is exact (the catalog's
+    # Methods says how far Mann-Whitney p is exact (the catalog's
     # `exact_max_n`, above) and below how many stacks a depth figure draws no whisker, from
     # one constant held equal here
     from fluorostats import plots
@@ -203,7 +203,7 @@ def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
 
 
 def test_the_methods_box_plot_minimum_is_the_engines():
-    # hardcoded r15 G6: Methods says below how many samples a box plot draws them and their mean
+    # Methods says below how many samples a box plot draws them and their mean
     from fluorostats import plots
 
     methods = (REPO / "gui/src/lib/methodsLiveDead.ts").read_text(encoding="utf-8")
@@ -213,7 +213,7 @@ def test_the_methods_box_plot_minimum_is_the_engines():
 
 
 def test_the_figure_captions_fallback_test_is_the_engines():
-    # hardcoded r13 L-m: an older table that names no test is captioned with the test this app writes
+    # an older table that names no test is captioned with the test this app writes
     from fluorostats import stats
 
     figure = (REPO / "gui/src/features/results/board/figure.ts").read_text(encoding="utf-8")
@@ -222,7 +222,7 @@ def test_the_figure_captions_fallback_test_is_the_engines():
 
 
 def test_the_interfaces_trend_order_separator_is_the_engines():
-    # hardcoded r13 L-d: the interface reads trend.csv's `order` by the separator table_stats writes
+    # the interface reads trend.csv's `order` by the separator table_stats writes
     from fluorostats import table_stats
 
     reader = (REPO / "gui/src/lib/trendOrder.ts").read_text(encoding="utf-8")
@@ -231,7 +231,7 @@ def test_the_interfaces_trend_order_separator_is_the_engines():
 
 
 def test_the_interfaces_same_depth_rule_is_the_engines():
-    # hardcoded r12 L8: the interface's one same-depth rule (lib/sameDepth.ts) mirrors
+    # the interface's one same-depth rule (lib/sameDepth.ts) mirrors
     # depth_contrasts' tolerance; its constants held equal here
     from fluorostats import depth_contrasts
 
@@ -290,7 +290,7 @@ def test_the_apps_runs_folder_is_named_alike_by_the_refusal_and_the_interface():
 
 
 def test_the_servers_words_quote_names_as_the_interface_does():
-    # hardcoded r13 L-e: a name inside a message is in double curly quotes (“name”), as every screen
+    # a name inside a message is in double curly quotes (“name”), as every screen
     # quotes it; never single curly quotes beside them in one notice
     found = [
         f"{p.relative_to(SRC)}:{line}"
@@ -309,7 +309,7 @@ _HYPHENATED_NAMES = re.compile(
     r"|Shapiro-Wilk|Kolmogorov-Smirnov)\b"
 )
 # The modules held to it so far: the figure and colour modules. The lead adds each other
-# module once its owner has spelled its prose (hardcoded r11 H-L5).
+# module once its owner has spelled its prose.
 _DASH_MODULES = (
     "colors",
     "cli_figures",
@@ -366,7 +366,7 @@ def _prose(path: Path) -> list[tuple[int, str]]:
         for tok in tokenize.generate_tokens(io.StringIO(source).readline)
         if tok.type == tokenize.COMMENT
     ]
-    # what the command line prints is prose too (hardcoded r12 L2)
+    # what the command line prints is prose too
     printed = [
         (part.lineno, part.value)
         for node in ast.walk(tree)
@@ -415,7 +415,7 @@ def _id_branches(tree: ast.AST, ids: set[str]) -> list[int]:
 
 
 def test_the_interfaces_copies_of_engine_words_and_limits_are_the_engines():
-    # gen-gui 18 (SIN-2): words and limits the interface holds as copies of the engine's
+    # gen-gui 18: words and limits the interface holds as copies of the engine's
     from fluorostats import ground_truth, natural_order, viability
     from fluorostats.gui import sweep_start
 
@@ -438,7 +438,7 @@ def test_the_interfaces_copies_of_engine_words_and_limits_are_the_engines():
 
 
 def test_the_server_decides_by_catalog_flags_never_by_an_analysis_id():
-    # hardcoded r13 N4: a branch on an id (`kind != "depth"`) decides what a catalog flag says
+    # a branch on an id (`kind != "depth"`) decides what a catalog flag says
     from fluorostats.gui.catalog import catalog
 
     ids = {a.id for a in catalog()}

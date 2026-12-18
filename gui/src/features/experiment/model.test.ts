@@ -6,7 +6,7 @@ import { runTitle } from "./runProgress";
 import { sampleNoun } from "@/lib/sampleNoun";
 import type { Draft } from "./draft";
 
-describe("a sample's name follows the analysis (r13 hc L-q)", () => {
+describe("a sample's name follows the analysis", () => {
   it("counts single 2D images as images, everywhere the experiment counts its samples", () => {
     const noun = sampleNoun({ planes: "2d" });
     expect(sampleNoun({ planes: "3d" })).toBe("stack");
@@ -193,7 +193,7 @@ describe("reducer", () => {
     expect(stackLabel(c, c.stacks[1]!, sharedStems(d))).toBe("Best");
   });
 
-  it("labels every stack by its stem alone unless two files in the run share one, then every stack with its condition (r14 walk-1 L-7)", () => {
+  it("labels every stack by its stem alone unless two files in the run share one, then every stack with its condition", () => {
     let d = withTwo();
     const [a, b] = d.conditions.map((c) => c.id);
     d = reducer(d, { type: "renameCondition", id: a!, name: "Day 1" });
@@ -261,7 +261,7 @@ describe("reducer", () => {
     expect(countDraft(dismissed).suggestions).toBe(0);
   });
 
-  it("never counts a file named like a blank, still to be asked about, as a sample left after marking (r14 walk-1 M-j)", () => {
+  it("never counts a file named like a blank, still to be asked about, as a sample left after marking", () => {
     let d = withTwo();
     const id = d.conditions[0]!.id;
     d = reducer(d, { type: "addStacks", id, paths: ["/x/s1.oib", "/x/s2.oib", "/x/s3.oib", "/x/s3 extra.oib", "/x/blank.oib"] });
@@ -283,7 +283,7 @@ describe("summaries", () => {
     expect(conditionSummary(d.conditions[0]!, false, depth)).toBe("2 stacks and an extra field");
     expect(conditionSummary(d.conditions[0]!, true, live)).toBe("The control, 3 stacks");
     expect(conditionSummary(d.conditions[1]!, false, depth)).toBe("1 stack");
-    // files named like label images counted as such, never as stacks (r15 quant walk S6)
+    // files named like label images counted as such, never as stacks
     const labelled = { ...d.conditions[0]!, stacks: d.conditions[0]!.stacks.map((st, i) => (i === 0 ? { ...st, labels: true } : st)) };
     expect(conditionSummary(labelled, false, live)).toBe("2 stacks and 1 label image");
     expect(conditionSummary({ ...labelled, stacks: labelled.stacks.slice(0, 1) }, false, live)).toBe("1 label image");
@@ -295,7 +295,7 @@ describe("summaries", () => {
     expect(conditionSummary(onlyExtra.conditions[1]!, false, depth)).toBe("Only an extra field");
   });
 
-  it("counts the conditions that hold a stack, saying the empty ones apart, as the board and the Record count them (r38 real-data N-1)", () => {
+  it("counts the conditions that hold a stack, saying the empty ones apart, as the board and the Record count them", () => {
     let d: Draft = { ...withTwo(), folder: "/data/Lab Gel Dextran" };
     const [a, b] = d.conditions;
     d = reducer(d, { type: "addStacks", id: a!.id, paths: ["/x/1.oib", "/x/2.oib"] });
@@ -323,7 +323,7 @@ describe("summaries", () => {
     const labelled = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((st, i) => (i === 2 ? { ...st, labels: true } : st)) })) };
     expect(sheetSentence(labelled, uses)).toBe("4 stacks and 2 label images from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(labelled, uses, 0, 0, 0, asked)).toBe("2 stacks, 2 label images and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
-    // extra fields beside files named like blanks: one list, never "… and … and …" (r13 walk-1 L-31)
+    // extra fields beside files named like blanks: one list, never "… and … and …"
     const extra = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[0]!.stacks[1]!.id, role: "aux" });
     expect(sheetSentence(extra, { blanks: false, extras: true }, 0, 0, 0, asked)).toBe("3 stacks, an extra field and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
@@ -414,7 +414,7 @@ describe("Save experiment…, dimmed", () => {
   });
 });
 
-describe("files left out because they cannot be read are files, never stacks (r14 walk-1 N-3)", () => {
+describe("files left out because they cannot be read are files, never stacks", () => {
   it("says so in the conditions' sentence, and stacks left out by choice stay stacks", () => {
     let d = reducer(emptyDraft(), { type: "addCondition", name: "Gel A" });
     const id = d.conditions[0]!.id;

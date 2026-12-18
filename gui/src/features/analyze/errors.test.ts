@@ -48,14 +48,14 @@ describe("preview errors", () => {
     expect(same.message).toBe("Live and dead are the same channel (Alexa Fluor 488): choose PI for dead.");
     const one = previewErrorText(new ApiError(422, "channel 1 requested but the file has 1 channels ['DAPI']"));
     expect(one.message).toBe("This stack has one channel (DAPI), so it has no live and dead channels to count.");
-    // correctness-r9 5.4: only a nuclear stain left for a role is asked for, never counted
+    // only a nuclear stain left for a role is asked for, never counted
     const nuclear = previewErrorText(new ApiError(422, "no channel name identifies the dead channel among ['DAPI', 'Alexa Fluor 647'], and the channel left by position (DAPI) is a nuclear stain or transmitted light, not a dead dye; set dead_channel to choose it"));
     expect(nuclear.message).toBe("No channel name shows a dead dye, and the channel left, DAPI, is a nuclear stain or transmitted light, which marks every cell or none: choose the dead channel.");
     // the refusal says what to choose: no second "Change the settings" under it
     expect(nuclear.fix).toBe("");
     const listed = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['x'], and the channel left by position (DAPI, Ki-67) is a nuclear stain"));
     expect(listed.message).toContain("the channel left, “DAPI, Ki-67”, is a nuclear stain");
-    // several channels left, each named as the stack names it (r14 ood L11)
+    // several channels left, each named as the stack names it
     const three = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['DAPI', 'Phalloidin-488', 'Ki-67 (Cy5)'], and the channel left by position (DAPI, Phalloidin-488, Ki-67 (Cy5)) is a nuclear stain or transmitted light, not a live dye; set live_channel to choose it"));
     expect(three.message).toBe("No channel name shows a live dye, and the channels left, “DAPI”, “Phalloidin-488”, “Ki-67 (Cy5)”, are nuclear or structural stains or transmitted light, which mark every cell or none: choose the live channel.");
     // an apoptosis marker is said as one, never as a nuclear stain
@@ -65,7 +65,7 @@ describe("preview errors", () => {
     expect(markers.message).toBe("No channel name shows a dead dye, and the channels left, “Annexin V-FITC”, “Phalloidin-488”, are apoptosis markers or fixed-cell stains, which are no live or dead dyes: choose the dead channel.");
   });
 
-  it("gives an unreadable stack's reason once, with no setting to change (S17)", () => {
+  it("gives an unreadable stack's reason once, with no setting to change", () => {
     const said = "cannot read a.oif: its data folder “a.oif.files” is missing beside it; copy the .oif file together with that folder from the microscope";
     const t = previewErrorText(new ApiError(422, said), PARAMS, ["/d/a.oif", ""]);
     expect(t.message).toBe("a.oif cannot be read: its data folder “a.oif.files” is missing beside it; copy the .oif file together with that folder from the microscope.");

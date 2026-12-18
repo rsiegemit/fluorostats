@@ -178,7 +178,7 @@ def test_mip_overlay_composites_with_the_qc_rule():
 
 
 def test_live_dead_mip_is_the_pubfig_composite_of_the_projections():
-    # M6 (SIN-1): live_dead_mip had its own percentile normalisation and composite.
+    # live_dead_mip had its own percentile normalisation and composite.
     from fluorostats import pubfig
 
     rng = np.random.default_rng(5)
@@ -211,7 +211,7 @@ def test_depth_coded_mip_normalises_with_pubfig_imnorm(monkeypatch):
 
 
 def test_live_dead_mip_draws_the_dead_in_magenta():
-    # gen-r6-b: green and red read alike to most colour-blind readers
+    # green and red read alike to most colour-blind readers
     dead = np.random.RandomState(1).rand(4, 16, 16).astype(np.float32)
     fig, ax = plt.subplots()
     live_dead_mip(np.zeros_like(dead), dead=dead, ax=ax)
@@ -236,7 +236,7 @@ def _cells(n, shape=(8, 256, 256), bright=3000.0, seed=0):
 
 @pytest.mark.parametrize("n_live,n_dead", [(6, 2), (200, 40)])
 def test_live_dead_mip_keeps_the_background_dark_on_a_sparse_or_a_dense_stack(n_live, n_dead):
-    # aes A2: a percentile range per image stretched a sparse stack's noise to full
+    # a percentile range per image stretched a sparse stack's noise to full
     # brightness, so the projection read as a purple haze instead of cells on black
     live, live_near = _cells(n_live, seed=1)
     dead, dead_near = _cells(n_dead, bright=1500.0, seed=2)
@@ -267,7 +267,7 @@ def test_display_range_anchors_the_floor_on_the_background_and_the_top_on_the_si
 
 
 def test_max_mix_draws_each_pixel_in_its_stronger_channel_never_a_white_sum():
-    # aes A2: a live cell seen faintly in the dead channel summed to white
+    # a live cell seen faintly in the dead channel summed to white
     from fluorostats import pubfig
 
     live = np.array([[1.0, 0.0, 0.2]])

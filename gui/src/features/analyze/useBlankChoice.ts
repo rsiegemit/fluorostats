@@ -24,8 +24,8 @@ export function useBlankChoice(stackPath: string, usesBlank: boolean, several: b
   const named = namedBlanks(listed);
   // a depth run's blanks are the Experiment's for the stack's whole condition (its deepest stack decides), so its stacks are read too
   const condition = useMemo(() => (files.data ? conditionOf(files.data.entries, stackPath) : undefined), [files.data, stackPath]);
-  // every stack of it, as the run's fill reads them, so a deeper one late in the list changes the blank here as it does there
-  // (r33 real-data E-2); only to choose among several blanks, which one blank never needs
+  // every stack of it, as the run's fill reads them, so a deeper one late in the list changes the blank here as it does there;
+  // only to choose among several blanks, which one blank never needs
   const siblings = several && condition && named.length > 1 ? condition.stacks : [];
   const paths = usesBlank && (several || blanks[folder] === undefined) && named.length > 0 ? [...new Set([stackPath, ...siblings, ...named.map((e) => e.path)])] : [];
   const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity, retry: transientRetry })) });
@@ -36,9 +36,9 @@ export function useBlankChoice(stackPath: string, usesBlank: boolean, several: b
   // a depth run averages the several blanks that go with a stack (the Experiment's), so until one is chosen its preview does too
   const shared = usesBlank && several ? sharedBlanks(candidates, stackPath, imaging, condition ? { ...condition, stacks: siblings } : undefined) : [];
   const group = shared.length > 1 ? shared : [];
-  // the one blank a depth run takes is the Experiment's, not the one nearest the stack's own slice count (r31 walk E-1)
+  // the one blank a depth run takes is the Experiment's, not the one nearest the stack's own slice count
   const blank = usesBlank ? (blanks[folder] === undefined && shared.length === 1 ? shared[0]! : resolveBlank(blanks[folder], candidates, stackPath, imaging)) : null;
-  // what the preview says it waits for while the listing is unanswered (r37 desktop-window N1)
+  // what the preview says it waits for while the listing is unanswered
   const blankWait = useListingWait(!blankSettled);
   return { folder, blank, group, averaged: group.length > 0 && blanks[folder] === undefined, blankSettled, blankWait };
 }

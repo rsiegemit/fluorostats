@@ -1,5 +1,5 @@
 // A measure with the very values of one before it in every sample is the same test: the run tests the first only, and
-// the board, the Tables and Methods say the other was not tested, naming the first (r15 correctness N4). In the
+// the board, the Tables and Methods say the other was not tested, naming the first. In the
 // three-condition fixture folder, the Euler number of every stack equals its count of separate pieces. The run's
 // tables are byte for byte those of the same command run from the command line.
 

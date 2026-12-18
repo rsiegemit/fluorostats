@@ -54,7 +54,7 @@ def _saved(out_base):
 
 
 def test_depth_groups_take_the_boards_colours_the_control_grey_and_the_manifests_first():
-    # W38b (figures follow screen): the depth figures drew the old house palette, a group
+    # the depth figures drew the old house palette, a group
     # named Glass in its legacy blue, and no grey for the control
     groups = [
         {"name": "Glass"},
@@ -137,7 +137,7 @@ def test_plot_auc_sem_errorbar(tmp_path, last_axes):
     assert not ax.patches and _means(ax) == [pytest.approx(11.0)]
     assert len(ax.containers) == 1  # the SEM whisker
     # A9/P24/P38: named as the board names the measure, with its unit
-    # aes A5: no in-image title; the window is in the value axis's title
+    # no in-image title; the window is in the value axis's title
     assert ax.get_title() == ""
     assert ax.get_ylabel() == "Normalised AUC (µm), 0–10 µm"
 
@@ -273,7 +273,7 @@ def _overlay_case(floor, fit_offset):
 
 @pytest.mark.parametrize("floor, fit_offset", [(0.0, False), (50.0, True)])
 def test_lambda_overlay_is_the_fitted_curve(tmp_path, last_axes, floor, fit_offset):
-    """P12: the λ overlay is the fitted curve itself, I0·exp(-z/λ) + floor, so an exact
+    """The λ overlay is the fitted curve itself, I0·exp(-z/λ) + floor, so an exact
     fit lies on the data (it was anchored at the first slices, and drew below them)."""
     rows, aggs, curve = _overlay_case(floor, fit_offset)
     plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", "t", tmp_path / "c")
@@ -302,7 +302,7 @@ def _fit(ok=False, censored="", bound=None):
 
 
 def test_lambda_beyond_the_stack_is_said_with_its_bound():
-    # P11: fully censored groups drew no λ at all, partly censored ones hid it
+    # fully censored groups drew no λ at all, partly censored ones hid it
     agg = {"lambda_mean_um": float("nan"), "n_lambda_ok": 0, "n": 3}
     beyond = [_fit(censored="above", bound=475.2), _fit(censored="above", bound=480.0)]
     assert _note(agg, [*beyond, _fit()]) == "\n  λ > 475 µm (2/3 beyond the stack)"
@@ -314,7 +314,7 @@ def test_lambda_beyond_the_stack_is_said_with_its_bound():
 
 
 def test_retention_divides_by_the_covered_width_not_the_window(tmp_path, last_axes):
-    # Regression (M2): a stack covering 50 µm of a 0-100 µm window and keeping all its
+    # Regression: a stack covering 50 µm of a 0-100 µm window and keeping all its
     # signal has a normalised AUC of 50; it was drawn as 0.5 retained, not 1.
     windows = [parse_window([0, 100]), parse_window([0, 10])]
     row = _auc_row("A", 0, windows, 1.0)
@@ -324,7 +324,7 @@ def test_retention_divides_by_the_covered_width_not_the_window(tmp_path, last_ax
 
 
 def test_depth_groups_get_distinct_colours_unless_the_manifest_sets_them():
-    # GEN-1: unnamed materials all took one grey, and "Glass-Coral" took Glass's blue
+    # unnamed materials all took one grey, and "Glass-Coral" took Glass's blue
     from fluorostats.depth_figures import group_colours
 
     groups = [
@@ -397,7 +397,7 @@ def test_an_unbreakable_auc_name_that_still_does_not_fit_is_angled(tmp_path, las
 
 
 def test_each_stack_is_drawn_over_the_band_and_under_the_mean(tmp_path, last_axes):
-    # ood L18: with two stacks the band's edges are the stacks; drawn under the band the
+    # with two stacks the band's edges are the stacks; drawn under the band the
     # caption's "faint: each stack" showed nothing
     z = np.arange(0.0, 21.0, 5.0)
     curves = [np.exp(-z / 10), np.exp(-z / 14)]
@@ -550,7 +550,7 @@ def test_retention_of_many_groups_is_a_panel_per_window_and_a_row_per_group(tmp_
     plt.close("all")
 
 
-# ---- round 10: λ overlay, beeswarm, extra fields, captions, one name, print geometry ----
+# ---- λ overlay, beeswarm, extra fields, captions, one name, print geometry ----
 
 
 def _accepted_fit(ok: bool):
@@ -615,12 +615,12 @@ def test_depth_curves_say_their_band_and_retention_has_one_name(tmp_path, last_a
     windows = [parse_window([0, 10]), parse_window("full")]
     rows = [_auc_row("A", i, windows, 0.5) for i in range(3)]
     plot_retention_multiwindow(rows, {"A": "#3F6AB3"}, windows, tmp_path / "r")
-    # a saved figure carries no title of its own (r14 paper L9)
+    # a saved figure carries no title of its own
     assert last_axes().get_title() == ""
 
 
 def test_saved_depth_curves_carry_no_title_unless_given(tmp_path, last_axes):
-    # r14 paper L9: titled curves stood apart from the untitled AUC figures
+    # titled curves stood apart from the untitled AUC figures
     rows, aggs, _ = _overlay_case(0.0, False)
     plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", None, tmp_path / "c")
     assert last_axes().get_title() == ""
@@ -630,7 +630,7 @@ def test_saved_depth_curves_carry_no_title_unless_given(tmp_path, last_axes):
 
 
 def test_the_signal_left_at_a_depth_is_drawn_in_percent_as_the_board_names_it(tmp_path, last_axes):
-    # r14 paper L9: a run that measured the signal left at a depth saved no figure of it
+    # a run that measured the signal left at a depth saved no figure of it
     from fluorostats.depth_figures import plot_retention
 
     window = parse_window([0, 10])
@@ -741,7 +741,7 @@ _TWELVE_YLABELS = {
 def test_twelve_condition_depth_curves_keep_their_axis_text_inside_the_saved_file(
     tmp_path, last_axes, ykey
 ):
-    # r14 desktop G1: under matplotlib 3.10 the y title of a 12-condition depth figure was
+    # under matplotlib 3.10 the y title of a 12-condition depth figure was
     # cut off in the saved file (its long legend moved below the plot); 3.11 keeps it whole
     from fluorostats import pubfig
 
@@ -772,7 +772,7 @@ _LONG_NAMES = [f"Formulation number {g + 1} with a long crosslinker name" for g 
 def test_a_y_title_fitted_before_the_legend_moved_below_is_fitted_again(
     tmp_path, last_axes, theme, names, fits, ylabel
 ):
-    # r14 desktop G1: moving the legend below the plot made the figure taller, so the y
+    # moving the legend below the plot made the figure taller, so the y
     # title was measured against a stretched plot; laid out again the plot was shorter and
     # the title ran past it, out of a default save and above the plot of a tight one
     from fluorostats import pubfig
@@ -851,7 +851,7 @@ def _sweep_names(n):
 def test_long_auc_names_and_the_value_title_stay_inside_the_figure(
     tmp_path, last_axes, n, normalized
 ):
-    # r16 figure sweep: a lone long name was never fitted and ran past both sides; names
+    # a lone long name was never fitted and ran past both sides; names
     # angled under the plot shortened it after its title was fitted, which then ran past the top
     window = parse_window([0, 12])
     names = _sweep_names(n)
@@ -868,7 +868,7 @@ def test_long_auc_names_and_the_value_title_stay_inside_the_figure(
 
 
 def test_thirty_long_panel_titles_wrap_to_their_panels_inside_the_figure(tmp_path, last_axes):
-    # r16 figure sweep: the right column's long names ran up to 22 px past the figure
+    # the right column's long names ran up to 22 px past the figure
     names = _sweep_names(30)
     z = np.linspace(0, 20, 11)
     aggs = {

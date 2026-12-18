@@ -165,7 +165,7 @@ def test_scoring_a_folder_counts_its_label_images(tmp_path):
 
 
 def test_a_folder_run_counts_the_files_its_command_reads(tmp_path):
-    # Regression (M3): folder runs showed "0 of 0 stacks" for the whole run.
+    # Regression: folder runs showed "0 of 0 stacks" for the whole run.
     (tmp_path / "A").mkdir()
     for name in ("s1.tif", "s1.png", "s2.tif"):  # the PNG is a preview of s1.tif
         (tmp_path / "A" / name).write_bytes(b"x")
@@ -365,7 +365,7 @@ def test_manifest_stacks_and_blanks_must_lie_in_the_roots(env, tmp_path):
 
 
 def test_a_slow_submit_never_holds_up_the_other_requests(tmp_path, sleeper, monkeypatch):
-    """(cycle server #4) Counting a job's stacks and workers reads every stack's header, for
+    """Counting a job's stacks and workers reads every stack's header, for
     seconds on a network share: done while the jobs' lock was held, it stalled every
     request that asks for a job (the progress streams, the jobs list)."""
     import threading
@@ -582,7 +582,7 @@ def test_a_cancel_after_the_job_was_reaped_signals_no_process_group(tmp_path, mo
 
 
 def test_a_failed_run_keeps_every_file_its_error_names(tmp_path):
-    # Regression (M2): the reason was cut at "(failures.csv):", so no file was named.
+    # Regression: the reason was cut at "(failures.csv):", so no file was named.
     import subprocess
 
     jm = JobManager(tmp_path / "w", max_jobs=0)
@@ -603,7 +603,7 @@ def test_a_failed_run_keeps_every_file_its_error_names(tmp_path):
 
 
 def test_a_run_ending_on_a_traceback_fails_in_words(tmp_path):
-    # Regression (H4): a module missing from the app's engine failed every figure with a
+    # Regression: a module missing from the app's engine failed every figure with a
     # Python traceback as the reason; it is FluoroStats' own error, said so, log kept
     import subprocess
 
@@ -756,7 +756,7 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     manifest = {"manifest": domains_manifest(p), "params": {}}
     first = jobs.submit("domains", manifest, root / "results", "Exp")
     skip_b1 = {"skip": [{"condition": "B", "file": "b1.tif"}]}
-    # (r13 ood M1) the first run's folder was agreed to; its new neighbour in the data is asked
+    # the first run's folder was agreed to; its new neighbour in the data is asked
     # about, by name, and agreeing to the first run's folder never covers it
     for agreed in ([], [str(root / "results")]):
         r = c.post(f"/api/jobs/{first.id}/rerun", json={**skip_b1, "confirm_output": agreed})
@@ -899,7 +899,7 @@ def test_jobs_import_the_servers_own_fluorostats(monkeypatch):
 
 
 def test_the_job_kinds_are_the_catalogs_analyses_and_the_commands():
-    """(cycle server #16) `Kind` is typed out for pydantic and mypy: a new analysis in the
+    """`Kind` is typed out for pydantic and mypy: a new analysis in the
     catalog or a new command must be added to it, or its jobs are refused with no reason."""
     from typing import get_args
 
@@ -911,7 +911,7 @@ def test_the_job_kinds_are_the_catalogs_analyses_and_the_commands():
 
 
 def test_the_label_image_switch_reaches_the_run_and_its_record(env):
-    # Owner decision 2026-12-15: a class image is measured as labels only when the setting says so
+    # a class image is measured as labels only when the setting says so
     import numpy as np
     import tifffile
 

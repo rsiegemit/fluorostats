@@ -18,7 +18,7 @@ describe("experiments saved per dataset", () => {
     expect(withDraft(saved, { draft: { conditions: [], folder: null, control: null } }, 4)).toBe(saved);
   });
 
-  it("counts a saved draft's stacks as the Experiment does: a label image beside a stack is no stack (r33 real-data N4)", () => {
+  it("counts a saved draft's stacks as the Experiment does: a label image beside a stack is no stack", () => {
     // the shape a filled dataset of 8 volumes and their 8 label images saves: both kinds in `stacks`, the label ones marked
     const d = draft("/d/labelled", 8);
     const labels = d.conditions.flatMap((c) => c.stacks).map((st, i) => ({ ...st, id: `l${i}`, path: `${st.path}.labels.tif`, labels: true }));
@@ -49,7 +49,7 @@ describe("experiments saved per dataset", () => {
     expect(draftToOffer(library, "/Users/me/Downloads/a", (f) => f === "/Users/me/Downloads")).toBeNull();
     expect(draftToOffer({}, "/d/a")).toBeNull();
     expect(draftSummary(draft("/d/b", 3))).toBe("1 condition, 3 stacks");
-    expect(draftSummary(draft("/d/b", 3), "image")).toBe("1 condition, 3 images"); // a 2D analysis's draft (r15 quant walk N-L4)
+    expect(draftSummary(draft("/d/b", 3), "image")).toBe("1 condition, 3 images"); // a 2D analysis's draft
   });
 
   it("reads back what it wrote, ignores anything else, and restores with fresh ids", () => {

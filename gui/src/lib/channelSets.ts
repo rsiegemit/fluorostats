@@ -1,12 +1,12 @@
 // Conditions whose stacks were measured on different channels (a channel at another place, or stacks with another
 // number of channels: an immunostain beside a Live/Dead stain) or with different stains at the same place (a channel
 // named for another dye), said on the board and in Methods, since a difference between them may come from the stain
-// rather than the sample (r13 walk-2 M4). Each stack is known by its channel set as the table records it: how many
+// rather than the sample. Each stack is known by its channel set as the table records it: how many
 // channels it has, the place of the one measured, and that channel's dye (when every stack's channel is named; else
-// its place alone, r14 walk-2 L-a). Two conditions that share no such set are flagged, so an immunostain beside a
+// its place alone). Two conditions that share no such set are flagged, so an immunostain beside a
 // Live/Dead stain is flagged even when both measured one dye; conditions that share a set (the same dye at two places,
-// both used in each) are not (r15 depth walk R1), nor is one named dye among as many channels wherever it sits (a
-// stain-first and a dye-first stack of one stain set, r16 depth D-3).
+// both used in each) are not, nor is one named dye among as many channels wherever it sits (a
+// stain-first and a dye-first stack of one stain set).
 
 import type { Scalar } from "@/api/types";
 import { channelUsed } from "./channelName";
@@ -57,7 +57,7 @@ export function channelSets(columns: readonly string[], rows: readonly (readonly
   const allNamed = stacks.every((s) => s.name !== null);
   const byCondition = new Map<string, Map<string, ChannelUse>>();
   // what two conditions must share not to be apart: a named dye among as many channels, wherever it sits (a stain-first
-  // and a dye-first stack of one stain set measure the same dye, r16 depth D-3); an unnamed channel its place
+  // and a dye-first stack of one stain set measure the same dye); an unnamed channel its place
   const alike = new Map<string, Set<string>>();
   for (const s of stacks) {
     alike.set(s.condition, (alike.get(s.condition) ?? new Set()).add(allNamed ? `${s.of} of ${s.name}` : s.place));

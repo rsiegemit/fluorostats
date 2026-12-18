@@ -125,7 +125,7 @@ FAILURES_FILE = "failures.csv"
 # How --help marks an option: one that changes the results, and one that only adds columns.
 CHANGES_RESULTS, ADDS_COLUMNS = "(changes results)", "(adds columns; others unchanged)"
 # How --help and the interface's help mark a result-changing default no benchmark table or
-# citation chose (REU-5): a documented choice the user's Methods should state as such.
+# citation chose: a documented choice the user's Methods should state as such.
 NOT_BENCHMARKED = "(default: a documented choice, not benchmarked)"
 # The folders a quant run writes beside its tables: the QC overlays, the comparison plots
 # (and pvalues.csv), and the label images ``--save-labels`` keeps.

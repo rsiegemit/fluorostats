@@ -21,7 +21,7 @@ const param = (name: string, label: string, required: boolean): Param => ({
 
 describe("a command's required settings", () => {
   it("hold Run until Agreement has both methods, and say which is missing", () => {
-    // Regression (M5): Agreement ran with no second method and failed with "Missing option '--b'"
+    // Regression: Agreement ran with no second method and failed with "Missing option '--b'"
     const params = [param("method_a", "First method", true), param("method_b", "Second method", true), param("by", "Also within each", false)];
     expect(settingProblems(params, { method_a: "area" })).toEqual(["Choose “Second method” before running."]);
     expect(settingProblems(params, { method_a: "area", method_b: "" })).toEqual(["Choose “Second method” before running."]);

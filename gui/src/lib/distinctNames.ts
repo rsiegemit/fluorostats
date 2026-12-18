@@ -95,7 +95,7 @@ export function middleTruncate(label: string, maxChars: number, keepTail = 0): s
   for (let i = head.length - 1; i > 0 && headBreak < 0; i--) if (WORD_BREAK.test(head[i]!)) headBreak = i;
   if (headBreak >= headLen / 2) head = head.slice(0, headBreak);
   let tail = tailLen > 0 ? body.slice(body.length - tailLen) : "";
-  // a tail that starts inside a word drops that part word, however little is left after it (r29 R29-3)
+  // a tail that starts inside a word drops that part word, however little is left after it
   const inWord = tail !== "" && !WORD_BREAK.test(tail[0]!) && !WORD_BREAK.test(body[body.length - tailLen - 1]!);
   const tailBreak = tail.search(WORD_BREAK);
   if (tailBreak >= 0 && (inWord || tail.length - tailBreak - 1 >= tailLen / 2)) tail = tail.slice(tailBreak + 1);

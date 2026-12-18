@@ -25,7 +25,7 @@ export function OpenRunFolder({ onOpen, onClose }: { onOpen: (path: string) => v
   );
 }
 
-/** Whether a folder with no run record holds tables: a script wrote them, and they open as tables, as choosing the folder in the list does (r29 real-data). */
+/** Whether a folder with no run record holds tables: a script wrote them, and they open as tables, as choosing the folder in the list does. */
 const holdsScriptTables = (path: string) =>
   api.files(path).then(
     (listing) => !listing.in_run && listing.entries.some((e) => isTableName(e.name)),

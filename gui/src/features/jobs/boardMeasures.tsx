@@ -36,7 +36,7 @@ function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
 }
 
 /** Each measure `analysis` reports, as a command opening the board of the run `runQuery` ("job=…") on its card: the
-    board's own measures (`columns`, its table's: every window, the absolute AUC beside the normalised: r14 walk-6 L23)
+    board's own measures (`columns`, its table's: every window, the absolute AUC beside the normalised)
     once read, else the catalog's. */
 export function measureCommands(analysis: Analysis | undefined, runQuery: string | null, group: string, go: Go, columns: readonly string[] = []): Command[] {
   if (!analysis || !runQuery) return [];

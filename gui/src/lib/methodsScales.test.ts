@@ -5,7 +5,7 @@ import { areaUnitSentence, imagedAtPhrase, pixelSizePhrase, scalesSentence } fro
 const COLUMNS = ["file", "condition", "voxel_size_um"];
 const row = (size: string) => ["a.tif", "A", size];
 
-describe("the pixel sizes and z-steps a folder run's samples were imaged at (r14 walk-2 M-a)", () => {
+describe("the pixel sizes and z-steps a folder run's samples were imaged at", () => {
   it("counts each distinct size to three figures, with its range", () => {
     const rows = [row("(0.8, 0.6213592, 0.6213592)"), row("(0.8, 0.621, 0.621)"), row("(5.98, 3.98, 3.98)"), row("(2, 1.24, 1.24)")];
     expect(imagedAtPhrase(COLUMNS, rows)).toBe("3 pixel sizes (0.621–3.98 µm) and 3 z-steps (0.8–5.98 µm)");
@@ -38,7 +38,7 @@ describe("the pixel sizes and z-steps a folder run's samples were imaged at (r14
   });
 });
 
-describe("a 2D run's cluster areas in Methods (r15 paper N12)", () => {
+describe("a 2D run's cluster areas in Methods", () => {
   it("states their unit and the pixel size the images record", () => {
     expect(pixelSizePhrase(COLUMNS, [row("(1, 0.6213592, 0.6213592)"), row("(1, 0.621, 0.621)")])).toBe("0.621 µm");
     expect(pixelSizePhrase(COLUMNS, [row("(1, 0.5, 0.5)"), row("(1, 1, 1)")])).toBe("0.5–1 µm");
@@ -50,7 +50,7 @@ describe("a 2D run's cluster areas in Methods (r15 paper N12)", () => {
     expect(areaUnitSentence(undefined, false)).toBe("Cluster areas are given in µm².");
   });
 
-  it("says given for a size the user gave, recorded for one the files hold, and both when mixed (r37 real-data N3)", () => {
+  it("says given for a size the user gave, recorded for one the files hold, and both when mixed", () => {
     expect(areaUnitSentence("0.956 µm", false, "given")).toBe("Cluster areas are given in µm², from the pixel size given for the run (0.956 µm).");
     expect(areaUnitSentence("0.956 µm", false, "mixed")).toBe(
       "Cluster areas are given in µm², from the pixel size the images record, or the size given for the run for those that record none (0.956 µm).",

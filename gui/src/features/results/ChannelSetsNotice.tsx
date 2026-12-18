@@ -8,7 +8,7 @@ import { fileNamed } from "./summaryModel";
 import { primaryOnly } from "./tableCells";
 
 /** Conditions measured on different channels or stains (an immunostain beside a Live/Dead stain), said above the results: a winner
-    among them may be the stain's, not the samples' (r13 walk-2 M4). Nothing when every condition shares one channel. */
+    among them may be the stain's, not the samples'. Nothing when every condition shares one channel. */
 export function ChannelSetsNotice({ run, className }: { run: Run; className?: string }) {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;

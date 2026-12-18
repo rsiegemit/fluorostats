@@ -73,7 +73,7 @@ def gpu_status() -> dict:
     try:
         return _asked()
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-        return NO_GPU_STATUS  # exception ERR-2: no answer is no GPU, as the page says
+        return NO_GPU_STATUS  # no answer is no GPU, as the page says
 
 
 @router.get("/device", response_model=Device)

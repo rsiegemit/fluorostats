@@ -84,22 +84,22 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   // never a check of the image or the fit (depth imaged, fit quality), as the catalog says (`check`, `bookkeeping`): those are no measure of the sample
   const measure = (column: string) => { const { check, bookkeeping } = columnMetric(column, board.tool).info; return !check && !bookkeeping; };
   const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column) && measure(m.column));
-  // those below the board too, so a measure folded under "N more measures" says it is the same as one above (r15 correctness N4)
+  // those below the board too, so a measure folded under "N more measures" says it is the same as one above
   const same = sameAsEarlier(primaryOnly(board.table), [...ordered, ...rest], testedAs(board));
   const go = (column: string) => {
     onShow();
     reveal(column);
   };
-  // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 cells U-h)
+  // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them
   const ranked = title === "Strongest first";
-  // a twin of a measure above ("Same as …") sits with it: ranked only when that one was tested (r14 ood L21)
+  // a twin of a measure above ("Same as …") sits with it: ranked only when that one was tested
   const twinTested = (m: MetricSpec) => { const twin = same.get(m.column); return !!twin && (testedHere(board, twin.column) || testedElsewhere(board, twin) !== null); };
   const tested = ranked ? ordered.filter((m) => testedHere(board, m.column) || twinTested(m) || testedElsewhere(board, m) !== null) : ordered;
-  // a measure tested only in its own family (switched on, or secondary by the analysis) is never ranked with the main ones (lead decision 1)
+  // a measure tested only in its own family (switched on, or secondary by the analysis) is never ranked with the main ones
   const separate = ranked ? tested.filter((m) => separately(board, m.column)) : [];
   const first = tested.filter((m) => !separate.includes(m));
   const untested = ranked ? ordered.filter((m) => !tested.includes(m)) : [];
-  // the list's note says why nothing is tested (one condition, one sample in each): no row says "Not tested" again (design r3 R3-5)
+  // the list's note says why nothing is tested (one condition, one sample in each): no row says "Not tested" again
   const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m) || note !== null} underSeparate={separate.includes(m)} onGo={() => go(m.column)} />;
   return (
     <nav className={s.nav} aria-label="Results">
@@ -116,7 +116,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
       )}
       {untested.length > 0 && (
         <>
-          {/* why, once for every row under it (its panels' footers no longer repeat it: aes N3) */}
+          {/* why, once for every row under it (its panels' footers no longer repeat it) */}
           <p className={s.order} title={board.testedNames.length ? `Not one of the main measures this run compares conditions on (${board.testedNames.join(", ")})` : undefined}>
             Not tested
           </p>
@@ -185,19 +185,19 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   const testable = testableUntested(board);
   const trend = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control) !== null;
   // a trend's dialog opens with the measures it ticks (`trendTicked`: never a full depth over stacks of different
-  // depths), and the label counts those (r13 corr L3); Compare's never a full depth over stacks of different depths either (r14 walk-6 N3)
+  // depths), and the label counts those; Compare's never a full depth over stacks of different depths either
   const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : compareDefaults(testable.map((m) => m.column), board.table);
-  // once its trend ran, the list leads to it as the bar does, testing again the quieter offer (r15 walk-6 N1)
+  // once its trend ran, the list leads to it as the bar does, testing again the quieter offer
   const last = useLastTrend(board.run.path, trend && testable.length ? ticked : null);
   if (!testable.length) return null;
   const what = trend ? "a trend in " : "";
   const chosen = testable.filter((m) => ticked.includes(m.column));
   // fewer testable than listed under Not tested (a censored λ), or than untested when the run tested none (a full depth
-  // left unticked): said so, never "the 3 untested" under 4 (L16, L19, L23, r13 paper N3)
+  // left unticked): said so, never "the 3 untested" under 4
   const untested = Math.max(listed, testable.length);
   const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < untested ? (trend ? `the ${chosen.length} of the ${untested} untested` : `the ${chosen.length} that can be tested`) :`the ${chosen.length} untested`;
   // the untested said so ("Test a trend in the 2 untested"), never worded as the header's trend in the measures the run
-  // compared, which ticks others (r14 paper T2); which measures, in its tooltip (r13 aes X8)
+  // compared, which ticks others; which measures, in its tooltip
   const label = `Test ${what}${these}`;
   const which = !trend || chosen.length < 2 ? "" : chosen.length < untested ? ` (the ${chosen.length} of the ${untested} untested that can be compared)` : ` (the ${chosen.length} the run did not test)`;
   return (
@@ -227,17 +227,17 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
   const tests = board.testsOf(m.column);
   const groups = board.groupsOf(m.column);
   const effect = effectText(tests, groups);
-  // the conditions by what tells them apart (`listNames`), as the cards' sentences name them (r14 desktop L3)
+  // the conditions by what tells them apart (`listNames`), as the cards' sentences name them
   const short = listNames(groups.map((g) => g.name));
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
   const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : (testedElsewhere(board, m) ?? gist(named, tests, board.omnibusOf(m.column)?.q ?? null));
-  // under the "Not tested" heading a row says only what the heading does not: the run's own reason, when it gave one in words (r38 synthetic F2)
+  // under the "Not tested" heading a row says only what the heading does not: the run's own reason, when it gave one in words
   const why = said === "Not tested" ? runReason(tests) : null;
   const plain = why ? (apart ? why : `Not tested: ${why}`) : apart && said === "Not tested" ? "" : said;
-  // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4), unless its heading does
+  // a measure switched on for the run, tested in its own family, says so as its panel does, unless its heading does
   const words = plain && !open && !making && !underSeparate && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
   // one line each: the effect in words is the row's tooltip, its description to a screen reader, never in its name, which says what the
-  // screen shows (desktop r46 AX-6)
+  // screen shows
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (
     <li className={s.item}>

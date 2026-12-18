@@ -2,7 +2,7 @@
 
 Nothing here can change a result. Each work item is computed exactly as it would
 be alone, and results come back in input order, so a table written from them is
-byte-identical whatever the worker or thread count (EXP-4).
+byte-identical whatever the worker or thread count.
 
 `resolve_workers` turns the command line's ``--workers`` (a count or ``"auto"``)
 into a process count, `map_stacks` analyses stacks in that many processes, and
@@ -154,7 +154,7 @@ def _native_threads(threads: int) -> Iterator[None]:
     at a time (`_STARTING`), and only while its workers start."""
     with _STARTING:
         given = [v for v in NATIVE_THREADS if v not in os.environ]
-        # exception CFG-3: spawned workers read the size from the environment they start with
+        # spawned workers read the size from the environment they start with
         os.environ.update(dict.fromkeys(given, str(threads)))
         try:
             yield
@@ -269,7 +269,7 @@ def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any,
         warnings.simplefilter("always")  # another library's warnings, in the same list
         try:
             value = fn(*a)
-        # exception ERR-2: the error is not swallowed; the parent raises it (_unwrap)
+        # the error is not swallowed; the parent raises it (_unwrap)
         except Exception as e:
             return False, e, portable(caught)
     return True, value, portable(caught)
@@ -285,7 +285,7 @@ def portable(caught: list[warnings.WarningMessage]) -> list[warnings.WarningMess
         message = w.message
         try:
             pickle.dumps(message)
-        except Exception:  # exception ERR-2: an object no process can receive, sent as text
+        except Exception:  # an object no process can receive, sent as text
             message = str(w.message)
         out.append(warnings.WarningMessage(message, w.category, w.filename, w.lineno))
     return out

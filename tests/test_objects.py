@@ -473,7 +473,7 @@ def test_clear_border_labels_keeps_touching_objects_apart():
 
 @pytest.mark.parametrize("dtype", [bool, np.uint8])
 def test_clear_border_labels_accepts_a_mask(dtype):
-    # Regression (M4): a boolean mask raised IndexError, and a 0/1 mask counted
+    # Regression: a boolean mask raised IndexError, and a 0/1 mask counted
     # every object as one label; a mask is labelled first, as before.
     mask = np.zeros((30, 30), dtype)
     mask[0:5, 10:15] = 1  # touches the border

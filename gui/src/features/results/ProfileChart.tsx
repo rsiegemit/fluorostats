@@ -76,7 +76,7 @@ interface ProfileGeometry {
 /** `[lo, hi]` with HEADROOM of its span (or of `hi` when flat) above `hi`. */
 const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi - lo || Math.abs(hi) || 1) * HEADROOM];
 
-/** The lowest a band reaches: a share never below 0 (r10 injection N7); any other measure its mean − SEM. */
+/** The lowest a band reaches: a share never below 0; any other measure its mean − SEM. */
 const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
 
 /** The highest a band reaches: a share never above 100 %, any other measure its mean + SEM. */
@@ -122,7 +122,7 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
   const yTicks = y.ticks(TICKS.value);
   const yDecimals = tickDecimals(yTicks, format === "percent" ? 100 : 1);
   // Direct end labels (up to four lines), moved apart where lines end close together, so each line keeps its name even
-  // where two run on top of each other (a sweep's conditions: design r3 R3-21)
+  // where two run on top of each other (a sweep's conditions)
   const ends = endLabels(
     series
       .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
@@ -300,7 +300,7 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
       {series.map(
         (sr) =>
           sr.points.length <= MARKED_POINTS &&
-          // a value of one sample is hollow: no mean of several, no band (r10 walk-5 P22)
+          // a value of one sample is hollow: no mean of several, no band
           sr.points.map((p) =>
             p.n === 1 ? (
               <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" data-one="" className={s.hollowMark} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ stroke: colorOf(sr) }} />

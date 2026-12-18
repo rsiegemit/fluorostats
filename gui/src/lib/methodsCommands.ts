@@ -17,7 +17,7 @@ import { chi2MinSize, exactMaxN, omnibusMinGroups } from "./omnibusMin";
 const MAX_NAMED = 8;
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-/** The measures in prose; names with commas of their own ("normalised AUC, 0–100 µm") are kept apart as `listed` keeps them (r15 paper N22). */
+/** The measures in prose; names with commas of their own ("normalised AUC, 0–100 µm") are kept apart as `listed` keeps them. */
 const measureWords = (v: unknown) => listed(strs(v).map((c) => inProse(metricInfo(c).label)));
 const fileWord = (v: unknown) => (str(v) ? `“${basename(str(v)!)}”` : "a table");
 
@@ -49,7 +49,7 @@ function rowsPhrase(c: Obj): string {
   return [
     n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
     // a long list of groups is counted: each named would bury the sentence
-    // counted before the column, never in a parenthesis inside the sentence's own ("(30 groups))", r14 walk-4)
+    // counted before the column, never in a parenthesis inside the sentence's own ("(30 groups))")
     str(c.group) && groups.length ? `${groups.length > MAX_NAMED ? `${groups.length} ` : ""}groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? "" : `: ${listed(groups.map(conditionName))}`}` : "",
     where.length ? `rows kept where ${listed(where.map(filterWords))}` : "",
     each.length ? listed(each.map(measureFilterWords)) : "",
@@ -67,7 +67,7 @@ function trendFamilies(c: Obj, untested: readonly string[]): { main: number; apa
 }
 
 /** How a trend's q stands to its p: Benjamini–Hochberg across the main measures when there are two or more, else
-    a single test, never corrected (trend.csv's "none (single test; q = p)") (r14 paper T1). */
+    a single test, never corrected (trend.csv's "none (single test; q = p)"). */
 function trendCorrectionWords(c: Obj, untested: readonly string[]): string {
   const { main, apart } = trendFamilies(c, untested);
   if (main >= 2) return "each corrected across the measures (Benjamini–Hochberg)";
@@ -121,14 +121,14 @@ export function refusedSentence(refused: readonly Refused[]): string {
   if (refused.length === 1) {
     const [{ metric, reason }] = refused as [Refused];
     const said = name(metric);
-    // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it (r13 corr L15)
+    // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it
     return `${upperFirst(said)} ${be(said)} not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
   }
   return `Not tested: ${listed(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }
 
 /** The figure kinds that draw a measure by a group column, in words, and what their marks are (`figure`'s `strip` and
-    `box`); the box's cut-off for "too few samples" is the library's, so it is not repeated here (r33 real-data N3). */
+    `box`); the box's cut-off for "too few samples" is the library's, so it is not repeated here. */
 const FIGURE_KINDS: Record<string, { name: string; marks: (center: string) => string }> = {
   strip: { name: FIGURE_KIND_NAMES.strip!, marks: (center) => `each sample is a dot, and a bar across each group marks its ${center}` },
   box: { name: FIGURE_KIND_NAMES.box!, marks: () => "each group is a box from the first to the third quartile with the median across, every sample is a dot, and a group with too few samples for a box shows its dots and mean alone" },
@@ -176,7 +176,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
       // the measures the run it came from tested in a family of their own, corrected apart here too (`--secondary`)
       const apart = strs(c.secondary);
       const said = measureWords(apart);
-      // a trend alone tests a lone measure once in its family: tested apart, never "corrected" (r14 paper T1)
+      // a trend alone tests a lone measure once in its family: tested apart, never "corrected"
       const single = statsAnalyses(c).every((a) => a === "trend") && trendFamilies(c, untested).apart === 1;
       const own = apart.length ? ` ${upperFirst(said)} ${apart.length === 1 ? "was" : "were"} ${single ? "tested" : "corrected"} in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
       return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${listed(statsAnalyses(c).map((a) => statsAnalysisWords(a, c, untested)))}.${own}`];

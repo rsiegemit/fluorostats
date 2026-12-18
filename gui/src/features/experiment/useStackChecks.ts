@@ -65,7 +65,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const drawn = useImaging(stackPaths);
   const imaging = useMemo(() => headerImaging(drawn, headers), [drawn, headers]);
   // every analysis measures each image of a multi-image file (a container's series, a folder of several stacks' planes) as a
-  // sample, a manifest one as a stack of its own: counted so before the run (r16 app F3)
+  // sample, a manifest one as a stack of its own: counted so before the run
   const images = useMemo(() => new Map([...headers].flatMap(([path, h]) => ((h.series ?? 1) > 1 ? [[path, h.series!] as const] : []))), [headers]);
   const predicted = useDepthPrecheck(analysis?.surface_check ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
@@ -87,7 +87,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const channelFiles = useChannelFiles(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
   // files that do not name their planes are asked about even when unfit as read: as channels they may well fit
-  // the blanks without a pixel size too, counted apart as the run's header counts them (r15 desktop L15)
+  // the blanks without a pixel size too, counted apart as the run's header counts them
   const blankPaths = [...new Set(draft?.conditions.flatMap((c) => c.blanks) ?? [])];
   const blankHeaders = useHeaders(blankPaths);
   const bareBlanks = uncalibratedBlanks(blankPaths, blankHeaders);
@@ -119,7 +119,7 @@ export const unusableWhy = (reason: string, unfit: boolean) => `${unfit ? "could
 /** Each stack that cannot be used (`unreadable`), with the reason a run records for it (`unusableWhy`). */
 export const unusableReasons = (unreadable: ReadonlyMap<string, string>, unfit: ReadonlySet<string>) => new Map([...unreadable].map(([path, why]) => [path, unusableWhy(why, unfit.has(path))] as const));
 
-/** Why a stack in the run twice was left out, read after its count in Methods ("45 duplicating a stack kept in the run"; r13 walk-2 L25). */
+/** Why a stack in the run twice was left out, read after its count in Methods ("45 duplicating a stack kept in the run"). */
 export const DUPLICATE_WHY = "duplicating a stack kept in the run";
 
 /** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`), each with why for the run's
@@ -131,7 +131,7 @@ export function useLeaveOutFiles(
   unfit: ReadonlySet<string> = new Set(),
 ) {
   const idsAt = (paths: readonly string[]) => draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id));
-  // `why` is the reason the run records for each, never a default: a stack left out for another reason is not a copy (r38 synthetic N1)
+  // `why` is the reason the run records for each, never a default: a stack left out for another reason is not a copy
   const leaveOutPaths = (paths: string[], why: string) => {
     const ids = idsAt(paths);
     leaveOutStacks(ids, Object.fromEntries(ids.map((id) => [id, why])));

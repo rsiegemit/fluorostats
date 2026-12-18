@@ -44,7 +44,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
+describe("a run whose results folder was moved", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("says so and opens the folder where it is now", async () => {
@@ -64,7 +64,7 @@ describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
     expect((await screen.findByTestId("where")).textContent).toBe("/experiment?job=j2");
   });
 
-  it("asks where the folder it read is now when that moved too, then runs it from there (r13 walk-2 M1)", async () => {
+  it("asks where the folder it read is now when that moved too, then runs it from there", async () => {
     api.rerunJob.mockRejectedValueOnce(new ApiError(409, "the 9 stacks this run read in /tmp/x/data are no longer there", [], "inputs_moved", "/tmp/x/data"));
     api.rerunJob.mockResolvedValueOnce({ id: "j3" });
     show();

@@ -119,7 +119,7 @@ describe("describeRun on the experiment's conditions", () => {
     expect([run.runCount, run.ignoredExtras, run.runLabel]).toEqual([4, 1, "Run the experiment"]);
   });
 
-  // r16 app F3: a file of several images is a sample per image in a folder analysis, said before the run as the run counts them
+  // a file of several images is a sample per image in a folder analysis, said before the run as the run counts them
   it("counts each image of a multi-image file as a sample, so one such file per condition can be tested", () => {
     const files: Draft = { ...emptyDraft(), conditions: [condition("c1", "Ctrl", 0, ["/d/ctrl.ome.tif"]), condition("c2", "Drug", 1, ["/d/drug.ome.tif"])] };
     expect(describeRun(state({ draft: files })).designNote).toBe("No condition has two samples, so nothing can be tested: the run reports values only.");

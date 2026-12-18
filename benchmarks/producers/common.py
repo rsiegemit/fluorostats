@@ -143,7 +143,7 @@ def write_table(df, stem: str, params: dict, *, timing: bool = False, **csv_kw) 
 
 
 def require(path: Path) -> Path:
-    """Return ``path`` or exit with the dataset the producer needs (ERR-1)."""
+    """Return ``path`` or exit with the dataset the producer needs."""
     if not path.exists():
         raise SystemExit(f"missing {path}: download it per the README's Benchmark data section "
                          f"into $FLUOROSTATS_DATA (currently {DATA})")
@@ -222,7 +222,7 @@ def denoised_otsu_cc(img: np.ndarray, min_size: int) -> np.ndarray:
                     min_size=min_size)[0]
 
 
-# exception REU-3: a direct skimage call with the same algorithm and parameters as
+# a direct skimage call with the same algorithm and parameters as
 # objects.count_local_maxima, kept as a check that live_dead_by_count(maxima) adds
 # nothing to the raw peak count. It agrees with the library by construction, so it
 # is not an external comparator; in particular it is not the Kerkhoff Fiji macro.
@@ -245,7 +245,7 @@ def example_patterns(rng: np.random.Generator, n: int = 225) -> dict[str, np.nda
     return {"regular": regular, "random": random, "clustered": clustered}
 
 
-# exception REU-3: these reference point-pattern statistics are the independent,
+# these reference point-pattern statistics are the independent,
 # textbook definitions the library's tile Gini is validated against (field-area
 # normalised); taking them from the library would validate it against itself.
 # Points are (x, y) in a square field of side ``field`` px. Clark-Evans here uses

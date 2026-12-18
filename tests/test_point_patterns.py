@@ -88,7 +88,7 @@ def test_the_tile_grid_is_one_constant():
 
 
 def test_too_few_centres_for_a_pattern_give_nan():
-    # M3: three centres gave Ripley's L - r = -r and Morisita 0: noise, not a pattern
+    # three centres gave Ripley's L - r = -r and Morisita 0: noise, not a pattern
     few = np.array([[10.0 * i, 10.0 * i] for i in range(point_patterns.MIN_POINTS - 1)])
     s = point_patterns.pattern_statistics(few, (100, 100))
     assert all(np.isnan(v) for v in s.values())

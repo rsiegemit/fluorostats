@@ -125,7 +125,7 @@ interface SettingsFormProps {
   params: Param[];
   values: SettingValues;
   onChange: (name: string, value: unknown) => void;
-  /** The open stack's channels, for "channel" settings; null while their names are read (never a stand-in "Channel 1": r14 walk-1 N-4). */
+  /** The open stack's channels, for "channel" settings; null while their names are read (never a stand-in "Channel 1"). */
   channels?: ChannelInfo[] | null;
   /** The input table and the palette, for column and colour settings. */
   context?: FieldContext;
@@ -249,7 +249,7 @@ export const CHANNELS_READING = "Reading the channel names…";
 
 /** The stack's channels by name; a value they do not hold (a channel carried from another
     stack, or one named) is listed as itself, so the form never shows another channel than the one sent. While the names are
-    read (`channels` null), the channel chosen reads so, never a stand-in "Channel 1" (r14 walk-1 N-4). */
+    read (`channels` null), the channel chosen reads so, never a stand-in "Channel 1". */
 function ChannelRow({ param: p, value, onChange, channels, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string }) {
   const id = `setting-${p.name}`;
   const current = value === null || value === undefined || value === "" ? "" : String(value);
@@ -333,7 +333,7 @@ function SettingRow({ param: p, value, onChange, channels, calibration, note, st
   const hint = placeholderOf(p);
   return (
     <div className={s.stack}>
-      {/* windows lie along z: in pixels (slices) on a stack that records no z-step, as the run measures them (r14 ood L4) */}
+      {/* windows lie along z: in pixels (slices) on a stack that records no z-step, as the run measures them */}
       <Field label={p.label} help={p.kind === "windows" ? shownUnits(p.help) : p.help} inline={false} htmlFor={id} note={note}>
         {/* one click back only to windows fitted to the stacks; the catalog's own may lie past a shallow stack */}
         {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : p.name === TILE_GRID ? <GridInput id={id} label={p.label} value={value} onChange={onChange} invalid={!!problem} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} placeholder={hint && shownUnits(hint)} aria-invalid={!!problem} />}

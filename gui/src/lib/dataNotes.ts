@@ -41,12 +41,12 @@ export function measuredInPixels(config: unknown): boolean {
 /** The axes a `pixel_size_given` note says the run gave a size for: its `size_um` fields. */
 function givenAxes(note: DataNote): string[] {
   if (isObj(note.size_um)) return Object.keys(note.size_um);
-  // exception SIN-2: runs written before `size_um` existed say the axes only in the note's text ("no y/x calibration in the file; using …")
+  // runs written before `size_um` existed say the axes only in the note's text ("no y/x calibration in the file; using …")
   return /\bno ((?:[a-z]\/)*[a-z]) calibration/.exec(note.text)?.[1]?.split("/") ?? ["y", "x"];
 }
 
 /** What the run gave a size for, as its notes say it: "pixel size" (y and x), "z-step", or both, never the one for the
-    other (r37 synthetic F1). */
+    other. */
 function givenWhat(notes: readonly DataNote[]): string[] {
   const axes = new Set(notes.flatMap(givenAxes));
   return [axes.has("y") || axes.has("x") ? "pixel size" : "", axes.has("z") ? "z-step" : ""].filter(Boolean);
@@ -54,7 +54,7 @@ function givenWhat(notes: readonly DataNote[]): string[] {
 
 /** Where the in-plane pixel size of the files a run measured came from: "recorded" in every file, "given" for every file
     (the size the user gave for the run, `pixel_size_given` notes on y and x), or "mixed" when some files recorded one and
-    the rest were given it (r37 real-data N3). A z-step given for the run leaves the pixel size as the files recorded it. */
+    the rest were given it. A z-step given for the run leaves the pixel size as the files recorded it. */
 export function pixelSizeSource(config: unknown): "recorded" | "given" | "mixed" {
   const inPlane = runDataNotes(config).filter((n) => n.code === "pixel_size_given" && givenWhat([n]).includes("pixel size"));
   const given = new Set(inPlane.map((n) => noteFile(n.text)));
@@ -84,12 +84,12 @@ export const runUnits = (config: unknown, depthwise: boolean): PixelUnits => (de
 /** The axes an `uncalibrated` note says have no size ("z", "y", "x"): its `axes` field. */
 function axesOf(note: DataNote): string[] {
   if (Array.isArray(note.axes)) return note.axes.filter((a): a is string => typeof a === "string");
-  // exception SIN-2: runs written before the note carried `axes` say them only in its text ("no z/y/x calibration")
+  // runs written before the note carried `axes` say them only in its text ("no z/y/x calibration")
   return /\bno ((?:[a-z]\/)*[a-z]) calibration/.exec(note.text)?.[1]?.split("/") ?? ["y", "x"];
 }
 
 /** Whether the files' `uncalibrated` notes lack only the z-step: the in-plane size was read, so lengths and areas in the
-    image plane are in µm and only what runs along z (depths, volumes) is in slices (r31 real-data F1). */
+    image plane are in µm and only what runs along z (depths, volumes) is in slices. */
 const lacksOnlyZ = (notes: readonly DataNote[]) => notes.length > 0 && notes.every((n) => axesOf(n).every((a) => a === "z"));
 
 /** What files with no pixel size are measured in, said here for Run's question, the summary and the record alike: a file
@@ -143,7 +143,7 @@ function byKind(config: unknown): { code: string; n: number; blanks: number; tex
   });
 }
 
-/** "6 files and 2 blanks", "6 files", "2 blanks": the files of `n` that are not blanks, and the blanks apart (r15 desktop L15). */
+/** "6 files and 2 blanks", "6 files", "2 blanks": the files of `n` that are not blanks, and the blanks apart. */
 export function filesAndBlanks(n: number, blanks: number, word: (n: number) => string = (k) => String(k)): string {
   const plural = (k: number, one: string) => `${word(k)} ${one}${k === 1 ? "" : "s"}`;
   const samples = n - blanks;
@@ -156,14 +156,14 @@ const maxOverTime = (texts: readonly string[]) => texts.some((t) => /maximum ove
 /** The common depth blanks were averaged over, as the run's note gives it (", 0–139.2 µm"), or "". */
 const commonDepth = (notes: readonly DataNote[]) => {
   const [first] = notes;
-  // exception SIN-2: runs written before common_depth_um existed say it only in the note's text
+  // runs written before common_depth_um existed say it only in the note's text
   const depth = typeof first?.common_depth_um === "number" ? `0–${pyG(first.common_depth_um)} µm` : /common depth, (0–[\d.]+ µm)/.exec(first?.text ?? "")?.[1];
   return depth ? `, ${depth}` : "";
 };
 
-/** The empty channels the notes name, once each, counted from 1 ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast (r14 ood N3). */
+/** The empty channels the notes name, once each, counted from 1 ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast. */
 function emptyChannels(notes: readonly DataNote[]): string {
-  // exception SIN-2: runs written before `channel` existed name it only in the note's text
+  // runs written before `channel` existed name it only in the note's text
   const said = (n: DataNote) => (typeof n.channel === "number" ? [String(n.channel + 1)] : (/: channel (\d+) holds /.exec(n.text)?.[1] ?? []));
   const at = [...new Set(notes.flatMap(said))].sort((a, b) => Number(a) - Number(b));
   return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "a channel";
@@ -182,7 +182,7 @@ const planesAs = (texts: readonly string[]) =>
 
 /** The largest share of an image the run's crop notes give as cropped ("up to 40 % of an image"), or "". */
 function mostCropped(notes: readonly DataNote[]): string {
-  // exception SIN-2: runs written before cropped_pct existed say it only in the note's text
+  // runs written before cropped_pct existed say it only in the note's text
   const share = (n: DataNote) => (typeof n.cropped_pct === "number" ? n.cropped_pct : Number(/cropped (\d+) %/.exec(n.text)?.[1] ?? NaN));
   const shares = notes.map(share).filter((x) => !Number.isNaN(x));
   return shares.length ? ` (up to ${Math.max(...shares)} % of an image)` : "";
@@ -213,7 +213,7 @@ function maskKinds(notes: readonly DataNote[]): string {
 /** The switches a `looks_like_labels` hint sends the reader to, each as the interface says it: the option or setting the
     engine named, in the note's `switch` field (a Live/Dead run has one per channel). */
 const labelSwitches = (notes: readonly DataNote[]) =>
-  // exception SIN-2: runs written before the note carried `switch` named the one switch a single-channel analysis has
+  // runs written before the note carried `switch` named the one switch a single-channel analysis has
   [...new Set(notes.map((n) => (typeof n.switch === "string" ? n.switch : "--channel-is-labels")))].map((k) => inInterfaceWords(k)).join(" or ");
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -238,7 +238,7 @@ function umClauses(notes: readonly DataNote[], measured: (labels: string, per: s
 
 /** What the files of `um_in_pixels` notes lack and what was assumed instead, from the axes the notes name (`axes`). */
 function umAssumed(notes: readonly DataNote[]): { lacks: string; per: string } {
-  // exception SIN-2: runs written before the note carried `axes` checked the pixel size only
+  // runs written before the note carried `axes` checked the pixel size only
   const axes = new Set(notes.flatMap((n) => (Array.isArray(n.axes) ? strings(n.axes) : ["y", "x"])));
   const xy = axes.has("y") || axes.has("x");
   return { lacks: [xy ? "pixel size" : "", axes.has("z") ? "z-step" : ""].filter(Boolean).join(" or "), per: [xy ? "pixel" : "", axes.has("z") ? "slice" : ""].filter(Boolean).join(" and per ") };
@@ -351,7 +351,7 @@ const was = (n: number) => (n === 1 ? "was" : "were");
 /** The pixel size a run gave its uncalibrated files, as its note gives it ("y 0.5 µm, x 0.5 µm"), or "". */
 const givenSize = (notes: readonly DataNote[]) => {
   const [first] = notes;
-  // exception SIN-2: runs written before size_um existed say it only in the note's text
+  // runs written before size_um existed say it only in the note's text
   if (!isObj(first?.size_um)) return /given for the run \(([^)]*)\)/.exec(first?.text ?? "")?.[1] ?? "";
   return Object.entries(first.size_um).flatMap(([axis, um]) => (typeof um === "number" ? [`${axis} ${pyG(um)} µm`] : [])).join(", ");
 };

@@ -1,6 +1,6 @@
 // The pixel sizes and z-steps a folder run's samples were imaged at (its per-sample table's `voxel_size_um`), said in
 // Methods when they differ: smoothing, background subtraction and the minimum object size are set in pixels and
-// voxels, so across samples of different sizes they are physically different filters (r14 walk-2 M-a).
+// voxels, so across samples of different sizes they are physically different filters.
 
 import type { Scalar } from "@/api/types";
 import { listed, sig3 } from "./format";
@@ -37,9 +37,9 @@ export function pixelSizePhrase(columns: readonly string[], rows: readonly (read
   return sizes.length === 1 ? `${sizes[0]} µm` : `${sizes[0]}–${sizes[sizes.length - 1]} µm`;
 }
 
-/** The unit a 2D run gives its cluster areas in, and the pixel size it took them from (r15 paper N12): px² for images that
+/** The unit a 2D run gives its cluster areas in, and the pixel size it took them from: px² for images that
     record none (1 µm per pixel assumed, said with the data notes). The size is the images' own ("record"), the size given
-    for the run ("given"), or each file's own with the given one for those that record none ("mixed", r37 real-data N3). */
+    for the run ("given"), or each file's own with the given one for those that record none ("mixed"). */
 export function areaUnitSentence(pixel: string | undefined, inPixels: boolean, source: "recorded" | "given" | "mixed" = "recorded"): string {
   if (inPixels) return "Cluster areas are given in px², as the images record no pixel size.";
   const from = { recorded: "the pixel size the images record", given: "the pixel size given for the run", mixed: "the pixel size the images record, or the size given for the run for those that record none" }[source];

@@ -44,9 +44,9 @@ describe("a manifest's settings, from the fields the catalog says it takes", () 
     expect(manifestKeys(domains).sort()).toEqual(["channel", "channel_is_labels", "downsample_xy", "figures", "large_diameter_um", "params", "surface"]);
   });
 
-  // owner decision 2026-12-15: a label image is asked for, so the switch reaches every request and manifest the catalog serves
+  // a label image is asked for, so the switch reaches every request and manifest the catalog serves
   it("carries the label-image switch to a preview, a manifest's seg block and a domains manifest", () => {
-    // Live/Dead asks per channel (r31 synthetic N38): a label channel beside a photograph
+    // Live/Dead asks per channel: a label channel beside a photograph
     expect(previewBody(viability, { method: "li", live_is_labels: true })).toEqual({ method: "li", live_is_labels: true });
     expect(manifestPart(viability, { method: "li", live_is_labels: true, dead_is_labels: false })).toEqual({ seg: { method: "li", live_is_labels: true, dead_is_labels: false } });
     expect(manifestPart(domains, { channel: 0, channel_is_labels: true })).toEqual({ channel: 0, channel_is_labels: true, params: {} });

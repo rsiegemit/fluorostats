@@ -490,7 +490,7 @@ def test_bar_figures_share_one_bar_and_dot_style(tmp_path, kept_figures):
 
 
 def test_bar_figures_say_what_their_whiskers_are(tmp_path, kept_figures):
-    """N9: the bars drew SD whiskers at n = 6 and the picture did not say so."""
+    """The bars drew SD whiskers at n = 6 and the picture did not say so."""
     df = _replicate_df()
     bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png")
     summary_panel(df, ["volume_fraction", "n_components"], tmp_path / "panel.png")
@@ -512,8 +512,8 @@ def kept_figure(monkeypatch):
 
 
 def test_plots_take_colours_from_the_board_and_type_from_the_theme(tmp_path, kept_figure):
-    # M6 (SIN-1): plots hard-coded Set2/hsv colours and bold font sizes, so CLI plots
-    # did not share the one figure style. W38: a condition no palette names takes the
+    # plots hard-coded Set2/hsv colours and bold font sizes, so CLI plots
+    # did not share the one figure style. A condition no palette names takes the
     # board's colour for its place (figures follow screen), the control the grey.
     from fluorostats import pubfig
     from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
@@ -562,7 +562,7 @@ def test_group_order_and_palette_set_the_strip_and_box_levels_and_colours():
     plt.close("all")
 
 
-# ---- many conditions, small n, floors and numbers (W46, aesthetic-r9 6/9/10, A9/A10) ----
+# ---- many conditions, small n, floors and numbers ----
 
 
 def _many(n_conditions, per=2, scale=1.0, names=None):
@@ -676,7 +676,7 @@ def test_summary_panel_of_thirty_conditions_names_each_row_once(tmp_path, kept_f
 def test_a_summary_panel_is_untitled_as_every_saved_figure_and_leaves_no_hole(
     tmp_path, kept_figure
 ):
-    # r13 aes N13: an in-image title the other figures lack, and two empty cells in its last row
+    # an in-image title the other figures lack, and two empty cells in its last row
     df = _many(3)
     df = df.assign(**{f"m{i}": df["volume_fraction"] + i for i in range(4)})
     summary_panel(
@@ -691,7 +691,7 @@ def test_a_summary_panel_is_untitled_as_every_saved_figure_and_leaves_no_hole(
 
 
 def test_a_summary_panel_of_many_conditions_and_measures_stays_an_image_a_viewer_opens(tmp_path):
-    # aes N13: thirty conditions by eleven measures made a 133 MP PNG
+    # thirty conditions by eleven measures made a 133 MP PNG
     from PIL import Image
 
     df = _many(30)
@@ -727,7 +727,7 @@ def test_long_names_in_rows_stay_apart():
 
 
 def test_strip_levels_follow_the_runs_natural_order():
-    # ood-r8 H1: a plain sort drew "1, 10, 100, 2"
+    # a plain sort drew "1, 10, 100, 2"
     df = pd.DataFrame({"c": ["100", "2", "10", "1"] * 2, "h": ["B 10", "B 2"] * 4, "v": range(8)})
     ax = condition_strip(df, "c", "v", hue_col="h")
     assert _tick_texts(ax.get_xticklabels()) == ["1", "2", "10", "100"]
@@ -751,7 +751,7 @@ def test_rows_brackets_stand_beside_the_rows(tmp_path, kept_figure):
     assert ax.get_xlim()[1] > df["volume_fraction"].max()
 
 
-# ---- aesthetic-r10 15/20/21: value axes from 0, no title repeating the axis, one PNG scale ----
+# ---- value axes from 0, no title repeating the axis, one PNG scale ----
 
 
 def test_a_share_or_count_box_plot_starts_at_zero_and_has_no_title_repeating_its_axis():
@@ -759,7 +759,7 @@ def test_a_share_or_count_box_plot_starts_at_zero_and_has_no_title_repeating_its
     ax = boxplot_by_condition(df, "n_live").axes[0]
     assert ax.get_ylim()[0] == 0  # whole counts, none below 0: the axis starts at 0
     assert ax.get_title() == ""  # the measure's name is the axis title already
-    # aes A6: any measure with no value below 0 starts at 0, as the board's axis does (a
+    # any measure with no value below 0 starts at 0, as the board's axis does (a
     # density of 60-650 cells per mm² too); one below 0 keeps its range
     df = df.assign(n_live=np.linspace(60.5, 651.3, 12))
     assert boxplot_by_condition(df, "n_live").axes[0].get_ylim()[0] == 0
@@ -787,7 +787,7 @@ def test_box_and_bar_figures_are_saved_at_one_scale(tmp_path):
 
 
 def test_no_saved_per_measure_figure_is_titled_unless_asked(tmp_path, kept_figure):
-    # aes A5: "Viability (%)" was titled "Viability", "Live cells per mm²" was not
+    # "Viability (%)" was titled "Viability", "Live cells per mm²" was not
     df = pd.DataFrame({"condition": ["a"] * 6 + ["b"] * 6, "viability": np.linspace(0.2, 0.9, 12)})
     assert boxplot_by_condition(df, "viability", ylabel="Viability (%)").axes[0].get_title() == ""
     bar_mean_sem(df, "viability", tmp_path / "b.png", ylabel="Share alive")
@@ -798,7 +798,7 @@ def test_no_saved_per_measure_figure_is_titled_unless_asked(tmp_path, kept_figur
 def test_summary_panel_skips_all_zero_measures_and_keeps_names_below_negative_bars(
     tmp_path, kept_figure
 ):
-    # aes A14: an all-zero measure drew an empty panel (axis 0-0.05); negative bars ran
+    # an all-zero measure drew an empty panel (axis 0-0.05); negative bars ran
     # into the condition names on a spine moved to 0
     df = pd.DataFrame(
         {
@@ -831,7 +831,7 @@ def test_a_box_figure_draws_every_condition_in_one_style():
 
 
 def test_box_names_lean_only_when_they_would_touch():
-    # aes A14: four short names of an ordered series were leaned 30 degrees
+    # four short names of an ordered series were leaned 30 degrees
     df = pd.DataFrame(
         {"condition": np.repeat(["1 h", "2 h", "4 h", "8 h"], 5), "v": np.arange(20.0)}
     )

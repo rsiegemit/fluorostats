@@ -1,6 +1,6 @@
 import { readRecord } from "./record";
 
-// r31 real-data R31-1: a run's record carries the dataset folder at the top and in its manifest; the Record says it once.
+// a run's record carries the dataset folder at the top and in its manifest; the Record says it once.
 describe("the dataset folder in the Record's settings", () => {
   const folder = "/d/Gel A";
   const manifest = { title: "T", groups: [] };
@@ -16,7 +16,7 @@ describe("the dataset folder in the Record's settings", () => {
   });
 });
 
-// r38 real-data N1: a 3D or 2D coverage run filled from an experiment records its conditions (`resolved.groups`) and the folder it read
+// a 3D or 2D coverage run filled from an experiment records its conditions (`resolved.groups`) and the folder it read
 // (`input_dir`); a depth run records the dataset folder in `data_folder`. The Record names the folder read either way.
 describe("the folder a coverage run read, with its conditions given by the experiment", () => {
   it("is listed as the input folder, once, beside the conditions the run resolved", () => {

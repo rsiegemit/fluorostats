@@ -18,7 +18,7 @@ describe("the values Experiment set rather than the person", () => {
     expect(givenValues(chosen, [[labelled, "the channel's name"]], null, { signal_label: "Mine" })).toBeUndefined();
   });
 
-  it("counts Explore's own values for its stack as set from there, never as changes, when nothing was tuned (r12 paper L3)", () => {
+  it("counts Explore's own values for its stack as set from there, never as changes, when nothing was tuned", () => {
     const own = { channel: 1, signal_label: "Alexa Fluor 488" };
     const untuned = fromExplore({ tunedOn: null, tunedFor: "depth", tuned: own }, "depth", own);
     expect(untuned).toEqual({ tuned: own, from: "the stack in Explore" });
@@ -30,7 +30,7 @@ describe("the values Experiment set rather than the person", () => {
     expect(fromExplore({ tunedOn: null, tunedFor: "depth", tuned: own }, null, own).tuned).toBeNull();
   });
 
-  it("counts the channel's name as given over a default Explore carried, never as a change (r13 desktop N1)", () => {
+  it("counts the channel's name as given over a default Explore carried, never as a change", () => {
     // Explore hands every value of its analysis over, the dye's default name among them; the fill then names the dye
     const carried = { ...chosen };
     const labelled = { ...chosen, signal_label: "Alexa Fluor 488" };

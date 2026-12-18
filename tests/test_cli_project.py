@@ -34,7 +34,7 @@ def stack(tmp_path):
 
 def test_default_panels_and_their_outputs(tmp_path, stack):
     out = tmp_path / "panels"
-    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    # a 2-channel stack with no channel names: which one was taken is said
     with pytest.warns(notes.DataNote, match="taken by position"):
         res = run("project", stack, "--output", out, "--scalebar", 50)
     assert res.exit_code == 0, res.output
@@ -94,7 +94,7 @@ def test_scale_bar_is_drawn_from_the_calibrated_pixel_size(tmp_path, stack, monk
 def test_the_default_scale_bar_is_the_longest_round_length_within_a_quarter_of_the_field(
     tmp_path, monkeypatch, width_px, pixel_um, bar_um
 ):
-    # Regression (r31 newlab): the default 100 µm bar stopped a 48 µm field with a usage error
+    # Regression: the default 100 µm bar stopped a 48 µm field with a usage error
     path = tmp_path / "field.tif"
     tifffile.imwrite(
         path,

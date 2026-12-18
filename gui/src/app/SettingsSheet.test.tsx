@@ -43,7 +43,7 @@ describe("the settings sheet", () => {
     act(() => openSettings());
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
     expect(await screen.findByTitle("/home/me/.fluorostats/gui")).toHaveTextContent("/home/me/.fluorostats/gui");
-    // the runs folder's default is a hidden folder: said, so the folder the screens name is found on disk (r13 hc L-f)
+    // the runs folder's default is a hidden folder: said, so the folder the screens name is found on disk
     expect(screen.getByText(/^Runs saved in “FluoroStats runs” go here, a hidden folder/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -164,9 +164,9 @@ describe("the settings sheet's updates", () => {
 describe("middlePath", () => {
   it("cuts a long path in its middle, never inside its last folder's name", () => {
     expect(middlePath("/home/me/.fluorostats/gui")).toBe("/home/me/.fluorostats/gui");
-    const cut = middlePath("/Users/someone/Documents/Projects/microscopy/spheroids/raw-stacks/work");
+    const cut = middlePath("/Users/someone/Documents/Projects/microscopy-2026/spheroids/raw-stacks/work");
     expect(cut.length).toBeLessThanOrEqual(46);
-    expect(cut.startsWith("/private/tmp/")).toBe(true);
+    expect(cut.startsWith("/Users/someone/")).toBe(true);
     expect(cut.endsWith("…/work")).toBe(true);
     expect(middlePath("C:\\Users\\me\\AppData\\Local\\FluoroStats\\runs\\of\\the\\lab\\results", 24)).toBe("C:\\Users\\me\\…\\results");
     expect(middlePath(`/${"x".repeat(60)}`, 10)).toBe(`…/${"x".repeat(60)}`);

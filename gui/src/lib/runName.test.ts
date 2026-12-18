@@ -73,7 +73,7 @@ describe("a run named like an earlier one", () => {
   });
 });
 
-describe("a run's name cut on the home screen (design r4 R4-10)", () => {
+describe("a run's name cut on the home screen", () => {
   it("cuts after a whole word, the same for every run of one sweep", () => {
     expect(wordCut("Hydrogel permability — Dye penetration")).toBe("Hydrogel permability…");
     expect(wordCut("HT29 — 3D network")).toBe("HT29 — 3D network");

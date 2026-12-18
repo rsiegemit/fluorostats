@@ -20,7 +20,7 @@ export function elidedPath(path: string, always = false): string {
 
 /** A file or folder as a value: its name (or, `show="path"`, its path cut in the middle), the whole path in its
     tooltip, and the two things a path is for: the host's Reveal (Show in Finder) and Copy path. */
-/** `elide`: cut the path's middle even when it fits, so a list of folders reads alike ("/Users/…/name" each: r13 aes X17). */
+/** `elide`: cut the path's middle even when it fits, so a list of folders reads alike ("/Users/…/name" each). */
 export function PathValue({ path, show = "name", className, elide = false }: { path: string; show?: "name" | "path"; className?: string; elide?: boolean }) {
   const { copy, label } = useCopy();
   // a path keeps its last folder whole however narrow: only the part before it gives way to "…"
@@ -28,7 +28,7 @@ export function PathValue({ path, show = "name", className, elide = false }: { p
   // the tail keeps its separator, so a cut head reads "/Users/me/…/gui", never "…gui"
   const name = shown.slice(Math.max(0, shown.length - basename(shown).length - 1));
   const head = shown.slice(0, shown.length - name.length);
-  // each button names its item, so a list of paths (Settings' folders) never reads as identical "Copy path" buttons (r13 a11y L6)
+  // each button names its item, so a list of paths (Settings' folders) never reads as identical "Copy path" buttons
   const item = basename(path) || path;
   return (
     <span className={clsx(s.value, className)}>

@@ -22,7 +22,7 @@ const JOB_POLL_MS = 600;
 const testedColumns = (board: Pick<Board, "tests" | "table">): string[] =>
   [...new Set(board.tests.filter((t) => t.p !== null).map((t) => (t.window ? `${t.metric}_${t.window}` : t.metric)))].filter((c) => board.table.columns.includes(c));
 
-/** The tested measures of `column`'s own family: the main ones, or those switched on for the run, never both (r13 corr L13). */
+/** The tested measures of `column`'s own family: the main ones, or those switched on for the run, never both. */
 export function familyColumns(board: Pick<Board, "tests" | "table" | "testsOf">, column: string): string[] {
   const apart = board.testsOf(column).some(isSecondary);
   return testedColumns({ table: board.table, tests: board.tests.filter((t) => isSecondary(t) === apart) });
@@ -51,7 +51,7 @@ export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSa
   const where = [...(board.table.columns.includes("role") ? ["role=primary"] : []), ...validityFilters(metrics, board.table.columns), ...others];
   return {
     kind: "power",
-    // named as the panel reads it ("for 2 against 1"); the job itself keeps the run order (r12 walk-2 L32)
+    // named as the panel reads it ("for 2 against 1"); the job itself keeps the run order
     label: `Plan sample size: ${metric.label}, ${pair.a} against ${pair.b}`,
     input_file: board.perSamplePath,
     // opened again (or after a restart), the plan reads the simulation already run

@@ -1,4 +1,4 @@
-// Release regressions of Experiment, found in review rounds 9-11, that only a real window shows:
+// Regressions of Experiment that only a real window shows:
 // the experiment follows the dataset open now without changing under its user (the desktop app's File > Open), a
 // stack left out is put back where it came from after a relaunch, and the keyboard reaches every control of a tile
 // (its menu, F2 and Delete, never a Tab stop each) in the full and the compact layout.
@@ -40,7 +40,7 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
   }
 
   test("the old experiment keeps its analysis and its stacks until the dataset question is answered, and Keep this one keeps them", async ({ page }) => {
-    // Regression (r9 H1, r11 R4): the experiment took the new dataset's analysis before it was asked, and Run measured one dataset's stacks as another's
+    // Regression: the experiment took the new dataset's analysis before it was asked, and Run measured one dataset's stacks as another's
     await openAnotherDataset(page);
     await expect(analysisOf(page)).toHaveText(EXPERIMENT_ANALYSIS);
     await expect(page.getByText(/As tuned on .* in Explore/)).toHaveCount(0);
@@ -62,7 +62,7 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
 });
 
 test("a stack left out is put back in the condition it came from, after the app is relaunched", async ({ page }) => {
-  // Regression (r9 H2): a restored experiment gave every condition a new id, and the stack went back into the first condition
+  // Regression: a restored experiment gave every condition a new id, and the stack went back into the first condition
   await asDesktopApp(page);
   await login(page);
   // the dataset opened as a folder, then Experiment filled from it (a ?folder= link would fill again on every launch)
@@ -96,7 +96,7 @@ for (const viewport of [
   { width: 1440, height: 900 },
 ]) {
   test(`a tile's Leave out, Extra field and label are reached by its menu, F2 and Delete, never by a stop of their own, at ${viewport.width}×${viewport.height}`, async ({ page }) => {
-    // the strip is one Tab stop; the keyboard still reaches every control of a tile (Regression r8 A1: in the compact layout Extra field was taken out of the layout until focused, so Chromium dropped the focus to the page)
+    // the strip is one Tab stop; the keyboard still reaches every control of a tile (Regression: in the compact layout Extra field was taken out of the layout until focused, so Chromium dropped the focus to the page)
     await page.setViewportSize(viewport);
     await login(page, experimentFolder());
     await expect(tile(page, "Control", "c1")).toBeVisible();

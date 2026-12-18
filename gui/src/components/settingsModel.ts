@@ -157,7 +157,7 @@ export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableConte
     return measures.filter((c) => !metricInfo(c).check && !has(table.ids, c) && !chosen.includes(c));
   }
   if (GROUPINGS.has(p.name)) {
-    // a stratum or second factor is never the group column itself: within each condition, one condition (r14 walk-3 L-h)
+    // a stratum or second factor is never the group column itself: within each condition, one condition
     const other = (c: string) => !SECOND_GROUPINGS.has(p.name) || c !== values.group;
     if (table.groupable) return table.groupable.filter((c) => table.columns.includes(c) && !bookkeeping(c) && other(c));
     const flag = (c: string) => !!table.values?.[c]?.length && table.values[c]!.every((v) => /^(true|false)$/i.test(v));
@@ -169,7 +169,7 @@ export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableConte
 /**
  * Why a test of a table's Tests list cannot run on it, in words ("needs 3 or more groups; this table has 2"): too few
  * groups for a test across all of them or a trend, no second column grouping the samples for the tests within strata or
- * of two factors; null when it can, or before the table is read (r13 walk-3 L-h).
+ * of two factors; null when it can, or before the table is read.
  */
 export function testUnfit(test: string, table: TableContext | undefined, group: unknown): string | null {
   if (!table) return null;

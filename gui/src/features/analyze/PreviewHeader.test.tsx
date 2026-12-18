@@ -6,7 +6,7 @@ import type { usePreview } from "./usePreview";
 
 const preview = (computing: boolean) => ({ result: null, computing, startedAt: null, expected: null, timed: false, update: () => {} }) as unknown as ReturnType<typeof usePreview>;
 
-describe("a preview that failed (r14 walk-3 L-k)", () => {
+describe("a preview that failed", () => {
   it("says why once, with no row of numbers it has none of", () => {
     render(<PreviewHeader id="viability" preview={preview(false)} error={{ message: "No live or dead dye in this stack's channels.", fix: "Choose the channels." }} paused={null} change={null} />);
     expect(document.body.textContent).toContain("No live or dead dye in this stack's channels.");
@@ -14,7 +14,7 @@ describe("a preview that failed (r14 walk-3 L-k)", () => {
     expect(screen.queryByText(/Not measured/)).toBeNull();
   });
 
-  it("shows placeholders, never 'Not measured', while a folder listing is still awaited (r37 desktop-window N1)", () => {
+  it("shows placeholders, never 'Not measured', while a folder listing is still awaited", () => {
     render(<PreviewHeader id="viability" preview={preview(false)} error={null} paused="Waiting for macOS to let FluoroStats read this folder…" change={null} />);
     expect(screen.getByText("Waiting for macOS to let FluoroStats read this folder…")).toBeInTheDocument();
     expect(screen.queryByText(/Not measured/)).toBeNull();
@@ -26,7 +26,7 @@ describe("a preview that failed (r14 walk-3 L-k)", () => {
   });
 });
 
-describe("a preview the server failed on with no words of its own (R4-1)", () => {
+describe("a preview the server failed on with no words of its own", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("says what failed and what to try in a sentence, the status line only under Details", async () => {

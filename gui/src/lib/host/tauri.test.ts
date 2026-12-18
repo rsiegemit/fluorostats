@@ -70,7 +70,7 @@ describe("the desktop host", () => {
     expect(host.revealLabel).toMatch(/^Show in (Finder|Explorer|Files)$/);
   });
 
-  it("chooses a folder to put results in on a sheet whose button says Choose on a Mac, the plugin's elsewhere (r13 desktop R17)", async () => {
+  it("chooses a folder to put results in on a sheet whose button says Choose on a Mac, the plugin's elsewhere", async () => {
     const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     calls.invoke.mockResolvedValueOnce("/home/me/out");
     expect(await tauriHost().pickFolder({ title: "Save results in", start: "/home/me", prompt: "Choose" })).toBe("/home/me/out");
@@ -310,7 +310,7 @@ describe("the menu bar", () => {
       ["Zoom Out", "CmdOrCtrl+-"],
     ]);
     expect(view.items.at(-1)).toMatchObject({ item: "Fullscreen" });
-    // worded as a Mac app's, never the library's "Toggle Full Screen" (r13 desktop L6)
+    // worded as a Mac app's, never the library's "Toggle Full Screen"
     expect(calls.predefinedNew).toHaveBeenCalledWith({ item: "Fullscreen", text: "Enter Full Screen" });
     calls.invoke.mockResolvedValue(1.1);
     own[1]!.o!.action();

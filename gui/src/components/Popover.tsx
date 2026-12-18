@@ -84,7 +84,7 @@ export function Menu<T extends string>({ label, value, items, onChange, children
                 type="button"
                 role="menuitemradio"
                 aria-checked={i.value === value}
-                // a choice that does not fit stays in the arrow order, so it is heard with why (APG), but does nothing (r13 a11y L9)
+                // a choice that does not fit stays in the arrow order, so it is heard with why (APG), but does nothing
                 aria-disabled={i.disabled || undefined}
                 className={s.item}
                 onClick={() => {

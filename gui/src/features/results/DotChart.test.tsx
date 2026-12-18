@@ -41,7 +41,7 @@ describe("a dot chart of shares", () => {
   });
 });
 
-describe("a dot chart in the board's notation (r14 walk-6 N4)", () => {
+describe("a dot chart in the board's notation", () => {
   it("writes its ticks as the board does, \"100 k\", never \"100,000\"", () => {
     const { container } = render(
       <DotChart

@@ -26,7 +26,7 @@ const ZERO_P = "< 10⁻¹⁵";
 /** The most significant figures a p or q takes to stay on its own side of the clear level. */
 const MAX_P_FIGURES = 6;
 
-/** Whether a p or q is `level` itself, up to floating point: an exact 0.05 from Benjamini–Hochberg is stored as 0.049999999999999996 (r14 corr H-A). */
+/** Whether a p or q is `level` itself, up to floating point: an exact 0.05 from Benjamini–Hochberg is stored as 0.049999999999999996. */
 export const atAlpha = (v: number, level = ALPHA): boolean => Math.abs(v - level) <= ALPHA_REL_TOL * level;
 
 /** Whether a p or q is below `level` and not `level` itself: the one rule wherever a result is called clear (a q of exactly 0.05 is not). */
@@ -42,7 +42,7 @@ const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? !atAlpha(v
  * A p or q value, the one rule app-wide (board, tables, sweeps, Methods): two significant figures in fixed
  * decimals ("0.0012", "0.5"), scientific only below 1×10⁻⁴, its mantissa's second figure kept ("2.0×10⁻⁵"); "—" when none.
  * Never rounded onto or across the clear level: as many more figures as that takes ("0.0499", "0.0501", never "0.05"
- * for a value that is not 0.05) (r13 corr R1).
+ * for a value that is not 0.05).
  */
 export function fmtStat(v: number | null | undefined): string {
   if (!isFiniteNumber(v)) return MISSING;
@@ -106,7 +106,7 @@ export const r2Text = (v: number | null | undefined) => realMinus(fmtValue(v, 2)
 /** From here a value is written in scientific notation ("1.15×10⁹"): a whole number of ten digits or more reads as none. */
 const SIG_SCI = 1e9;
 
-/** The significant figures a value is rounded to wherever it is shown in words or on a chart (r14 hc R7). */
+/** The significant figures a value is rounded to wherever it is shown in words or on a chart. */
 export const SIG_FIGS = 3;
 
 /** `v` to `SIG_FIGS` significant figures, as a number, so its trailing zeros go (1.20 → 1.2). */
@@ -123,8 +123,8 @@ export const sigFigureDecimals = (v: number): number => {
  * "45.6"), from 100 a whole number rounded to three figures and grouped ("368", "51,200", "368,000", "1,150,000"), never
  * "1.15 M" beside full numbers; a whole number (a count) exact ("3,581"); from a billion "1.15×10⁹"; the real minus. `decimals` fixes the decimals instead (one
  * precision for every value of a chart: `chartDecimals`). `count` false: the value is never a count (a mean), so a whole
- * one is rounded as any other ("216,000" beside "210,000", never "216,005": r13 corr L6), as is a measure with a unit
- * ("60,100" beside "42,400", never "60,087": r13 walk-6 M6).
+ * one is rounded as any other ("216,000" beside "210,000", never "216,005"), as is a measure with a unit
+ * ("60,100" beside "42,400", never "60,087").
  */
 export function fmtSig(v: number, decimals?: number, count = true): string {
   const a = Math.abs(v);
@@ -196,7 +196,7 @@ export function commonFolder(paths: string[]): string | null {
 }
 
 /** The last path component. */
-/** The most characters a path shows whole, before its middle gives way to "…": one limit for every path (hc L5). */
+/** The most characters a path shows whole, before its middle gives way to "…": one limit for every path. */
 export const PATH_CHARS = 44;
 
 /** A long path cut in its middle, never inside its last folder's name: "/Users/me/…/fluorostats/gui". */
@@ -230,7 +230,7 @@ export const namesApart = (paths: readonly string[], among: readonly string[] = 
 export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
 
 /** Words at the start of a sentence: a Latin lowercase first letter made capital ("area" → "Area"); a Greek letter,
-    symbol or digit kept as written, since capitals change what it names ("β-method", "µm", "ß") (r14 paper G2). */
+    symbol or digit kept as written, since capitals change what it names ("β-method", "µm", "ß"). */
 export const upperFirst = (text: string) => (/^[a-zà-öø-þ]/.test(text) ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
 
 /**

@@ -21,7 +21,7 @@ import { useOpenPaths, usePickers } from "@/lib/host/openPaths";
 import { useSession } from "./session";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/lib/recent";
 
-/** `name — <app>`, or the app's name alone; `app`: the running build's name (r13 desktop L4: a development build's). */
+/** `name — <app>`, or the app's name alone; `app`: the running build's name (a development build's). */
 export const windowTitle = (name: string, app = APP_NAME) => (name ? `${name} — ${app}` : app);
 
 /** The newest run Open Recent was cleared after (its `created`): older runs are not listed again. */

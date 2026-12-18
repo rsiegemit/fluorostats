@@ -20,9 +20,9 @@ def _stack(path, lam, n_z=20, yx=8):
 def test_a_run_of_uncalibrated_stacks_says_its_depths_in_slices(
     tmp_path, capsys, monkeypatch, pixel_size, unit
 ):
-    # r15 depth walk N3: the figures said "Depth (px)" but the summary "λ = 3.85 µm",
-    # "=== AUC 0–20 µm ===" and "reaches past the stack's 19 µm". r35 real-data N6: with the
-    # pixel size given and no z-step the notes say slices, and the console said px. r37 walk F-3:
+    # the figures said "Depth (px)" but the summary "λ = 3.85 µm",
+    # "=== AUC 0–20 µm ===" and "reaches past the stack's 19 µm". With the
+    # pixel size given and no z-step the notes say slices, and the console said px.
     # a fully uncalibrated stack's depth is slices too, never px
     if pixel_size:
         monkeypatch.setenv(io.PIXEL_SIZE_ENV, pixel_size)

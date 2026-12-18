@@ -139,7 +139,7 @@ def test_the_options_must_be_true_or_false(tmp_path, key):
 
 
 def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
-    # aesthetic 11 / cells A6: no title, no frame, native pixels at the box plots' dpi, a scale bar
+    # aesthetic 11 / no title, no frame, native pixels at the box plots' dpi, a scale bar
     import imageio.v3 as iio
 
     from fluorostats.pubfig import EXPORT_DPI
@@ -159,7 +159,7 @@ def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
 
 
 def test_stack_figure_names_say_the_condition_once_and_never_collide():
-    # P45: "Staurosporine_1_M_Staurosporine_1_M_1"; names in other scripts became one stem
+    # "Staurosporine_1_M_Staurosporine_1_M_1"; names in other scripts became one stem
     stems = report.figure_stems(
         [
             ("Staurosporine 1 µM", "Staurosporine 1 µM 1"),
@@ -180,7 +180,7 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
 
 
 def test_stack_figures_are_named_as_the_run_names_its_samples():
-    # r15 Live/Dead A-a: "Day_1_Gel_1_day_1_livedead" for the sample the run calls "Gel 1 day (1)"
+    # "Day_1_Gel_1_day_1_livedead" for the sample the run calls "Gel 1 day (1)"
     stems = report.figure_stems(
         [("Day 1", "Gel 1 day (1)"), ("Day 5", "Gel 5 days (1)")], "_livedead"
     )
@@ -188,7 +188,7 @@ def test_stack_figures_are_named_as_the_run_names_its_samples():
 
 
 def test_a_stack_figure_named_as_its_sample_carries_its_condition_once():
-    # r31 real-data A-a: the sample "Gel 1 day (1)" of the condition "Gel 1 day" is
+    # the sample "Gel 1 day (1)" of the condition "Gel 1 day" is
     # "Gel_1_day_1_livedead", the condition once, whether or not the labels are unique
     jobs = [("Gel 1 day", "Gel 1 day (1)"), ("Gel 5 days", "Gel 5 days (2)")]
     assert report.figure_stems(jobs, "_livedead") == [
@@ -200,7 +200,7 @@ def test_a_stack_figure_named_as_its_sample_carries_its_condition_once():
 
 
 def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
-    # aes A2: each figure over its own range washed a sparse stack out; one run, one range
+    # each figure over its own range washed a sparse stack out; one run, one range
     seen = []
     real = viability_figures.livedead_figure
     monkeypatch.setattr(
@@ -215,7 +215,7 @@ def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch)
 def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_prints_apart(
     tmp_path, capsys
 ):
-    # walk-4 N16/N17: an untested measure drawn, the tested dead coverage not; the dead
+    # an untested measure drawn, the tested dead coverage not; the dead
     # coverage printed under the main family's BH heading though tested on its own
     assert viability_batch.FIGURE_METRICS == (
         *viability_batch.CONTRAST_METRICS,
@@ -223,7 +223,7 @@ def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_print
     )
     viability_batch.run(_with(tmp_path))
     printed = capsys.readouterr().out
-    # r15 paper N26: the built-in dead coverage is the secondary measure, never "switched on"
+    # the built-in dead coverage is the secondary measure, never "switched on"
     assert "Switched-on" not in printed
     main, apart = printed.split("=== Secondary measure, tested separately; correction: ")
     assert "Mann–Whitney U" in main and "dead_cov_frac" not in main.split("===")[-1]
@@ -231,7 +231,7 @@ def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_print
 
 
 def test_a_scale_bar_is_one_share_of_the_image_wide_whatever_its_pixels(monkeypatch, tmp_path):
-    # aes N21: a 1024-pixel image's "100 µm" was smaller than an 800-pixel one's
+    # a 1024-pixel image's "100 µm" was smaller than an 800-pixel one's
     from fluorostats import pubfig
 
     sizes = []

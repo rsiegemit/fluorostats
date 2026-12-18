@@ -16,7 +16,7 @@ export class PrefsStorage implements Storage {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private warned = false;
 
-  /** `onFail` is told once when a save fails; the changes are kept and sent again with the next one (ERR-2). */
+  /** `onFail` is told once when a save fails; the changes are kept and sent again with the next one. */
   constructor(
     initial: Record<string, string>,
     private readonly send: (changes: Changes) => Promise<unknown>,

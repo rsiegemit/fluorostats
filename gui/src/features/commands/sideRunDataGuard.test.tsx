@@ -1,4 +1,4 @@
-// Release regression (round-10 side-run walk H2): a side run on a results folder the user opened from their own data
+// Regression: a side run on a results folder the user opened from their own data
 // started with its output prefilled beside that folder, so Run wrote into the data without asking.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";

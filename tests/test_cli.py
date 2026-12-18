@@ -100,7 +100,7 @@ def test_cli_formats():
 
 @pytest.mark.parametrize("flags", [["--prune"], ["--min-branch-length", "3"]])
 def test_pruning_options_with_no_skeleton_are_a_usage_error(tmp_path, flags):
-    # Regression (C5): --prune / --min-branch-length were silently ignored under
+    # Regression: --prune / --min-branch-length were silently ignored under
     # --no-skeleton.
     make_dataset(tmp_path / "in", blob_3d)
     args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "out")]
@@ -357,7 +357,7 @@ def test_quant2d_records_calibration_crop_box_and_um2_cluster_areas(tmp_path, mo
     raw = pd.read_csv(tmp_path / "raw" / "per_file.csv")
     assert (raw["voxel_size_um"] == "(1.0, 1.0)").all()
     assert (raw["voxel_size_source"] == "y:default,x:default").all()
-    # no file has a pixel size: no column says µm² for a number of pixels (r17 S4)
+    # no file has a pixel size: no column says µm² for a number of pixels
     assert not [c for c in raw.columns if c.endswith("_um2")]
     assert raw["auto_crop_box"].str.fullmatch(r"\[\d+:\d+, \d+:\d+\]").all()
 
@@ -425,7 +425,7 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
 
 
 def test_quant2d_defaults_measure_large_cells_as_they_are(tmp_path):
-    """gen-engine M4: a 15 px top-hat by default read four 60 px cells (20 µm cells at a 20x
+    """A 15 px top-hat by default read four 60 px cells (20 µm cells at a 20x
     objective) as 2.3 times their area; with background subtraction off by default the same
     cells read their true area whatever the magnification."""
     yy, xx = np.mgrid[:256, :256]
@@ -639,7 +639,7 @@ def test_cli_plots_are_drawn_in_the_house_theme(tmp_path, monkeypatch):
 
 
 def test_a_calibrated_runs_cluster_areas_are_plotted_in_um2_as_the_tables_hold_them(tmp_path):
-    # Regression (r31 newlab): the plots of a calibrated run drew px² only
+    # Regression: the plots of a calibrated run drew px² only
     from fluorostats import cli_quant
 
     px = [10.0, 12.0, 14.0, 20.0, 22.0, 24.0]
@@ -665,7 +665,7 @@ def test_a_calibrated_runs_cluster_areas_are_plotted_in_um2_as_the_tables_hold_t
 
 def test_plots_are_saved_for_the_measures_the_run_switched_on(tmp_path):
     # the board charts the measures a run switched on, so the run folder holds their plots
-    # like the usual measures' (r29 real-data N8)
+    # like the usual measures'
     from fluorostats import cli_quant
 
     df = pd.DataFrame(
@@ -684,7 +684,7 @@ def test_plots_are_saved_for_the_measures_the_run_switched_on(tmp_path):
 
 
 def test_min_branch_length_default_is_the_skeleton_default():
-    # SIN-2: the CLI typed 5.0 where skeleton defines DEFAULT_MIN_BRANCH_LENGTH_UM.
+    # the CLI typed 5.0 where skeleton defines DEFAULT_MIN_BRANCH_LENGTH_UM.
     from fluorostats import cli as cli_mod, skeleton
 
     option = next(p for p in cli.commands["quant3d"].params if p.name == "min_branch_length")
@@ -695,8 +695,8 @@ def test_min_branch_length_default_is_the_skeleton_default():
 
 
 def test_empty_files_are_left_out_up_front_and_recorded_under_several_workers(tmp_path):
-    # a 0-byte PNG once failed the whole run with workers > 1 (r14 corr H-B); a preview beside
-    # an empty raw stack is the only copy, so it is measured (r14 corr L-d)
+    # a 0-byte PNG once failed the whole run with workers > 1; a preview beside
+    # an empty raw stack is the only copy, so it is measured
     import imageio.v3 as iio
 
     root = tmp_path / "in"

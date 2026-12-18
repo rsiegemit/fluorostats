@@ -75,7 +75,7 @@ describe("Repeat at other values", () => {
     const box = screen.getByRole("textbox", { name: "Values" });
     fireEvent.change(box, { target: { value: "1.3, x" } });
     expect(screen.getByText("“x” is not a number.")).toBeInTheDocument();
-    // Regression (a11y N5): the refusal is the field's description, not only announced
+    // Regression: the refusal is the field's description, not only announced
     expect(box).toHaveAccessibleDescription("“x” is not a number. Numbers separated by commas or spaces.");
     expect(box).toHaveAttribute("aria-invalid", "true");
     fireEvent.change(box, { target: { value: "1.3, 1.5, 2.0" } });
@@ -88,7 +88,7 @@ describe("Repeat at other values", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("says a value the run's stacks cannot hold as it is typed, and never offers to start it (r15 ood N11)", async () => {
+  it("says a value the run's stacks cannot hold as it is typed, and never offers to start it", async () => {
     const check = vi.fn(async (_s: string, values: readonly number[]) => (values.includes(50) ? "50 is more than the 40 slices of the shallowest stack" : null));
     wrap(<SweepDialog analysis={domains} resolved={{ params: { enrich: 1.5 } }} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} check={check} />);
     const box = screen.getByRole("textbox", { name: "Values" });
@@ -108,7 +108,7 @@ describe("Repeat at other values", () => {
     expect(screen.queryByRole("option", { name: /^Folder/ })).toBeNull();
   });
 
-  it("names the folder chosen for moved stacks once it is used (r15 Live/Dead R13-12)", () => {
+  it("names the folder chosen for moved stacks once it is used", () => {
     wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} relocated={{ folder: "/data/Copy LD moved", stacks: 6 }} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
     expect(screen.getByText("Reads the 6 stacks from “Copy LD moved”.")).toBeInTheDocument();
   });
@@ -121,12 +121,12 @@ describe("Repeat at other values", () => {
   });
 
   it("offers to choose where a moved folder is now, and repeats the run from there", async () => {
-    // Regression (walk S17): an older results folder whose input folder moved could not be repeated at all
+    // Regression: an older results folder whose input folder moved could not be repeated at all
     api.files.mockResolvedValue({ path: "/data", parent: null, entries: [{ name: "Gels now", path: "/data/Gels now", kind: "folder", size: null, modified: 0, format: null, reader_missing: null }] });
     const onRelocate = vi.fn();
     const why = "the input folder /old/Gels is not there: choose where the stacks are now";
     wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} refused={why} missing="/old/Gels" onRelocate={onRelocate} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
-    // by its name and the folder it was in, never its whole path (r13 walk-3 R13-12)
+    // by its name and the folder it was in, never its whole path
     expect(screen.getByText(/^The input folder “Gels” in old is not there: choose where the stacks are now\.$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Choose the folder…" }));
@@ -156,7 +156,7 @@ describe("Repeat at other values", () => {
     // a list to tick: checkboxes, not switches (the hint below says "tick")
     expect(within(choices).getAllByRole("checkbox")).toHaveLength(2);
     expect(within(choices).queryByRole("switch")).toBeNull();
-    // Regression (walk L7): Start disabled with nothing ticked says why beside it
+    // Regression: Start disabled with nothing ticked says why beside it
     expect(screen.getByText("This run uses Li (fainter structures). Tick at least one value to start.")).toBeInTheDocument();
     fireEvent.click(within(choices).getByLabelText("Otsu (most images)"));
     fireEvent.click(within(choices).getByLabelText("triangle"));
@@ -228,7 +228,7 @@ describe("the Sweep view", () => {
     expect(screen.queryByRole("button", { name: /Run the missing/ })).toBeNull();
   });
 
-  it("shows the measures tested separately too, so a conclusion they reverse is seen (r14 walk-3 R14-1)", async () => {
+  it("shows the measures tested separately too, so a conclusion they reverse is seen", async () => {
     const m = "n_domains";
     const means = values.flatMap((value) => order.map((condition, i) => ({ value, measure: m, condition, mean: value === 1.3 ? i + 1 : 4 - i, sem: 0.1, n: 3 })));
     const contrasts = values.map((value) => (value === 1.3 ? { value, measure: m, group_a: "High 1.5%", group_b: "Gel", cliffs_delta: 1, p: 0.002, q: 0.002 } : { value, measure: m, group_a: "High 1.5%", group_b: "Gel", cliffs_delta: -1, p: 0.002, q: 0.002 }));
@@ -264,7 +264,7 @@ describe("the Sweep view", () => {
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
     expect(await screen.findByRole("columnheader", { name: "Gel, n = 2" })).toBeInTheDocument();
     expect(screen.queryByText(/\(n = 2\)/)).toBeNull();
-    // every other condition's head says its n too, never some and not others (r13 paper N19)
+    // every other condition's head says its n too, never some and not others
     const heads = screen.getAllByRole("columnheader").slice(1).filter((h) => h.textContent !== "Trend ρ");
     for (const h of heads) expect(h.textContent).toMatch(/, n = \d+$/);
   });

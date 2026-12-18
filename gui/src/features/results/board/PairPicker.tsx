@@ -19,7 +19,7 @@ export function PairPicker({ lead, join, names, pair, onChange }: Props) {
     <span className={s.choice}>
       {/* cut with an ellipsis when it is long (Board.module.css), so its whole name is its title; a screen reader reads the option itself */}
       <select value={value} aria-label={label} title={value} onChange={(e) => onChange(set(e.target.value))}>
-        {/* every condition in both, the one the other choice holds disabled: the lists read alike (r9 S30) */}
+        {/* every condition in both, the one the other choice holds disabled: the lists read alike */}
         {names.map((n) => (
           <option key={n} value={n} disabled={n === other}>
             {n}

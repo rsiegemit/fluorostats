@@ -1,4 +1,4 @@
-// Explore counts a folder's stacks as a fill does: the same levels down, from the one NEST_LEVELS (r29 app-real N7).
+// Explore counts a folder's stacks as a fill does: the same levels down, from the one NEST_LEVELS.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

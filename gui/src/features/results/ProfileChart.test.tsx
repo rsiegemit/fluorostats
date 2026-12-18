@@ -18,7 +18,7 @@ describe("a profile chart", () => {
   });
 });
 
-describe("a value of one sample (r10 walk-5 P22)", () => {
+describe("a value of one sample", () => {
   it("is drawn hollow, apart from the means of several", () => {
     const short = [{ name: "A", series: 0, n: 3, points: [{ ...pt(1, 0.2, 0.01), n: 3 }, { ...pt(2, 0.3), n: 1 }, { ...pt(3, 0.25, 0.02), n: 3 }] }];
     const { container } = render(<ProfileChart series={short} axis="Share" />);
@@ -27,7 +27,7 @@ describe("a value of one sample (r10 walk-5 P22)", () => {
   });
 });
 
-describe("a share's band (r10 injection N7)", () => {
+describe("a share's band", () => {
   it("never reaches below 0", () => {
     const share = [{ name: "A", series: 0, n: 3, points: [{ depth: 0, mean: 0.02, sem: 0.05 }, { depth: 1, mean: 0.1, sem: 0.01 }] }];
     expect(profileDomains(share, "percent").y[0]).toBe(0);
@@ -42,7 +42,7 @@ describe("a share's band (r10 injection N7)", () => {
   });
 });
 
-describe("the end labels (design r3 R3-21)", () => {
+describe("the end labels", () => {
   it("keep every line's name, moved apart where lines end together, inside the plot", () => {
     const placed = endLabels([{ y: 50 }, { y: 52 }, { y: 120 }], [10, 200]);
     expect(placed.map((e) => e.at)).toEqual([50, 64, 120]);

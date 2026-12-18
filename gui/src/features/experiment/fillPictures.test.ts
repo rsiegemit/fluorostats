@@ -1,4 +1,4 @@
-// A folder of single pictures (PNG, JPEG, BMP) fills under any analysis: as images for a 2D analysis, said so (r15 hardcoded G2).
+// A folder of single pictures (PNG, JPEG, BMP) fills under any analysis: as images for a 2D analysis, said so.
 import { describe, expect, it, vi } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 

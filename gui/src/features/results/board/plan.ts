@@ -26,7 +26,7 @@ export const planSizes = (upTo: number): number[] => [3, 4, 5, 6, 7, 8, 9, 10, 1
 
 const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u00a0%");
 
-/** From this simulated chance a clear result is all but certain: said so, never "about a 100 % chance" (walk-2 L4). */
+/** From this simulated chance a clear result is all but certain: said so, never "about a 100 % chance". */
 const ALMOST_SURE = 0.99;
 
 /** "a 60 % chance", "an 80 % chance". */
@@ -75,7 +75,7 @@ export function planCorrections(family: TestFamily, nMeasures: number): PlanCorr
     fdr: true,
     meaning: `q < ${PLAN_ALPHA} across the ${nMeasures} measures tested, for this pair alone`,
   };
-  // across the measures is the run's own family when the run made one test per measure: offered once (r9 cells I9)
+  // across the measures is the run's own family when the run made one test per measure: offered once
   const same = family.n > 1 && family.n === nMeasures;
   return [...(family.n > 1 ? [run] : []), single, ...(nMeasures > 1 && !same ? [measures] : [])];
 }
@@ -92,12 +92,12 @@ export function pilotCaveat(pilots: readonly number[]): string | null {
 
 /**
  * How far a simulated chance may be off by chance alone: two Monte Carlo standard errors of `PLAN_N_BOOT`
- * simulated experiments, "± 2.5 points of 1,000 simulated experiments" (r1 C5).
+ * simulated experiments, "± 2.5 points of 1,000 simulated experiments".
  */
 export function simulationError(power: number): string {
   const se = Math.sqrt((power * (1 - power)) / PLAN_N_BOOT);
   const runs = PLAN_N_BOOT.toLocaleString("en-US");
-  // every or no simulated experiment found it: said so, never "± 0.0 points" (r13 walk-6 L21)
+  // every or no simulated experiment found it: said so, never "± 0.0 points"
   const points = (2 * se * 100).toFixed(1);
   if (Number(points) === 0) return `found in ${power > 1 - power ? "all" : "none"} of ${runs} simulated experiments`;
   return `± ${points} points of ${runs} simulated experiments`;
@@ -109,7 +109,7 @@ const atSmallest = (points: readonly CurvePoint[], n: number) => points.length >
 /** The verdict: how many samples per condition give the chosen chance of a clear result ("or fewer" when the smallest size tried already does). */
 export function planVerdict(points: readonly CurvePoint[], target: number): string {
   const n = neededN(points, target);
-  // the simulated chance at that size, never the target it passed (r10 cells I-k: "80 %" where the simulation gave 100 %)
+  // the simulated chance at that size, never the target it passed ("80 %" where the simulation gave 100 %)
   const at = points.find((p) => p.n === n)?.power ?? target;
   if (n !== null && atSmallest(points, n)) return `${countWord(n)} or fewer samples per condition ${wouldGive(at)} (already at the smallest size tried), if the difference is as large as the one measured.`;
   if (n !== null) return `${countWord(n)} samples per condition ${wouldGive(at)}, if the difference is as large as the one measured.`;
@@ -130,7 +130,7 @@ export function floorText(points: readonly CurvePoint[], alpha: number): string 
 }
 
 /** Why the simulation could not run: the power command's own reason, with the measure's column, and any other a
-    reason names ("n_live"), in words (r13 walk-3 R13-2). */
+    reason names ("n_live"), in words. */
 export function planFailure(reason: string, metric: Pick<MetricSpec, "column" | "label">): string {
   const said = reason
     .trim()
@@ -159,6 +159,6 @@ export function planFacts(points: readonly CurvePoint[], target: number, nA: num
 function chanceNow(points: readonly CurvePoint[], nA: number, nB: number, alpha: number): Fact[] {
   if (!belowAlpha(minimumP(nA, nB), alpha)) return [{ value: pct(0), label: `chance now: with ${nA} and ${nB} samples no test can reach p < ${statText(alpha)}` }];
   const now = nA === nB ? points.find((p) => p.n === nA) : undefined;
-  // a simulated chance, never an exact one: "about", with its Monte Carlo error (corr 15.2)
+  // a simulated chance, never an exact one: "about", with its Monte Carlo error
   return now ? [{ value: `about ${pct(now.power)}`, label: `chance now, with ${nA} samples each (${simulationError(now.power)})` }] : [];
 }

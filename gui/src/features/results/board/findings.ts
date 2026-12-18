@@ -73,7 +73,7 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // one sample in every condition: said of them all, never of the one a test happened to name
   const sampled = groups.filter((g) => g.nPrimary > 0);
   if (sampled.length >= 2 && sampled.every((g) => g.n === 1 && g.nPrimary === 1)) return "every condition has one sample";
-  // one condition has nothing to compare with, however many samples it has: that is the reason (r15 quant walk S12)
+  // one condition has nothing to compare with, however many samples it has: that is the reason
   if (!test && sampled.length < 2) return null;
   // the run's own reason, when it gave one in words, is the one reason said everywhere (its tables, Methods: L17)
   if (test?.reason && test.reason !== TIED && !test.reason.startsWith("n<")) return test.reason;
@@ -110,7 +110,7 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
   // its q is the caption's, one line under the chart: said once
-  // a test chosen after seeing the run is exploratory: its q is below 0.05, never called a clear result (carry-over cells N7)
+  // a test chosen after seeing the run is exploratory: its q is below 0.05, never called a clear result
   if (isClear(t.q) && t.afterRun) return `${every ? "Their samples don't overlap, and q" : "Q"} is below ${SIGNIFICANT} in a test chosen after the run (exploratory).`;
   if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";
@@ -118,7 +118,7 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
 
 /** Names longer than this are shortened in the sentences (`shortName`): a headline never runs on for lines. */
 const LONG_NAME = 40;
-/** A long condition name with its middle left out at word breaks (lib/distinctNames `middleTruncate`, aes A12: never "fibro…1 10 ng"); a short one as it is; either isolated when it is written right to left. */
+/** A long condition name with its middle left out at word breaks (lib/distinctNames `middleTruncate`, never "fibro…1 10 ng"); a short one as it is; either isolated when it is written right to left. */
 export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : middleTruncate(name, LONG_NAME));
 
 /**
@@ -134,7 +134,7 @@ export function longNames(groups: readonly Pick<StripGroup, "name">[], listed: r
 export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: isolate(shortName(g.name)) }));
 export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: isolate(shortName(t.a)), b: isolate(shortName(t.b)) }));
 
-/** The mean tied conditions share: whole when every sample of theirs is the same whole count, "(1)" never "(1.00)" (r13 paper N13). */
+/** The mean tied conditions share: whole when every sample of theirs is the same whole count, "(1)" never "(1.00)". */
 const tiedMeanText = (groups: readonly StripGroup[], metric: Metric, decimals?: number) => {
   const values = groups.flatMap((g) => g.points.map((p) => p.value));
   const one = values.length > 0 && values.every((x) => Number.isInteger(x) && x === values[0]);
@@ -142,7 +142,7 @@ const tiedMeanText = (groups: readonly StripGroup[], metric: Metric, decimals?: 
 };
 
 /** One precision for the means a sentence names side by side: the decimals of the largest's three figures ("4.00 …
-    0.50"), never "4.00" beside "0.500" (r15 ood L3); a large largest keeps each its own (whole, rounded to three figures). */
+    0.50"), never "4.00" beside "0.500"; a large largest keeps each its own (whole, rounded to three figures). */
 function sentenceDecimals(metric: Metric, groups: readonly StripGroup[]): number | undefined {
   const d = chartDecimals(groups.map((g) => (metric.format === "percent" ? (g.mean ?? 0) * 100 : (g.mean ?? 0))));
   return d > 0 ? d : undefined;
@@ -160,11 +160,11 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   if (order.length === 1) {
     // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
     const beyond = censoredGroups(groups).filter((g) => g.n === 0);
-    // one condition in all: the list's note says there is nothing to compare, so no card does (r29 real-data N6)
+    // one condition in all: the list's note says there is nothing to compare, so no card does
     const alone = groups.filter((g) => g.nPrimary > 0).length < 2;
     const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : alone ? "" : "Nothing to compare it with.";
-    // a count's one whole value whole: "Mean 31", never "31.0" (r15 quant walk S12)
-    // one sample: its value, never the "mean" of one (design r3 R3-5)
+    // a count's one whole value whole: "Mean 31", never "31.0"
+    // one sample: its value, never the "mean" of one
     const lead = top.n === 1 ? `${tiedMeanText([top], metric)} in ${said(top.name)} (one sample).` : `Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}.`;
     return [lead, rest, censored].filter(Boolean).join(" ");
   }
@@ -174,8 +174,8 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
     const same = order.length > 2 ? `The same mean in every condition (${v(top)}).` : `The same mean in ${said(top.name)} and ${said(bottom.name)} (${v(top)}).`;
     return [same, claritySentence(top, bottom, runTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
   }
-  // a name that ends in brackets takes its value after a colon, never a second pair of brackets (L4)
-  // a "highest" or "lowest" among several conditions that rests on one sample says so (r17 synthetic S5)
+  // a name that ends in brackets takes its value after a colon, never a second pair of brackets
+  // a "highest" or "lowest" among several conditions that rests on one sample says so
   const shown = (g: StripGroup) => `${meanText(g.mean, metric, sentenceDecimals(metric, [top, bottom]))}${g.n === 1 && order.length > 2 ? ", 1 sample" : ""}`;
   const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${said(g.name)}: ${shown(g)}` : `${said(g.name)} (${shown(g)})`);
   // a censored condition may lie above any measured mean: never name a highest one then
@@ -198,16 +198,16 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean, ofPair = false): string[] {
   if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  // never "q" at a line's end, its value on the next (aes N10); with more than two conditions the q is the highest and
-  // lowest pair's, said so beside the test across all of them and its own q (r13 walk-1 M-f)
+  // never "q" at a line's end, its value on the next; with more than two conditions the q is the highest and
+  // lowest pair's, said so beside the test across all of them and its own q
   const q = `${qText(t.q).replace(/ /g, "\u00a0")}${ofPair ? " for highest vs lowest" : ""}`;
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q = 0.1", whatever the
   // test across all conditions says ("differ overall" is the rail's word); the sample size when no test of it can be clear
   const few = !isClear(minimumP(hi.n, lo.n)) ? ` (${nText(hi, lo)})` : "";
-  // one template for every pair that is not clear, overlapping or not (r13 walk-2 L18): "not resolved, q = 0.22", never
-  // "not clear" (the board's header says that of every test: r10 aesthetic N26)
+  // one template for every pair that is not clear, overlapping or not: "not resolved, q = 0.22", never
+  // "not clear" (the board's header says that of every test)
   return [every ? "no overlap" : "samples overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
 }
 
@@ -217,7 +217,7 @@ function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
   const his = censored.map((g) => g.censorBoundTop ?? g.censorBound ?? null);
   const known = los.every((b): b is number => b !== null);
   const bound = known ? boundSpan(Math.min(...los), Math.max(...(his as number[])), (v) => valueText(v, metric)) : "the depths sampled";
-  // stacks of different depths: beyond their own depths, never a range read as one bound (r13 walk-2 L16)
+  // stacks of different depths: beyond their own depths, never a range read as one bound
   const where = bound.includes("–") ? `their stacks' depths, ${bound}` : bound;
   return `${listText(censoredWho(censored, "samples"))} beyond ${where} (censored)`;
 }
@@ -239,12 +239,12 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (meanText(top.mean, metric) === meanText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   // censored values leave the measure untested: the measurable means, each with its n, never a ranking no test stands
-  // behind (r13 walk-2 L17)
+  // behind
   if (censored.length) return `Means of the measurable: ${order.map((g) => `${said(g.name)} ${meanText(g.mean, metric)} (${g.n})`).join(", ")}${beyond}`;
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
   const v = (g: StripGroup) => meanText(g.mean, metric);
-  // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
-  // a tie is one at full precision; means that only read alike are named, the others said to be close (r15 quant walk S12)
+  // conditions that share the highest or lowest mean as shown are counted, never one named for them all
+  // a tie is one at full precision; means that only read alike are named, the others said to be close
   const tied = (g: StripGroup) => order.filter((x) => x.mean === g.mean);
   const close = (g: StripGroup) => order.filter((x) => x.mean !== g.mean && v(x) === v(g)).map((x) => said(x.name));
   const d = sentenceDecimals(metric, [top, bottom]);
@@ -320,7 +320,7 @@ const notInFamily = (tested: readonly string[], label?: string, testedUnits?: Re
       ? `not the main measure ${NOT_MAIN}`
       : `not one of the main measures ${NOT_MAIN}`;
 
-/** Why a measure outside the run's main ones has no test: said once, on the results list's "Not tested" heading, never under each panel (aes N3). */
+/** Why a measure outside the run's main ones has no test: said once, on the results list's "Not tested" heading, never under each panel. */
 const NOT_MAIN = "this run compares conditions on";
 
 /** Whether a panel's caption only says its measure is not one the run tests (`notInFamily`), which the list's heading says once. */
@@ -377,10 +377,10 @@ const NAMED_OVERALL = 3;
 /**
  * "Volume fraction (Kruskal–Wallis q = 0.0034)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q = 0.029)",
  * "6 measures (…)": the measures that differ across all conditions, named up to `NAMED_OVERALL`; the largest q
- * rounded as each panel rounds it, so the header and the cards say one number (paper M1). A bound keeps its "≤" and is
- * rounded up as the panel rounds it (r13 corr R2); every label reads in prose, as it follows "in" (r13 corr R5).
+ * rounded as each panel rounds it, so the header and the cards say one number. A bound keeps its "≤" and is
+ * rounded up as the panel rounds it; every label reads in prose, as it follows "in".
  */
-/** "in <measures>" after "differ overall": never "in in" when the first measure is itself a place ("in separate pieces") (r14 corr R1). */
+/** "in <measures>" after "differ overall": never "in in" when the first measure is itself a place ("in separate pieces"). */
 export const inMeasures = (text: string): string => (/^in\b/i.test(text) ? text : `in ${text}`);
 
 export function overallText(clear: readonly OverallTest[]): string {
@@ -423,8 +423,8 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
   const largest = Math.abs(ran[0]!.delta!);
   const effect = largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
-  // the panel's pair was not tested (stacks of different depths, censored λ): the pair it is about is named (r13 walk-6 L15/L16);
-  // so too beside conditions whose values lie beyond the stack, which the row's words name (r15 walk-6 L16)
+  // the panel's pair was not tested (stacks of different depths, censored λ): the pair it is about is named;
+  // so too beside conditions whose values lie beyond the stack, which the row's words name
   return (pair && !own) || censoredGroups(groups).length ? `${ran[0]!.a} vs ${ran[0]!.b}: ${effect}` : effect;
 }
 
@@ -437,7 +437,7 @@ export function strongestMeasures<T extends { column: string }>(metrics: readonl
     const tests = testsOf(m.column);
     const best = strongestFirst(tests)[0] ?? null;
     const qs = [best?.q ?? null, overallQ(m.column)].filter((q): q is number => q !== null && Number.isFinite(q));
-    // a measure switched on for the run is tested in its own family: ranked after every main measure (lead decision 1)
+    // a measure switched on for the run is tested in its own family: ranked after every main measure
     return qs.length ? { apart: tests.some(isSecondary) ? 1 : 0, q: Math.min(...qs), delta: Math.abs(best?.delta ?? 0) } : null;
   };
   const ranks = new Map(metrics.map((m) => [m.column, rank(m)]));
@@ -486,7 +486,7 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
   // values beyond the depths sampled: the test across all conditions is refused, so the measure is untested, never "No clear difference"
-  // a pair tested beside censored conditions: its verdict, and who is censored, never "Not tested" (r15 ood N13)
+  // a pair tested beside censored conditions: its verdict, and who is censored, never "Not tested"
   const untestable = censoredGroups(groups);
   if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : untestable.length ? `No clear difference; ${listText(untestable.map((g) => said(g.name)))} censored` : "No clear difference";
   const order = ranked(groups);
@@ -519,12 +519,12 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   if (depthsAlike(stacks)) return null;
   const depths = stacks.map(([d]) => d);
   const [lo, hi] = [Math.min(...depths), Math.max(...depths)];
-  // the depths as the run's chip and Methods write them ("475.2–499.2 µm", `pyG`), never rounded apart (r13 corr L8)
+  // the depths as the run's chip and Methods write them ("475.2–499.2 µm", `pyG`), never rounded apart
   const span = boundSpan(lo, hi, (v) => withUnitText(pyG(v), { format: "number", unit: shownUnits("µm") }));
   return `The full depth spans ${span} across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}), and not across all conditions at once.`;
 }
 
-/** A full-depth panel's pairs line when its stacks differ in depth: only pairs of one depth were tested (X16). */
+/** A full-depth panel's pairs line when its stacks differ in depth: only pairs of one depth were tested. */
 export const EQUAL_DEPTH_PAIRS = "pairs of equal depth only";
 
 /** Whether a measure's values compare between samples: not a full-depth window over stacks of different depths (`mixedDepthNote`). */

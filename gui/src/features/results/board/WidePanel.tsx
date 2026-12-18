@@ -14,7 +14,7 @@ import { PanelHead } from "./MeasureName";
 import { runSettingsFor } from "./runFacts";
 import s from "./Board.module.css";
 
-/** Open a sample's stack in Explore under the run's own analysis and settings, so its numbers are the dot's (r7 H2). */
+/** Open a sample's stack in Explore under the run's own analysis and settings, so its numbers are the dot's. */
 export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
@@ -63,7 +63,7 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
   const ref = useRef<HTMLElement>(null);
   const head = useRef<HTMLSpanElement>(null);
   // the tool opens under the row: keep it in view; opened from the palette or an address (focus on nothing, or on the
-  // run's title that arrival gave it), focus moves to the tool's head, never away from a control the user is on (a11y R6)
+  // run's title that arrival gave it), focus moves to the tool's head, never away from a control the user is on
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest" });
     const lost = () => {

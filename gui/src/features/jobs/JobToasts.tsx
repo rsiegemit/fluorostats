@@ -19,7 +19,7 @@ export interface Toast {
 const LIFETIME_MS = { ok: 20000, error: 30000 };
 const MAX_TOASTS = 3;
 
-/** How a run ended, after its title: "finished", "incomplete" (the word the run's page and list use, r35 app-real F3), "failed", "was stopped", "stopped part-way". */
+/** How a run ended, after its title: "finished", "incomplete" (the word the run's page and list use), "failed", "was stopped", "stopped part-way". */
 export const endWord = (job: Job) =>
   job.status === "succeeded" ? "finished" : isIncomplete(job) ? "incomplete" : job.status === "failed" ? "failed" : job.status === "cancelled" ? "was stopped" : "stopped part-way";
 

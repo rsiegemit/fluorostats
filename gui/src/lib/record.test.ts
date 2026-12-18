@@ -181,7 +181,7 @@ describe("readRecord", () => {
     ]);
   });
 
-  it("says a library version the run could not read is not recorded, never null (r13 desktop D2)", () => {
+  it("says a library version the run could not read is not recorded, never null", () => {
     const r = readRecord({ ...depth, _environment: { ...env, packages: { fluorostats: "0.9.1", scipy: null } } })!;
     expect(r.packages.map((p) => p.join(" "))).toEqual(["fluorostats 0.9.1", "scipy not recorded"]);
   });
@@ -421,7 +421,7 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "primary")] })).toContain("it was counted in the condition means and tests");
     const four = ["a", "b", "c", "d"].map((s) => flag(s, "aux"));
     expect(methodsParagraph({ ...viability, channel_flags: four })).toContain("For four stacks, no channel name");
-    // a run of single planes says images (r15 Live/Dead R15-6)
+    // a run of single planes says images
     expect(methodsParagraph({ ...viability, n_slices: { min: 1, max: 1 }, channel_flags: four })).toContain("For four images, no channel name");
     expect(methodsParagraph({ ...viability, live_channel: 0, dead_channel: 1, resolved: { ...viability.resolved, live_channel: 0, dead_channel: 1 }, channel_flags: four })).not.toContain("taken by position");
   });
@@ -591,7 +591,7 @@ describe("methodsParagraph", () => {
   });
 });
 
-describe("how a run read unnamed planes, in the Record (r15 Live/Dead R15-7)", () => {
+describe("how a run read unnamed planes, in the Record", () => {
   it("is one row, in words, though the manifest keeps it beside the record's own", () => {
     const config = { tool: "viability", status: "complete", planes: "channels", resolved: { planes: "channels", groups: [{ name: "A", stacks: [{ label: "a", path: "/d/a.tif" }] }] } };
     const rows = readRecord(config, CATALOG)!.settings.filter((r) => r.label === "Planes");

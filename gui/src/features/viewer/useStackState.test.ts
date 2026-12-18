@@ -41,7 +41,7 @@ describe("the plane a stack opens on", () => {
     act(() => useAnalyze.setState({ analysis: null }));
   });
 
-  it("is the first slice for a depth analysis known only once the catalog loads after the stack opened (r13 desktop N3)", () => {
+  it("is the first slice for a depth analysis known only once the catalog loads after the stack opened", () => {
     act(() => useAnalyze.setState({ analysis: "depth" }));
     catalog.loaded = false;
     act(() => useApp.getState().openStack("/f.tif"));

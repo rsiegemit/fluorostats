@@ -21,7 +21,7 @@ export const useSettingsSheet = create<{ open: boolean }>(() => ({ open: false }
 export const openSettings = () => useSettingsSheet.setState({ open: true });
 
 /** One setting on a grouped list, as macOS Settings lays it out: its name at the left, its control at the right, a line of help under both. */
-/** `top`: its label on its first line, beside a control of several lines (a list of folders: r13 aes X17). */
+/** `top`: its label on its first line, beside a control of several lines (a list of folders). */
 function Row({ label, control, hint, id, hintId, top = false }: { label: ReactNode; control: ReactNode; hint?: ReactNode; id?: string; hintId?: string; top?: boolean }) {
   return (
     <div className={clsx(s.row, top && s.top)}>

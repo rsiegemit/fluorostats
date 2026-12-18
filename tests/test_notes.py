@@ -111,7 +111,7 @@ def test_the_run_record_holds_the_notes(tmp_path):
 
 
 def test_the_interface_reads_each_field_a_note_carries():
-    # cycle lib #15 (SIN-2): Methods takes a note's numbers from its fields (the tests of each
+    # Methods takes a note's numbers from its fields (the tests of each
     # note above hold the engine's side), so a renamed field is renamed in the interface too
     reader = (Path(__file__).parents[1] / "gui/src/lib/dataNotes.ts").read_text(encoding="utf-8")
     for field in ("cropped_pct", "common_depth_um", "channel", "size_um"):
@@ -182,7 +182,7 @@ def test_a_green_only_picture_is_said_once_for_the_file_not_once_per_empty_chann
 
 
 def test_an_empty_channel_beside_channels_that_vary_is_no_file_without_contrast(tmp_path):
-    # an RGB picture whose blue is all 0: its green is measured as usual (r14 ood N3)
+    # an RGB picture whose blue is all 0: its green is measured as usual
     rgb = np.dstack(
         [np.arange(64, dtype=np.uint8).reshape(8, 8)] * 2 + [np.zeros((8, 8), np.uint8)]
     )
@@ -259,7 +259,7 @@ def test_the_uncalibrated_note_speaks_of_the_image_it_is_about(tmp_path):
     said = " ".join(str(w.message) for w in got if "calibration" in str(w.message))
     assert "lengths, areas and densities" in said and "volumes" not in said
     assert said.endswith("Check the pixel size the microscope saved with the file.")
-    # in pixels, not a "1.0 µm per pixel on that axis" beside "pixel units" (r33 app-real N4)
+    # in pixels, not a "1.0 µm per pixel on that axis" beside "pixel units"
     assert (
         "along y/x are in pixels, not µm" in said and "1.0" not in said and "that axis" not in said
     )
@@ -290,7 +290,7 @@ def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monke
 
 
 def test_the_uncalibrated_note_says_the_in_plane_size_it_was_given_not_read(tmp_path):
-    # r35 real-data N1: a stack with no sizes at all, run with a pixel size, lacks only its z-step;
+    # a stack with no sizes at all, run with a pixel size, lacks only its z-step;
     # its in-plane size was given, and the note's fields said neither read nor given
     tifffile.imwrite(tmp_path / "bare.tif", _blobs((6, 16, 16)), metadata={"axes": "ZYX"})
     with io.reading(pixel_size_um=0.25), pytest.warns(DataNote) as rec:
@@ -526,7 +526,7 @@ def test_counting_time_points_leaves_the_warning_filters_alone(tmp_path):
 
 
 def test_a_note_is_printed_once_per_file_however_often_the_analysis_raises_it(tmp_path):
-    """r35 real-data R35-1 / r35 app-real F5: the label hint was raised by each count method
+    """The label hint was raised by each count method
     and each caller, from places of their own, so the console and the job log printed it 4 to
     6 times a file."""
     live = np.zeros((96, 96), np.uint16)

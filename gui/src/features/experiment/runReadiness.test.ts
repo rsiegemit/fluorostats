@@ -44,7 +44,7 @@ describe("describeRun", () => {
     expect(describeRun(empty).blocked).toBe("Add a condition with stacks first.");
   });
 
-  it("says why depth cannot run when every stack holds one value, never to add stacks (r13 ood L9)", () => {
+  it("says why depth cannot run when every stack holds one value, never to add stacks", () => {
     const two: Draft = { ...draft, conditions: [draft.conditions[0]!, { id: "d", name: "B", color: 1, blanks: [], stacks: [stack("s3", "/data/B/b1.tif")] }] };
     const flat = "every voxel holds 1000, so there is no signal to measure";
     const reasons = new Map(["/data/A/a1.tif", "/data/A/a2.tif", "/data/B/b1.tif"].map((p) => [p, flat]));
@@ -98,7 +98,7 @@ describe("describeRun", () => {
     const name = draft.conditions[0]!.name;
     expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, blankless: true }] })).blocked).toBe(`The blank of ${name} leaves no signal to normalise to: remove it to run.`);
     expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }] })).blocked).toBe(`Nothing in ${name} can be measured: leave it out to run the rest.`);
-    // a whole condition beside files of another: each said, never the files' answer under the condition's sentence (r15 ood N9)
+    // a whole condition beside files of another: each said, never the files' answer under the condition's sentence
     const other = { ...p, conditionId: "elsewhere", conditionIds: ["elsewhere"], stackIds: ["s7", "s8"] };
     expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }, other] })).blocked).toBe(`Nothing in ${name} can be measured: leave it out to run the rest. 2 files cannot be read. Leave them out to run the rest.`);
   });
@@ -131,7 +131,7 @@ describe("a depth range inside the slices each profile is normalised to", () => 
   });
 });
 
-// Regression (r33 synthetic N46): a folder analysis stayed "Ready to run" after its data folder moved, and only Run refused
+// Regression: a folder analysis stayed "Ready to run" after its data folder moved, and only Run refused
 describe("a folder analysis whose data folder cannot be found", () => {
   const gone = "data cannot be found: it may have been moved or renamed. Open the dataset again to run.";
   it("holds Run and says why", () => expect(describeRun(experimentRun({ folderProblem: gone })).blocked).toBe(gone));
