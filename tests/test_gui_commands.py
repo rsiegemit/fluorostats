@@ -99,6 +99,18 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     assert [o.file for o in by_id["agreement"].outputs] == agreement
     validate = [*cli_methods.VALIDATE_TABLES, *cli_methods.BATCH_TABLES]
     assert [o.file for o in by_id["validate"].outputs] == validate
+    # a join's one table is named, so its Summary and Tables tab find joined.csv in the catalog
+    assert [(o.file, o.title, o.analysis) for o in by_id["join"].outputs] == [
+        (cli_methods.JOINED_TABLE, "The two tables, joined", None)
+    ]
+
+
+def test_the_interfaces_command_outputs_fixture_is_what_the_server_serves():
+    """gui/src/test/commandOutputs.json: each command's output files as `GET /api/commands`
+    serves them, which the interface's tests build the catalog they mock from."""
+    fixture = Path(__file__).parents[1] / "gui" / "src" / "test" / "commandOutputs.json"
+    served = {c.id: [o.model_dump() for o in c.outputs] for c in commands()}
+    assert json.loads(fixture.read_text(encoding="utf-8")) == served
 
 
 def test_the_catalog_names_each_analysis_output_files_from_its_driver():
@@ -384,7 +396,13 @@ def test_join_job_adds_a_second_tables_columns_for_agreement(env, tmp_path):
     assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
     joined = pd.read_csv(os.path.join(job["output_dir"], "joined.csv"))
     assert list(joined["hand"]) == [3.0, 3.0, 6.5, 6.5]  # A day 1 (two rows), B day 2 (two rows)
-    assert c.get("/api/run", params={"path": job["output_dir"]}).json()["tool"] == "join"
+    run = c.get("/api/run", params={"path": job["output_dir"]}).json()
+    assert run["tool"] == "join"
+    # every table the catalog says a join writes is in the run, and the record says what the Summary reads
+    named = {o.file for o in next(x for x in commands() if x.id == "join").outputs}
+    assert named and named <= {f["name"] for f in run["files"]}
+    # 4 of the table's 8 rows match a row of the manual counts
+    assert (run["config"]["rows_matched"], run["config"]["rows_unmatched"]) == (4, 4)
     outside = tmp_path / "elsewhere.csv"
     manual.rename(outside)
     r = c.post("/api/jobs", json={**body, "params": {"other": str(outside), "keys": ["group"]}})
