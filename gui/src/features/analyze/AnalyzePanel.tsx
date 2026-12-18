@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
@@ -85,9 +85,19 @@ function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysi
   const engine = useDataset(stackPath);
   const datasetOf = useDatasetOf(stackPath);
   const dataset = engine.isPending && !engine.errorUpdateCount ? null : datasetOf;
-  const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
+  const { analysis: shown, owner, claim, chosenFor, settleAnalysis, renameOwner } = useAnalyze();
+  // the folder that stood in for this stack's dataset while the engine could not say it (`DatasetNote`'s Retry may then)
+  const standIn = useRef<{ stack: string; dataset: string } | null>(null);
+  if (dataset && !engine.data && engine.errorUpdateCount) standIn.current = { stack: stackPath, dataset };
   const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
   const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
+  useEffect(() => {
+    // the same stack's dataset found at last: what was tuned on the stand-in is kept, not dropped as for another dataset
+    const was = standIn.current;
+    if (!engine.data || !was || was.stack !== stackPath) return;
+    standIn.current = null;
+    renameOwner(was.dataset, engine.data.path);
+  }, [engine.data, stackPath, renameOwner]);
   useEffect(() => {
     if (dataset) settleAnalysis(dataset, opening?.id ?? null);
   }, [dataset, opening, settleAnalysis]);
@@ -113,6 +123,21 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
         </p>
       )}
     </>
+  );
+}
+
+/** The stack's own folder stands in for its dataset while the engine cannot say it (`useDatasetOf`): the title, the stack
+    count and the default analysis's sample are of that folder alone, so it is said, with a way to ask again. */
+function DatasetNote({ stackPath }: { stackPath: string }) {
+  const engine = useDataset(stackPath);
+  if (engine.data || !engine.errorUpdateCount) return null;
+  return (
+    <p className={s.comparing}>
+      Couldn’t read the whole dataset; showing this folder only.{" "}
+      <Button size="sm" variant="quiet" disabled={engine.isFetching} onClick={() => void engine.refetch()}>
+        Retry
+      </Button>
+    </p>
   );
 }
 
@@ -203,6 +228,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} picture={meta.data?.picture} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
+        <DatasetNote stackPath={stackPath} />
         <ExplorePlanes path={stackPath} meta={meta.data} analyses={analyses} analysis={analysis} choose={setAnalysis} />
         {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
         {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}

@@ -36,16 +36,20 @@ export const useRoots = (fresh = false) => useQuery({ queryKey: keys.roots, quer
 export const useFiles = (path: string | null) =>
   useQuery({ queryKey: keys.files(path ?? ""), queryFn: () => api.files(path!), enabled: !!path });
 
+/** Ask again, a few times, for an answer dropped on its way or refused by a busy engine (no status, or 5xx: a request cut
+    while macOS asked for the folder); a 4xx will not change. */
+export const transientRetry = (count: number, error: unknown) => !(error instanceof ApiError && error.status < 500) && count < 3;
+
 /** The dataset folder of the stack at `path` (the engine's rule); nothing is asked while `path` is null. A dropped or
-    busy answer (no status, or 5xx: a request cut while macOS asked for the folder) is asked again a few times; a failure
-    is then kept, not asked again by each view that mounts (Explore swapped its views on every new ask, without end). */
+    busy answer is asked again a few times (`transientRetry`); a failure is then kept, not asked again by each view that
+    mounts (Explore swapped its views on every new ask, without end). */
 export const useDataset = (path: string | null) =>
   useQuery({
     queryKey: keys.dataset(path ?? ""),
     queryFn: () => api.dataset(path!),
     enabled: !!path,
     staleTime: Infinity,
-    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 3,
+    retry: transientRetry,
     retryOnMount: false,
   });
 

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys } from "@/api/hooks";
+import { keys, transientRetry } from "@/api/hooks";
 import type { Imaging } from "@/lib/blankMatch";
 import { dirname } from "@/lib/format";
 import { useListingWait } from "@/lib/host/openPaths";
@@ -28,7 +28,7 @@ export function useBlankChoice(stackPath: string, usesBlank: boolean, several: b
   // (r33 real-data E-2); only to choose among several blanks, which one blank never needs
   const siblings = several && condition && named.length > 1 ? condition.stacks : [];
   const paths = usesBlank && (several || blanks[folder] === undefined) && named.length > 0 ? [...new Set([stackPath, ...siblings, ...named.map((e) => e.path)])] : [];
-  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity, retry: false })) });
+  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity, retry: transientRetry })) });
   const imaging = new Map(paths.flatMap((p, i): [string, Imaging][] => (metas[i]?.data ? [[p, { slices: metas[i].data.shape[1], yx: [metas[i].data.shape[2], metas[i].data.shape[3]] }]] : [])));
   const unreadable = new Set(paths.filter((_, i) => metas[i]?.isError));
   const candidates = listed.filter((e) => !unreadable.has(e.path));

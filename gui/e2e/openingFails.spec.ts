@@ -1,7 +1,7 @@
 // Explore when the engine cannot say a stack's dataset: a request cut on its way (WebKit drops one now and then; the
 // desktop window drops one held while macOS asks for the folder) once, or every time. The inspector opens on an
 // analysis either way, never on "Reading the stack to choose an analysis" for good. And a stack's tile clicked
-// again while it is open keeps its picture.
+// again while it is open keeps its picture. While the stack's folder stands in, a line says so, with a Retry.
 
 import type { Page } from "@playwright/test";
 import { expect, login, openStack, test } from "./fixtures";
@@ -47,6 +47,29 @@ test.describe("the dataset cut", () => {
       ).toBeAttached();
     });
   }
+
+  test("says it shows the stack's folder alone while the dataset cannot be read, and Retry asks again", async ({
+    page,
+  }) => {
+    await login(page);
+    let cutting = true;
+    await page.route(
+      (u) => u.pathname === "/api/dataset",
+      (route) => (cutting ? route.abort("failed") : route.continue()),
+    );
+    await openStack(page, ["spheroid", "Packed"], "sph1.tif");
+    const note = inspector(page).getByText(
+      "Couldn’t read the whole dataset; showing this folder only.",
+    );
+    await expect(note).toBeVisible({ timeout: 20_000 });
+    // macOS let the folder be read meanwhile: Retry has the engine's answer, and the line goes
+    cutting = false;
+    await inspector(page).getByRole("button", { name: "Retry" }).click();
+    await expect(note).toHaveCount(0, { timeout: 15_000 });
+    await expect(
+      inspector(page).getByRole("combobox", { name: /^Change analysis/ }),
+    ).toBeAttached({ timeout: 20_000 });
+  });
 });
 
 /** The mean brightness (0–255) of `shot`, a PNG, decoded by the page (the picture is drawn by WebGL, read back as the screen shows it). */
