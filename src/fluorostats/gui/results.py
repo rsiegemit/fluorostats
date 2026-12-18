@@ -7,6 +7,7 @@ import csv
 import io
 import os
 import re
+import struct
 import tempfile
 import time
 import unicodedata
@@ -310,16 +311,28 @@ def _read_table(p: Path, max_rows: int) -> Table:
     return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
 
 
+# The most pixels a small print decodes: a figure larger than this is refused unread (413).
+SMALL_PRINT_MAX_PIXELS = 64_000_000
+
+
 def _small(p: Path, max_dim: int) -> Response:
     """The image at ``p`` shrunk to at most ``max_dim`` on a side, in colour, as a PNG: a
-    list's small print of a figure, never the whole file. A file no reader opens has none (204)."""
+    list's small print of a figure, never the whole file. A file no reader opens has none (204);
+    one past `SMALL_PRINT_MAX_PIXELS` is refused before it is decoded (413), and one a decoder
+    fails on as corrupt is refused (422), never a server error."""
     try:
-        with Image.open(p) as im:
+        with Image.open(p) as im:  # reads the header only
+            if im.width * im.height > SMALL_PRINT_MAX_PIXELS:
+                raise HTTPException(413, f"{p.name} is too large for a small print")
+            im.draft("RGB", (max_dim, max_dim))  # JPEG: decode at the smallest scale that fits
             im.thumbnail((max_dim, max_dim))
             buf = io.BytesIO()
             im.save(buf, format="PNG")
     except (OSError, Image.DecompressionBombError):  # not an image, or one too large to open
         return Response(status_code=204)
+    except (ValueError, SyntaxError, EOFError, struct.error, ZeroDivisionError) as e:
+        # exception ERR-2: Pillow's decoders fail on a corrupt file in errors of their own
+        raise HTTPException(422, f"{p.name} could not be read as an image: {e}") from e
     return Response(buf.getvalue(), media_type="image/png")
 
 

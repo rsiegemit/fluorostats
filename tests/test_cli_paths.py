@@ -7,20 +7,19 @@ from pathlib import Path
 import click
 import pytest
 
+from fluorostats import cli_conditions
 from fluorostats.cli_paths import (
     other_files,
     PICTURE,
     find_files,
     find_inputs,
     find_samples,
-    get_condition,
     leave_out,
-    name_conditions,
     note_blank_names,
-    pooled_folders,
     preview_of,
     raw_stacks,
 )
+from fluorostats.cli_conditions import get_condition, name_conditions, pooled_folders
 from fluorostats.io import IMAGE_SUFFIXES
 from fluorostats.notes import DataNote
 
@@ -316,19 +315,19 @@ def test_days_pooled_by_a_file_name_condition_are_said():
     (`say_pooled_dates`, the file-name counterpart of `say_pooled_conditions`)."""
     from pathlib import Path
 
-    from fluorostats import cli_paths, notes
+    from fluorostats import notes
 
     names = [f"20240105_{c}_{i}.tif" for c in ("Ctrl", "Drug") for i in (1, 2, 3)]
     files = [Path("in") / n for n in [*names, "20240112_Ctrl_1.tif"]]
     of = name_conditions(files)
-    assert of[cli_paths._at(files[-1])] == "Ctrl"
+    assert of[cli_conditions._at(files[-1])] == "Ctrl"
     with pytest.warns(notes.DataNote, match=r"'Ctrl' pools .* \(20240105, 20240112\)") as rec:
-        cli_paths.say_pooled_dates(files, of)
+        cli_conditions.say_pooled_dates(files, of)
     assert [m.message.code for m in rec] == ["conditions_pooled"]
     one_day = files[:-1]
     with warnings.catch_warnings():
         warnings.simplefilter("error", notes.DataNote)
-        cli_paths.say_pooled_dates(one_day, name_conditions(one_day))
+        cli_conditions.say_pooled_dates(one_day, name_conditions(one_day))
 
 
 def test_folders_of_batches_with_one_stack_of_each_name_read_by_name_across_them():

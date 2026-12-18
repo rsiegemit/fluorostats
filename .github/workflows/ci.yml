@@ -8,7 +8,8 @@ on:
 # one run per branch or PR at a time; a newer push cancels the older run
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # every commit on main and on a release branch is tested; a pull request drops superseded runs
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
 jobs:
   test:

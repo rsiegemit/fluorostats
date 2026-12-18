@@ -52,6 +52,15 @@ class Result:
     inks: np.ndarray | None = field(default=None, repr=False)
     # each object's size, diameter and z, y, x centroid in grid voxels, by label (`object_sizes`)
     sizes: np.ndarray | None = field(default=None, repr=False)
+    # held while ``inks`` or ``sizes`` is worked out, so two requests never both do it
+    cache_lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+    # the room ``inks`` and ``sizes`` take once worked out (one row a label), in the budget
+    cache_bytes: int = field(default=0, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.objects is not None:
+            rows = int(self.objects.max(initial=0)) + 1
+            self.cache_bytes = rows * (np.dtype(np.uint8).itemsize + 5 * np.dtype(float).itemsize)
 
     @property
     def shape(self) -> tuple[int, int, int]:
@@ -63,7 +72,7 @@ class Result:
     def nbytes(self) -> int:
         """The bytes the store holds for this preview."""
         extra = [a.nbytes for a in (self.volume, self.objects) if a is not None]
-        return self.found.nbytes + sum(extra)
+        return self.found.nbytes + sum(extra) + self.cache_bytes
 
     def plane(self, axis: Axis, index: int, of: np.ndarray | None = None) -> np.ndarray:
         """The plane at ``index`` along ``axis`` of the whole grid of ``found`` (or of ``of``,
@@ -179,9 +188,10 @@ def counted_objects(res: Result) -> np.ndarray:
 def object_inks(res: Result) -> np.ndarray:
     """Each object's ink, 1 to the number of `OBJECT_RGB` (0 the background), by label:
     touching objects never share one (`distinct_colours`); worked out once per preview."""
-    if res.inks is None:
-        res.inks = distinct_colours(counted_objects(res), len(OBJECT_RGB))
-    return res.inks
+    with res.cache_lock:
+        if res.inks is None:
+            res.inks = distinct_colours(counted_objects(res), len(OBJECT_RGB))
+        return res.inks
 
 
 def vertex_inks(labels: np.ndarray, verts: np.ndarray, res: Result) -> np.ndarray:

@@ -47,18 +47,19 @@ def object_sizes(res: Result) -> np.ndarray:
     z, y, x centroid (grid voxels), by label, as rows of an (n + 1, 5) array (row 0 and
     numbers no object holds: NaN), measured as the run measures them (`objects`: its sizes,
     centroids and diameters, a 2D image's as a circle's); worked out once per preview."""
-    if res.sizes is None:
-        labels = counted_objects(res)
-        flat = labels.shape[0] == 1  # a 2D image: the run measures its plane
-        lab = labels[0] if flat else labels
-        vs = res.voxel_size_um[-lab.ndim :]
-        ids = np.unique(lab[lab > 0])
-        table = np.full((int(lab.max(initial=0)) + 1, 5), np.nan)
-        table[ids, 0] = objects.object_volumes_voxels(lab) * float(np.prod(vs))
-        table[ids, 1] = objects.equivalent_diameters_um(lab, vs)
-        table[ids, 2:] = np.pad(objects.object_centroids(lab), ((0, 0), (3 - lab.ndim, 0)))
-        res.sizes = table
-    return res.sizes
+    with res.cache_lock:
+        if res.sizes is None:
+            labels = counted_objects(res)
+            flat = labels.shape[0] == 1  # a 2D image: the run measures its plane
+            lab = labels[0] if flat else labels
+            vs = res.voxel_size_um[-lab.ndim :]
+            ids = np.unique(lab[lab > 0])
+            table = np.full((int(lab.max(initial=0)) + 1, 5), np.nan)
+            table[ids, 0] = objects.object_volumes_voxels(lab) * float(np.prod(vs))
+            table[ids, 1] = objects.equivalent_diameters_um(lab, vs)
+            table[ids, 2:] = np.pad(objects.object_centroids(lab), ((0, 0), (3 - lab.ndim, 0)))
+            res.sizes = table
+        return res.sizes
 
 
 class ObjectOut(BaseModel):

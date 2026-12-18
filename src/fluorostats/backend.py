@@ -133,9 +133,11 @@ def using(device: str) -> Iterator[str]:
 
 
 def on_gpu() -> bool:
-    """Whether this block runs on the GPU (`using`)."""
+    """Whether this block runs on the GPU (`using`): the device it was given is the GPU and
+    there is one (`gpu`), so ``gpu`` set by hand where no command resolved it (render, project)
+    never switches on a GPU that is not there."""
     # exception CFG-3: worker processes inherit the run's device through the environment
-    return os.environ.get(DEVICE_ENV) == GPU
+    return os.environ.get(DEVICE_ENV) == GPU and gpu() is not None
 
 
 def to_host(a: Any) -> Any:
@@ -147,11 +149,10 @@ def offload(step: Callable[..., Any], *args: Any) -> Any:
     """``step(gpu(), *args)`` when this block runs on the GPU; None on the CPU, or when the
     GPU has too little memory for it (a warning says so), and the caller then computes it
     on the CPU."""
-    if not on_gpu():
+    if not on_gpu():  # the CPU, or a GPU named where there is none
         return None
     g = gpu()
-    if g is None:  # a worker process on a machine whose GPU went away: the CPU
-        return None
+    assert g is not None  # on_gpu found one
     try:
         return step(g, *args)
     except g.oom:

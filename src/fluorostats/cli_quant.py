@@ -10,6 +10,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
+from . import cli_conditions
 from . import (
     cli_measure,
     cli_options,
@@ -69,15 +70,15 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, look):
 
 def grouped(files: list[Path], conditions: Path | None, condition_from: str):
     """The files to measure and how each one's condition is named: by --condition-from,
-    or by the groups of --conditions (`cli_paths.condition_groups`), then also returned.
-    By file name, the conditions are read from each folder's names (`cli_paths.name_conditions`)
+    or by the groups of --conditions (`cli_conditions.condition_groups`), then also returned.
+    By file name, the conditions are read from each folder's names (`cli_conditions.name_conditions`)
     and said on the console. A container's images are each a sample (`cli_measure.each_series`;
-    with --conditions, `cli_paths.condition_groups` names them)."""
+    with --conditions, `cli_conditions.condition_groups` names them)."""
     if conditions is None:
         files = cli_measure.each_series(files)
     if conditions is None and condition_from == "filename":
-        of = cli_paths.name_conditions(files)
-        cli_paths.say_pooled_dates(files, of)
+        of = cli_conditions.name_conditions(files)
+        cli_conditions.say_pooled_dates(files, of)
         counts = Counter(of.values())
         said = ", ".join(f"{c} ({n} file{'s' * (n != 1)})" for c, n in counts.items())
         click.echo(f"Conditions from the file names: {said}")
@@ -89,8 +90,8 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
             )
         return files, of, []
     if conditions is None:
-        cli_paths.say_pooled_conditions(files, condition_from)
-        cli_paths.say_loose_files(files, condition_from)
+        cli_conditions.say_pooled_conditions(files, condition_from)
+        cli_conditions.say_loose_files(files, condition_from)
         _hint_name_split(files, condition_from)
         return files, condition_from, []
     source = click.get_current_context().get_parameter_source("condition_from")
@@ -98,7 +99,23 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
         raise click.UsageError(
             "--condition-from and --conditions both name the conditions; give one"
         )
-    return cli_paths.condition_groups(conditions, files)
+    return cli_conditions.condition_groups(conditions, files)
+
+
+def samples(input_path: Path, volumes: bool, label_images: str, leave_out, conditions, condition_from):  # fmt: skip
+    """The files a quant command measures under ``input_path`` (``volumes``: quant3d's), and
+    what it found on the way: ``(found, labels_out, auto_out, files, blanks, condition_of,
+    groups)``. Refused: planes of one stack, a channel per file, nothing to measure."""
+    found, labels_out, auto_out = cli_paths.find_samples(input_path, volumes, label_mode=label_images)  # fmt: skip
+    cli_paths.refuse_planes(found, input_path)
+    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
+    files, condition_of, groups = grouped(files, conditions, condition_from)
+    cli_paths.refuse_channel_files(files, input_path)
+    cli_paths.note_blank_names(files)
+    files = cli_measure.each_time_point(files)
+    if not files:
+        raise cli_paths.nothing_found(input_path, volumes, auto_out)
+    return found, labels_out, auto_out, files, blanks, condition_of, groups
 
 
 def _hint_name_split(files: list[Path], condition_from: str) -> None:
@@ -107,13 +124,13 @@ def _hint_name_split(files: list[Path], condition_from: str) -> None:
     but their names make two or more of at least two files each ("Ctrl_A" .. "Drug_C" in one
     folder; "Ctrl_1" .. "Drug_2" in each day's): nothing is tested, or the days are compared,
     and the split is one option away."""
-    folders = sorted({cli_paths.get_condition(f, condition_from) for f in files})
+    folders = sorted({cli_conditions.get_condition(f, condition_from) for f in files})
     sessions = sample_names.names_sessions(folders)
     if len(folders) != 1 and not sessions:
         return
     # the run does not split by names here: only the groups `split_by_name` makes count, as the interface's
     # "Split by file name" does (r39 app-real N2); a stray is no condition of its own, so it is not said
-    counts = Counter(cli_paths.name_conditions(files, as_run=False).values())
+    counts = Counter(cli_conditions.name_conditions(files, as_run=False).values())
     if sum(n >= 2 for n in counts.values()) >= 2:
         said = ", ".join(f"{c} ({n} files)" for c, n in counts.items() if n >= 2)
         what = (

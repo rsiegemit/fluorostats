@@ -151,6 +151,21 @@ def test_a_run_the_app_closed_on_says_so_after_a_restart(tmp_path):
     assert again.get(running.id).status == "interrupted"
 
 
+def test_a_run_waiting_for_one_the_app_closed_on_is_interrupted_with_it(tmp_path):
+    # a sweep repeat's scoring waits for the repeat: closing the app marked it "cancelled"
+    from fluorostats.gui.jobs import JobManager
+
+    slow = tmp_path / "slow"
+    slow.write_text("#!/bin/sh\nexec sleep 30\n")
+    slow.chmod(0o755)
+    jm = JobManager(tmp_path / "w", max_jobs=1, python=str(slow))
+    running = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")
+    waiting = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "b", after=running.id)
+    jm.cancel(running.id, closing=True)  # the app closing reaches the running one first
+    jm.wait(running.id, timeout=20)
+    assert jm.get(waiting.id).status == "interrupted" and jm.get(waiting.id).error is None
+
+
 @pytest.mark.parametrize("lines", [["hello\n", "stop\n", "after\n"], ["hello\n"]])
 def test_watch_stdin_stops_on_stop_or_end(lines):
     stopped = threading.Event()

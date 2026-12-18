@@ -184,6 +184,14 @@ def test_no_objects_no_spheroid():
     assert all(v.size == 0 for v in out[spheroid.OBJECTS].values())
 
 
+def test_objects_with_no_outline_to_draw_measure_no_spheroid():
+    # objects whose foreground pools to nothing left an empty hull: max() of no voxels raised
+    labels = _cubes((8, 30, 30), [(4, 15, 15)])
+    out = spheroid.geometry(labels, np.zeros(labels.shape, bool), _meta(), labels * 1.0)
+    assert all(np.isnan(out[c]) for c in report.OPTIONAL_METRICS["spheroid_geometry"])
+    assert out[spheroid.PROFILE] == []
+
+
 def test_uncalibrated_axes_are_said_plainly():
     shape, c = (40, 40, 40), (20, 20, 20)
     mask = _ball(shape, c, 12)
@@ -304,10 +312,26 @@ def test_a_label_tiff_of_more_than_65535_objects_keeps_its_calibration(tmp_path)
     with tifffile.TiffFile(tmp_path / "l.tif") as tif:
         np.testing.assert_array_equal(tif.asarray().reshape(labels.shape), labels)
         assert tif.asarray().dtype == np.uint32
-        page = tif.pages[0]
-        assert page.tags["ResolutionUnit"].value == tifffile.RESUNIT.CENTIMETER
-        x = page.tags["XResolution"].value
-        assert x[0] / x[1] == pytest.approx(5000.0)  # 2 µm per pixel
+    # every axis's size reads back, the z-step too (OME-TIFF: ImageJ's format holds no 32-bit
+    # integers, and a TIFF's resolution has no z)
+    from fluorostats import io as iq_io
+
+    _, meta = iq_io.load_volume(tmp_path / "l.tif")
+    assert tuple(meta["voxel_size_um"]) == pytest.approx((3.0, 2.0, 2.0))
+    assert not report.missing_axes(meta["voxel_size_source"])
+
+
+def test_the_save_labels_help_says_what_each_label_image_is():
+    (flag,) = [p for p in cli.commands["quant3d"].params if p.name == "save_labels"]
+    words = " ".join(flag.help.split())
+    assert (
+        "16-bit TIFF with the pixel size as its resolution and the z-step as ImageJ's spacing"
+        in words
+    )
+    assert (
+        "32-bit OME-TIFF with PhysicalSizeX, PhysicalSizeY and PhysicalSizeZ past 65,535" in words
+    )
+    assert "as ImageJ reads them" not in words
 
 
 def test_uncalibrated_labels_carry_no_calibration(tmp_path):

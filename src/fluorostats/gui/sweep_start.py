@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from .. import io as fio
 from .. import presets
 from ..cli import quant_inputs
-from ..cli_paths import get_condition, name_conditions
+from ..cli_conditions import get_condition, name_conditions
 from .catalog import analysis
 from .commands import commands
 from .dataguard import guard_new_outputs, manifest_paths
