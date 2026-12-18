@@ -19,6 +19,7 @@ import multiprocessing
 import os
 import pickle
 import signal
+import sys
 import threading
 import warnings
 from collections.abc import Callable, Iterator, Sequence
@@ -167,12 +168,17 @@ def map_stacks(
     args: Sequence[tuple],
     workers: int,
     announce: Callable[[int], None],
+    *,
+    after: bool | None = None,
 ) -> list:
     """``[fn(*a) for a in args]``, in ``workers`` processes when more than 1.
 
-    ``announce(i)`` is called (in this process) as item ``i`` starts with one
-    worker, or as it finishes with several. With one worker everything runs here,
-    in order, exactly as a plain loop. With several, ``fn`` must be a module-level
+    ``announce(i)`` is called (in this process) as item ``i`` finishes with several
+    workers. With one it is called as the item starts when a terminal is read (which
+    stack is being measured now), and as it finishes when the output is a pipe or a file
+    (the GUI's log, which counts a stack measured when its line is written), as with
+    several: ``after`` says which, ``None`` by the output. With one worker everything
+    runs here, in order, exactly as a plain loop. With several, ``fn`` must be a module-level
     function (processes are spawned, as on Windows and macOS); warnings raised in a
     worker are re-issued here in input order (a repeat from the same line shown once,
     as the default warning filter shows it in one process), and the first item in input order
@@ -181,10 +187,14 @@ def map_stacks(
     share of the cores (`NATIVE_THREADS`); a worker stopped from outside raises `WorkerLost`.
     """
     if workers <= 1 or len(args) <= 1:
+        late = after if after is not None else not sys.stdout.isatty()
         out = []
         for i, a in enumerate(args):
-            announce(i)
+            if not late:
+                announce(i)
             out.append(fn(*a))
+            if late:
+                announce(i)
         return out
     threads = max(1, (os.cpu_count() or 1) // workers)
     context = multiprocessing.get_context("spawn")

@@ -117,6 +117,20 @@ def test_quantify_files_records_a_failed_file_and_measures_the_rest():
     assert failures == [{"file": "bad.lif", "condition": "A", "error": "cannot read this LIF"}]
 
 
+# the GUI's log (a pipe) counts a stack measured by its line: it comes when the stack is done, after what the stack itself said
+# (a one-stack run read "1 of 1 stacks measured" from its start, with "background removed from 139 of 180 planes" after it)
+def test_a_stack_line_on_a_pipe_comes_after_what_the_stack_said_as_it_was_measured(capsys):
+    def measure(path):
+        print("note: background removed from 139 of 180 planes")
+        return {"m": 1}
+
+    cli_measure.quantify_files([Path("A/s1.tif")], "parent", "x", measure)
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert lines.index("note: background removed from 139 of 180 planes") < lines.index(
+        "  [A] s1.tif"
+    )
+
+
 def test_a_failure_that_is_no_read_error_is_named_by_its_type():
     # a bug has nothing but its class to say what went wrong
     def measure(path):
