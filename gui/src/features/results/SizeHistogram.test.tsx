@@ -37,5 +37,8 @@ describe("SizeHistogram", () => {
     expect(Math.min(...ticks)).toBeGreaterThan(0);
     expect(Math.max(...ticks)).toBeGreaterThanOrEqual(4);
     expect(histStart("elongation")).toBe(1);
+    // one object has no range to start at: its bar is drawn from 0, never "no value"
+    const { container: lone } = render(<SizeHistogram groups={[{ name: "One", series: 0, values: [61.6], excluded: 0 }]} threshold={null} unit="µm" start={histStart("eq_diameter_um")} />);
+    expect(lone.querySelectorAll("rect")).not.toHaveLength(0);
   });
 });

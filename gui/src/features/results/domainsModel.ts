@@ -101,7 +101,8 @@ export function binEdges(groups: readonly SizeGroup[], threshold: number | null,
   // from the smallest value, or the large-size line when it lies below it, so the line is always on the axis
   const start = from ?? Math.min(lo, threshold ?? lo);
   const hi = Math.max(threshold ?? start, top);
-  if (!(hi > start)) return [];
+  // one value (or all alike) has no range to start at: from 0 then, as a size's axis would (one object counted)
+  if (!(hi > start)) return from === null && start > 0 ? binEdges(groups, threshold, target, 0, clip) : [];
   const t = scaleLinear().domain([start, hi]).ticks(target);
   const step = t.length > 1 ? t[1]! - t[0]! : hi - start;
   const first = t[0]! > start ? [t[0]! - step] : [];
