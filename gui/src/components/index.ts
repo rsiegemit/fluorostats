@@ -4,6 +4,7 @@ export { Badge, Tag, Notice, NoticeActions, EmptyState, WarnMark, type Tone } fr
 export { Kbd, Keys } from "./Keys";
 export { Tooltip } from "./Tooltip";
 export { Field } from "./Field";
+export { FocusHelpLine, FocusHelpProvider } from "./FocusHelp";
 export { focusOnPress, Slider } from "./Slider";
 export { Select, Switch, Segmented, TextInput } from "./Form";
 export { PanelHeader, Disclosure, Section, Tabs, tabPanelProps, Stat } from "./Layout";

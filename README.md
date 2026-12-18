@@ -159,8 +159,9 @@ from earlier runs instead, and their records say so: the network inference of St
 and Omnipose (run once on a cluster; the tables score its stored predictions with v0.10.2), and
 the VesselExpress tables (7 of the 9 volumes are not on disk). They are from the v0.9 releases (tag `v0.9.1`, DOI
 [10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
-`requirements.lock` reproduces them. The wall-clock timing tables were recorded with v0.9.1;
-re-measured on v0.10.2 they give the printed values.
+`requirements.lock` reproduces them. The run times the manuscript prints were measured on
+v0.11; the bundled wall-clock timing tables (`b_timing*.csv`, `b_seg_timing.csv`) are an
+earlier recording, as their `.run.json` say, and give the same values.
 
 ### Organize Data
 
@@ -1464,7 +1465,13 @@ keeping the sub-folder names the producers in `benchmarks/producers/` expect:
 The application confocal data behind the `fig6_*` tables (FITC-dextran penetration
 time-course; HUVEC/GelMA Live/Dead series) is the originating laboratory's own
 microscopy and is available from it on request; it is not deposited. The derived
-per-stack tables are bundled as `benchmarks/results/fig6_*.csv`.
+per-stack tables are bundled as `benchmarks/results/fig6_*.csv`. Figure 6 takes the
+hydrogel as the unit (six per time point): each point is a hydrogel, and every mean, SEM
+and test is over hydrogels, from the `fig6_*_per_hydrogel` summaries. Two regions of one
+72 h hydrogel are averaged, and the second regions of one 4 h and one day-1 hydrogel,
+whose hydrogel is not recorded, are set aside
+([`fig6_units.py`](https://github.com/rsiegemit/fluorostats/blob/main/benchmarks/producers/fig6_units.py)).
+`benchmarks/fig6_applications.py --per-stack` draws the supplementary per-stack version.
 
 ## License
 
