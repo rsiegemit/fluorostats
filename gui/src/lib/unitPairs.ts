@@ -70,6 +70,14 @@ export function switchUnit(pair: UnitPair, to: Unit, values: Values, params: Rea
 /** A unit's text as one spelling: "µm²" and "um 2" are "um2". */
 const spelled = (word: string) => word.toLowerCase().replace(/\s+/g, "").replace(/[µμ]/g, "u").replace("²", "2").replace("³", "3");
 
+/** A setting's name as its form row has it: a size in two units (px and µm) by the one row's name ("Ignore specks smaller than"),
+    whichever of the two settings it is, never the catalog's label of the µm one ("… (volume)", where the value says the unit);
+    any other setting by its label. */
+export function rowLabel(p: { name: string; label: string }, params: readonly { name: string; label: string }[]): string {
+  const pair = UNIT_PAIRS.find((u) => u.px === p.name || u.um === p.name);
+  return pair ? (params.find((q) => q.name === pair[pair.named])?.label ?? p.label) : p.label;
+}
+
 /** The unit a word typed after a size names ("px", "voxels", "µm", "um³"), or null for any other word. */
 export function unitOfWord(word: string): Unit | null {
   const w = spelled(word);

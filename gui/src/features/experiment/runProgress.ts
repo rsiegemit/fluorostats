@@ -1,6 +1,7 @@
 // Each stack's state in a running batch, from what the run says: its log names
-// every stack as it is analysed ("  [group/role] label", report.print_stack_line),
-// and the job carries its status. Pure, so the Running screen only draws it.
+// every stack as it is measured ("  [group/role] label", report.print_stack_line; the line comes when the
+// stack is done, as the engine's pipe says it: `parallel.map_stacks`), and the job carries its status.
+// Pure, so the Running screen only draws it.
 
 import { type Job, ROLE } from "@/api/types";
 import { isIncomplete, PARTIAL_ERROR, progress } from "@/features/jobs/jobModel";
