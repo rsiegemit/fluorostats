@@ -14,12 +14,12 @@
     ],
     "length_tolerance_pct": 8.0
   },
-  "git_commit": "c94e1c6b-dirty",
+  "git_commit": "1939ea35",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.1"
+    "fluorostats": "0.11.0"
   }
 }
