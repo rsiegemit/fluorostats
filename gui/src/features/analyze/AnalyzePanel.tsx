@@ -116,6 +116,21 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
   );
 }
 
+/** The stack's own folder stands in for its dataset while the engine cannot say it (`useDatasetOf`): the title, the stack
+    count and the default analysis's sample are of that folder alone, so it is said, with a way to ask again. */
+function DatasetNote({ stackPath }: { stackPath: string }) {
+  const engine = useDataset(stackPath);
+  if (engine.data || !engine.errorUpdateCount) return null;
+  return (
+    <p className={s.comparing}>
+      Couldn’t read the whole dataset; showing this folder only.{" "}
+      <Button size="sm" variant="quiet" disabled={engine.isFetching} onClick={() => void engine.refetch()}>
+        Retry
+      </Button>
+    </p>
+  );
+}
+
 /** The catalog's AUC windows of `analysis`, or undefined for an analysis without them. */
 /** Where windows fitted to a folder came from, as "Set from …" says it. */
 const windowsFrom = (depthUm: number) => shownUnits(`the shallowest stack in this folder (${pyG(depthUm)} µm)`);
@@ -203,6 +218,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} picture={meta.data?.picture} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
+        <DatasetNote stackPath={stackPath} />
         <ExplorePlanes path={stackPath} meta={meta.data} analyses={analyses} analysis={analysis} choose={setAnalysis} />
         {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
         {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
