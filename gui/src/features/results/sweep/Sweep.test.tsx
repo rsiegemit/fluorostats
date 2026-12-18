@@ -60,6 +60,12 @@ describe("Repeat at other values", () => {
     expect(within(setting).getByRole("group", { name: "More settings" })).toHaveTextContent("A setting no group names");
   });
 
+  it("names a size limit once, by its row's name and its unit, when the run's limit is in µm³", () => {
+    const sized = { ...domains, params: [{ ...number("min_size", "Ignore specks smaller than", false), kind: "integer", unit: "voxels" }, { ...number("min_size_um3", "Ignore specks smaller than (volume)", false), unit: "µm³" }] } as Analysis;
+    wrap(<SweepDialog analysis={sized} resolved={{ min_size_um3: 50 }} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(within(screen.getByRole("combobox", { name: "Setting" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["Ignore specks smaller than (µm³)"]);
+  });
+
   it("starts one run per value the run does not have, and shows a refusal", async () => {
     const onStart = vi.fn().mockRejectedValueOnce(new Error("1000 is above what it accepts")).mockResolvedValue(undefined);
     const onClose = vi.fn();
