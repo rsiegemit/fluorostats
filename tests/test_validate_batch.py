@@ -148,6 +148,17 @@ def test_the_score_figure_draws_every_condition_in_order_with_its_interval():
     assert "F1" in ax.get_xlabel()
     # A has 5 images: an interval is drawn; B has 2: its mean alone
     assert len(ax.collections) >= 2
+    assert "line: 95% CI" in ax.get_xlabel()
+    plt.close(fig)
+    # too few images anywhere for an interval: the axis names no line it does not draw (design r5 R5-3)
+    few = table[table.condition == "B"]
+    fig = cli_methods.score_figure(
+        few,
+        validate_batch.summary(
+            few.assign(dice=few.f1, precision=few.f1, recall=few.f1, mAP=few.f1)
+        ),
+    )
+    assert fig.axes[0].get_xlabel() == "F1 (objects found), per image; bar: mean"
     plt.close(fig)
 
 
