@@ -15,7 +15,8 @@ small open marker on its own and left out of every statistic. ``--per-stack`` dr
 supplementary version with every stack as a point, ``fig6_applications_per_stack``.
 
 Panels a, b, d, e read only results/fig6_*.csv (``producers/fig6_tables.py``).
-Panel c renders two laboratory .oib stacks that are not deposited; set
+Panel c renders two laboratory .oib stacks from the Figure 6 dataset
+(doi:10.5281/zenodo.25391263); set
 ``$FIG6_LIVEDEAD_DIR`` to the folder holding them (read with ``fluorostats.io``, which
 needs ``oiffile`` for .oib).
 Run:  python3.13 benchmarks/fig6_applications.py [--per-stack] [output folder]
@@ -175,7 +176,8 @@ def mips(path):
 
 def draw_panel_c(ax1, ax2):
     if "FIG6_LIVEDEAD_DIR" not in os.environ:
-        raise SystemExit("Figure 6(c) renders laboratory .oib stacks that are not deposited: "
+        raise SystemExit("Figure 6(c) renders laboratory .oib stacks from the Figure 6 dataset "
+                         "(doi:10.5281/zenodo.25391263): "
                          "set $FIG6_LIVEDEAD_DIR to the folder holding " + " and ".join(REP.values()))
     folder = Path(os.environ["FIG6_LIVEDEAD_DIR"])
     (live1, dead1), (live5, dead5) = (mips(folder / REP[d]) for d in DAYS)
