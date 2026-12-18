@@ -59,7 +59,7 @@ function useRunSaving(jobId: string | null) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { attempt, asking } = useDataAsk((e) => setError(`The run did not start again: ${(e as Error).message}.`));
+  const { attempt, asking } = useDataAsk((e) => setError(`The run did not start again: ${e instanceof Error ? e.message : String(e)}.`));
   const again = async () => {
     if (!jobId) return;
     setBusy(true);

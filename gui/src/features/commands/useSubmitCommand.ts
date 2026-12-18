@@ -25,7 +25,7 @@ export function useSubmitCommand(onDone: () => void) {
       navigate(`/results?job=${encodeURIComponent(job.id)}`);
     } catch (e) {
       if (isDataFolderRefusal(e)) setAsk({ text: e.message, body });
-      else setError((e as Error).message);
+      else setError(e instanceof Error ? e.message : String(e));
       setSubmitting(false);
     }
   };

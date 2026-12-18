@@ -97,7 +97,7 @@ export function useFillFromFolder(
         setStarted(true);
         if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${lowerFirst(nothingFound(out))}. ${out.picturesOnly ? "Choose an analysis of 2D images, or a folder of stacks" : `Choose the folder that holds ${DATASET_LAYOUT}`}.`);
       } catch (e) {
-        setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
+        setStartError(`Could not read ${basename(folder)}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
         setLoading(null);
       }
@@ -157,7 +157,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
         if ("kind" in found) apply(manifest, path, found.kind);
         else setKindChoice({ path, manifest, choices: found.choices });
       } catch (e) {
-        setStartError(`Could not open ${basename(path)}: ${(e as Error).message}`);
+        setStartError(`Could not open ${basename(path)}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
         setLoading(null);
       }
