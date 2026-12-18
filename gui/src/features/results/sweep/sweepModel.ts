@@ -160,6 +160,8 @@ interface Reading {
   name: string;
   /** The condition with the highest mean, null when none has a value, two tie, or it is not known (`unknown`). */
   highest: string | null;
+  /** The condition with the lowest mean when one is named highest: the pair `q` tests (null otherwise). */
+  lowest?: string | null;
   /** Why no condition is named highest: values beyond the depths sampled (right-censored λ), or no condition measured at all (a value past what the stacks hold). */
   unknown: "censored" | "unmeasured" | null;
   /** The samples whose value lies beyond the depths sampled (right-censored), over every condition. */
@@ -204,6 +206,7 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
       value,
       name: nameOf(sweep, value),
       highest: named,
+      lowest: named && bottom && bottom !== top ? bottom.condition : null,
       unknown: top && censored ? "censored" : !top && !censored ? "unmeasured" : null,
       censored,
       missing: sweep.conditions.filter((c) => !valued.includes(c)),
@@ -415,7 +418,8 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
     // the run's own test across all conditions, not clear either, is stated beside the pair's (corr L8)
     const kw = base.overallQ === null ? "" : `; Kruskal–Wallis ${qText(base.overallQ)}`;
     // of two conditions, the pair is the two of them, never "the higher mean against the lowest"
-    const pair = context.conditions === 2 ? "the two conditions" : `the ${top} mean against the lowest`;
+    // named, as the board names its pair: "GelMA against Hybrid", never "the two conditions" (design r4 R4-12)
+    const pair = base.lowest ? `${conditionText(base.highest)} against ${conditionText(base.lowest)}` : context.conditions === 2 ? "the two conditions" : `the ${top} mean against the lowest`;
     return none(`No pair of conditions differs clearly at this run's own value (${pair}, ${qText(base.q)}${kw}), so there is no conclusion to test.`, highestAcross(rs, base, waiting, top), waitingText(waiting));
   }
   const claim = [
