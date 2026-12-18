@@ -257,6 +257,10 @@ describe("SettingsForm free-text checks", () => {
     // a field emptied while typing keeps the other: the command's own check says what it would refuse
     fireEvent.change(columns, { target: { value: "" } });
     expect(seen).toEqual([["tile_grid", "3,8"], ["tile_grid", "5,12"], ["tile_grid", "5,"]]);
+    // each field keeps to digits: a comma typed into one never makes a third part
+    fireEvent.change(rows, { target: { value: "3,4" } });
+    fireEvent.change(columns, { target: { value: " 6x " } });
+    expect(seen.slice(3)).toEqual([["tile_grid", "34,8"], ["tile_grid", "5,6"]]);
   });
 });
 
