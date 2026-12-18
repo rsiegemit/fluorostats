@@ -27,7 +27,7 @@ for (const [width, height] of [[1440, 900], [1280, 800], [720, 450]] as const) {
     await home(page);
     // what each row's name box shows of its run: its width, and whether a part of it is out of sight
     const heads = await page.getByRole("list", { name: "Runs" }).evaluate((list) =>
-      [...list.querySelectorAll<HTMLElement>("li button > span:first-child > span:first-child")].map((el) => ({ width: Math.round(el.getBoundingClientRect().width * 10) / 10, cut: el.scrollWidth > el.clientWidth + 1, text: el.textContent })),
+      Array.from(list.querySelectorAll<HTMLElement>("li button > span:first-child > span:first-child")).map((el) => ({ width: Math.round(el.getBoundingClientRect().width * 10) / 10, cut: el.scrollWidth > el.clientWidth + 1, text: el.textContent })),
     );
     expect(heads).toHaveLength(3);
     expect(new Set(heads.map((h) => h.text))).toEqual(new Set([HEAD]));
