@@ -19,4 +19,13 @@ describe("the depth marker", () => {
     render(<DepthColumn step={{ axis: "z", length: 3, umPerStep: 2 }} height={300} />);
     expect(screen.getByText("2,376 found")).toBeInTheDocument();
   });
+
+  // a screen reader speaks the slider's value text, not its index: "Depth, 1" is what a tool reading only the number hears
+  it("says its depth and slice, not the slice's index, as its value text", () => {
+    useApp.setState({ overlay: null, index: { z: 1, y: 0, x: 0 } });
+    render(<DepthColumn step={{ axis: "z", length: 100, umPerStep: 4.8 }} height={300} />);
+    const slider = screen.getByRole("slider", { name: "Depth" });
+    expect(slider).toHaveAttribute("aria-valuenow", "1");
+    expect(slider).toHaveAttribute("aria-valuetext", "4.8 µm, slice 2 of 100");
+  });
 });

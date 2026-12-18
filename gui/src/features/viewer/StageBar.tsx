@@ -9,6 +9,7 @@ import { useApp, type ViewMode } from "@/app/store";
 import { positionText, stepStack } from "@/features/library/stackModel";
 import { basename, dirname, fileStem, fmtNumber } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { elidedPath } from "@/components/PathValue";
 import { DisplayPanel } from "./DisplayPanel";
 import { OBJECT_TOKENS, overlayKey, showsObjects, useFoundClassNames } from "./overlayDisplay";
 import { api } from "@/api/client";
@@ -195,7 +196,7 @@ export function StageBar(p: StageBarProps) {
     <div className={s.bar}>
       {exporting && <CommandDialog command={exporting} input={p.meta.path} channels={p.meta.channels} given={camera ?? undefined} onClose={() => setExporting(null)} />}
       <div className={s.name}>
-        <h1 className={s.title} title={p.meta.path}>
+        <h1 className={s.title} title={elidedPath(p.meta.path, true)}>
           {fileStem(p.meta.name)}
         </h1>
         <Place folder={folder} tail={tail} note={note} />
