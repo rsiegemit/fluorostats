@@ -129,7 +129,7 @@ def _hint_name_split(files: list[Path], condition_from: str) -> None:
     if len(folders) != 1 and not sessions:
         return
     # the run does not split by names here: only the groups `split_by_name` makes count, as the interface's
-    # "Split by file name" does (r39 app-real N2); a stray is no condition of its own, so it is not said
+    # "Split by file name" does; a stray is no condition of its own, so it is not said
     counts = Counter(cli_conditions.name_conditions(files, as_run=False).values())
     if sum(n >= 2 for n in counts.values()) >= 2:
         said = ", ".join(f"{c} ({n} files)" for c, n in counts.items() if n >= 2)

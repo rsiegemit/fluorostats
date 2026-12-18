@@ -346,7 +346,7 @@ def get_raw(
 ):
     """The file at ``path``; with ``download``, saved as ``name`` (the interface's name for
     it, "<run> — Per stack.csv"), else as the file's own name: a browser takes the
-    header's name over the link's (r15 quant walk N-L1). With ``max_dim``, an image shrunk to
+    header's name over the link's. With ``max_dim``, an image shrunk to
     at most that many pixels a side (`_small`): what a list of figures draws."""
     p = confine(path, request.app.state.settings.readable)
     if not p.is_file():

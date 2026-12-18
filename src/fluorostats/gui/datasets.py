@@ -35,7 +35,7 @@ ALIKE_SHARE = 0.75
 TABLE_SUFFIXES = frozenset({".csv", ".tsv", ".xlsx", ".xls"})
 # Files a microscope writes that the app cannot read (Imaris, Olympus OIR, slide scanners): a folder of
 # them is someone's data all the same, and
-# a folder of conditions held in them is a dataset (r15 ood N10).
+# a folder of conditions held in them is a dataset.
 MICROSCOPE_SUFFIXES = frozenset(
     {".ims", ".vsi", ".oir", ".zvi", ".lei", ".dv", ".sld", ".ndpi", ".svs", ".scn"}
 )
@@ -132,7 +132,7 @@ def _alike(up: Path, here: Path) -> bool:
     same = sum(s == kids[here] for s in kids.values())
     if 0 in kids[here]:
         # a lone folder of stacks, beside other folders (runs, notes) or alone in its parent, is a
-        # dataset kept there: one folder is never a condition of its parent (r13 walk-3 R13-8)
+        # dataset kept there: one folder is never a condition of its parent
         return len(kids) > 1 and same >= ALIKE_SHARE * len(kids) and not _holds_table(here)
     if same != len(kids) or len(kids) < 2:
         return False

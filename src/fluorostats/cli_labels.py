@@ -1,4 +1,7 @@
-"""--save-labels: each file's objects as a calibrated 32-bit label image, under the output folder."""
+"""--save-labels: each file's objects as a calibrated label image under the output folder.
+
+16-bit, or 32-bit past 65,535 objects (`write_label_tiff`).
+"""
 
 from __future__ import annotations
 

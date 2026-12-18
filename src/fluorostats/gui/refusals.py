@@ -4,7 +4,7 @@ A request that expects a refusal as an answer (a preview of a stack the analysis
 read, the listing of a recent folder since moved, a stack's header that cannot be read, a
 run asked to write into its data) asks for it with `REFUSAL_HEADER`: the refusal (HTTP
 404, 409 or 422) then comes as HTTP 200 ``{"detail": …}`` marked with that
-header, so the browser logs no failed request for what is no fault (r14 walk-3 L-q).
+header, so the browser logs no failed request for what is no fault.
 Without the header a refusal keeps its status, as before.
 """
 
