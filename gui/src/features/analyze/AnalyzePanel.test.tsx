@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { ApiError } from "@/api/client";
 import type { Analysis, Listing, PreviewOut, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { AnalyzePanel } from "./AnalyzePanel";
@@ -89,6 +90,20 @@ describe("AnalyzePanel", () => {
     const waiting = screen.getByRole("status");
     expect(waiting).toHaveTextContent("Loading analyses");
     expect(within(waiting).getByText("Loading analyses")).not.toHaveClass("visually-hidden");
+  });
+
+  // the engine could not say the dataset (busy, or a request dropped while macOS asked for the folder), and no opened
+  // folder holds the stack: the stack's own folder stands for it, never the skeleton for good
+  it("opens on an analysis when the stack's dataset could not be read", async () => {
+    api.dataset.mockRejectedValue(new ApiError(403, "FluoroStats may not read this folder."));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ }, { timeout: 3000 })).toHaveValue("domains");
+    // the failure is kept: the views the panel mounts do not ask again, each ask hiding the panel until it fails
+    const asked = api.dataset.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 300));
+    expect(api.dataset).toHaveBeenCalledTimes(asked);
+    expect(screen.getByRole("combobox", { name: /^Change analysis/ })).toBeInTheDocument();
   });
 
   it("previews the chosen analysis with the suggested blank, shows results and draws the overlay", async () => {
