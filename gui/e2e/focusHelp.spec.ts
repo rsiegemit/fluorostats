@@ -58,6 +58,7 @@ for (const [width, shows] of [[1280, "the line"], [900, "not in a line"]] as con
     await page.setViewportSize({ width, height: 800 });
     await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
     const side = page.getByRole("complementary", { name: "Analysis and run" });
+    await expect(side.getByText("Ready to run.")).toBeVisible();
     await side.getByRole("combobox", { name: "Signal channel" }).focus();
     await page.keyboard.press("Tab");
     await expect(side.getByRole("combobox", { name: "Sample surface" })).toBeFocused();
