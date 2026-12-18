@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { shownNumber } from "@/lib/shownNumber";
+import { announce } from "./Announcer";
 import { Hint, useFieldDescription } from "./Field";
 import s from "./Form.module.css";
 
@@ -36,8 +37,11 @@ interface NumberInputProps {
   /** What 0 reads as while the box is not being edited, where 0 turns the setting off ("Off"); no unit then. */
   zeroLabel?: string;
   /** A number typed with a word after it ("12 px"): whether the word names a unit this box can take. "own": this box's own unit, so
-      the number is its value; true: the caller took the number in another unit (it set it); false: no unit it knows. */
-  acceptWord?: (word: string, n: number) => boolean | "own";
+      the number is its value; a number: the value the number comes to in this box's unit; true: the caller took the number in
+      another unit (it set it); false: no unit it knows. */
+  acceptWord?: (word: string, n: number) => boolean | "own" | number;
+  /** Told at each commit whether what was typed was refused (a word that is no unit of this box, or no number), so the row says why. */
+  onRefused?: (refused: boolean) => void;
 }
 
 /** `v` as a setting takes it: held between `min` and `max`, whole for a count, to the step's decimals; null when it is no number or
@@ -57,19 +61,23 @@ function numberAndWord(text: string): { n: number; word: string } | null {
 
 type Limits = Parameters<typeof settled>[1];
 
-/** What the text typed in a number box comes to: its value, null when it is no value, or "taken" when a unit typed after the number
-    was the caller's to take (the row's other unit: it set the number itself). A unit word is kept (this box's own unit) or refused (any other). */
-function typedValue(text: string, limits: Limits, acceptWord?: (word: string, n: number) => boolean | "own"): number | "taken" | null {
-  const typed = text.trim() === "" ? null : numberAndWord(text);
-  if (!typed) return null;
+/** What the text typed in a number box comes to: its value, null when it is no value, "refused" when it is no number or a word after
+    it is no unit of this box, or "taken" when a unit typed after the number was the caller's to take (the row's other unit: it set
+    the number itself). A unit word is kept (this box's own unit), worked out (the caller's number) or refused (any other). */
+function typedValue(text: string, limits: Limits, acceptWord?: (word: string, n: number) => boolean | "own" | number): number | "taken" | "refused" | null {
+  if (text.trim() === "") return null;
+  const typed = numberAndWord(text);
+  if (!typed) return "refused";
   if (!typed.word) return settled(typed.n, limits);
   const took = acceptWord?.(typed.word, typed.n);
-  return took === true ? "taken" : took === "own" ? settled(typed.n, limits) : null;
+  if (took === true) return "taken";
+  const n = took === "own" ? typed.n : typeof took === "number" ? took : null;
+  return n === null ? "refused" : settled(n, limits);
 }
 
 /** A number box that commits on Enter or blur and steps with arrow keys
     (Shift × 10). Invalid text reverts. */
-export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, disabled, zeroLabel, acceptWord, ...aria }: NumberInputProps) {
+export function NumberInput({ value, onChange, min, max, open = [false, false], step, unit, integer, id, width = 72, bare, disabled, zeroLabel, acceptWord, onRefused, ...aria }: NumberInputProps) {
   const [text, setText] = useState(String(value));
   const [editing, setEditing] = useState(false);
   // typed in since the box was entered: only then is the text a value to commit (the box shows the value to a few figures)
@@ -82,7 +90,8 @@ export function NumberInput({ value, onChange, min, max, open = [false, false], 
   const limits = { min, max, open, step: st, integer };
   const commit = () => {
     const c = typedValue(text, limits, acceptWord);
-    if (c === null || c === "taken") return setText(String(value));
+    onRefused?.(c === "refused");
+    if (c === null || c === "taken" || c === "refused") return setText(String(value));
     setText(String(c));
     if (c !== value) onChange(c);
   };
@@ -103,6 +112,7 @@ export function NumberInput({ value, onChange, min, max, open = [false, false], 
         }}
         onFocus={(e) => {
           setEditing(true);
+          onRefused?.(false);
           // a box that reads "Off" holds 0 once entered: typing replaces it
           const box = e.currentTarget;
           if (zeroLabel !== undefined) requestAnimationFrame(() => box.select());
@@ -130,7 +140,7 @@ export function NumberInput({ value, onChange, min, max, open = [false, false], 
   );
 }
 
-interface SliderProps extends Omit<NumberInputProps, "width" | "bare"> {
+interface SliderProps extends Omit<NumberInputProps, "width" | "bare" | "onRefused"> {
   /** The accessible name of the track; the value box is "<label> value". */
   label: string;
   min: number;
@@ -167,13 +177,16 @@ const hintOf = (help: ReactNode, ends?: [string, string]): ReactNode =>
     it), the track under them. Arrow keys step; Shift steps ten. */
 export function Slider({ label, heading, help, value, onChange, min, max, step, unit, integer, ends, id, limits = [min, max], open, off, zeroLabel, unitControl, acceptWord }: SliderProps) {
   const auto = useId();
+  // what was typed in the box was refused: said in the track's place until the box is entered again (a revert says nothing of why)
+  const [refused, setRefused] = useState(false);
+  const refusal = unit ? `Type a number in ${unit}` : "Type a number";
   const why = `${id ?? auto}-off`;
   const head = useRef<HTMLDivElement>(null);
   const st = step ?? (integer ? 1 : (max - min) / 100);
   // the track may start on an open limit (e.g. 0 for a sensitivity): it never sends it
   const inside = (v: number) => !(open?.[0] && limits[0] != null && v <= limits[0]) && !(open?.[1] && limits[1] != null && v >= limits[1]);
   const pct = ((Math.min(Math.max(value, min), max) - min) / (max - min || 1)) * 100;
-  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unitControl ? undefined : unit} integer={integer} aria-label={`${label} value`} disabled={!!off} aria-describedby={off ? why : undefined} zeroLabel={zeroLabel} acceptWord={acceptWord} />;
+  const valueBox = <NumberInput id={id ?? auto} bare value={value} onChange={onChange} min={limits[0]} max={limits[1]} open={open} step={st} unit={unitControl ? undefined : unit} integer={integer} aria-label={`${label} value`} disabled={!!off} aria-describedby={off ? why : undefined} zeroLabel={zeroLabel} acceptWord={acceptWord} onRefused={(r) => (setRefused(r), r && announce(refusal))} />;
   return (
     <Hint help={help || ends ? hintOf(help, ends) : undefined} label={label} anchor={head}>
       {(hover) => (
@@ -187,9 +200,9 @@ export function Slider({ label, heading, help, value, onChange, min, max, step, 
             {unitControl ? <span className={s.valueUnit}>{valueBox}{unitControl}</span> : valueBox}
           </div>
           {/* in the track's place, so the form below does not move when another setting replaces this one */}
-          {off ? (
-            <p id={why} className={s.sliderWhy}>
-              {off}
+          {off || refused ? (
+            <p id={off ? why : undefined} className={s.sliderWhy}>
+              {off ?? refusal}
             </p>
           ) : (
             <SliderTrack label={label} value={value} onChange={(v) => inside(v) && onChange(v)} min={min} max={max} step={st} pct={pct} unit={unit} zeroLabel={zeroLabel} />
