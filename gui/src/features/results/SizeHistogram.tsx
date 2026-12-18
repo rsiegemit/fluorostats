@@ -7,6 +7,7 @@ import { beyondAxis, binCounts, binEdges, binTarget, histogramCount, type SizeGr
 import s from "./charts.module.css";
 import x from "./extras.module.css";
 import { AXIS, GRID, LEGEND, MIN_WIDTH, TICKS, frame } from "./chartMargins";
+import { wordCut } from "@/lib/runName";
 
 const ROW_H = 72;
 /** In a row (px from its top): the name's and the count's centres, the tallest bar's top; and its baseline's rise from the row's foot. */
@@ -68,7 +69,7 @@ function HistogramRow({ g, i, edges, xs, threshold, things }: { g: SizeGroup; i:
       ))}
       <circle className={s.swatch} cx={LEGEND.swatchX} cy={top + ROW.nameY} r={LEGEND.r} style={{ fill: seriesVar(g.series) }} />
       <text className={s.category} x={LEGEND.textX} y={top + ROW.nameY} dy="0.32em">
-        {g.name.length > 20 ? `${g.name.slice(0, 19)}…` : g.name}
+        {wordCut(g.name, 20)}
       </text>
       <text className={s.n} x={LEGEND.textX} y={top + ROW.countY} dy="0.32em">
         {histogramCount(g.values.length, nLarge, things)}

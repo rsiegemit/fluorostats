@@ -1,8 +1,10 @@
+import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Job } from "@/api/types";
 import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel } from "@/features/jobs/jobModel";
 import { topRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { datasetName, fmtDateTime, wordCut } from "@/lib/runName";
+import { useFittedWords } from "@/lib/textFit";
 import s from "./RecentRuns.module.css";
 
 /** How many runs the home screen lists (the rest are in Results). */
@@ -25,6 +27,24 @@ export function nameParts(title: string): [string, string] {
   return at > 0 ? [title.slice(0, at), title.slice(at)] : [title, ""];
 }
 
+/** A run's name on its row: the run, cut after a whole word to the room the row has beside what sets it apart (kept whole), so
+    every row of one sweep is cut at the same word and a wide row loses none of it; `wordCut`'s count of characters until the
+    row has been laid out. The row's button is named by the whole title (`RecentRuns`). */
+function RunName({ title }: { title: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const tailRef = useRef<HTMLSpanElement>(null);
+  const [head, tail] = nameParts(title);
+  const shown = useFittedWords(box, tailRef, head, tail ? wordCut(head) : head);
+  return (
+    <span ref={box} className={s.name} title={title}>
+      <span className={s.head}>{tail ? shown : head}</span>
+      <span ref={tailRef} className={s.tail}>
+        {tail}
+      </span>
+    </span>
+  );
+}
+
 /** The latest runs (not their side analyses), each opening in Results: where to come back to. */
 export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
   const navigate = useNavigate();
@@ -40,14 +60,13 @@ export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
           const { title, detail } = label(job);
           const state = job.status === "succeeded" ? null : jobStatusLabel(job);
           const alike = titles.indexOf(title) !== i || titles.lastIndexOf(title) !== i;
+          const line = runDetailLine(job, title, detail, state, alike);
           return (
             <li key={job.id}>
-              <button type="button" className={s.run} onClick={() => navigate(resultsHref(job.id))}>
-                <span className={s.name} title={title}>
-                  <span className={s.head}>{nameParts(title)[1] ? wordCut(nameParts(title)[0]) : nameParts(title)[0]}</span>
-                  <span className={s.tail}>{nameParts(title)[1]}</span>
-                </span>
-                <span className={s.detail}>{runDetailLine(job, title, detail, state, alike)}</span>
+              {/* named by the whole title and its line: a row cut to the room it has names the run in full to a screen reader */}
+              <button type="button" className={s.run} aria-label={`${title}. ${line}`} onClick={() => navigate(resultsHref(job.id))}>
+                <RunName title={title} />
+                <span className={s.detail}>{line}</span>
               </button>
             </li>
           );
