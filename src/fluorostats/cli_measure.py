@@ -604,10 +604,10 @@ def counted_objects(arr, mask, meta, seg, analyses, found, valid) -> dict:
     if assoc is not None:
         c = preprocess.green_channel_index(meta["channel_names"], arr.shape[0], assoc)
         assoc = segment_with_options(arr[c], voxel_size_um=meta["voxel_size_um"], **seg)[1]
-    return {
-        **object_metrics(mask, meta, labels, n, valid),
-        **cli_objects.object_analyses(labels, meta, assoc, analyses, valid),
-    }
+    return with_object_columns(
+        object_metrics(mask, meta, labels, n, valid),
+        cli_objects.object_analyses(labels, meta, assoc, analyses, valid),
+    )
 
 
 def object_labels(
@@ -685,7 +685,8 @@ def object_metrics(mask, meta, labels, n, valid=None) -> dict:
     mm² for a 2D mask, mm³ for 3D; of the measured region ``valid``, `segment.finite_region`,
     when the field has voxels that are not a number) and median equivalent diameter
     (`objects.equivalent_diameters_um`), plus every object's diameter under
-    `report.OBJECT_DIAMETERS` for objects.csv."""
+    `report.OBJECT_DIAMETERS` and its size and centre under `report.OBJECT_COLUMNS`
+    (`object_places`) for objects.csv."""
     vs = tuple(float(v) for v in meta["voxel_size_um"])
     diameters = objects.equivalent_diameters_um(labels, vs)
     if mask.ndim == 3:
@@ -698,7 +699,20 @@ def object_metrics(mask, meta, labels, n, valid=None) -> dict:
         **density,
         "median_eq_diameter_um": float(np.median(diameters)) if n else float("nan"),
         report.OBJECT_DIAMETERS: diameters,
+        report.OBJECT_COLUMNS: object_places(labels, vs),
     }
+
+
+def object_places(labels, voxel_size_um) -> dict:
+    """Each object's size (``volume_um3``; ``area_um2`` for a 2D image) and centre in µm
+    (``centroid_z_um`` for 3D, ``centroid_y_um``, ``centroid_x_um``), in label order as
+    `objects.equivalent_diameters_um` gives the diameters: what the viewer's hover says of an
+    object, so objects.csv can chart them."""
+    sizes = objects.object_volumes_voxels(labels) * float(np.prod(voxel_size_um))
+    axes = ("centroid_z_um", "centroid_y_um", "centroid_x_um")[-labels.ndim :]
+    centres = objects.object_centroids(labels) * np.asarray(voxel_size_um, float)[-labels.ndim :]
+    size = "volume_um3" if labels.ndim == 3 else "area_um2"
+    return {size: sizes, **{a: centres[:, k] for k, a in enumerate(axes)}}
 
 
 class _ReplicateCounter:

@@ -50,7 +50,8 @@ export function ObjectsView({ table, tool, group, order, control, chosen, thresh
   const columns = measures.map((m) => m.column);
   const [view, setView] = useState<View>("one");
   const [one, setOne] = useState("eq_diameter_um");
-  const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns[1] ?? ""]);
+  // size against shape, else against depth: never diameter against the volume it is worked out from (design r3 R3-14)
+  const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns.find((c) => c === "centroid_z_um") ?? columns.find((c) => !["eq_diameter_um", "volume_um3", "area_um2"].includes(c)) ?? columns[1] ?? ""]);
   const find = (c: string) => measures.find((m) => m.column === c) ?? measures[0]!;
   if (measures.length === 0) return <p className={x.note}>No {words.things} were measured.</p>;
   const label = (m: MetricSpec) => ((m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label));
