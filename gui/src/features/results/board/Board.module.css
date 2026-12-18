@@ -450,3 +450,11 @@
 .oneSample .samples {
   max-height: none;
 }
+/* measures down, conditions across: as wide as its words and numbers, so a value sits beside its measure, never a page away */
+.oneSampleTable {
+  width: auto;
+}
+.oneSampleTable th,
+.oneSampleTable td {
+  padding-right: var(--space-6);
+}

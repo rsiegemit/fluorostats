@@ -99,7 +99,8 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   const separate = ranked ? tested.filter((m) => separately(board, m.column)) : [];
   const first = tested.filter((m) => !separate.includes(m));
   const untested = ranked ? ordered.filter((m) => !tested.includes(m)) : [];
-  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m)} underSeparate={separate.includes(m)} onGo={() => go(m.column)} />;
+  // the list's note says why nothing is tested (one condition, one sample in each): no row says "Not tested" again (design r3 R3-5)
+  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m) || note !== null} underSeparate={separate.includes(m)} onGo={() => go(m.column)} />;
   return (
     <nav className={s.nav} aria-label="Results">
       <p className={s.order}>{title}</p>
@@ -235,18 +236,18 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
   const plain = why ? (apart ? why : `Not tested: ${why}`) : apart && said === "Not tested" ? "" : said;
   // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4), unless its heading does
   const words = plain && !open && !making && !underSeparate && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
-  // one line each: the effect in words is the row's tooltip (and read out), not a second line
+  // one line each: the effect in words is the row's tooltip, its description to a screen reader, never in its name, which says what the
+  // screen shows (desktop r46 AX-6)
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (
     <li className={s.item}>
-      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} aria-label={`${measureText(m)} ${words}${more}`.trim()} onClick={onGo}>
+      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} aria-label={`${measureText(m)} ${words}`.trim()} title={more ? `${words}${more}` : undefined} onClick={onGo}>
         <MeasureName metric={m} className={s.name} unitClass={s.unit} />
         {/* a space between the two as the label has it (the grid lays it out as nothing): without it the visible words run
             together ("mm³No clear difference") and an engine matching the label to them finds a mismatch (WCAG 2.5.3) */}
         {words ? " " : null}
-        <span className={s.gist} title={more ? `${words}${more}` : why ? words : undefined}>
+        <span className={s.gist} title={!more && why ? words : undefined}>
           {words}
-          {more && <span className="visually-hidden">{more}</span>}
         </span>
       </button>
       <span className={s.remove}>

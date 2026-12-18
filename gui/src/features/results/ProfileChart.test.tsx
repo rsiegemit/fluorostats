@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { ProfileChart, profileDomains } from "./ProfileChart";
+import { endLabels, ProfileChart, profileDomains } from "./ProfileChart";
 
 const pt = (depth: number, mean: number, sem: number | null = null) => ({ depth, mean, sem });
 
@@ -39,5 +39,14 @@ describe("a share's band (r10 injection N7)", () => {
     expect(profileDomains(share, "percent").y[1]).toBe(1);
     expect(profileDomains(share).y[1]).toBeGreaterThan(1);
     expect(profileDomains([{ ...share[0]!, points: [{ depth: 0, mean: 0.4, sem: 0.02 }] }], "percent").y[1]).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the end labels (design r3 R3-21)", () => {
+  it("keep every line's name, moved apart where lines end together, inside the plot", () => {
+    const placed = endLabels([{ y: 50 }, { y: 52 }, { y: 120 }], [10, 200]);
+    expect(placed.map((e) => e.at)).toEqual([50, 64, 120]);
+    // pushed past the foot, the stack moves up as one
+    expect(endLabels([{ y: 196 }, { y: 198 }], [10, 200]).map((e) => e.at)).toEqual([186, 200]);
   });
 });

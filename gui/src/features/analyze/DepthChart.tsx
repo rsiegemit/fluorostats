@@ -58,7 +58,8 @@ export function DepthChart({ points, nSurface }: { points: Point[]; nSurface?: n
           {point ? readoutText(point) : ""}
         </div>
       </div>
-      <figcaption className={s.srOnly}>Normalised intensity (1 = {normalisedTo(nSurface)}) against depth below the sample surface.</figcaption>
+      {/* one string: separate text nodes read with a stray space before the bracket in the macOS accessibility tree (desktop r46 AX-4) */}
+      <figcaption className={s.srOnly}>{`Normalised intensity (1 = ${normalisedTo(nSurface)}) against depth below the sample surface.`}</figcaption>
     </figure>
   );
 }

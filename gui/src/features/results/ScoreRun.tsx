@@ -11,6 +11,7 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import { useDataAsk } from "@/features/commands/useDataAsk";
 import { useScorable } from "@/features/experiment/savedObjects";
 import { TOOLS } from "@/lib/tools";
+import { SAVE_LABELS, whereSetting } from "@/lib/whereSetting";
 import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
 
@@ -31,7 +32,7 @@ function NotScorable({ onClose }: { onClose: () => void }) {
     >
       <Notice title="Scoring is not available for this analysis">
         Scoring compares a run&apos;s objects, saved as label images, with true label images. Only “3D network and coverage” and “2D coverage” save their objects that way, so this
-        analysis cannot be scored. To score a segmentation, run one of those on the same data with “Save the objects as label images” on (under More settings).
+        analysis cannot be scored. To score a segmentation, run one of those on the same data with “Save the objects as label images” on ({whereSetting(SAVE_LABELS)}).
       </Notice>
     </Dialog>
   );
@@ -98,7 +99,7 @@ function NotSaved({ path, onClose }: { path: string; onClose: () => void }) {
       <Notice title="This run did not save its objects">
         {job
           ? `Scoring compares a run's objects, saved as label images, with true label images. Run it again with the same settings and “Save the objects as label images” on; then choose “${TITLE}” on the new run.`
-          : `To score a segmentation against a ground truth, run the analysis again with “Save the objects as label images” on (under More settings), then choose “${TITLE}” on that run.`}
+          : `To score a segmentation against a ground truth, run the analysis again with “Save the objects as label images” on (${whereSetting(SAVE_LABELS)}), then choose “${TITLE}” on that run.`}
       </Notice>
       {asking}
       {error && <p role="alert">{error}</p>}

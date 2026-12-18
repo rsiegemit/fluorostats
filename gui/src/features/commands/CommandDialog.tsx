@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnalyses, useCommandCatalog, useFiles, useJobs, usePalette, useRun, useTable } from "@/api/hooks";
 import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
-import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
+import { Button, Dialog, Field, Notice, Segmented, SettingsForm, Skeleton, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { isAnalysisId, toolOfTable } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
@@ -20,6 +20,9 @@ import { VariantPicker } from "./VariantPicker";
 import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
 import { RUNS_FOLDER } from "@/lib/copy";
+import { APP_NAME } from "@/lib/appName";
+import { FolderSearch } from "lucide-react";
+import { ICON } from "@/components/icon";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** A run of this app (e.g. a run being scored) by its own name, not its folder's; undefined for any other input. */
@@ -241,7 +244,7 @@ function FormNotes({ values, notes }: { values: SettingValues; notes: (string | 
 /** The output field's name, as Experiment names where a run is saved. */
 const SAVE_IN = "Save in";
 
-/** Where the run's files go: a new folder, or the runs folder (`RUNS_FOLDER`), as Experiment's "Save in" says it. */
+/** Where the run's files go: the runs folder (`RUNS_FOLDER`) or a folder chosen, with the very control Experiment's "Save in" has (design r3 R3-15). */
 function OutputField({ value, onChange, data }: { value: string; onChange: (v: string) => void; data: string }) {
   const [picking, setPicking] = useState(false);
   // the picker opens under the field, in the dialog's scrolling body: brought into view, so its Save button shows
@@ -249,16 +252,30 @@ function OutputField({ value, onChange, data }: { value: string; onChange: (v: s
   useEffect(() => {
     if (picking) picker.current?.scrollIntoView?.({ block: "nearest" });
   }, [picking]);
+  const folder = value.trim();
   return (
-    <div className={s.output}>
-      <Field label={SAVE_IN} help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, they are saved in “${RUNS_FOLDER}”, never in a data folder.`} htmlFor="command-output" inline={false}>
+    <div>
+      <Field label={SAVE_IN} help={`A new folder for this run's files is made in “${RUNS_FOLDER}”, or in a folder you choose; never in a data folder without asking.`}>
+        <Segmented
+          label="Save this run in"
+          value={folder ? "folder" : "workspace"}
+          onChange={(v) => (v === "workspace" ? onChange("") : setPicking(true))}
+          options={[
+            { value: "workspace", label: RUNS_FOLDER, title: `The folder ${APP_NAME} keeps every run in` },
+            { value: "folder", label: "A folder…" },
+          ]}
+        />
+      </Field>
+      {folder && (
         <span className={s.outputRow}>
-          <TextInput id="command-output" value={value} onChange={onChange} placeholder={RUNS_FOLDER} />
-          <Button size="sm" onClick={() => setPicking(true)} aria-label={`Choose… ${SAVE_IN}`}>
-            Choose…
+          <span className={s.outputPath} title={folder}>
+            {basename(folder)}
+          </span>
+          <Button size="sm" variant="quiet" icon={<FolderSearch {...ICON} />} onClick={() => setPicking(true)} aria-label={`Change… ${SAVE_IN}`}>
+            Change
           </Button>
         </span>
-      </Field>
+      )}
       {picking && (
         <div ref={picker}>
           <FolderPicker

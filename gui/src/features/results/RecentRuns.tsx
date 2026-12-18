@@ -18,6 +18,13 @@ export function runDetailLine(job: Pick<Job, "source" | "started" | "created">, 
   return [detail, dataset && !title.includes(dataset) ? dataset : null, state, when].filter(Boolean).join(" · ");
 }
 
+/** A run's name in two parts, cut at its last " · ": the run, which loses its end first when the row is short, and what sets it
+    apart (a sweep's "Surface slices to normalise by 5"), kept whole, so runs of one sweep never read alike (design r3 R3-18). */
+export function nameParts(title: string): [string, string] {
+  const at = title.lastIndexOf(" · ");
+  return at > 0 ? [title.slice(0, at), title.slice(at)] : [title, ""];
+}
+
 /** The latest runs (not their side analyses), each opening in Results: where to come back to. */
 export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
   const navigate = useNavigate();
@@ -36,7 +43,10 @@ export function RecentRuns({ jobs }: { jobs: readonly Job[] }) {
           return (
             <li key={job.id}>
               <button type="button" className={s.run} onClick={() => navigate(resultsHref(job.id))}>
-                <span className={s.name}>{title}</span>
+                <span className={s.name} title={title}>
+                  <span className={s.head}>{nameParts(title)[0]}</span>
+                  <span className={s.tail}>{nameParts(title)[1]}</span>
+                </span>
                 <span className={s.detail}>{runDetailLine(job, title, detail, state, alike)}</span>
               </button>
             </li>

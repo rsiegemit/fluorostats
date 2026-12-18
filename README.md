@@ -1124,7 +1124,7 @@ options and their defaults.
 | `--no-skeleton` | off | Skip skeleton analysis (faster); skeleton columns are left blank (cannot be combined with `--prune`) |
 | `--prune/--no-prune` | off | Prune skeleton spurs shorter than `--min-branch-length` |
 | `--min-branch-length` | `5.0` | Spur-pruning length in µm (with `--prune`) |
-| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm3` and `median_eq_diameter_um` (equivalent-sphere) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter, volume (`volume_um3`) and centre (`centroid_z_um`, `centroid_y_um`, `centroid_x_um`) |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--split-seeds` | `distance` | Where the split starts each object: `distance` (the distance-transform peaks above), `log` (Laplacian-of-Gaussian blob centres of the signal at `--seed-sigma-um`) or `hmax` (h-maxima of the signal at `--seed-h`), `objects.watershed_split`; `log` and `hmax` split dense nuclei whose outline has no neck and imply `--count-objects`; changes the counts |
 | `--seed-sigma-um` | `3.0` | `log` seeds' scale, about a nucleus radius / 1.7 in 3D (pixels on an uncalibrated stack); not benchmarked |
@@ -1202,7 +1202,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--bg-radius-um` | `0` | As quant3d's, a radius in µm on y and x (pixels on an uncalibrated image; 0 = off) |
 | `--opening` | `disk` | Salt-noise opening after thresholding: `disk` (radius 1 px, as quant2d always opened) or `none` |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
-| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
+| `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter, area (`area_um2`) and centre (`centroid_y_um`, `centroid_x_um`) |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |
 | `--split-seeds`, `--seed-sigma-um`, `--seed-h` | `distance`, `3.0`, `0.1` | As quant3d's, but a blob scale of about a nucleus radius / 1.4 in 2D |
 | `--split-flood`, `--split-core-fraction`, `--extent-local-otsu-um`, `--object-opening` | `distance`, `0.3`, `0`, `none` | As quant3d's, on the image plane (no `--z-trim`) |

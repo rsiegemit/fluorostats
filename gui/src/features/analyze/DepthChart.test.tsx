@@ -11,7 +11,9 @@ const points = [
 describe("DepthChart", () => {
   it("says what 1 is on its axis as Methods and the figures do: the mean of the first slices normalised to", () => {
     const { rerender } = render(<DepthChart points={points} nSurface={3} />);
-    expect(screen.getByText("Intensity, mean of the first 3 slices = 1")).toBeInTheDocument();
+    const caption = screen.getByText(/^Normalised intensity \(1 = mean of the first 3 slices\)/);
+    // one text node, so no reader hears a space before the bracket (desktop r46 AX-4)
+    expect(caption.childNodes).toHaveLength(1);
     expect(screen.getByText(/^Normalised intensity \(1 = mean of the first 3 slices\)/)).toBeInTheDocument();
     rerender(<DepthChart points={points} nSurface={1} />);
     expect(screen.getByText("Intensity, first slice = 1")).toBeInTheDocument();

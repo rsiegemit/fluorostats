@@ -50,8 +50,14 @@ function HistogramRow({ g, i, edges, xs, threshold, things }: { g: SizeGroup; i:
     .domain([0, Math.max(1, ...counts)])
     .range([top + ROW_H - ROW.base, top + ROW.barTop]);
   const nLarge = large(g, threshold);
+  const most = Math.max(0, ...counts);
   return (
     <g>
+      {/* the count axis: each row's own scale, its tallest bar's count at its top (design r3 R3-13) */}
+      <line className={s.axis} x1={M.left} x2={M.left} y1={ys(0)} y2={ys(Math.max(1, most))} />
+      <text className={s.tick} x={M.left - AXIS.yLabelGap} y={ys(Math.max(1, most))} dy="0.32em" textAnchor="end">
+        {fmtNumber(Math.max(1, most))}
+      </text>
       <circle className={s.swatch} cx={LEGEND.swatchX} cy={top + ROW.nameY} r={LEGEND.r} style={{ fill: seriesVar(g.series) }} />
       <text className={s.category} x={LEGEND.textX} y={top + ROW.nameY} dy="0.32em">
         {g.name.length > 20 ? `${g.name.slice(0, 19)}…` : g.name}
@@ -130,6 +136,10 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
             </text>
           </g>
         )}
+        {/* what the bars count, over the count axis */}
+        <text className={s.axisLabel} x={M.left - AXIS.yLabelGap} y={M.top - AXIS.titleInset} textAnchor="end">
+          {`${words.things.charAt(0).toUpperCase()}${words.things.slice(1)} per bar`}
+        </text>
         <text className={s.axisLabel} x={(M.left + w - M.right) / 2} y={h - AXIS.titleInset} textAnchor="middle">
           {unit ? `${words.measure} (${unit})` : words.measure}
         </text>
