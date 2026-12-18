@@ -207,7 +207,7 @@ def split_by_name(samples: Sequence[str], each: int = 2) -> list[tuple[str, list
     (`sample_groups`); failing that, by the words at one place of the names. Only when that
     makes two or more conditions of at least ``each`` files each, else None; when no such
     split exists, one that leaves a name of fewer files (a stray) a condition of its own beside
-    them (r35 real-data N5: a name held by one stack no longer makes the folder one condition). The folders
+    them (a name held by one stack no longer makes the folder one condition). The folders
     of dates or batches (`names_a_session`) read each with ``each=1``: a stack of each name
     in every folder is one condition across them. Plate wells (A1, B12: `is_well`) are each
     a condition of their own, never pooled by their row letter."""

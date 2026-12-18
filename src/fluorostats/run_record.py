@@ -107,7 +107,7 @@ def run_status(nested: dict | None) -> str:
 def _said_once(record: dict, files: Iterable[str]) -> dict:
     """``record`` without the files of ``files`` under ``left_out_auto`` (what the run left
     out by itself: an empty file): a file the experiment says it left out is said once, as
-    the experiment says it (r29 app-real N1). A path is the file it resolves to."""
+    the experiment says it. A path is the file it resolves to."""
     auto = record.get("left_out_auto")
     gone = {Path(f).resolve() for f in files}
     kept = [e for e in auto or [] if Path(e["file"]).resolve() not in gone]
@@ -193,7 +193,7 @@ def write_run_config(
         resolved = config.get("resolved")
         if isinstance(resolved, dict) and "sweep" in resolved:  # a repeat at another value
             config["sweep"] = resolved["sweep"]
-        if names_time_points(resolved):  # each time point a sample of its own (R15-1)
+        if names_time_points(resolved):  # each time point a sample of its own
             config["time_points"] = "each"
         if isinstance(resolved, dict) and resolved.get(
             "data_folder"

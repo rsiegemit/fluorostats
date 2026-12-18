@@ -99,7 +99,7 @@ class PlanesIn(BaseModel):
 def post_planes(request: Request, body: PlanesIn) -> dict:
     """What the unlabelled planes of these files are, as the user said (`PLANES`): every
     read of them in this launch takes it (`StackCache.planes`), its pictures, previews
-    and headers alike (r14 ood M5)."""
+    and headers alike."""
     readable = request.app.state.settings.readable
     paths = [str(confine(p, readable)) for p in body.paths]
     request.app.state.stacks.planes.update(dict.fromkeys(paths, body.planes))

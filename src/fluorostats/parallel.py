@@ -227,7 +227,7 @@ def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any,
 def portable(caught: list[warnings.WarningMessage]) -> list[warnings.WarningMessage]:
     """``caught`` as a worker process can send it back: each warning's message, category
     and place, never its ``source`` or ``file`` (an unclosed file's ResourceWarning holds
-    the open file, which cannot be pickled: one would fail the whole run, r14 corr H-B),
+    the open file, which cannot be pickled: one would fail the whole run),
     and a message that cannot be pickled as its text."""
     out = []
     for w in caught:

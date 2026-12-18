@@ -106,7 +106,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         notes=notes,
         again=st,
     )
-    if tilted := surface.tilt_note(st.data[r["channel"]], st.meta):  # r15 walk-6 L3
+    if tilted := surface.tilt_note(st.data[r["channel"]], st.meta):
         notes.append(tilted)
     fit = r["fit"]
     lo, hi = value_range(st.data[r["channel"]])

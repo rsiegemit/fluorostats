@@ -126,7 +126,7 @@ def render_isosurface(
     ax.view_init(elev=elev, azim=azim)
     if scalebar_um:
         # on the floor, set in from the corner, its label above it: clear of the axis's
-        # tick labels and its "0" (r16 figure sweep)
+        # tick labels and its "0"
         x0, y0 = box[0] * _BAR_INSET, box[1] * _BAR_INSET
         ax.plot(
             [x0, x0 + scalebar_um], [y0, y0], [0, 0], color=scalebar_color, linewidth=3.0, zorder=10
