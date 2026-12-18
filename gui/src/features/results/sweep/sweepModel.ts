@@ -10,7 +10,7 @@ import { qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../boar
 import { CI_WORDS } from "@/lib/copy";
 import { isObj } from "@/lib/jsonValues";
 import { sizeLimitUnused, sizeReplaced, unreadSeed } from "@/lib/recordCompute";
-import { UNIT_PAIRS } from "@/lib/unitPairs";
+import { rowLabel, UNIT_PAIRS } from "@/lib/unitPairs";
 import { sdBelowN } from "@/lib/omnibusMin";
 
 
@@ -65,10 +65,8 @@ export const sweepable = (analysis: Analysis | undefined, settings?: unknown): P
 /** A setting as the Repeat menu names it: a size in two units by its row's name and the unit it is typed in ("Background
     correction radius (px)"), any other by its label. */
 export function optionLabel(p: Pick<Param, "name" | "label" | "unit">, params: readonly Pick<Param, "name" | "label">[]): string {
-  const pair = UNIT_PAIRS.find((u) => u.px === p.name || u.um === p.name);
-  if (!pair) return p.label;
-  const named = params.find((q) => q.name === pair[pair.named])?.label ?? p.label;
-  return p.unit ? `${named} (${p.unit})` : named;
+  const named = rowLabel(p, params);
+  return p.unit && UNIT_PAIRS.some((u) => u.px === p.name || u.um === p.name) ? `${named} (${p.unit})` : named;
 }
 
 /** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none
