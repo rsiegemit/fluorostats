@@ -23,6 +23,7 @@ import threading
 import warnings
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any
 
@@ -131,6 +132,29 @@ def _windows_memory_bytes() -> int | None:
     return int(status.total)
 
 
+# The native thread pools a worker sizes from these when its libraries load (OpenBLAS, MKL,
+# OpenMP): unset, each takes every core, so workers x cores threads would run.
+NATIVE_THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+class WorkerLost(RuntimeError):
+    """A worker process was stopped from outside (killed, or out of memory) mid-run."""
+
+
+@contextlib.contextmanager
+def _native_threads(threads: int) -> Iterator[None]:
+    """While a pool starts its workers, their native thread pools are ``threads`` each (one
+    the user set is left as set); this process's environment is then as it was."""
+    given = [v for v in NATIVE_THREADS if v not in os.environ]
+    # exception CFG-3: spawned workers read the size from the environment they start with
+    os.environ.update(dict.fromkeys(given, str(threads)))
+    try:
+        yield
+    finally:
+        for v in given:
+            os.environ.pop(v, None)
+
+
 def map_stacks(
     fn: Callable[..., Any],
     args: Sequence[tuple],
@@ -146,7 +170,8 @@ def map_stacks(
     worker are re-issued here in input order (a repeat from the same line shown once,
     as the default warning filter shows it in one process), and the first item in input order
     that raised has its error raised here (items after it are cancelled if not
-    started; their results are discarded).
+    started; their results are discarded). Each worker's native thread pools keep to its
+    share of the cores (`NATIVE_THREADS`); a worker stopped from outside raises `WorkerLost`.
     """
     if workers <= 1 or len(args) <= 1:
         out = []
@@ -158,12 +183,20 @@ def map_stacks(
     context = multiprocessing.get_context("spawn")
     with (
         _stop_cleanly(),
+        _native_threads(threads),
         ProcessPoolExecutor(
             workers, mp_context=context, initializer=init_worker, initargs=(threads,)
         ) as pool,
     ):
         futures = [pool.submit(run_recording_warnings, fn, a) for a in args]
-        _follow(futures, announce)
+        try:
+            _follow(futures, announce)
+        except BrokenProcessPool as e:
+            raise WorkerLost(
+                "a worker process was stopped from outside before it finished (killed, or "
+                "the computer ran out of memory); nothing was written. Run it again, with "
+                "fewer stacks at a time (--workers) if it happens again"
+            ) from e
     registry: dict = {}  # what the warning filters have shown, across the items
     return [_unwrap(f, registry) for f in futures]
 
