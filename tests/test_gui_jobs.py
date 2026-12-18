@@ -424,6 +424,27 @@ def test_a_figure_is_listed_by_a_small_print_of_it(env):
     )
 
 
+def test_a_small_print_of_a_broken_or_huge_image_is_refused_not_a_server_error(env, monkeypatch):
+    from PIL import Image
+
+    from fluorostats.gui import results
+
+    c, run = env["client"], env["paths"]["run"]
+    Image.new("RGB", (300, 200), (1, 2, 3)).save(os.path.join(run, "big.png"))
+    ask = {"path": f"{run}/big.png", "max_dim": 64}
+    # an image larger than the small print decodes is refused before it is decoded
+    monkeypatch.setattr(results, "SMALL_PRINT_MAX_PIXELS", 300 * 200 - 1)
+    assert c.get("/api/raw", params=ask).status_code == 413
+    monkeypatch.undo()
+    # a decoder that fails on a corrupt file in a way of its own (a ValueError, not OSError)
+
+    def broken(self, *a, **k):
+        raise ValueError("tile cannot extend outside image")
+
+    monkeypatch.setattr(Image.Image, "thumbnail", broken)
+    assert c.get("/api/raw", params=ask).status_code == 422
+
+
 def test_a_run_downloads_whole_as_one_zip(env):
     c, run = env["client"], env["paths"]["run"]
     r = c.get("/api/run/zip", params={"path": run})
