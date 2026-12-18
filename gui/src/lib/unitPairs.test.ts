@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pairOf, switchUnit, typedSize, UNIT_PAIRS, unitInForce, unitOfWord, withoutReplaced } from "./unitPairs";
+import { pairOf, rowLabel, switchUnit, typedSize, UNIT_PAIRS, unitInForce, unitOfWord, withoutReplaced } from "./unitPairs";
 
 const bg = UNIT_PAIRS[0]!;
 const size = UNIT_PAIRS[1]!;
@@ -101,5 +101,29 @@ describe("a unit typed after a size", () => {
     // the µm size limit replaces the voxel one in the command: choosing voxels clears it, choosing µm³ leaves the voxel one
     expect(typedSize(size, "px", 64, { px: INT, um: NUM })).toEqual({ min_size: 64, min_size_um3: 0 });
     expect(typedSize(size, "um", 50, { px: INT, um: NUM })).toEqual({ min_size_um3: 50 });
+  });
+});
+
+// the Repeat menu and "This run" name a size by its row, the value or the menu's "(µm³)" saying the unit: never "(volume)" beside "µm³"
+describe("a setting's name as its form row has it", () => {
+  const params = [
+    { name: "min_size", label: "Ignore specks smaller than" },
+    { name: "min_size_um3", label: "Ignore specks smaller than (volume)" },
+    { name: "bg_radius", label: "Uneven background correction" },
+    { name: "bg_radius_um", label: "Background correction radius" },
+    { name: "sigma", label: "Smoothing" },
+  ];
+
+  it("is the one row's name for either setting of a size in two units", () => {
+    expect(rowLabel(params[0]!, params)).toBe("Ignore specks smaller than");
+    expect(rowLabel(params[1]!, params)).toBe("Ignore specks smaller than");
+    // the radius's row is named for its µm setting
+    expect(rowLabel(params[2]!, params)).toBe("Background correction radius");
+    expect(rowLabel(params[3]!, params)).toBe("Background correction radius");
+  });
+
+  it("is the label of any other setting, and of a size whose other unit is not in the form", () => {
+    expect(rowLabel(params[4]!, params)).toBe("Smoothing");
+    expect(rowLabel(params[1]!, [params[1]!])).toBe("Ignore specks smaller than (volume)");
   });
 });
