@@ -46,6 +46,8 @@ describe("the colour menu's swatches (design r5 R5-6)", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Colour of GelMA/ }));
     const radio = screen.getByRole("radio", { name: "Sky blue" });
     expect(radio).toHaveAccessibleName("Sky blue");
-    expect(radio).not.toHaveAccessibleDescription();
+    // a title beside an aria-label becomes the description too: the name now comes from the title alone
+    expect(radio).not.toHaveAttribute("aria-label");
+    expect(radio).not.toHaveAttribute("aria-describedby");
   });
 });
