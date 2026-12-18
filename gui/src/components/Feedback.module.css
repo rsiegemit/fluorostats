@@ -66,10 +66,6 @@
 .found {
   background: var(--found);
 }
-.info {
-  background: var(--ink-3);
-}
-
 /* The one tag: "Extra field" */
 .tag {
   display: inline-flex;
@@ -110,6 +106,13 @@ button.tag {
 }
 .plain {
   grid-template-columns: minmax(0, 1fr);
+}
+/* a note alone, with no warning or error beside it to line up with, takes no mark column at all */
+.notice:has(> .noMark):not(.notice + .notice):not(:has(+ .notice)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.notice:has(> .noMark):not(.notice + .notice):not(:has(+ .notice)) > .noMark {
+  display: none;
 }
 .warnMark {
   margin-top: var(--space-half);

@@ -43,3 +43,13 @@ describe("a run of one sample per condition, one condition alone included (desig
     expect(oneSampleRun([g("Empty", [], { nPrimary: 0 })])).toBe(false);
   });
 });
+
+describe("the views a one-sample run offers (design r4 R4-2)", () => {
+  it("knows one sample each, one condition alone, and how many samples a scatter would have", async () => {
+    const { oneSampleDesign } = await import("../SummaryTab");
+    const of = (groups: StripGroup[]) => oneSampleDesign({ groupsOf: () => groups, spec: { labelColumn: "label" } as never });
+    expect(of([g("HT29", [0.3])])).toEqual({ single: true, alone: true, samples: 1 });
+    expect(of([g("A", [1]), g("B", [2])])).toEqual({ single: true, alone: false, samples: 2 });
+    expect(of([g("A", [1, 2]), g("B", [2])])).toEqual({ single: false, alone: false, samples: 3 });
+  });
+});
