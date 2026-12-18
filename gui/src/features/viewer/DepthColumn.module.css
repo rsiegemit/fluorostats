@@ -129,10 +129,11 @@
   background: var(--accent-hover);
 }
 
-/* The strip (a stage too narrow for the column's words beside a square image): the plot from the image's top to its bottom,
-   the marker's depth, slice and count on a plate over the image's edge beside it, as the zoom and scale bar are */
+/* The strip (a stage too narrow for the column's words beside a square image): the plot from the image's top to its bottom, and
+   the marker's depth, slice and count on a plate at the image's top corner beside it, as the zoom and scale bar are at its foot */
 .strip {
   --area-w: var(--space-8);
+  position: relative;
   width: var(--depth-strip-w);
 }
 .strip .head,
@@ -142,10 +143,15 @@
 .strip .plot {
   margin-bottom: 0;
 }
-.strip .markerText {
-  left: auto;
-  right: calc(100% + var(--space-2));
+.plate {
+  position: absolute;
+  top: var(--space-2);
+  right: calc(100% + var(--depth-strip-gap) + var(--space-2));
+  display: grid;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--image-scrim);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: var(--z-raised);
 }

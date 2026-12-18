@@ -107,21 +107,36 @@ export function DepthColumn({ step: { axis, length, umPerStep, pixels = false, s
             {fmtNumber(t, 0)} {unit}
           </span>
         ))}
-        <Marker words={words} at={at} depth={here} plane={`slice ${value + 1}`} found={found ? `${fmtNumber(found[value], 0)} found` : null} />
+        <Marker words={words} at={at} depth={here} plane={`slice ${value + 1}`} found={found ? `${fmtNumber(found[value], 0)} found` : null} strip={strip} />
       </div>
     </div>
   );
 }
 
-/** The plane on screen: a brass rule out from the axis, its depth and slice to the right. */
-function Marker({ words, at, depth, plane, found }: { words: RefObject<HTMLSpanElement>; at: number; depth: string; plane: string; found: string | null }) {
-  return (
+/** The plane on screen: a brass rule out from the axis, its depth and slice to the right; in a strip the words are a plate at the
+    image's top corner, where the zoom and scale bar at its foot are not, and the rule alone follows the plane. */
+function Marker({ words, at, depth, plane, found, strip }: { words: RefObject<HTMLSpanElement>; at: number; depth: string; plane: string; found: string | null; strip: boolean }) {
+  const text = (
+    <>
+      <span className={s.markerValue}>{depth}</span>
+      <span className={s.markerPlane}>{plane}</span>
+      {found && <span className={`${s.markerPlane} ${s.markerFound}`}>{found}</span>}
+    </>
+  );
+  return strip ? (
+    <>
+      <span className={s.marker} style={{ top: `${at * 100}%` }} aria-hidden="true">
+        <span className={s.markerLine} />
+      </span>
+      <span className={s.plate} aria-hidden="true">
+        {text}
+      </span>
+    </>
+  ) : (
     <span className={s.marker} style={{ top: `${at * 100}%` }} aria-hidden="true">
       <span className={s.markerLine} />
       <span ref={words} className={s.markerText}>
-        <span className={s.markerValue}>{depth}</span>
-        <span className={s.markerPlane}>{plane}</span>
-        {found && <span className={`${s.markerPlane} ${s.markerFound}`}>{found}</span>}
+        {text}
       </span>
     </span>
   );
