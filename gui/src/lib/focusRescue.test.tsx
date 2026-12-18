@@ -81,3 +81,77 @@ describe("focus rescue", () => {
     expect(document.body).toHaveFocus();
   });
 });
+
+// WCAG 2.4.3: a screen drawn anew under the focus (the stacks of an experiment arriving) gives the focus back to the same control
+describe("a control drawn again", () => {
+  let uninstall: () => void;
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    uninstall = installFocusRescue();
+    Element.prototype.getClientRects = () => [{}] as unknown as DOMRectList;
+  });
+  afterEach(() => {
+    uninstall();
+    vi.useRealTimers();
+  });
+
+  // what the page does after a change is a mutation callback (a microtask) and then timers: both, in that order
+  const settle = (ms: number) =>
+    act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(ms);
+    });
+
+  function Column({ drawn, id = "setting-channel" }: { drawn: boolean; id?: string }) {
+    return (
+      <main>
+        <h2>Analysis</h2>
+        {drawn && (
+          <section>
+            <select id={id} aria-label="Signal channel" />
+            <select id="setting-surface" aria-label="Sample surface" />
+          </section>
+        )}
+      </main>
+    );
+  }
+
+  it("has the focus back when it is drawn again within a moment, from the heading the rescue chose", async () => {
+    const { rerender } = render(<Column drawn />);
+    screen.getByRole("combobox", { name: "Signal channel" }).focus();
+    rerender(<Column drawn={false} />);
+    await settle(50);
+    expect(screen.getByRole("heading", { name: "Analysis" })).toHaveFocus();
+    rerender(<Column drawn />);
+    await settle(10);
+    expect(screen.getByRole("combobox", { name: "Signal channel" })).toHaveFocus();
+  });
+
+  it("has it back when it is drawn again in the same step that took it away", async () => {
+    const { rerender } = render(<Column drawn id="setting-channel" />);
+    screen.getByRole("combobox", { name: "Signal channel" }).focus();
+    // another key, so React draws the section anew in one commit
+    rerender(<Column drawn={false} />);
+    rerender(<Column drawn />);
+    await settle(10);
+    expect(screen.getByRole("combobox", { name: "Signal channel" })).toHaveFocus();
+  });
+
+  it("does not take the focus from where the person has moved it meanwhile, nor after too long, nor for another control", async () => {
+    const { rerender } = render(<Column drawn />);
+    screen.getByRole("combobox", { name: "Signal channel" }).focus();
+    rerender(<Column drawn={false} />);
+    await settle(50);
+    await userEvent.keyboard("{Tab}");
+    rerender(<Column drawn />);
+    await settle(10);
+    expect(screen.getByRole("combobox", { name: "Signal channel" })).not.toHaveFocus();
+    // too long after
+    screen.getByRole("combobox", { name: "Sample surface" }).focus();
+    rerender(<Column drawn={false} />);
+    await settle(5000);
+    rerender(<Column drawn />);
+    await settle(10);
+    expect(screen.getByRole("combobox", { name: "Sample surface" })).not.toHaveFocus();
+  });
+});
