@@ -8,7 +8,9 @@ Methods:
   - ``fluorostats dense_nuclei preset``: ``quant3d --preset dense_nuclei`` as shipped (chosen on the
     CellTouch MaCS train/val volumes only: ``b_spheroid_tuning``, ``b_spheroid_tuning_features``,
     ``presets.py``).
-    Both run the installed CLI, one process per volume (``--workers 1``, skeleton, overlays and plots off:
+  - ``fluorostats(raw Otsu+CC)``: ``common.raw_otsu_cc`` (Otsu on the raw image, objects of >= 30 voxels,
+    connected components), the first row of the earlier spheroid check, computed in this process.
+    The first two run the installed CLI, one process per volume (``--workers 1``, skeleton, overlays and plots off:
     they do not change the labels; ``--save-labels``); seconds are that process's wall clock on the machine
     in run.json, other volumes running beside it, so they are not one core's alone.
   - Baselines, re-scored here from stored label predictions made on a GPU elsewhere (``BASELINES``):
@@ -69,7 +71,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import Delaunay
 
 import fluorostats
-from common import DATA, git_commit, require, write_table
+from common import DATA, RAW_OTSU_CC, git_commit, raw_otsu_cc, require, write_table
 from fluorostats.validate import match_instances
 
 ROOT = DATA / "dense_nuclei"
@@ -79,6 +81,8 @@ IOU_GRID = np.round(np.arange(0.5, 0.9001, 0.05), 2)
 N_THIRDS = 3
 DEPTH_SETS = ("HT29",)
 DEFAULT, PRESET = "fluorostats default", "fluorostats dense_nuclei preset"
+RAW_OTSU = RAW_OTSU_CC   # common's raw Otsu + connected components, the spheroid check's first row
+RAW_MIN_SIZE = 30        # voxels, as that row (b_clustering_curve's)
 BASELINES = {"stardist3d": "StarDist-3D (ours)",
              "cellpose_tuned": "Cellpose 3D, tuned on MaCS",
              "cellpose_shipped_isotropic": "Cellpose 3D nuclei, as shipped (isotropic voxels)",
@@ -250,6 +254,11 @@ def one(job: tuple[str, str, str]) -> dict:
     name, stem, method = job
     if method in (DEFAULT, PRESET):
         pred, sec, vox = run_quant3d(name, stem, method)
+    elif method == RAW_OTSU:
+        img = read_image(name, stem).astype(np.float32)
+        t0 = time.perf_counter()
+        pred, vox = raw_otsu_cc(img, RAW_MIN_SIZE).astype(np.int32), ""
+        sec = time.perf_counter() - t0
     else:
         key = next(k for k, v in BASELINES.items() if v == method)
         p = BASE_ROOT / key / name / f"{stem}.tif"
@@ -268,7 +277,7 @@ def jobs() -> list[tuple[str, str, str]]:
     out = []
     for name in SETS:
         for stem in stems(name):
-            out += [(name, stem, DEFAULT), (name, stem, PRESET)]
+            out += [(name, stem, DEFAULT), (name, stem, PRESET), (name, stem, RAW_OTSU)]
             out += [(name, stem, v) for k, v in BASELINES.items() if (BASE_ROOT / k / name / f"{stem}.tif").exists()]
     # the largest volumes first, so the pool does not end on one of them
     size = {(n, s): (ROOT / n / "images" / f"{s}.tif").stat().st_size for n, s, _ in out}
@@ -317,11 +326,12 @@ def main() -> None:
     per = pd.DataFrame([r["row"] for r in res])
     ious = dict(zip(zip(per.set, per.volume, per.method), per["_ious"]))
     per = per.drop(columns="_ious")
-    order = {m: i for i, m in enumerate([PRESET, DEFAULT, *BASELINES.values()])}
+    order = {m: i for i, m in enumerate([PRESET, DEFAULT, RAW_OTSU, *BASELINES.values()])}
     sets_order = {n: i for i, n in enumerate(SETS)}
     per = per.sort_values(["set", "method", "volume"], key=lambda c: c.map(sets_order) if c.name == "set"
                           else (c.map(order) if c.name == "method" else c), kind="stable")
-    params = {"sets": {n: s._asdict() for n, s in SETS.items()}, "methods": [DEFAULT, PRESET, *BASELINES.values()],
+    params = {"sets": {n: s._asdict() for n, s in SETS.items()}, "methods": [DEFAULT, PRESET, RAW_OTSU, *BASELINES.values()],
+              "raw_otsu_cc_min_size_voxels": RAW_MIN_SIZE,
               "quant3d_args": "--save-labels --no-skeleton --no-overlays --no-plots --workers 1 "
                               "[--pixel-size-um X --z-step-um Z] [--preset dense_nuclei]",
               "iou": 0.5, "strict_iou_grid": IOU_GRID.tolist(), "bootstrap": {"resamples": 10000, "seed": 0},
