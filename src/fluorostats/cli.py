@@ -13,12 +13,11 @@ from pathlib import Path
 import click
 import matplotlib
 
-from . import cli_labels
+from . import cli_gui, cli_labels
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
-from . import backend, notes, parallel, report, segment, skeleton, stats
+from . import notes, parallel, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
-from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
 # open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
@@ -166,63 +165,6 @@ for _spec in MANIFEST_COMMANDS:
     _manifest_command(*_spec)
 
 
-# ---------------------------------------------------------------------------
-# gui — the local web interface
-# ---------------------------------------------------------------------------
-
-
-@cli.command("gui", short_help="Open the local interface in a browser")
-@click.option(
-    "--root",
-    "roots",
-    multiple=True,
-    type=click.Path(exists=True, file_okay=False),
-    help="A folder the interface may open files from (repeatable); default: your home folder",
-)
-@click.option(
-    "--port", type=click.IntRange(0, 65535), default=0, help="Port; default: any free port"
-)
-@click.option("--no-browser", is_flag=True, help="Do not open the interface in a browser")
-@click.option(
-    "--workdir",
-    type=click.Path(file_okay=False),
-    default=None,
-    help=f"Where jobs keep their logs and default outputs; default: ~/{WORKDIR_IN_HOME}",
-)
-@click.option(
-    "--max-jobs",
-    type=click.IntRange(min=1),
-    default=DEFAULT_MAX_JOBS,
-    show_default=True,
-    help="Analyses that run at once; the others wait in the queue",
-)
-@click.option(
-    "--previews",
-    type=click.IntRange(min=1),
-    default=DEFAULT_PREVIEWS,
-    show_default=True,
-    help="Live previews kept in memory for their overlays and 3D views (more for a server "
-    "that several browsers share)",
-)
-def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
-    """Open the FluoroStats interface in your browser (runs locally only)."""
-    try:
-        # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
-        # is imported only when this command runs and a missing extra is reported here,
-        # not raised by every command; it also points up to gui, whose catalog reads
-        # this module's click options (the one source of the quant settings).
-        from .gui import GuiSettings, serve
-    except ImportError as e:
-        raise click.ClickException(
-            f"the interface needs the gui extra ({e.name} is missing): "
-            f"{backend.install_extra('gui')}"
-        ) from e
-    settings = GuiSettings.create(
-        list(roots) or None, workdir, max_jobs=max_jobs, previews=previews
-    )
-    serve(settings, port=port, open_browser=not no_browser)
-
-
 def _run_driver(run, manifest: str, *args) -> Path:
     """A batch driver's ``run``. A problem with the manifest or the data it names (a
     ValueError, which JSON syntax errors are too, or a file that cannot be read:
@@ -359,15 +301,9 @@ def quant3d(
     # --conditions names every file it measures: a label image it names is measured, one it
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
-    found, labels_out, auto_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
-    cli_paths.refuse_planes(found, input_path)
-    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
-    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
-    cli_paths.refuse_channel_files(files, input_path)
-    cli_paths.note_blank_names(files)
-    files = cli_measure.each_time_point(files)
-    if not files:
-        raise cli_paths.nothing_found(input_path, True, auto_out)
+    found, labels_out, auto_out, files, blanks, condition_of, groups = cli_quant.samples(
+        input_path, True, label_images, leave_out, conditions, condition_from
+    )
     workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
@@ -557,15 +493,9 @@ def quant2d(
     # --conditions names every file it measures: a label image it names is measured, one it
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
-    found, labels_out, auto_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
-    cli_paths.refuse_planes(found, input_path)
-    files, blanks = cli_paths.leave_out(found, input_path, leave_out)
-    files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
-    cli_paths.refuse_channel_files(files, input_path)
-    cli_paths.note_blank_names(files)
-    files = cli_measure.each_time_point(files)
-    if not files:
-        raise cli_paths.nothing_found(input_path, False, auto_out)
+    found, labels_out, auto_out, files, blanks, condition_of, groups = cli_quant.samples(
+        input_path, False, label_images, leave_out, conditions, condition_from
+    )
     workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
@@ -625,6 +555,7 @@ from .cli_project import project  # noqa: E402
 from .cli_render import render  # noqa: E402
 
 cli.add_command(figure)
+cli.add_command(cli_gui.gui_cmd)
 cli.add_command(project)
 cli.add_command(render)
 
