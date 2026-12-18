@@ -25,21 +25,27 @@ import s from "./Viewer.module.css";
 import { StackLoading, useListedSize, useReadSpeed } from "./StackLoading";
 import { StackError } from "./StackError";
 
-/** The depth column's gap from the image, and its width with that gap. */
+/** The depth column's gap from the image, and its width (`--depth-col-w`, narrower under 1000 px). */
 const DEPTH_GAP = 20;
-const DEPTH_ROOM = 140 + DEPTH_GAP;
+const DEPTH_COL = 140;
+
+/** How the row lays out its image and depth column: stacked at 300 % and 400 % zoom, else side by side with the column this wide, gap included. */
+function rowShape(row: HTMLElement | null) {
+  const style = row ? getComputedStyle(row) : null;
+  return { stacked: style?.flexDirection === "column", depthRoom: (parseFloat(style?.getPropertyValue("--depth-col-w") ?? "") || DEPTH_COL) + DEPTH_GAP };
+}
 
 /**
  * The image's box in the row's `room`, and the depth column's height when it does not simply
  * match the image: at 300 % and 400 % zoom the row stacks (Viewer.module.css), and the column
  * goes under the image, the two sharing the height, rather than beside it.
  */
-function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, stacked: boolean) {
+function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, { stacked, depthRoom }: ReturnType<typeof rowShape>) {
   if (stacked && depth) {
     const height = (room.height - DEPTH_GAP) / 2;
     return { box: fittedBox(layout, room.width, height), depthHeight: height };
   }
-  return { box: fittedBox(layout, room.width - (depth ? DEPTH_ROOM : 0), room.height), depthHeight: null };
+  return { box: fittedBox(layout, room.width - (depth ? depthRoom : 0), room.height), depthHeight: null };
 }
 
 /** The centre of Explore: the open stack, its name and view tools above it, its depth beside it. */
@@ -114,8 +120,8 @@ function StackView({ meta }: { meta: StackMeta }) {
   const depth = mode !== "3d" && !mip && step.length > 1;
   const row = useRef<HTMLDivElement>(null);
   const room = useElementSize(row);
-  const stacked = !!row.current && getComputedStyle(row.current).flexDirection === "column";
-  const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, stacked);
+  const shape = rowShape(row.current);
+  const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, shape);
   const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`, 0);
 
   const column = useFocusWhenOpened(meta.path, root);
