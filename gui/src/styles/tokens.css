@@ -60,12 +60,13 @@
   --found-2: #b0f8b8;
   --found-area: rgb(224 72 184 / 0.22); /* depth-chart area, hovered structure */
   /* The objects an analysis counted, one ink each, touching objects never in the same ink, each
-     outlined so colour is not the only cue: light enough for a dark image, every two ΔE ≥ 20 apart
-     as seen and under all three simulated deficiencies (styles/objects.test.ts); colors.py
-     OBJECT_COLORS draws the same. */
+     outlined so colour is not the only cue: light enough for a dark image, every two CIEDE2000
+     ΔE ≥ 14 (CIE76 ≥ 20) apart as seen and under all three simulated deficiencies
+     (styles/found.test.ts); colors.py OBJECT_COLORS draws the same. Paul Tol's light blue, rose,
+     olive and pink and Okabe-Ito's yellow. */
   --object-1: #77aadd;
-  --object-2: #aaaa00;
-  --object-3: #ee8866;
+  --object-2: #cc6677;
+  --object-3: #999933;
   --object-4: #ffaabb;
   --object-5: #f0e442;
 
