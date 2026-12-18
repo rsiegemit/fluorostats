@@ -52,7 +52,7 @@ interface KeyActions {
 }
 
 /** What a key does on a focused tile: the menu key opens its menu, Alt + an arrow moves the stack, F2 renames it, Delete (or
-    Backspace) leaves it out, Space and Enter select it. The plain arrows move among the tiles (`useRovingTiles`). */
+    Backspace) leaves it out, with the stacks selected with it, Space and Enter select it. The plain arrows move among the tiles (`useRovingTiles`). */
 function pressOnTile(ev: KeyboardEvent<HTMLDivElement>, on: KeyActions) {
   if (opensMenu(ev)) {
     ev.preventDefault();
@@ -108,6 +108,8 @@ interface StackTileProps {
   fileName?: string;
   /** Leave this stack out of the run, in one click (the sheet offers Undo). */
   onLeaveOut: () => void;
+  /** Delete or Backspace: leave out the selection the tile is in, else its stack (the sheet offers Undo); `onLeaveOut` when not given. */
+  onDelete?: () => void;
   /** Double-click: open the stack in Explore. */
   onOpen: () => void;
 }
@@ -115,7 +117,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, fileName, shortName, selected, lifted, slotBefore, usesExtras, tabStop, onFocusPick, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, fileName, shortName, selected, lifted, slotBefore, usesExtras, tabStop, onFocusPick, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onDelete = onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const [menu, setMenu] = useState(false);
@@ -145,7 +147,7 @@ export function StackTile({ stack, fileName, shortName, selected, lifted, slotBe
         onClick={(ev) => onSelect(modifiers(ev))}
         onDoubleClick={mark && mark !== "unmeasurable" ? undefined : onOpen}
         onFocus={onFocusPick}
-        onKeyDown={(ev) => pressOnTile(ev, { menu: () => setMenu(true), move: onMove, rename, leaveOut: onLeaveOut, select: onSelect })}
+        onKeyDown={(ev) => pressOnTile(ev, { menu: () => setMenu(true), move: onMove, rename, leaveOut: onDelete, select: onSelect })}
         {...drag.tile(stack.id)}
       >
         <Thumb key={mark ?? ""} path={stack.path} size="tile" mark={mark} />
