@@ -33,7 +33,7 @@ test("a stack whose folder was renamed while Experiment showed is said missing o
     await expect(page.getByRole("button", { name: "Show Library" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Close c1" })).toBeVisible();
     // the stage no longer draws the stack, and only the stack's own probe was refused: no picture of it was asked for
-    await expect(page.getByRole("group", { name: /Arrow keys step a slice/ })).toHaveCount(0);
+    await expect(page.locator('[role="group"][aria-roledescription="image"]')).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(failed.filter((f) => !f.endsWith("/api/stack/meta"))).toEqual([]);
     // the way on: the Library opens

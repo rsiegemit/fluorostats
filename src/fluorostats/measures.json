@@ -562,7 +562,7 @@
    "prose": "number of separate pieces",
    "format": "number",
    "digits": 0,
-   "help": "Separate connected objects found."
+   "help": "Connected regions of signal, counted before touching objects are split."
   },
   "largest_component_fraction": {
    "label": "In the largest piece",

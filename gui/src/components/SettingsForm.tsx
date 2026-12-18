@@ -17,7 +17,7 @@ import s from "./SettingsForm.module.css";
 import { shownUnits } from "@/lib/metrics";
 import type { SettingGroup } from "@/lib/settingGroups";
 import { settingLayout } from "@/lib/settingLayout";
-import { pairOf } from "@/lib/unitPairs";
+import { pairOf, wordInRow } from "@/lib/unitPairs";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
 function WindowsText({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
@@ -181,7 +181,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} off={unavailable[p.name]} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} calibration={calibration} off={unavailable[p.name]} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
   // a size set in pixels or in µm is one row, at the place of its pixel setting
   const sized = (p: Param) => {
@@ -309,14 +309,14 @@ function GridInput({ id, label, value, onChange, invalid }: { id: string; label:
 
 /** One setting as its kind draws it, in the row of its kind: a switch is one line, beside its label; a slider, a menu and a
     field have their label over them, 4 px from it and padded alike above and below, so the label belongs to what is under it. */
-function SettingRow({ param: p, value, onChange, channels, note, standard, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; standard?: unknown; off?: string }) {
+function SettingRow({ param: p, value, onChange, channels, calibration, note, standard, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; calibration?: Calibration | null; note?: string; standard?: unknown; off?: string }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
     const [lo, hi] = bounds(p, v);
     return (
       <div className={s.stack}>
-        <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit ? shownUnits(p.unit) : p.unit} integer={p.kind === "integer"} off={off} zeroLabel={zeroLabelOf(p)} />
+        <Slider id={id} label={p.label} heading={p.label} help={p.help} value={v} onChange={onChange} min={lo} max={hi} limits={limitsOf(p)} open={openOf(p)} step={p.step} unit={p.unit ? shownUnits(p.unit) : p.unit} acceptWord={(word, n) => wordInRow(p.unit, p.unit ? shownUnits(p.unit) : p.unit, word, n, calibration)} integer={p.kind === "integer"} off={off} zeroLabel={zeroLabelOf(p)} />
       </div>
     );
   }
