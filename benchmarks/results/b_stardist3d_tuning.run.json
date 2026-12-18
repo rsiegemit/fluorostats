@@ -39,12 +39,12 @@
     "selection": "max mean F1 over all tuning volumes; ties first in grid order",
     "scorer": "validate.instance_f1"
   },
-  "git_commit": "e1dc3a1f",
+  "git_commit": "1939ea35",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.2"
+    "fluorostats": "0.11.0"
   }
 }
