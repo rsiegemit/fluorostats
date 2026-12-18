@@ -214,7 +214,7 @@ describe("words and levels have one home", () => {
 });
 
 /** Where the analysis ids live: the catalog's mirror and its type. */
-const ID_HOMES = ["lib/analyses.ts", "api/types.ts"];
+const ID_HOMES = ["lib/analyses.ts", "api/analysisTypes.ts"];
 /** Views of one analysis that name it to read its measures' words (`metricInfo(column, id)`), or use a word that is
     also an id as a key of their own ("depth" as an axis or a sort key, "viability" as a view). */
 const ID_VIEWS = [
