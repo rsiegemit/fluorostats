@@ -79,11 +79,15 @@ jobs:
           cache-dependency-path: gui/package-lock.json
       - name: Install
         run: npm ci
+      # the same on every browser's runner: checked once, so the other two reach their end-to-end tests minutes sooner
       - name: Lint
+        if: matrix.browser == 'chromium'
         run: npx eslint src
       - name: Type check
+        if: matrix.browser == 'chromium'
         run: npx tsc -b
       - name: Unit tests
+        if: matrix.browser == 'chromium'
         run: npx vitest run
       - name: Build
         run: npm run build

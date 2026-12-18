@@ -105,6 +105,9 @@ test("Stop the run from the keyboard keeps focus on the screen, on a heading", a
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
+  // Run lands focus on the running view's title once it shows (unless a key is pressed meanwhile): a scripted focus
+  // on Stop before that landing would be taken back off it
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
   const stop = page.getByRole("button", { name: "Stop the run" });
   await stop.focus();
   await page.keyboard.press("Enter");

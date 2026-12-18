@@ -180,6 +180,8 @@ test.describe("Experiment", () => {
 
   test("Save in: the data note describes the button it warns about", async ({ page }) => {
     await login(page, experiment());
+    // the settings come with the analysis and push Output down: a picker opened before would move under the pointer
+    await expect(side(page).getByText("Ready to run.")).toBeVisible();
     await side(page).getByRole("radiogroup", { name: "Save results in" }).getByRole("radio", { name: "A folder…" }).click();
     const picker = side(page).getByRole("group", { name: "Save results in" });
     // Enter on the row opens it, as a double-click does: a double-click is two clicks too close for WebKit under load
