@@ -9,7 +9,11 @@ const STRIP_GAP = 8;
 const STRIP_GAIN = 1.2;
 
 /** A custom property's number of px, from the row's style (declared in tokens.css as plain px so it reads back as written). */
-const px = (style: CSSStyleDeclaration | null, name: string, fallback: number) => parseFloat(style?.getPropertyValue(name) ?? "") || fallback;
+const px = (style: CSSStyleDeclaration | null, name: string, fallback: number) => {
+  const v = parseFloat(style?.getPropertyValue(name) ?? "");
+  // 0 is a width, only a missing or unreadable one falls back (r3 L4)
+  return Number.isFinite(v) ? v : fallback;
+};
 
 /** How the row lays out its image and depth column: stacked at 300 % and 400 % zoom, else side by side with the column this wide,
     gap included, or the strip this wide (`stripRoom`). */
@@ -30,7 +34,7 @@ export function rowShape(row: HTMLElement | null) {
  */
 export function stageBox(layout: Parameters<typeof fittedBox>[0], room: { width: number; height: number }, depth: boolean, { stacked, depthRoom, stripRoom }: ReturnType<typeof rowShape>) {
   if (stacked && depth) {
-    const height = (room.height - DEPTH_GAP) / 2;
+    const height = Math.max(0, (room.height - DEPTH_GAP) / 2);
     return { box: fittedBox(layout, room.width, height), depthHeight: height, compact: false };
   }
   const full = fittedBox(layout, room.width - (depth ? depthRoom : 0), room.height);
