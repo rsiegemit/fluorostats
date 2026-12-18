@@ -29,7 +29,7 @@ describe("targetOf", () => {
     const refused = vi.fn();
     expect((await targetOf("/Volumes/usb/a.oib", roots, refused)).kind).toBe("outside");
     expect(refused).not.toHaveBeenCalled();
-    expect((await targetOf("/home/me/locked/a.oib", roots, async () => Promise.reject(new Error("403")))).kind).toBe("unreadable");
+    expect((await targetOf("/home/me/locked/a.oib", roots, async () => Promise.reject(new ApiError(403, "could not be read")))).kind).toBe("unreadable");
   });
 
   it("tells a folder the system refused (macOS privacy settings) from one that cannot be read", async () => {
