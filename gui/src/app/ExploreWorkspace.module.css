@@ -58,6 +58,15 @@
   }
 }
 
+/* Under 1000 px, down to where the docks stack (a 1440 px window at 150 % to 200 % zoom) the stage is what is scarce, and the image
+   in it was 104 px wide at 200 %: the rail keeps only its picture's width, the inspector gives up what its settings can spare
+   (they wrap their labels), and the stage's own margins and depth column are narrower (Viewer.module.css, tokens.css). */
+@media (max-width: 999px) and (min-width: 640px) {
+  .workspace {
+    grid-template-columns: var(--rail-w-narrow) minmax(0, 1fr) clamp(var(--dock-right-min), 38vw, var(--dock-right-w));
+  }
+}
+
 /* 250 % zoom of a 1280 px window (512 px): the stage stays above the settings, at the top of the window, and the settings
    scroll in the room under it, so the image being tuned against is never scrolled away. Below that (300 % and up) there is
    no room for both, and the column scrolls as one. The stage holds a third of the height (never less than the peek). */
