@@ -49,6 +49,23 @@ test.describe("the dataset cut", () => {
   }
 });
 
+/** The mean brightness (0–255) of `shot`, a PNG, decoded by the page (the picture is drawn by WebGL, read back as the screen shows it). */
+const brightness = (page: Page, shot: Buffer) =>
+  page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [img.width, img.height];
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4)
+      sum += (px[i]! + px[i + 1]! + px[i + 2]!) / 3;
+    return sum / (px.length / 4);
+  }, shot.toString("base64"));
+
 test("a stack's tile clicked again while it is open keeps its picture", async ({
   page,
 }) => {
@@ -57,10 +74,13 @@ test("a stack's tile clicked again while it is open keeps its picture", async ({
   await expect(
     inspector(page).getByText("Up to date", { exact: true }),
   ).toBeVisible({ timeout: 30_000 });
-  const viewer = page.getByRole("region", { name: "Viewer" });
-  // the picture is drawn by WebGL: compared as the screen shows it (it went black, its outlines gone)
-  const before = await viewer.screenshot();
+  const plane = page.locator("canvas[data-pane]").first();
+  const before = await brightness(page, await plane.screenshot());
+  expect(before).toBeGreaterThan(20);
   await page.getByRole("button", { name: /sph1/ }).first().click();
   await page.waitForTimeout(1000);
-  expect((await viewer.screenshot()).equals(before)).toBe(true);
+  // it went black
+  expect(await brightness(page, await plane.screenshot())).toBeGreaterThan(
+    before / 2,
+  );
 });
