@@ -43,4 +43,15 @@ describe("the image and its depth column in a stage", () => {
     expect(rowShape(row)).toMatchObject({ depthRoom: 132, stripRoom: 44 });
     row.remove();
   });
+
+  // r3 L4: a token of 0 read as missing, and a stage shorter than the gap gave a negative height
+  it("takes a width of 0 as 0, and never a negative height on a tiny stage", () => {
+    const row = document.createElement("div");
+    row.style.setProperty("--depth-strip-gap", "0px");
+    document.body.append(row);
+    expect(rowShape(row).stripRoom).toBe(40);
+    row.remove();
+    const tiny = stageBox({ width: 96, height: 96 }, { width: 300, height: 10 }, true, { ...shape, stacked: true });
+    expect([tiny.depthHeight, tiny.box.height]).toEqual([0, 0]);
+  });
 });
