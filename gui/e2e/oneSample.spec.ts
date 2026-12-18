@@ -3,7 +3,7 @@
 // Fixture: spheroid/Packed, one stack of touching nuclei.
 
 import path from "node:path";
-import { dataRoot, expect, login, runJob, showView, test, violations } from "./fixtures";
+import { dataRoot, expect, login, runJob, test, violations } from "./fixtures";
 
 test("one condition's one sample is a table of its values, with its objects' sizes and centres to chart", async ({ page }) => {
   test.setTimeout(180_000);
@@ -24,14 +24,14 @@ test("one condition's one sample is a table of its values, with its objects' siz
   await expect(list.getByText("One condition: no tests")).toBeVisible();
   await expect(list.getByText("Not tested", { exact: true })).toHaveCount(0);
 
-  // the means view: one sample's value, its key the value alone, never "± SD" or a median of one
-  await showView(page, "Means");
-  const key = summary.getByRole("list", { name: "Key" });
-  await expect(summary.getByText("The value of 1 sample each")).toBeVisible();
-  await expect(key.getByRole("listitem")).toHaveText(["value"]);
+  // nothing charted under "nothing can be charted": no Means view of the values above, no scatter of one dot (design r4 R4-2)
+  // the objects are the one view left, so it shows with no switch above it
+  await expect(summary.getByRole("heading", { name: "Objects" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "More views" })).toHaveCount(0);
+  await expect(summary.getByRole("heading", { name: "Condition means" })).toHaveCount(0);
+  await expect(summary.getByRole("region", { name: "Two measures per sample" })).toHaveCount(0);
 
   // the objects: a count axis, and more than the diameter to chart (size, centre)
-  await showView(page, "Objects");
   const objects = summary.getByRole("combobox", { name: "Object measure" });
   await expect(objects.getByRole("option")).toContainText(["Diameter (µm)", "Volume (µm³)", "Centre, z (µm)"]);
   await expect(summary.getByText("Objects per bar")).toBeVisible();

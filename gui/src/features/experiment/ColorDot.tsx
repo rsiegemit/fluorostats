@@ -1,30 +1,55 @@
 import clsx from "clsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
-import { colourName, SERIES_COUNT, SERIES_NAMES, seriesName, seriesVar } from "@/lib/color";
+import { colourName, SERIES_NAMES, seriesHex, seriesName, seriesVar } from "@/lib/color";
 import type { Action } from "./model";
 import s from "./ConditionRow.module.css";
 import type { Condition } from "./draft";
 
-/** The arrow keys' step through the colours, or undefined for any other key. */
-const stepOf = (key: string, at: number) => ({ ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: SERIES_COUNT - 1 })[key];
+/** One choice in the colour menu: its name as read out, the colour its swatch shows, and what choosing it does. */
+interface Choice {
+  key: string;
+  name: string;
+  colour: string;
+  checked: boolean;
+  choose: () => void;
+}
 
-/** The open choice of colours: a radio group, focus on the chosen one. */
-function Swatches({ group, label, chosen, onChoose }: { group: RefObject<HTMLSpanElement>; label: string; chosen: number; onChoose: (i: number) => void }) {
+/** The arrow keys' step through `n` choices from `at`, or undefined for any other key. */
+const stepOf = (key: string, at: number, n: number) => ({ ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: n - 1 })[key];
+
+/**
+ * The menu's choices: the colour the run draws the condition in when it is none of the slots (its step of an ordered series,
+ * or its turn past the colours), named as it is drawn and ticked, so the menu never ticks a colour the dot is not (design r4
+ * R4-6); then every slot, the one chosen ticked.
+ */
+export function colourChoices(c: Pick<Condition, "color" | "colorChosen">, hex: string | undefined, slots: readonly string[], choose: (i: number) => void, auto: () => void): Choice[] {
+  const drawn = hex?.toLowerCase();
+  // only once the palette is read: before, every swatch would differ from the colour drawn
+  const own = !!drawn && !!slots[c.color] && !c.colorChosen && drawn !== slots[c.color]!.toLowerCase();
+  const first: Choice[] = own ? [{ key: "auto", name: `${colourName(drawn, slots) || "As drawn"} (automatic)`, colour: drawn, checked: true, choose: auto }] : [];
+  return [...first, ...SERIES_NAMES.map((name, i) => ({ key: name, name, colour: seriesVar(i), checked: !own && c.color === i, choose: () => choose(i) }))];
+}
+
+/** The open choice of colours: a radio group, focus on the ticked one. */
+function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSpanElement>; label: string; choices: Choice[]; onChosen: () => void }) {
   return (
     <span ref={group} className={s.colors} role="radiogroup" aria-label={label}>
-      {SERIES_NAMES.map((name, i) => (
+      {choices.map((o) => (
         <button
-          key={name}
+          key={o.key}
           type="button"
           role="radio"
-          aria-checked={chosen === i}
-          aria-label={name}
-          title={name}
-          tabIndex={chosen === i ? 0 : -1}
-          className={clsx(s.dotButton, s.swatch, chosen === i && s.swatchOn)}
+          aria-checked={o.checked}
+          aria-label={o.name}
+          title={o.name}
+          tabIndex={o.checked ? 0 : -1}
+          className={clsx(s.dotButton, s.swatch, o.checked && s.swatchOn)}
           data-mark
-          style={{ "--dot": seriesVar(i) } as CSSProperties}
-          onClick={() => onChoose(i)}
+          style={{ "--dot": o.colour } as CSSProperties}
+          onClick={() => {
+            o.choose();
+            onChosen();
+          }}
         />
       ))}
     </span>
@@ -33,7 +58,7 @@ function Swatches({ group, label, chosen, onChoose }: { group: RefObject<HTMLSpa
 
 /**
  * The condition's colour: a dot, or (when the analysis draws conditions in their colours) a
- * choice of the series. Open, focus is on the chosen colour; the arrows move through them,
+ * choice of the series. Open, focus is on the ticked colour; the arrows move through them,
  * choosing as they go; Enter, a click, Escape or a press outside closes it back to the dot.
  */
 export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition: Condition; dispatch: (a: Action) => void; colorable: boolean; hex?: string }) {
@@ -56,17 +81,24 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
   if (!colorable) return <span className={s.dot} data-mark style={{ background: shown }} aria-hidden="true" />;
 
   const label = `Colour of ${c.name || "this condition"}`;
-  const choose = (i: number) => dispatch({ type: "setColor", id: c.id, color: i });
+  const choices = colourChoices(
+    c,
+    hex,
+    seriesHex(),
+    (i) => dispatch({ type: "setColor", id: c.id, color: i }),
+    () => dispatch({ type: "autoColor", id: c.id }),
+  );
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && open) {
       e.stopPropagation();
       close();
     }
-    const to = open ? stepOf(e.key, c.color) : undefined;
+    const at = choices.findIndex((o) => o.checked);
+    const to = open ? stepOf(e.key, at, choices.length) : undefined;
     if (to === undefined) return;
     e.preventDefault();
-    const next = (to + SERIES_COUNT) % SERIES_COUNT;
-    choose(next);
+    const next = (to + choices.length) % choices.length;
+    choices[next]!.choose();
     group.current?.querySelectorAll<HTMLElement>("[role='radio']")[next]?.focus();
   };
   return (
@@ -83,17 +115,7 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       />
-      {open && (
-        <Swatches
-          group={group}
-          label={label}
-          chosen={c.color}
-          onChoose={(i) => {
-            choose(i);
-            close();
-          }}
-        />
-      )}
+      {open && <Swatches group={group} label={label} choices={choices} onChosen={close} />}
     </span>
   );
 }
