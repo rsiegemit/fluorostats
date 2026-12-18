@@ -35,7 +35,8 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "firefox", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } } },
-    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
+    // WebKit's rare stalls need the first failure's trace (a retry that passes says nothing): only here, where they occur
+    { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 }, trace: "retain-on-first-failure" } },
   ],
   webServer: {
     command: `"${python}" "${server}" "${E2E_BASE}" ${PORT}`,
