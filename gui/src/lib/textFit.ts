@@ -47,25 +47,27 @@ export function wordFitWidth(text: string, available: number, measure: (text: st
   return cut === text ? null : measure(cut) + SLACK;
 }
 /**
- * The width to cap `text`'s box at, so that its ellipsis falls after a whole word in the room `box` has beside `tail` (what stays
- * whole after it), in the box's own font (`wordFitWidth`); null before it is laid out, where nothing can be measured, or where it fits.
- * The text itself stays whole in the page, so what a screen reader reads is what is written.
+ * The width to cap `text`'s box at, so that its ellipsis falls after a whole word in the room `box` has beside the widest of `beside`
+ * (the texts that stay whole after it: those of every row that shares `text`, so each of them gets the same cap, and is cut at
+ * the same word), in the box's own font (`wordFitWidth`); null before it is laid out, where nothing can be measured, or where it
+ * fits. The text itself stays whole in the page, so what a screen reader reads is what is written.
  */
-export function useWordFitWidth(box: RefObject<HTMLElement | null>, tail: RefObject<HTMLElement | null>, text: string): number | null {
+export function useWordFitWidth(box: RefObject<HTMLElement | null>, text: string, beside: readonly string[]): number | null {
   const [room, setRoom] = useState({ width: 0, font: "" });
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const read = () => setRoom({ width: el.clientWidth - (tail.current?.offsetWidth ?? 0), font: canvasFont(getComputedStyle(el)) });
+    const read = () => setRoom({ width: el.clientWidth, font: canvasFont(getComputedStyle(el)) });
     read();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
     observer?.observe(el);
     return () => observer?.disconnect();
-  }, [box, tail]);
+  }, [box]);
   const ctx = room.width > 0 && room.font ? textMeasurer() : null;
   if (!ctx) return null;
   ctx.font = room.font;
-  return wordFitWidth(text, room.width, (t) => ctx.measureText(t).width);
+  const measure = (t: string) => ctx.measureText(t).width;
+  return wordFitWidth(text, room.width - Math.max(0, ...beside.map(measure)), measure);
 }
 
 /**
