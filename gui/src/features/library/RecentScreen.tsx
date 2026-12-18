@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChartColumn, Folder, FolderOpen } from "lucide-react";
 import { ICON_LG, ICON_XL } from "@/components/icon";
+import { elidedPath } from "@/components/PathValue";
 import { api } from "@/api/client";
 import { useQueries } from "@tanstack/react-query";
 import { keys, useDataset, useFiles, useJobs, useRoots } from "@/api/hooks";
@@ -40,7 +41,7 @@ function RecentStack({ path, thumb, onOpen }: { path: string; thumb: string | un
   const dataset = useDataset(path).data?.path ?? dirname(dirname(path));
   const where = dataset === dirname(path) ? datasetName(dataset) : `${datasetName(dataset)} › ${basename(dirname(path))}`;
   return (
-    <button type="button" className={s.stack} title={path} onClick={onOpen}>
+    <button type="button" className={s.stack} title={elidedPath(path, true)} onClick={onOpen}>
       <span className={s.stackThumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>
       <span className={s.stackName}>{fileStem(basename(path))}</span>
       <span className={s.stackFolder}>{unreadable ? "Could not be read" : where}</span>
@@ -125,7 +126,7 @@ function FolderCard({ card, onBrowse, peek = true, location = false }: { card: R
   };
   return (
     <li>
-      <button type="button" className={s.card} title={card.path} onClick={open}>
+      <button type="button" className={s.card} title={elidedPath(card.path, true)} onClick={open}>
         <Mosaic paths={shown} waiting={waiting} results={!!data && isResultsFolder(data.entries)} />
         <span className={s.cardText}>
           <span className={s.cardName}>{middleTruncate(card.name, CARD_NAME_CHARS)}</span>

@@ -1,0 +1,40 @@
+// Explore at 150 % and 200 % zoom (a 1440 x 900 window at 960 x 600 and 720 x 450): the settings are in view beside the stage, not
+// under a strip of it or behind a scroll: the docks stay on either side down to 640 px wide, so the settings have the window's height.
+
+import type { Locator, Page } from "@playwright/test";
+import { expect, login, openStack, test, violations } from "./fixtures";
+
+const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
+
+// the rows each size must show whole without scrolling (the first settings of 3D network and coverage, in order)
+const ZOOMS = [
+  { name: "150 %", width: 960, height: 600, rows: ["Preset", "Channel to measure", "Signal threshold", "Sensitivity"] },
+  { name: "200 %", width: 720, height: 450, rows: ["Preset", "Channel to measure"] },
+];
+
+for (const zoom of ZOOMS) {
+  test(`at ${zoom.name} zoom Explore shows its first settings beside the stage, whole, with no scrolling`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: zoom.width, height: zoom.height });
+    await login(page);
+    await openStack(page, ["dense", "Packed"], "p1.tif");
+    const panel = inspector(page);
+    await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
+    await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
+    // whole: inside the window and above the foot that stays pinned under the list
+    const foot = (await panel.getByRole("button", { name: "Set up the experiment" }).boundingBox())!;
+    const whole = async (name: string, locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      expect(box, name).not.toBeNull();
+      expect(box.y, name).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, name).toBeLessThanOrEqual(foot.y);
+    };
+    await whole("Settings", panel.getByText("Settings", { exact: true }));
+    for (const row of zoom.rows) await whole(row, panel.getByRole("combobox", { name: row }).or(panel.getByRole("slider", { name: row })));
+    // the stage and the inspector are side by side, and the stage keeps its image
+    const dock = (await panel.boundingBox())!;
+    expect(dock.x).toBeGreaterThan(zoom.width / 3);
+    expect(dock.height).toBeGreaterThan(zoom.height * 0.8);
+    expect(await violations(page)).toEqual([]);
+  });
+}

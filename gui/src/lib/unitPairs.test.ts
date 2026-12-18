@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pairOf, switchUnit, UNIT_PAIRS, unitInForce, withoutReplaced } from "./unitPairs";
+import { pairOf, switchUnit, typedSize, UNIT_PAIRS, unitInForce, unitOfWord, withoutReplaced } from "./unitPairs";
 
 const bg = UNIT_PAIRS[0]!;
 const size = UNIT_PAIRS[1]!;
@@ -85,5 +85,21 @@ describe("a size set in pixels or in µm", () => {
     expect(withoutReplaced({ bg_radius: 0, bg_radius_um: 8 })).toEqual({ bg_radius: 0, bg_radius_um: 8 });
     // the size limit in µm³ replaces the voxel one in the command itself: both are sent
     expect(withoutReplaced({ min_size: 64, min_size_um3: 50 })).toEqual({ min_size: 64, min_size_um3: 50 });
+  });
+});
+
+describe("a unit typed after a size", () => {
+  it("names a unit of the row by the words people write", () => {
+    for (const w of ["px", "PX", "pixel", "pixels", "voxel", "voxels", "px²", "voxels³"]) expect(unitOfWord(w), w).toBe("px");
+    for (const w of ["um", "µm", "μm", "µm²", "um³", "µm 3"]) expect(unitOfWord(w), w).toBe("um");
+    for (const w of ["", "furlongs", "mm", "pxx"]) expect(unitOfWord(w), w).toBeNull();
+  });
+
+  it("is the size as typed, in that unit, with the other cleared where it would still apply", () => {
+    expect(typedSize(bg, "px", 12, { px: INT, um: NUM })).toEqual({ bg_radius: 12, bg_radius_um: 0 });
+    expect(typedSize(bg, "um", 7.5, { px: INT, um: NUM })).toEqual({ bg_radius_um: 7.5, bg_radius: 0 });
+    // the µm size limit replaces the voxel one in the command: choosing voxels clears it, choosing µm³ leaves the voxel one
+    expect(typedSize(size, "px", 64, { px: INT, um: NUM })).toEqual({ min_size: 64, min_size_um3: 0 });
+    expect(typedSize(size, "um", 50, { px: INT, um: NUM })).toEqual({ min_size_um3: 50 });
   });
 });

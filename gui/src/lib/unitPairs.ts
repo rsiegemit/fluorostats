@@ -67,6 +67,20 @@ export function switchUnit(pair: UnitPair, to: Unit, values: Values, params: Rea
   return { [pair[to]]: kept, ...(to === "px" || pair.exclusive ? { [pair[from]]: 0 } : {}) };
 }
 
+/** The unit a word typed after a size names ("px", "voxels", "µm", "um³"), or null for any other word. */
+export function unitOfWord(word: string): Unit | null {
+  const w = word.toLowerCase().replace(/\s+/g, "").replace(/[µμ]/g, "u").replace("²", "2").replace("³", "3");
+  if (/^(px|pixels?|voxels?)[23]?$/.test(w)) return "px";
+  return /^um[23]?$/.test(w) ? "um" : null;
+}
+
+/** The settings to set for a size typed with its unit ("12 px"): the number as typed, in that unit, the other cleared where it would
+    still apply, as `switchUnit` does. The person said the unit, so nothing is converted. */
+export function typedSize(pair: UnitPair, unit: Unit, n: number, params: Readonly<Record<Unit, Bounds>>): Record<string, number> {
+  const other: Unit = unit === "px" ? "um" : "px";
+  return { [pair[unit]]: asSetting(n, params[unit]), ...(unit === "px" || pair.exclusive ? { [pair[other]]: 0 } : {}) };
+}
+
 /** The settings a command refuses beside another that replaces them, by name, and the one that does. */
 export const REPLACED_BY: Readonly<Record<string, string>> = { bg_radius: "bg_radius_um" };
 

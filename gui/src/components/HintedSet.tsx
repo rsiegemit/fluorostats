@@ -6,7 +6,7 @@ import s from "./SettingsForm.module.css";
 export function HintedSet({ label, help, aside, children }: { label: string; help?: string; aside?: string; children: ReactNode }) {
   const legend = useRef<HTMLLegendElement>(null);
   return (
-    <Hint help={help} anchor={legend}>
+    <Hint help={help} label={label} anchor={legend}>
       {(hover) => (
         <DescribedSet>
           <legend ref={legend} className={s.legend} {...hover}>

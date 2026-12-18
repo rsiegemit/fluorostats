@@ -1,7 +1,8 @@
 import { uncalibratedAxes } from "./maths";
 import type { StackMeta } from "@/api/types";
 import { useApp, type Cursor } from "@/app/store";
-import { fmtNumber } from "@/lib/format";
+import type { PreviewObject } from "@/api/client";
+import { fmtNumber, fmtValue } from "@/lib/format";
 import s from "./Viewer.module.css";
 import { objectText, useObjectAt } from "./useObjectAt";
 
@@ -12,12 +13,12 @@ export function pointerText(cursor: Cursor, voxel: StackMeta["voxel_size_um"], w
   const [vz, vy, vx] = voxel;
   // a size the file does not record: where the pointer is in pixels and slices, never in placeholder µm
   const unknown = uncalibratedAxes(source);
-  const depth = withDepth ? (unknown.has("z") ? `, slice ${cursor.z + 1}` : `, ${um(cursor.z * vz)} µm deep`) : "";
+  const depth = withDepth ? (unknown.has("z") ? `, slice ${cursor.z + 1}` : `, ${fmtValue(cursor.z * vz, 1)} µm deep`) : "";
   const value = cursor.value != null ? `, value ${Number.isInteger(cursor.value) ? cursor.value : fmtNumber(cursor.value, 2)}` : "";
   // x and y at one precision, the coarser one's, so "9.99, 12.3" never mixes two and one decimals
   const [x, y] = [cursor.x * vx, cursor.y * vy];
   const digits = Math.max(x, y) < 10 ? 2 : 1;
-  const at = unknown.has("x") || unknown.has("y") ? `${cursor.x}, ${cursor.y} px` : `${fmtNumber(x, digits)}, ${fmtNumber(y, digits)} µm`;
+  const at = unknown.has("x") || unknown.has("y") ? `${cursor.x}, ${cursor.y} px` : `${fmtValue(x, digits)}, ${fmtValue(y, digits)} µm`;
   return `Pointer at ${at}${depth}${value}`;
 }
 
@@ -33,13 +34,20 @@ export function factsText(meta: StackMeta): string {
   return `${size}, ${pixel}${slices}`;
 }
 
+/** The line's words: over a counted object, the object alone (its centre and depth are what the pointer's own place would say,
+    and a longer line lost its depth to the cut at 1100 px); else where the pointer is; else the stack's size and calibration. */
+export function lineText(cursor: Cursor | null, object: PreviewObject | null, meta: StackMeta, withDepth: boolean, projection: string | null): string {
+  if (!cursor) return projection ?? factsText(meta);
+  if (object) return objectText(object, meta.voxel_size_um, meta.voxel_size_source);
+  return pointerText(cursor, meta.voxel_size_um, withDepth, meta.voxel_size_source);
+}
+
 /** The one line under the image: what is under the pointer (and the counted object there, when the outlines show
     objects), else the stack's size and calibration. */
 export function PointerLine({ meta, withDepth, projection }: { meta: StackMeta; withDepth: boolean; projection: string | null }) {
   const cursor = useApp((st) => st.cursor);
   const object = useObjectAt();
-  const at = cursor ? pointerText(cursor, meta.voxel_size_um, withDepth, meta.voxel_size_source) : null;
-  const text = at ? (object ? `${at}. ${objectText(object, meta.voxel_size_um, meta.voxel_size_source)}` : at) : (projection ?? factsText(meta));
+  const text = lineText(cursor, object, meta, withDepth, projection);
   return (
     <p className={s.pointer} aria-live="off">
       {text}

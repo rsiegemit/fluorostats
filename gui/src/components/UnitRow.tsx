@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Param } from "@/api/types";
 import type { Calibration } from "@/lib/calibration";
 import { shownUnits } from "@/lib/metrics";
-import { switchUnit, unitInForce, type Unit, type UnitPair } from "@/lib/unitPairs";
+import { switchUnit, typedSize, unitInForce, unitOfWord, type Unit, type UnitPair } from "@/lib/unitPairs";
 import { UnitSelect } from "./Form";
 import { Slider } from "./Slider";
 import { bounds, limitsOf, openOf, zeroLabelOf, type SettingValues } from "./settingsModel";
@@ -36,6 +36,15 @@ export function UnitRow({ pair, px, um, values, onChange, onApply, calibration }
     setChosen(to);
     onApply(switchUnit(pair, to, values, { px, um }, calibration));
   };
+  // a unit typed after the number ("12 px" in a µm box) is the row's other unit chosen, with the number as typed
+  const typedUnit = (word: string, n: number): boolean | "own" => {
+    const to = unitOfWord(word);
+    if (to === null) return false;
+    if (to === unit) return "own";
+    setChosen(to);
+    onApply(typedSize(pair, to, n, { px, um }));
+    return true;
+  };
   // on files with no pixel size the µm setting reads in pixels (`shownUnits`): both are then pixels (a count, or an area at 1 µm
   // per pixel), one thing to say, never a choice between "px" and "px²"
   const pixelsOnly = units.px === units.um || units.um !== (um.unit ?? "");
@@ -63,6 +72,7 @@ export function UnitRow({ pair, px, um, values, onChange, onApply, calibration }
       unitControl={menu}
       integer={p.kind === "integer"}
       zeroLabel={zeroLabelOf(p)}
+      acceptWord={menu ? typedUnit : undefined}
     />
   );
 }

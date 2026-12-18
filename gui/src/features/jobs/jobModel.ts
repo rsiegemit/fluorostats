@@ -229,12 +229,24 @@ export function viewedJob(pathname: string, search: string): string | null {
   return new URLSearchParams(search).get("job");
 }
 
+/** The folder of the run the results route shows: the one named in `?path=` (a run opened from disk), else that of the job in `?job=`. */
+function viewedFolder(pathname: string, search: string, jobs: readonly Pick<Job, "id" | "output_dir">[]): string | null {
+  if (!pathname.startsWith("/results")) return null;
+  const params = new URLSearchParams(search);
+  const job = params.get("job");
+  return params.get("path") ?? (job ? (jobs.find((j) => j.id === job)?.output_dir ?? null) : null);
+}
+
 /** Whether how a run ended is already on screen, so no notice offers to open it: its own results (or Running screen), or,
-    for a repeat of the run on screen, that run's Sweep tab, which reads the repeats back as they finish. */
-export function endOnScreen(job: Pick<Job, "id" | "sweep">, pathname: string, search: string): boolean {
+    for a repeat of the run on screen (a sweep names the folder of the run it repeats, `sweep.parent`), that run's Sweep tab,
+    which reads the repeats back as they finish. The run on screen may itself be one of the repeats: the same sweep. */
+export function endOnScreen(job: Pick<Job, "id" | "sweep">, pathname: string, search: string, jobs: readonly Pick<Job, "id" | "output_dir" | "sweep">[] = []): boolean {
   const viewed = viewedJob(pathname, search);
-  if (viewed === null) return false;
-  return job.id === viewed || (job.sweep?.parent === viewed && new URLSearchParams(search).get("tab") === "sweep");
+  if (viewed !== null && job.id === viewed) return true;
+  const folder = viewedFolder(pathname, search, jobs);
+  if (!job.sweep || folder === null || new URLSearchParams(search).get("tab") !== "sweep") return false;
+  const sweepOf = jobs.find((j) => j.output_dir === folder && j.sweep)?.sweep?.parent ?? folder;
+  return job.sweep.parent === sweepOf;
 }
 
 /** The kinds of side run set up in a dialog on a table or stack (not in Experiment). */

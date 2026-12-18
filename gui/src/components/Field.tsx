@@ -15,6 +15,8 @@ type HoverProps = { onPointerEnter: () => void; onPointerLeave: () => void };
 interface HintProps {
   /** One sentence on what the setting does. Never shown under the row. */
   help?: ReactNode;
+  /** The setting's name, which the panel's help line puts before the help. */
+  label?: string;
   /** The label the tooltip sits above. */
   anchor: RefObject<HTMLElement>;
   /** The row; spread the hover props on its label. */
@@ -26,14 +28,18 @@ interface HintProps {
  * the label, and, when the control takes keyboard focus, in the panel's help line (`FocusHelpLine`) or, where there is
  * none, in a tooltip; always read out as the control's description by screen readers.
  */
-export function Hint({ help, anchor, children }: HintProps) {
+export function Hint({ help, label, anchor, children }: HintProps) {
   const descId = useId();
   const t = useTooltip(anchor, help, "top");
   const line = useFocusHelp();
   // the keyboard's focus is said in the panel's line when there is one on screen: a tooltip would cover the rows above
   const onFocus = (e: FocusEvent<HTMLElement>) => {
-    if (!line) t.focus(e.target);
-    else if (keyboardFocus(e.target) && !line.show(help)) t.focus(e.target);
+    if (!line) return t.focus(e.target);
+    if (!keyboardFocus(e.target)) return;
+    if (!line.show({ label, help })) return t.focus(e.target);
+    // the line takes its room over the foot: the list above shrinks by it, and the control must stay in view
+    const el = e.target;
+    requestAnimationFrame(() => el.scrollIntoView?.({ block: "nearest" }));
   };
   const onBlur = () => {
     line?.clear();
@@ -69,7 +75,7 @@ interface FieldProps {
 export function Field({ label, help, htmlFor, children, inline = true, note }: FieldProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   return (
-    <Hint help={help} anchor={labelRef}>
+    <Hint help={help} label={label} anchor={labelRef}>
       {(hover) => (
         <div className={clsx(s.field, inline && s.inline)}>
           <div ref={labelRef} className={s.labelBox} {...hover}>

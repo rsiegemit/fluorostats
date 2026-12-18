@@ -58,7 +58,7 @@ export const PLACEHOLDER = {
   settingRow: 22,
   resultRow: 16,
   sheet: { title: { w: 160, h: 16 }, line: 12 },
-  blankPicker: { w: 150, h: 28 },
+  blankPicker: { h: 28 },
   volume: { w: 220, h: 10 },
 } as const;
 
