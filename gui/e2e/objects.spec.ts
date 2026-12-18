@@ -22,14 +22,13 @@ test("Explore shows each counted object in its own colour, the one under the poi
   const image = page.getByRole("group", { name: /Arrow keys step a slice/ });
   const box = (await image.boundingBox())!;
   const line = page.locator("p[aria-live=off]").first();
-  await expect(async () => {
-    for (const f of [0.5, 0.35, 0.65, 0.42, 0.58]) {
-      await page.mouse.move(box.x + box.width * f, box.y + box.height * f);
-      await page.waitForTimeout(150);
-      if ((await line.textContent())?.includes("Object")) break;
-    }
-    await expect(line).toHaveText(/Object \d+: [\d,]+ µm³, [\d.]+ µm across, centre at [\d.]+, [\d.]+ µm, [\d.]+ µm deep/, { timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  // each point rested on asks the server which object is there (null on background): the first that names one is the line's
+  for (const f of [0.5, 0.35, 0.65, 0.42, 0.58]) {
+    const asked = page.waitForResponse((r) => /\/api\/preview\/[^/]+\/object\?/.test(r.url()));
+    await page.mouse.move(box.x + box.width * f, box.y + box.height * f);
+    if ((await (await asked).json()) !== null) break;
+  }
+  await expect(line).toHaveText(/Object \d+: [\d,]+ µm³, [\d.]+ µm across, centre at [\d.]+, [\d.]+ µm, [\d.]+ µm deep/);
 
   // everything found, in the one ink, and back
   await show.getByRole("radio", { name: "Found" }).click();

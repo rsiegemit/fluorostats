@@ -35,13 +35,12 @@ export async function openSettingGroups(scope: Page | Locator, ...names: string[
   // the groups come with the settings, which load after the page: wait for the first of them
   await head(`(${labels.join("|")})`).first().waitFor();
   for (const label of labels) {
-    // a group the spec names is one it needs: it may not be drawn yet, and a late render of the form may shut it again
+    // a group the spec names is one it needs: it may not be drawn yet. Once open it stays open (`useOpenGroups` keeps it by
+    // id however often the form is drawn again), so it is clicked once at most: a second click would shut it
     if (names.length) await head(label).first().waitFor();
     else if (!(await head(label).count())) continue;
-    await expect(async () => {
-      if ((await head(label).first().getAttribute("aria-expanded")) === "false") await head(label).first().click();
-      await expect(head(label).first()).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 });
-    }).toPass({ timeout: 10_000 });
+    if ((await head(label).first().getAttribute("aria-expanded")) === "false") await head(label).first().click();
+    await expect(head(label).first()).toHaveAttribute("aria-expanded", "true");
   }
 }
 
