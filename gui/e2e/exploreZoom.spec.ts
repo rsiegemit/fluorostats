@@ -44,7 +44,7 @@ for (const zoom of ZOOMS) {
 }
 
 // a square stack (Live/Dead's) in the same window: the depth column is a strip, so the image takes the stage's width, as far as the
-// stage's height lets it (it was 62 % of it, 218 px of 350, beside a column of words)
+// stage's height lets it (it was 62 % of it, 218 px of 350, beside a column of words), its words under it and none over it
 test("at 200 % zoom a square stack's image is at least 80 % of the stage's width, the depth column a strip beside it", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 720, height: 450 });
@@ -61,6 +61,19 @@ test("at 200 % zoom a square stack's image is at least 80 % of the stage's width
   expect(Math.abs(strip.y - box.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(strip.height - box.height)).toBeLessThanOrEqual(2);
   expect(strip.x).toBeGreaterThanOrEqual(box.x + box.width);
-  await expect(page.getByText(/^slice \d+$/)).toBeVisible();
+  // nothing of it is over the image: the plane's words (depth, slice, count) are on the line under it, in the page's ink on its ground,
+  // never on a plate over cells that may be bright
+  await expect(picture.getByText(/slice \d+/)).toHaveCount(0);
+  const words = page.getByText(/^\d[\d,.]* µm · slice \d+/);
+  await expect(words).toBeVisible();
+  const line = (await words.boundingBox())!;
+  expect(line.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
+  expect(line.x).toBeGreaterThanOrEqual(box.x);
+  // no plate drawn over the image corner: what is at its top right, inside it, is the image itself
+  const over = await picture.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return document.elementsFromPoint(r.right - 8, r.top + 8).filter((e) => e !== el && !el.contains(e) && !e.contains(el) && e !== document.body && e !== document.documentElement).map((e) => e.className);
+  });
+  expect(over.filter((c) => /plate|marker/i.test(String(c)))).toEqual([]);
   expect(await violations(page)).toEqual([]);
 });
