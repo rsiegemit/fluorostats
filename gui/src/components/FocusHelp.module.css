@@ -1,15 +1,11 @@
 /* The help of the setting the keyboard is on, under its name, over the panel's foot: nothing until a setting has the focus, then
-   at most two lines (a longer sentence is cut with an ellipsis: the control reads all of it, and the pointer's tooltip shows all of it). */
+   the whole sentence, as many lines as it takes: a sentence cut short is one a person on the keyboard cannot read (the pointer's
+   tooltip shows all of it), and no line of it is ever hidden. A panel too short for that has the tooltip instead (its stylesheet). */
 .line {
-  display: -webkit-box;
   margin: 0;
-  overflow: hidden;
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 /* the setting's name, in the ink of a label */
 .name {

@@ -9,6 +9,7 @@ import { niceScaleBar } from "./maths";
 import type { PlanesState } from "./planes";
 import type { View } from "./view";
 import s from "./Viewer.module.css";
+import { stopped } from "@/lib/format";
 
 /** The axis the depth column steps along, how many planes it has, and their spacing. */
 export interface Step {
@@ -86,7 +87,7 @@ export function StackAlert({ channelCount, stageError, saveError }: AlertProps) 
     <div className={s.alert}>
       {stageError ? (
         <Notice tone="error" title="This slice could not be shown">
-          {stageError.message}. Try another plane, or open the stack again.
+          {stopped(stageError.message)} Try another plane, or open the stack again.
         </Notice>
       ) : saveError ? (
         <Notice tone="error" title="The PNG was not saved">

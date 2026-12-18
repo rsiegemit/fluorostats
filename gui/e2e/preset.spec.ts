@@ -72,6 +72,102 @@ test("the Experiment's preset heads its settings and fills them", async ({ page 
   expect(await violations(page)).toEqual([]);
 });
 
+/** The Experiment on the dense folder with the Dense nuclei preset chosen: its settings column, and the preset menu. */
+async function experimentWithPreset(page: Page) {
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "dense"))}`);
+  const heading = page.getByRole("heading", { level: 2, name: "3D network and coverage" });
+  await page.getByRole("heading", { level: 2 }).first().waitFor();
+  if (!(await heading.count())) {
+    await page.getByRole("button", { name: /^Analysis: / }).click();
+    await page.getByRole("menuitemradio", { name: /^3D network and coverage/ }).click();
+  }
+  await expect(heading).toBeVisible();
+  const side = page.getByRole("complementary", { name: "Analysis and run" });
+  const preset = side.getByRole("combobox", { name: "Preset" });
+  await preset.selectOption("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
+  return { side, preset };
+}
+
+/** A stack opened in Explore from its tile (as Finder opens a file), and Experiment again by the top bar. */
+const openTileAndReturn = async (page: Page, inExplore?: () => Promise<void>) => {
+  await page.locator("[data-tile] [role=button]").first().dblclick();
+  await expect(page.getByRole("heading", { level: 1, name: "p1", exact: true })).toBeVisible();
+  await inExplore?.();
+  await page.getByRole("banner").getByRole("link", { name: "Experiment" }).click();
+};
+
+/** Run what is set up, and the job it submits. */
+async function submitted(page: Page, side: ReturnType<Page["locator"]>) {
+  await expect(side.getByText("Ready to run.")).toBeVisible();
+  const posted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  await side.getByRole("button", { name: "Run the experiment" }).click();
+  const body = (await posted).postDataJSON() as { kind: string; params: Record<string, unknown> };
+  await page.waitForURL(/\/results\?job=/, { timeout: 180_000 });
+  return body;
+}
+
+test("an Experiment's preset and the values it filled survive a visit to Explore, and the run is submitted with the preset", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { side, preset } = await experimentWithPreset(page);
+  await openTileAndReturn(page);
+  // what was chosen is as it was left: Explore had nothing tuned, so it has nothing to put in its place
+  await expect(preset).toHaveValue("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
+  expect(await submitted(page, side)).toMatchObject({ kind: "quant3d", params: { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 1 } });
+});
+
+/** In Explore, on what the experiment chose: its preset and the settings it filled are there, and one setting is changed. */
+async function changeOneInExplore(page: Page, sensitivity = "1") {
+  const panel = inspector(page);
+  await expect(panel.getByRole("combobox", { name: "Preset" })).toHaveValue("dense_nuclei");
+  await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  const box = panel.getByLabel("Sensitivity value", { exact: true });
+  await expect(box).toHaveValue(sensitivity);
+  await box.fill("0.8");
+  await box.blur();
+  await expect(box).toHaveValue("0.8");
+  await expect(panel.getByRole("combobox", { name: "Preset" })).toHaveValue("dense_nuclei");
+}
+
+/** Back in Experiment, the preset stays with what it filled and the one change is on it, and the run is submitted so. */
+async function expectPresetAndChange(page: Page, side: ReturnType<Page["locator"]>) {
+  await expect(side.getByRole("combobox", { name: "Preset" })).toHaveValue("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("0.8");
+  expect(await submitted(page, side)).toMatchObject({ kind: "quant3d", params: { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 0.8 } });
+}
+
+test("a setting changed in Explore, on a stack opened from an Experiment's tile, is added to the Experiment's preset, never replaces it", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { side } = await experimentWithPreset(page);
+  // Explore starts from what the experiment chose: its preset and the settings it filled
+  await openTileAndReturn(page, () => changeOneInExplore(page));
+  await expectPresetAndChange(page, side);
+});
+
+test("the same through the top bar's Explore tab, to the stack open there from before", async ({ page }) => {
+  test.setTimeout(240_000);
+  await login(page);
+  await openStack(page, ["dense", "Packed"], "p1.tif");
+  const bar = page.getByRole("banner");
+  await bar.getByRole("link", { name: "Experiment" }).click();
+  await page.getByRole("button", { name: "Fill from dense" }).click();
+  await page.getByRole("button", { name: /^Analysis: / }).click();
+  await page.getByRole("menuitemradio", { name: /^3D network and coverage/ }).click();
+  const side = page.getByRole("complementary", { name: "Analysis and run" });
+  await side.getByRole("combobox", { name: "Preset" }).selectOption("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
+  // the same dataset's stack is open in Explore: it starts from what the experiment chose
+  await bar.getByRole("link", { name: "Explore" }).click();
+  await changeOneInExplore(page);
+  await bar.getByRole("link", { name: "Experiment" }).click();
+  await expectPresetAndChange(page, side);
+});
+
 test("2D coverage takes the preset with its 2D size limit, and None puts the settings back", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page);

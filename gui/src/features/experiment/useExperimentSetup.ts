@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import type { AnalysisId, Manifest } from "@/api/types";
 import type { GivenValues, SettingValues } from "@/components";
 import { useApp, type PendingRun } from "@/app/store";
@@ -134,11 +134,55 @@ export function exploreTune(stackPath: string | null): PendingRun | null {
 /** One string per tune: equal strings, the same tune. */
 export const tuneKey = (t: PendingRun | null) => (t ? JSON.stringify([t.analysis, t.stackPath, t.settings]) : null);
 
+/** Explore's tune to put to the experiment when it is shown by its tab, or null: none while Explore holds no values of its own for
+    the analysis (`explored`: nothing was tuned in it, nor put back), which would replace what the experiment chose (a preset and
+    the settings it filled among it) with an empty set; none for the one already taken (`seen`). While the experiment is `held`
+    (of another dataset, the user yet to say which to keep) it waits as a pending run whatever it holds. */
+export function tuneToTake(tune: PendingRun | null, explored: boolean, seen: string | null | undefined, held: boolean): PendingRun | null {
+  if (!tune) return null;
+  return held || (explored && tuneKey(tune) !== seen) ? tune : null;
+}
+
 /** Whether the settings still are what a tune gave (the preview's blank aside, which is not a setting). */
 export function tuneHolds(settings: SettingValues | undefined, tuned: SettingValues | null): boolean {
   if (!tuned) return false;
   const names = new Set([...Object.keys(settings ?? {}), ...Object.keys(tuned)].filter((n) => n !== "blank"));
   return [...names].every((n) => JSON.stringify(settings?.[n]) === JSON.stringify(tuned[n]));
+}
+
+/** The experiment's settings for its analysis, put to Explore as its starting values for a stack opened from one of its tiles: what
+    is seen and changed there is what the experiment chose (a preset, the settings it filled), and a change taken back adds to it.
+    Nothing where the experiment has chosen none (the blank is Explore's own choice, never a setting). */
+const EXPLORE_PATH = "/";
+
+/** Whether leaving Experiment for `pathname` seeds Explore: it is Explore, with a stack open, and that stack is of the experiment's
+    dataset (not `elsewhere`: Explore would start from settings chosen for other data). */
+export const seedsExplore = (pathname: string, stackPath: string | null, elsewhere: boolean) => pathname === EXPLORE_PATH && !!stackPath && !elsewhere;
+
+export function seedExplore() {
+  const seed = experimentSeed(kept);
+  if (seed) useAnalyze.getState().seed(seed.analysis, seed.settings);
+}
+
+/** What `seedExplore` puts to Explore: the analysis and the settings the experiment chose for it, or null where it chose none. */
+export function experimentSeed(experiment: Pick<Kept, "analysisId" | "overrides"> | null): { analysis: AnalysisId; settings: SettingValues } | null {
+  const analysis = experiment?.analysisId;
+  const settings = Object.fromEntries(Object.entries((analysis && experiment.overrides[analysis]) || {}).filter(([name]) => name !== "blank"));
+  return analysis && Object.keys(settings).length > 0 ? { analysis, settings } : null;
+}
+
+/** Leaving Experiment for Explore by whatever way (the top bar, the View menu, ⌘1, the palette, Back): Explore starts from what the
+    experiment chose, as a tile's open does (`seedExplore`), so a change made there is added to it when its tune is taken back. Not
+    where Explore has no stack open, nor where the stack open is of another dataset than the experiment's (`elsewhere`). */
+function useSeedOnLeaving(elsewhere: boolean) {
+  const apart = useRef(elsewhere);
+  apart.current = elsewhere;
+  useEffect(
+    () => () => {
+      if (seedsExplore(window.location.pathname, useApp.getState().stackPath, apart.current)) seedExplore();
+    },
+    [],
+  );
 }
 
 /** The values the app set rather than the person, for the settings form (`GivenValues`): Explore's tune (`tuned`, when
@@ -200,8 +244,9 @@ function useTakeTune(held: boolean, set: TuneSetters) {
   const pendingRun = useApp((st) => st.pendingRun);
   const setPendingRun = useApp((st) => st.setPendingRun);
   useEffect(() => {
-    const tune = exploreTune(useApp.getState().stackPath);
-    if (!useApp.getState().pendingRun && tune && (tuneKey(tune) !== kept?.tuneSeen || held)) setPendingRun(tune);
+    const own = exploreTune(useApp.getState().stackPath);
+    const tune = tuneToTake(own, !!own && useAnalyze.getState().values[own.analysis] !== undefined, kept?.tuneSeen, held);
+    if (!useApp.getState().pendingRun && tune) setPendingRun(tune);
   }, [setPendingRun, held]);
   useEffect(() => {
     if (!pendingRun || held) return;
@@ -255,6 +300,7 @@ export function useExperimentSetup(open: string | null = null) {
   const elsewhere = fromElsewhere(draftPaths(draft), open);
   const switchPending = keptOn !== open && elsewhere;
   useTakeTune(switchPending, { setAnalysisId, setOverrides, setTunedOn, setTunedFor, setTuned, setTuneSeen });
+  useSeedOnLeaving(elsewhere);
 
   /** Keep the experiment as it is beside the open dataset: its tune is passed over, and the question not asked again. */
   const keepThisOne = () => {

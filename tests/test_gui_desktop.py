@@ -60,7 +60,8 @@ def test_a_refused_folder_tells_the_desktop_app_its_menu_and_a_browser_the_comma
     assert "Open Folder" in said and "--root" not in said and "fluorostats gui" not in said
     browser = client_for(settings).get(url).json()["detail"]
     assert "--root" in browser and "Open Folder" not in browser
-    assert "File › Open Folder…" in said
+    assert said.endswith("File › Open Folder…")  # its own mark ends it: no stop after the ellipsis
+    assert browser.endswith("with --root and that folder.") and ".." not in browser
 
 
 def test_app_data_dir_per_platform(tmp_path):

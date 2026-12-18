@@ -355,6 +355,10 @@
 /* A low window (a 1280 x 800 one at 150 % or 200 % zoom, 600 or 450 px tall): the analysis's name, its state and the numbers take
    a line each, a number beside its label, so the settings under them keep room for rows instead of a strip. */
 @media (max-height: 699px) {
+  /* the whole sentence needs room a window this short does not have over its list: the help is the tooltip again */
+  .focusHelp {
+    display: none;
+  }
   .top {
     gap: var(--space-1);
     padding: var(--space-3) var(--space-4);

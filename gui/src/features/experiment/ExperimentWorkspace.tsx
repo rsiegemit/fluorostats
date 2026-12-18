@@ -18,6 +18,7 @@ import { useRunningJob } from "./useRunningJob";
 import s from "./ExperimentWorkspace.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { stopped } from "@/lib/format";
 
 /** The run Experiment shows: the one named in the address (?job=), else the last run this page started while it runs. */
 function useShownRun(): [string | null, () => void] {
@@ -116,7 +117,7 @@ function CatalogGate({ catalog, children }: { catalog: ReturnType<typeof useAnal
     return (
       <div className={s.loading}>
         <Notice tone="error" title="The analyses could not be loaded.">
-          {catalog.error.message}. Check that {APP_NAME} is still running, then reload the page.
+          {stopped(catalog.error.message)} Check that {APP_NAME} is still running, then reload the page.
         </Notice>
       </div>
     );

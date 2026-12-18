@@ -9,7 +9,7 @@ import { methodsParagraph } from "@/lib/analyses";
 import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
-import { basename, fileStem } from "@/lib/format";
+import { basename, fileStem, stopped } from "@/lib/format";
 import { depthUnitsOf, type PixelUnits, shownUnits } from "@/lib/metrics";
 import { metaCalibration } from "@/lib/calibration";
 import { usePixelUnits } from "@/lib/usePixelUnits";
@@ -55,7 +55,7 @@ export function AnalyzePanel() {
     return (
       <div className={s.pad}>
         <Notice tone="error" title="The list of analyses could not be loaded">
-          {analyses.error instanceof Error ? `${analyses.error.message}. ` : ""}Check that {APP_NAME} is still running, then reload the page.
+          {analyses.error instanceof Error ? `${stopped(analyses.error.message)} ` : ""}Check that {APP_NAME} is still running, then reload the page.
         </Notice>
       </div>
     );
@@ -160,10 +160,10 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const meta = useMeta(stackPath);
   const health = useHealth();
 
-  const { setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
+  const { setAnalysis, values: allValues, seeded, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const id = analysis.id;
   const { folderDepth, fitted, settled: fitSettled } = useFittedDefaults(analysis, meta.data, stackPath, catalogWindows(analysis) !== undefined);
-  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, fitted), [allValues, id, analysis, meta.data, fitted]);
+  const values = useMemo(() => allValues[id] ?? { ...stackDefaults(analysis, meta.data, fitted), ...seeded[id] }, [allValues, seeded, id, analysis, meta.data, fitted]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, group, averaged, blankSettled, blankWait } = useBlankChoice(stackPath, analysis.uses_blank, !!analysis.several_blanks, blanks);
