@@ -24,4 +24,16 @@ describe("CommandPalette", () => {
     expect(useCommands).toHaveBeenCalled();
     expect(screen.getByRole("combobox")).toBeInTheDocument();
   });
+
+  it("keeps each stack opened among the recent ones while it is shut (Home's Recent reads them)", async () => {
+    const { useApp } = await import("@/app/store");
+    const { readRecent } = await import("@/lib/recent");
+    render(
+      <MemoryRouter>
+        <CommandPalette />
+      </MemoryRouter>,
+    );
+    act(() => useApp.getState().openStack("/d/B/b1.tif"));
+    expect(readRecent(window.localStorage)).toContain("/d/B/b1.tif");
+  });
 });
