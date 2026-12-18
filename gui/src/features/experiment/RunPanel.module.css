@@ -278,4 +278,9 @@
   .foot[data-asking] .scope {
     overflow: visible;
   }
+  /* the column scrolls under the pinned foot: a line between them would sit at the end of the page, out of sight from the
+     setting; the keyboard's help is a tooltip again */
+  .focusHelp {
+    display: none;
+  }
 }
