@@ -2,6 +2,7 @@
 // bounded LRU of decoded planes and de-duplicated, throttled prefetching so
 // scrubbing through depth is instant.
 
+import { httpWords } from "@/api/httpWords";
 import { useEffect, useState } from "react";
 import { Lru } from "./lru";
 import { cannotDecode } from "@/lib/hostCopy";
@@ -51,7 +52,7 @@ async function decode(blob: Blob): Promise<Plane> {
 async function fetchPlane(url: string): Promise<Plane> {
   const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) {
-    let message = `${res.status} ${res.statusText}`;
+    let message = httpWords(res.status); // never the bare status line
     try {
       const body = await res.json();
       if (typeof body?.detail === "string") message = body.detail;
