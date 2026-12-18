@@ -155,6 +155,21 @@ describe("LibrarySheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // arrow keys did nothing and nothing showed focus: the sheet opened with the focus on its own container
+  it("opens with the focus on its filter, and Escape clears a filter before it puts the sheet away", async () => {
+    const onClose = vi.fn();
+    wrap(<LibrarySheet start={Agar} onClose={onClose} />);
+    const filter = await screen.findByRole("textbox", { name: "Filter this folder" });
+    expect(filter).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Library" })).not.toHaveFocus();
+    fireEvent.change(filter, { target: { value: "control" } });
+    fireEvent.keyDown(filter, { key: "Escape" });
+    expect(filter).toHaveValue("");
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(filter, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("names the folder in view in its path when the head is the allowed-folder picker", async () => {
     api.roots.mockResolvedValue({ roots: ["/data", "/other"], workdir: "/work" });
     wrap(<LibrarySheet start={Agar} onClose={() => {}} />);

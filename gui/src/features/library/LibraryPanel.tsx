@@ -1,5 +1,5 @@
 import { failureText } from "@/lib/missing";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search, X } from "lucide-react";
@@ -36,8 +36,9 @@ function entryAction(e: Entry, navigate: NavigateFunction, open: (e: Entry) => v
 }
 
 /** The left dock of Explore and Experiment: browse the allowed folders, open stacks, drag them onto conditions.
-    `headAction` sits at the end of the header (Experiment's collapse button). */
-export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNode; startFolder?: string | null } = {}) {
+    `headAction` sits at the end of the header (Experiment's collapse button). `focusFilter`: the filter field has the
+    focus as it is drawn, so typing filters and the arrow keys reach the list (the drawer over the rail). */
+export function LibraryPanel({ headAction, startFolder, focusFilter }: { headAction?: ReactNode; startFolder?: string | null; focusFilter?: boolean } = {}) {
   const library = useLibraryFolder(startFolder);
   const { go, filter, setFilter, missing, crumbs } = library;
   const { data: formats } = useFormats();
@@ -45,6 +46,9 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
   const navigate = useNavigate();
   const stackPath = useApp((st) => st.stackPath);
   const openStack = useApp((st) => st.openStack);
+  useEffect(() => {
+    if (focusFilter) filterRef.current?.focus({ preventScroll: true });
+  }, [focusFilter]);
 
   const open = (e: Entry) => {
     if (e.kind === "folder") go(e.path);
@@ -153,7 +157,11 @@ function FilterBox({ filter, onFilter, inputRef }: FilterBoxProps) {
         aria-label="Filter this folder"
         onChange={(ev) => onFilter(ev.target.value)}
         onKeyDown={(ev) => {
-          if (ev.key === "Escape") onFilter("");
+          // Escape clears a filter first; with none to clear it is the sheet's (it puts the library away)
+          if (ev.key === "Escape" && filter) {
+            ev.preventDefault();
+            onFilter("");
+          }
           if (ev.key === "ArrowDown") {
             ev.preventDefault();
             (ev.currentTarget.closest(`.${s.panel}`)?.querySelector('[role="listbox"]') as HTMLElement | null)?.focus();
