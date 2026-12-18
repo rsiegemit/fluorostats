@@ -30,6 +30,8 @@ export interface ParentRun {
   tool?: AnalysisId | null;
   /** The measures its mixed units left out (`measuresLeftOut`): the board never draws or tests them, and no picker lists them. */
   leftOut?: readonly string[];
+  /** The data folder the run read, beside which a command's second input is chosen (`truthStart`). */
+  read?: string;
 }
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
