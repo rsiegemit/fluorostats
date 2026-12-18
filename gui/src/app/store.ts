@@ -149,7 +149,8 @@ export const useApp = create<AppState>((set) => ({
   setOpening: (opening) => set({ opening }),
   startNote: null,
   setStartNote: (startNote) => set({ startNote }),
-  openStack: (path) => set({ stackPath: path, overlay: null, signal: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] }),
+  // the stack open already (its tile clicked again): its view is kept, as the viewer sets channels only when a stack is read
+  openStack: (path) => set((s) => (s.stackPath === path ? { compare: [] } : { stackPath: path, overlay: null, signal: null, cursor: null, channels: [], index: { z: 0, y: 0, x: 0 }, camera3d: null, compare: [] })),
   compare: [],
   setCompare: (compare) => set({ compare }),
 
