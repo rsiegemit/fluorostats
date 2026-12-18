@@ -1,5 +1,5 @@
 import { useAnalyze } from "@/features/analyze/analyzeStore";
-import { exploreTune } from "./useExperimentSetup";
+import { exploreTune, tuneKey, tuneToTake } from "./useExperimentSetup";
 
 beforeEach(() => useAnalyze.setState({ analysis: "depth", owner: "/data/Set A", claim: false, chosenFor: {}, values: { depth: { channel: 0 } }, changed: {}, blanks: {}, fromRun: null }));
 
@@ -44,5 +44,27 @@ describe("exploreTune", () => {
   it("is a run's analysis while it waits for its dataset", () => {
     useAnalyze.setState({ owner: null, claim: true });
     expect(exploreTune("/data/Set B/s1.tif")?.analysis).toBe("depth");
+  });
+});
+
+describe("tuneToTake", () => {
+  const tune = { analysis: "quant3d", settings: {}, stackPath: "/data/Set A/s1.tif", changed: false } as const;
+
+  // what an Experiment chose (a preset, the settings it filled) was replaced by Explore's empty tune on the trip to Explore and back
+  it("is nothing where Explore holds no values of its own: the experiment's settings stay as chosen", () => {
+    expect(tuneToTake(tune, false, null, false)).toBeNull();
+  });
+
+  it("is Explore's tune where it holds values, once: not again while it is the one taken", () => {
+    const tuned = { ...tune, settings: { threshold: "otsu" }, changed: true };
+    expect(tuneToTake(tuned, true, null, false)).toEqual(tuned);
+    expect(tuneToTake(tuned, true, tuneKey(tuned), false)).toBeNull();
+    // put back to the stack's own, Explore still holds them, and the experiment follows
+    expect(tuneToTake({ ...tuned, settings: {}, changed: false }, true, tuneKey(tuned), false)?.changed).toBe(false);
+  });
+
+  it("waits as a pending run while the experiment is of another dataset and held, whatever Explore holds", () => {
+    expect(tuneToTake(tune, false, null, true)).toEqual(tune);
+    expect(tuneToTake(null, true, null, true)).toBeNull();
   });
 });

@@ -72,6 +72,36 @@ test("the Experiment's preset heads its settings and fills them", async ({ page 
   expect(await violations(page)).toEqual([]);
 });
 
+test("an Experiment's preset and the values it filled survive a visit to Explore, and the run is submitted with the preset", async ({ page }) => {
+  test.setTimeout(240_000);
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "dense"))}`);
+  const heading = page.getByRole("heading", { level: 2, name: "3D network and coverage" });
+  await page.getByRole("heading", { level: 2 }).first().waitFor();
+  if (!(await heading.count())) {
+    await page.getByRole("button", { name: /^Analysis: / }).click();
+    await page.getByRole("menuitemradio", { name: /^3D network and coverage/ }).click();
+  }
+  await expect(heading).toBeVisible();
+  const side = page.getByRole("complementary", { name: "Analysis and run" });
+  const preset = side.getByRole("combobox", { name: "Preset" });
+  await preset.selectOption("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
+  // a stack opened in Explore from its tile (as Finder opens a file), and back by the top bar
+  await page.locator("[data-tile] [role=button]").first().dblclick();
+  await expect(page.getByRole("heading", { level: 1, name: "p1", exact: true })).toBeVisible();
+  await page.getByRole("banner").getByRole("link", { name: "Experiment" }).click();
+  // what was chosen is as it was left: Explore had nothing tuned, so it has nothing to put in its place
+  await expect(preset).toHaveValue("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
+  await expect(side.getByText("Ready to run.")).toBeVisible();
+  const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  await side.getByRole("button", { name: "Run the experiment" }).click();
+  expect((await submitted).postDataJSON()).toMatchObject({ kind: "quant3d", params: { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 1 } });
+  await page.waitForURL(/\/results\?job=/, { timeout: 180_000 });
+});
+
 test("2D coverage takes the preset with its 2D size limit, and None puts the settings back", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page);
