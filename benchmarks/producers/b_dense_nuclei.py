@@ -22,17 +22,21 @@ Sets (``SETS``), data under ``$FLUOROSTATS_DATA/dense_nuclei/<set>/``: ``images/
 channel, (z, y, x)) and ``masks/<stem>.tif`` (3D instance labels) or ``points/<stem>.csv`` (nucleus
 centres, columns axis-0..2 = z, y, x in voxels); NIS3D also ``conf/<stem>.tif``. Voxel size (z, y, x) µm
 as given in ``SETS`` (passed to quant3d), or the file's own (HT-29).
-  HT29          Bruch et al. 2025, Zenodo 11240362: the 3 annotated patches (one specimen).
-  LSS, MaCS_test CellTouch, Grexa et al., Zenodo 24563346: the 2 LSS volumes and the 3 MaCS test volumes
-                (MaCS: the nucleus plane, channel 2 of the last axis, of each RGB file).
-  LSFM          Van De Looverbosch et al. 2025, Zenodo 11636385: the 18 SH-SY5Y test patches (centroids).
-  Platynereis, Mouse_skull  EmbedSeg (Lalit et al. 2022) Platynereis-Nuclei-CBG test (2) and
-                Mouse-Skull-Nuclei-CBG test (1).
-  BlastoSPIM1   BlastoSPIM 1.0 test set, modified-SNR volumes (30).
-  NIS3D_zf1     NIS3D, Zebrafish_1 (1); truth in its undefined regions (conf 1) removed and predictions
-                mostly inside them dropped.
-  Organoids     Kok, Zheng et al., Zenodo 21320892: 29 SiR-DNA volumes (3 organoids, every 10th frame),
-                OrganoidTracker nucleus centres of crypt cells only.
+  HT29          Bruch et al. 2025, Zenodo 11240362 (CC BY 4.0): the 3 annotated patches (one specimen).
+  LSS, MaCS_test CellTouch, Grexa et al., Zenodo 24563346 (CC BY-NC 4.0): the 2 LSS volumes and the 3
+                MaCS test volumes (MaCS: the nucleus plane, channel 2 of the last axis, of each RGB file).
+  LSFM          Van De Looverbosch et al. 2025, Zenodo 11636385 (newest version 14138806, same data files;
+                CC BY 4.0): the 18 SH-SY5Y test patches (centroids).
+  Platynereis, Mouse_skull  EmbedSeg (Lalit et al., MIDL 2021, PMLR 143:399-415; GitHub release v0.1.0,
+                CC BY-NC 4.0 repository licence) Platynereis-Nuclei-CBG test (2) and Mouse-Skull-Nuclei-CBG
+                test (1).
+  BlastoSPIM1   BlastoSPIM 1.0 test set, modified-SNR volumes (30), from the project website's zips
+                (also deposited CC0 at Figshare+, doi 10.25452/figshare.plus.26540593.v1).
+  NIS3D_zf1     NIS3D, Zenodo 11456029 (CC BY 4.0), Zebrafish_1 (1); truth in its undefined regions
+                (conf 1) removed and predictions mostly inside them dropped.
+  Organoids     Kok, Zheng et al. (preprint, Research Square doi 10.21203/rs.3.rs-5452594/v1), Zenodo
+                21320892 (CC BY 4.0): 29 SiR-DNA volumes (3 organoids, every 10th frame), OrganoidTracker
+                nucleus centres of crypt cells only.
 
 Scoring: instance sets by ``validate.match_instances`` at IoU 0.5 (F1 at 0.5, and ``strict`` = the mean
 F1 over IoU 0.50, 0.55, ..., 0.90); LSFM and Organoids by a centroid rule (a truth point matches the
