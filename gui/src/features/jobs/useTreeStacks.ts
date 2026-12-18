@@ -9,7 +9,7 @@ import type { Entry } from "@/api/types";
 import { useApp } from "@/app/store";
 import { blankFolderFiles } from "@/features/experiment/fill";
 import { listTree } from "@/features/experiment/fillFromFolder";
-import { within } from "@/lib/format";
+import { dirname, within } from "@/lib/format";
 import { openedHolding } from "@/lib/dataset";
 import { safeLocalStorage } from "@/lib/storage";
 import { readRecent, RECENT_DATASETS_KEY } from "@/lib/recent";
@@ -19,12 +19,14 @@ import { folderStacks } from "@/lib/stacks";
 
 /** The dataset folder of a stack: the engine's (`useDataset`, the one rule: the nearest folder whose sub-folders are
     alike, never a parent of unlike datasets); while it is asked or if it cannot answer, the folder the user opened
-    that holds it (`openedHolding`), else null (cycle lib #9). The window's title, Experiment's "is open now" and the
-    palette all name this one. */
+    that holds it (`openedHolding`), else (once the engine has failed to answer) the stack's own folder, else null (cycle
+    lib #9). The window's title, Experiment's "is open now" and the palette all name this one. */
 export function useDatasetOf(stack: string | null): string | null {
-  const engine = useDataset(stack).data?.path;
+  const engine = useDataset(stack);
   if (!stack) return null;
-  return engine ?? openedHolding(stack, readRecent(safeLocalStorage(), RECENT_DATASETS_KEY));
+  // a failed answer left no dataset at all, and Explore waited on one for good (the stack's folder is never wrong);
+  // `errorUpdateCount`, not `isError`: an ask again after a failure is pending, and must not take the dataset away meanwhile
+  return engine.data?.path ?? openedHolding(stack, readRecent(safeLocalStorage(), RECENT_DATASETS_KEY)) ?? (engine.errorUpdateCount ? dirname(stack) : null);
 }
 
 export function useTreeStacks(): { root: string | null; paths: string[]; readable: string[]; pictures: string[]; pending: boolean } {

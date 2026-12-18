@@ -81,10 +81,10 @@ function Loading({ label }: { label: string }) {
     data's default (`useDefaultAnalysis`) when the stack and its folder have been read; then kept, so another stack of
     the same dataset never swaps it, while another dataset opens on its own. */
 function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
-  // the dataset once the engine has said it (or could not): before, it may name another folder
+  // the dataset once the engine has said it (or could not, also while it is asked again after): before, it may name another folder
   const engine = useDataset(stackPath);
   const datasetOf = useDatasetOf(stackPath);
-  const dataset = engine.isPending ? null : datasetOf;
+  const dataset = engine.isPending && !engine.errorUpdateCount ? null : datasetOf;
   const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
   const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
   const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
