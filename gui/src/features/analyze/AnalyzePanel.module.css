@@ -55,6 +55,12 @@
 .pad > .loading {
   padding: 0;
 }
+.loadingNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
 
 .top {
   display: grid;
