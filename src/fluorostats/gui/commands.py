@@ -119,6 +119,7 @@ METHOD_OUTPUT_TITLES = {
     "validation_summary.csv": f"Mean scores, with {CI_TEXT} intervals",
     "validation_against.csv": "The other segmentation's scores",
     "validation_paired.csv": "Difference from the other segmentation",
+    cli_methods.JOINED_TABLE: "The two tables, joined",
 }
 
 
@@ -247,6 +248,7 @@ def commands() -> list[Command]:
             summary="A second table's values beside this one's, row by matching row.",
             input="table",
             params=_params("join", JOIN_TEXT),
+            outputs=_method_outputs((cli_methods.JOINED_TABLE,)),
         ),
         Command(
             id="validate",
