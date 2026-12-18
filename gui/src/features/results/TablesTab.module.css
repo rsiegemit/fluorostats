@@ -118,10 +118,41 @@
   gap: var(--space-2);
   padding: var(--space-4);
 }
+.gridWrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 .scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+/* over the header row's right end, where the fade begins */
+.scrollRight {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: var(--z-sticky); /* over the sticky header */
+  display: grid;
+  place-items: center;
+  width: var(--row-dense);
+  height: var(--row-dense);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.scrollRight:hover {
+  color: var(--ink);
+}
+.scrollRight:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
 }
 /* columns lie beyond the right edge: it fades, as a list that scrolls on (r13 aes A7) */
 .moreRight {
