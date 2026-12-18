@@ -219,7 +219,8 @@ def test_defaults_are_unchanged_and_options_only_add_columns(tmp_path):
     base_objects = pd.read_csv(base / "objects.csv")
     base_p = pd.read_csv(base / "plots" / "pvalues.csv")
     assert not set(report._OPTIONAL) & set(base_file.columns)
-    assert list(base_objects.columns)[-1] == "eq_diameter_um"
+    # a count gives each object its diameter, size and centre (design r3 R3-14); the options only add after them
+    assert list(base_objects.columns)[4:] == ["eq_diameter_um", "area_um2", "centroid_y_um", "centroid_x_um"]
     added = ["--object-shape", "--object-spacing", "--object-homogeneity", "--texture", "--ring"]
     more = _run(tmp_path, "quant2d", "--workers", "1", "--overwrite", *added)
     more_file = pd.read_csv(more / "per_file.csv")

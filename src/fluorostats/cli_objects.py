@@ -189,7 +189,7 @@ def object_options(f):
         is_flag=True,
         help="Count the segmented objects (e.g. nuclei): per_file.csv gains n_objects, their "
         "density and median equivalent diameter, and objects.csv lists every object's "
-        f"diameter {report.ADDS_COLUMNS}",
+        f"diameter, size and centre {report.ADDS_COLUMNS}",
     )(f)
 
 

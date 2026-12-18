@@ -251,7 +251,8 @@ def test_quant3d_spheroid_geometry_adds_its_columns_and_file(tmp_path):
     assert b.loc[0, "spheroid_volume_um3"] > 0
     objs = pd.read_csv(out / "objects.csv")
     assert list(objs.columns[5:]) == list(spheroid.PER_OBJECT)
-    assert pd.read_csv(counted / "objects.csv").equals(objs.iloc[:, :5])
+    # a count alone gives each object its size and centre (design r3 R3-14): the geometry adds the rest, the same values
+    assert pd.read_csv(counted / "objects.csv").equals(objs.iloc[:, :9])
     profile = pd.read_csv(out / "spheroid_profile.csv")
     assert list(profile.columns) == [
         "file",
