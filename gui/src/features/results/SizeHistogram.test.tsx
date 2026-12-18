@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { SizeHistogram } from "./SizeHistogram";
+import { countTicks, SizeHistogram } from "./SizeHistogram";
 import { histStart } from "./ObjectsView";
 
 describe("SizeHistogram", () => {
@@ -33,12 +33,19 @@ describe("SizeHistogram", () => {
     const texts = [...container.querySelectorAll("text")].map((t) => t.textContent);
     expect(texts).toContain("Objects per bar");
     // a diameter's axis starts at a round step under its smallest object, never at 0 with empty µm before it
-    const ticks = texts.filter((t) => /^\d+(\.\d+)?$/.test(t ?? "")).map(Number);
+    // the diameter axis's ticks (centred under it), not the count axis's (0, its middle and its top)
+    const ticks = [...container.querySelectorAll("text[text-anchor='middle']")].map((t) => t.textContent).filter((t) => /^\d+(\.\d+)?$/.test(t ?? "")).map(Number);
     expect(Math.min(...ticks)).toBeGreaterThan(0);
     expect(Math.max(...ticks)).toBeGreaterThanOrEqual(4);
     expect(histStart("elongation")).toBe(1);
     // one object has no range to start at: its bar is drawn from 0, never "no value"
     const { container: lone } = render(<SizeHistogram groups={[{ name: "One", series: 0, values: [61.6], excluded: 0 }]} threshold={null} unit="µm" start={histStart("eq_diameter_um")} />);
     expect(lone.querySelectorAll("rect")).not.toHaveLength(0);
+  });
+
+  it("gives each row's count axis 0, a middle and its tallest count (design r5 R4-7)", () => {
+    expect(countTicks(632)).toEqual([0, 316, 632]);
+    expect(countTicks(1)).toEqual([0, 1]);
+    expect(countTicks(0)).toEqual([0, 1]);
   });
 });
