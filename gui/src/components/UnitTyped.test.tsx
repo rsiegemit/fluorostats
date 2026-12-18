@@ -80,13 +80,29 @@ describe("a unit typed after the number of a row with only one unit", () => {
   it("is refused with the reason said in the track's place when pixels have no size to be worked out with, or the word is no unit", () => {
     for (const [param, text, calibration] of [[BGUM, "12 px", null], [VOL, "64 voxels", { xy: 0.5, z: null }], [BGUM, "12 furlongs", { xy: 0.5, z: 2 }], [BGUM, "twelve", null]] as const) {
       expect(typeAlone(param, text, calibration), text).toEqual([]);
-      expect(screen.getByLabelText(`${param.label} value`)).toHaveValue("8");
+      const field = screen.getByLabelText(`${param.label} value`);
+      expect(field).toHaveValue("8");
       expect(screen.getByText(`Type a number in ${param.unit}`)).toBeInTheDocument();
     }
-    typeAlone(BGUM, "twelve");
     // entering the box again takes the sentence back, and the track
+    typeAlone(BGUM, "twelve");
     fireEvent.focus(screen.getByLabelText("Background correction radius value"));
     expect(screen.queryByText("Type a number in µm")).not.toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Background correction radius" })).toBeInTheDocument();
+  });
+
+  // a screen reader hears the box invalid and the sentence with it, and the sentence is scrolled clear of the panel's foot
+  it("marks the box invalid and described by the sentence while it shows, and scrolls the sentence into view", () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    typeAlone(BGUM, "12 furlongs");
+    const field = screen.getByLabelText("Background correction radius value");
+    const sentence = screen.getByText("Type a number in µm");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field.getAttribute("aria-describedby")!.split(" ")).toContain(sentence.id);
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    fireEvent.focus(field);
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(field.getAttribute("aria-describedby") ?? "").not.toContain("refused");
   });
 });
