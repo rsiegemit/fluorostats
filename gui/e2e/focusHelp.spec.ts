@@ -17,28 +17,33 @@ async function openDense(page: Page) {
   return panel;
 }
 
-test("Tab onto a setting says its help in the line at the panel's foot, which keeps its height and moves no row", async ({ page }) => {
+test("Tab onto a setting says its name and help in the line over the panel's foot, which takes no room until then and moves no row", async ({ page }) => {
   test.setTimeout(90_000);
   const panel = await openDense(page);
   const channel = panel.getByRole("combobox", { name: "Channel to measure" });
   const threshold = panel.getByRole("combobox", { name: "Signal threshold" });
-  const before = { line: await line(page).boundingBox(), threshold: await threshold.boundingBox() };
+  // nothing has the focus: the line is empty and no taller than nothing
+  expect((await line(page).boundingBox())?.height ?? 0).toBe(0);
+  const before = await threshold.boundingBox();
   await channel.focus();
   await page.keyboard.press("Tab");
   await expect(threshold).toBeFocused();
   const help = (await threshold.getAttribute("aria-describedby"))!;
   const said = (await page.locator(`[id="${help.split(" ")[0]}"]`).textContent())!.trim();
-  await expect(line(page)).toHaveText(said);
-  // a line of constant height, and no row moved for it; no tooltip over the rows above
-  const after = { line: await line(page).boundingBox(), threshold: await threshold.boundingBox() };
-  expect(after.line!.height).toBe(before.line!.height);
-  expect(after.threshold!.y).toBe(before.threshold!.y);
+  await expect(line(page)).toHaveText(`Signal threshold ${said}`);
+  // no row moved for it, the setting in focus is whole and above the line, and no tooltip covers the rows above
+  const after = await threshold.boundingBox();
+  expect(after!.y).toBe(before!.y);
+  const lineBox = (await line(page).boundingBox())!;
+  expect(lineBox.height).toBeGreaterThan(0);
+  expect(after!.y + after!.height).toBeLessThanOrEqual(lineBox.y + 1);
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   // it is said once: the line is hidden from assistive technology, the control carries the description
   await expect(line(page)).toHaveAttribute("aria-hidden", "true");
-  // focus away from the setting clears it
+  // focus away from the setting clears it, and the line takes its room back
   await threshold.evaluate((el) => (el as HTMLElement).blur());
   await expect(line(page)).toBeEmpty();
+  expect((await line(page).boundingBox())?.height ?? 0).toBe(0);
   expect(await violations(page)).toEqual([]);
 });
 

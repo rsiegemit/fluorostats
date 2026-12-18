@@ -1,8 +1,7 @@
-/* The help of the setting the keyboard is on: two lines' room that is always there, so it never pushes a row; a longer
-   sentence is cut with an ellipsis (the control reads all of it, and the pointer's tooltip shows all of it). */
+/* The help of the setting the keyboard is on, under its name, over the panel's foot: nothing until a setting has the focus, then
+   at most two lines (a longer sentence is cut with an ellipsis: the control reads all of it, and the pointer's tooltip shows all of it). */
 .line {
   display: -webkit-box;
-  min-height: calc(2 * var(--leading-sm));
   margin: 0;
   overflow: hidden;
   color: var(--ink-2);
@@ -11,4 +10,9 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+/* the setting's name, in the ink of a label */
+.name {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }

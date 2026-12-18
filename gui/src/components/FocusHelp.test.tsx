@@ -39,7 +39,8 @@ describe("the help line of a settings panel", () => {
     render(<Panel />);
     expect(line()).toBeEmptyDOMElement();
     tabTo("Sensitivity");
-    expect(line()).toHaveTextContent("Multiplies the automatic threshold.");
+    // the line names the setting it speaks of, then says its help
+    expect(line()).toHaveTextContent("Sensitivity Multiplies the automatic threshold.");
     tabTo("Smoothing");
     expect(line()).toHaveTextContent("Blurs before thresholding.");
     act(() => screen.getByRole("textbox", { name: "Smoothing" }).blur());
