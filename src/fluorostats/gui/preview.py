@@ -27,7 +27,6 @@ from .. import (
     cli_options,
     domains_batch,
     preprocess,
-    qc,
     segment,
     report,
     split_refine,
@@ -475,21 +474,12 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         ch = data[c].astype(np.float32)
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
-    seg = {
-        k: v
-        for k, v in viability_batch.resolved_seg(cfg["seg"], meta).items()
-        if k not in viab.LABEL_SWITCHES.values()
-    }
+    # each channel segmented as the run segments it: a mask as given, the background
+    # corrected, then thresholded (never `segment.binarize` with settings it does not take)
+    seg = viability_batch.resolved_seg(cfg["seg"], meta)
 
-    def found(
-        c: int, side: str
-    ) -> np.ndarray:  # a channel that is a mask already is read as the run reads it
-        p = projected(c)
-        labels = cfg["seg"].get(viab.LABEL_SWITCHES[side], False)
-        mask = qc.read_as_mask(
-            p, channel_is_labels=labels, switch=f"seg.{viab.LABEL_SWITCHES[side]}"
-        )
-        return segment.binarize(p, **seg) if mask is None else mask
+    def found(c: int, side: str) -> np.ndarray:
+        return viab.channel_mask(projected(c), seg, side)
 
     live, dead = found(li, "live"), found(di, "dead")
     labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
