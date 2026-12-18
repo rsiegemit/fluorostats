@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { SizeHistogram } from "./SizeHistogram";
+import { histStart } from "./ObjectsView";
 
 describe("SizeHistogram", () => {
   it("gives each condition's median diameter to three significant figures, trailing zero kept", () => {
@@ -24,5 +25,17 @@ describe("SizeHistogram", () => {
     };
     expect(label(48)).toBe("end");
     expect(label(12)).toBe("start");
+  });
+
+  it("gives each row a count axis, its tallest bar's count, and says what the bars count (design r3 R3-13)", () => {
+    const groups = [{ name: "HT29", series: 0, values: [5, 5.2, 5.4, 9, 9.1, 9.2, 9.3, 10], excluded: 0 }];
+    const { container } = render(<SizeHistogram groups={groups} threshold={null} unit="µm" words={{ title: "Object diameter", things: "objects", measure: "Diameter", empty: "" }} start={histStart("eq_diameter_um")} />);
+    const texts = [...container.querySelectorAll("text")].map((t) => t.textContent);
+    expect(texts).toContain("Objects per bar");
+    // a diameter's axis starts at a round step under its smallest object, never at 0 with empty µm before it
+    const ticks = texts.filter((t) => /^\d+(\.\d+)?$/.test(t ?? "")).map(Number);
+    expect(Math.min(...ticks)).toBeGreaterThan(0);
+    expect(Math.max(...ticks)).toBeGreaterThanOrEqual(4);
+    expect(histStart("elongation")).toBe(1);
   });
 });
