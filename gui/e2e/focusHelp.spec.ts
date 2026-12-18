@@ -2,7 +2,8 @@
 // settings panel, never in a tooltip over the rows above, and never moving a row.
 
 import type { Page } from "@playwright/test";
-import { expect, login, openStack, test, violations } from "./fixtures";
+import path from "node:path";
+import { dataRoot, expect, login, openStack, test, violations } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const line = (page: Page) => inspector(page).locator("[data-focus-help]");
@@ -48,3 +49,25 @@ test("the pointer's press on a setting does not fill the line: the tooltip on th
   await page.keyboard.press("Escape");
   await expect(line(page)).toBeEmpty();
 });
+
+// The Experiment column pins its foot (the readiness line and Run): the help line sits above it in a window that holds both, and
+// where the column scrolls as one (under 1000 px wide) the help is a tooltip again, never a line at the end of a long page.
+for (const [width, shows] of [[1280, "the line"], [900, "not in a line"]] as const) {
+  test(`Experiment at ${width} px wide: the keyboard's help is ${shows}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 800 });
+    await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
+    const side = page.getByRole("complementary", { name: "Analysis and run" });
+    await side.getByRole("combobox", { name: "Signal channel" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(side.getByRole("combobox", { name: "Sample surface" })).toBeFocused();
+    if (width === 1280) {
+      await expect(side.locator("[data-focus-help]")).not.toBeEmpty();
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
+    } else {
+      // no line to speak in (it would sit at the end of the page): the help is the tooltip, as before the line existed
+      await expect(side.locator("[data-focus-help]")).toBeHidden();
+    }
+    expect(await violations(page)).toEqual([]);
+  });
+}
