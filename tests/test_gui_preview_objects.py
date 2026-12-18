@@ -160,6 +160,53 @@ def test_quant2d_preview_keeps_the_objects_it_counted(env, tmp_path):
     assert plain["objects"] is None
 
 
+def test_a_previews_object_caches_are_filled_once_and_counted_in_the_budget(monkeypatch):
+    # filled without the store's lock, two requests worked them out twice; and their bytes
+    # sat outside the preview budget
+    import threading
+    import time
+
+    from fluorostats.gui import preview_objects, preview_store
+
+    labels = _two_touching()
+    res = Result(labels > 0, (1.0, 1.0, 1.0), 1, objects=labels)
+    assert res.nbytes > (labels > 0).nbytes + labels.nbytes  # the caches' room is counted
+    calls = []
+    real = preview_store.distinct_colours
+
+    def slow(*a):
+        calls.append(1)
+        time.sleep(0.05)
+        return real(*a)
+
+    monkeypatch.setattr(preview_store, "distinct_colours", slow)
+    threads = [threading.Thread(target=preview_store.object_inks, args=(res,)) for _ in range(4)]
+    threads += [threading.Thread(target=preview_objects.object_sizes, args=(res,)) for _ in range(4)]  # fmt: skip
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1 and res.inks is not None and res.sizes is not None
+
+
+def test_a_calibrated_images_labels_keep_its_pixel_size(env):
+    # a one-plane image has no z-step to give: the app saved its labels without the 0.5 µm
+    # pixel size the command line writes
+    c = env["client"]
+    img = np.zeros((40, 40), np.uint16)
+    img[5:12, 5:12] = 4000
+    img[20:30, 20:30] = 4000
+    path = env["root"] / "calibrated_spots.tif"
+    tifffile.imwrite(path, img, imagej=True, resolution=(2.0, 2.0), metadata={"unit": "um"})
+    body = {"path": str(path), "count_objects": True, "threshold": "otsu", "auto_crop": True}
+    out = c.post("/api/preview/quant2d", json=body)
+    assert out.status_code == 200, out.text
+    tif = c.get(f"/api/preview/{out.json()['id']}/labels.tif").content
+    with tifffile.TiffFile(io.BytesIO(tif)) as saved:
+        x = saved.pages[0].tags["XResolution"].value
+    assert x[0] / x[1] == pytest.approx(2.0)  # 2 pixels per µm: 0.5 µm pixels
+
+
 def test_the_object_under_the_pointer_is_measured_as_the_run_measures_it(env):
     """The viewer's size, diameter and centre of an object are the library's (`objects`), which
     objects.csv takes too: of a stack in µm³ and as a sphere, of a 2D image in µm² and as a

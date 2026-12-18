@@ -149,36 +149,30 @@ PER_OBJECT = (
 )
 
 
-def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray) -> dict:
-    """quant3d --spheroid-geometry for the counted objects ``labels`` of the segmented
-    ``mask`` (``image``: the measured channel, for each object's mean intensity): the
-    per-file columns (`PER_FILE`), the per-object columns for objects.csv (under
-    `OBJECTS`: `PER_OBJECT`, in label order) and the shell and depth profile rows for
-    spheroid_profile.csv (under `PROFILE`)."""
-    vs = np.asarray([float(v) for v in meta["voxel_size_um"]][-3:])
-    ids = np.unique(labels)[1:]
-    if not ids.size:
-        return _empty()
-    diam = objects.equivalent_diameters_um(labels, tuple(vs))
-    cent = objects.object_centroids(labels)  # voxels, label order
-    radius = closing_radius_um(cent * vs, diam)
-    h, f = hull(mask, (vs[0], vs[1], vs[2]), radius, HULL_SCALE * float(np.median(diam)))
-    _note_limits(meta, h)
-    pvs = vs * f
-    voxel_um3 = float(np.prod(pvs))
+def _hull_layers(h: np.ndarray, pvs: np.ndarray) -> dict:
+    """The hull ``h`` (on its pooled grid of voxel size ``pvs``) in layers: each hull voxel's
+    distance in from the outline (``dist``, deepest ``deepest``), each column's top hull voxel
+    (``top``; NaN where none), each hull voxel's depth below it (deepest ``thickest``), and the
+    shell and depth band of each hull voxel."""
     dist = ndi.distance_transform_edt(np.pad(h, 1) if h.all() else h, sampling=pvs)
     dist = dist[1:-1, 1:-1, 1:-1] if h.all() else dist
     deepest = float(dist.max())
-    # each column's top: the first hull voxel along z (pooled index; no hull: NaN)
     top = np.where(h.any(axis=0), h.argmax(axis=0), np.nan)
     zz = np.arange(h.shape[0])[:, None, None]
     voxel_depth = ((zz - top) * pvs[0])[h]
     thickest = float(voxel_depth.max())
-    voxel_shell = _bins(1 - dist[h] / deepest, 1.0, SHELLS)
-    voxel_band = _bins(voxel_depth, thickest, DEPTH_BANDS)
+    return {
+        "dist": dist,
+        "deepest": deepest,
+        "top": top,
+        "thickest": thickest,
+        "shell": _bins(1 - dist[h] / deepest, 1.0, SHELLS),
+        "band": _bins(voxel_depth, thickest, DEPTH_BANDS),
+    }
 
-    at = tuple(np.minimum((cent[:, i] // f[i]).astype(int), h.shape[i] - 1) for i in range(3))
-    inside = h[at]
+
+def _note_enclosed(inside: np.ndarray) -> None:
+    """Note when the outline encloses too few of the nuclei to describe them all."""
     if inside.mean() < ENCLOSED_MIN:
         notes.note(
             f"--spheroid-geometry: the outline drawn round the foreground encloses "
@@ -187,25 +181,20 @@ def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray
             "describe the nuclei in its largest piece only.",
             "spheroid",
         )
-    # below the top hull voxel's centre in the nucleus's column, in voxels (never above it)
-    obj_depth = np.maximum(0.0, cent[:, 0] - (top[at[1], at[2]] * f[0] + (f[0] - 1) / 2))
-    obj_depth = np.where(inside, obj_depth * vs[0], np.nan)
-    rim = np.where(inside, dist[at], np.nan)
-    shell = np.where(inside, _bins(1 - np.nan_to_num(rim) / deepest, 1.0, SHELLS), np.nan)
-    band = _bins(np.nan_to_num(obj_depth), thickest, DEPTH_BANDS)
-    centre_um = (np.argwhere(h).mean(axis=0) * f + (np.asarray(f) - 1) / 2) * vs
-    cent_um = cent * vs
-    sizes = objects.object_volumes_voxels(labels)
 
-    profile = []
+
+def _profile(layers: dict, shell: np.ndarray, band: np.ndarray, voxel_um3: float) -> list[dict]:
+    """The shell and depth band rows: each bin's objects (``shell`` / ``band``: per object,
+    NaN outside the hull), hull volume and density."""
+    rows = []
     for name, voxels, which, top_value, n in (
-        ("shell", voxel_shell, shell, 1.0, SHELLS),
-        ("depth", voxel_band, np.where(inside, band, np.nan), thickest, DEPTH_BANDS),
+        ("shell", layers["shell"], shell, 1.0, SHELLS),
+        ("depth", layers["band"], band, layers["thickest"], DEPTH_BANDS),
     ):
         for k in range(1, n + 1):
             volume = float(np.count_nonzero(voxels == k)) * voxel_um3
             count = int(np.count_nonzero(which == k))
-            profile.append(
+            rows.append(
                 {
                     "profile": name,
                     "bin": k,
@@ -216,15 +205,50 @@ def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray
                     "density_per_mm3": count / volume * UM3_PER_MM3 if volume else np.nan,
                 }
             )
+    return rows
+
+
+def geometry(labels: np.ndarray, mask: np.ndarray, meta: dict, image: np.ndarray) -> dict:
+    """quant3d --spheroid-geometry for the counted objects ``labels`` of the segmented
+    ``mask`` (``image``: the measured channel, for each object's mean intensity): the
+    per-file columns (`PER_FILE`), the per-object columns for objects.csv (under
+    `OBJECTS`: `PER_OBJECT`, in label order) and the shell and depth profile rows for
+    spheroid_profile.csv (under `PROFILE`). No objects, or no outline to draw round
+    them: the columns empty (`_empty`)."""
+    vs = np.asarray([float(v) for v in meta["voxel_size_um"]][-3:])
+    ids = np.unique(labels)[1:]
+    if not ids.size:
+        return _empty()
+    diam = objects.equivalent_diameters_um(labels, tuple(vs))
+    cent = objects.object_centroids(labels)  # voxels, label order
+    radius = closing_radius_um(cent * vs, diam)
+    h, f = hull(mask, (vs[0], vs[1], vs[2]), radius, HULL_SCALE * float(np.median(diam)))
+    if not h.any():  # no foreground to outline (it pooled to nothing)
+        return _empty()
+    _note_limits(meta, h)
+    pvs = vs * f
+    voxel_um3 = float(np.prod(pvs))
+    layers = _hull_layers(h, pvs)
+    at = tuple(np.minimum((cent[:, i] // f[i]).astype(int), h.shape[i] - 1) for i in range(3))
+    inside = h[at]
+    _note_enclosed(inside)
+    # below the top hull voxel's centre in the nucleus's column, in voxels (never above it)
+    top = layers["top"][at[1], at[2]] * f[0] + (f[0] - 1) / 2
+    obj_depth = np.where(inside, np.maximum(0.0, cent[:, 0] - top) * vs[0], np.nan)
+    rim = np.where(inside, layers["dist"][at], np.nan)
+    shell = np.where(inside, _bins(1 - np.nan_to_num(rim) / layers["deepest"], 1.0, SHELLS), np.nan)  # fmt: skip
+    band = np.where(inside, _bins(np.nan_to_num(obj_depth), layers["thickest"], DEPTH_BANDS), np.nan)  # fmt: skip
+    centre_um = (np.argwhere(h).mean(axis=0) * f + (np.asarray(f) - 1) / 2) * vs
+    cent_um = cent * vs
+    profile = _profile(layers, shell, band, voxel_um3)
     total = float(h.sum()) * voxel_um3
-    core, rim_row = profile[0], profile[SHELLS - 1]
     return {
         "spheroid_volume_um3": total,
         "spheroid_eq_diameter_um": 2.0 * np.cbrt(3.0 * total / (4.0 * np.pi)),
-        "spheroid_core_density_per_mm3": core["density_per_mm3"],
-        "spheroid_rim_density_per_mm3": rim_row["density_per_mm3"],
+        "spheroid_core_density_per_mm3": profile[0]["density_per_mm3"],
+        "spheroid_rim_density_per_mm3": profile[SHELLS - 1]["density_per_mm3"],
         OBJECTS: {
-            "volume_um3": sizes * float(np.prod(vs)),
+            "volume_um3": objects.object_volumes_voxels(labels) * float(np.prod(vs)),
             "centroid_z_um": cent_um[:, 0],
             "centroid_y_um": cent_um[:, 1],
             "centroid_x_um": cent_um[:, 2],

@@ -324,7 +324,8 @@ class JobManager:
         """Start queued jobs, oldest first, while a slot is free. Every job with a
         process (a cancelled one too, until it has exited) occupies a slot. A job
         waiting for another (`Job.after`) starts once that one has ended, and is
-        cancelled when that one was cancelled or interrupted (or is gone)."""
+        cancelled when that one was cancelled (or is gone), interrupted with it when the app
+        closed on it."""
         with self._lock:
             queued = sorted(
                 (j for j in self._jobs.values() if j.status == "queued"), key=lambda j: j.created
@@ -332,10 +333,13 @@ class JobManager:
             for job in queued:
                 first = self._jobs.get(job.after) if job.after else None
                 if job.after and (first is None or first.status in ("cancelled", "interrupted")):
-                    error = "the run it waited for did not finish"
+                    # the app closing stopped the run it waited for: interrupted with it
+                    closed = first is not None and first.status == "interrupted"
+                    status: Status = "interrupted" if closed else "cancelled"
+                    error = None if closed else "the run it waited for did not finish"
                     self._save(
                         job.model_copy(
-                            update={"status": "cancelled", "finished": time.time(), "error": error}
+                            update={"status": status, "finished": time.time(), "error": error}
                         )
                     )
                     continue

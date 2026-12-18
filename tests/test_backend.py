@@ -107,6 +107,17 @@ def test_using_sets_the_device_for_the_block_and_its_workers(no_gpu, monkeypatch
     assert not backend.on_gpu()  # the earlier value is back
 
 
+def test_a_gpu_named_in_the_environment_is_used_only_when_there_is_one(no_gpu, monkeypatch):
+    # render and project read FLUOROSTATS_DEVICE without --device: "gpu" there switched the GPU
+    # path on with no GPU to run it
+    monkeypatch.setenv(backend.DEVICE_ENV, backend.GPU)
+    assert not backend.on_gpu()
+    img = np.random.default_rng(0).random((16, 16))
+    assert backend.offload(lambda g, a: pytest.fail("offloaded with no GPU"), img) is None
+    monkeypatch.setattr(backend, "gpu", stand_in)
+    assert backend.on_gpu()
+
+
 def test_record_names_the_gpu_and_its_libraries(no_gpu, monkeypatch):
     assert backend.record() == {"device": "cpu"}
     assert backend.status() == {"gpu": None, "message": backend.NO_GPU}

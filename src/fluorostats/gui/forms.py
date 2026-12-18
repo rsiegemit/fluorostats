@@ -181,7 +181,7 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         "Ignore specks smaller than (volume)",
         "Objects smaller than this are removed as noise: a volume in the sample, so it holds "
         "at any magnification, or a voxel count from the menu beside the value. Without a "
-        "calibration, in voxels. 0 removes none.",
+        "calibration, in voxels. At 0 the limit in voxels applies.",
         unit="µm³",
         range=(0.0, 500.0, 5.0),
     ),

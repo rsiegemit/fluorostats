@@ -26,8 +26,10 @@ def save_labels_option(f):
         is_flag=True,
         help=f"Save each file's objects as a label image, {report.LABELS_DIR}/<subfolder>/<name>.tif "
         "(0 = background, each object its own number: the objects --count-objects counts, "
-        "else the mask's connected objects; with the file's pixel size and z-step as ImageJ "
-        "reads them when it records every axis's size), e.g. to score them against a ground truth "
+        "else the mask's connected objects; when the file records every axis's size, a "
+        "16-bit TIFF with the pixel size as its resolution and the z-step as ImageJ's spacing, "
+        "or a 32-bit OME-TIFF with PhysicalSizeX, PhysicalSizeY and PhysicalSizeZ past 65,535 "
+        "objects), e.g. to score them against a ground truth "
         "with `fluorostats validate --batch`. Results do not change",
     )(f)
 
@@ -63,7 +65,8 @@ def write_label_tiff(target, labels: np.ndarray, voxel_size_um: tuple[float, ...
     file): 16-bit, 32-bit past 65,535 objects, its axes named so that a stack reads back as
     slices (grey levels: a stack of 3 or 4 slices is otherwise stored as one RGB(A) image),
     and with ``voxel_size_um`` ((z,) y, x) its calibration as ImageJ reads it (pixels per
-    µm in x and y, the z-step as the spacing). Without one, no calibration is written."""
+    µm in x and y, the z-step as the spacing; past 65,535 objects as OME-TIFF, every axis's
+    PhysicalSize). Without one, no calibration is written."""
     dtype = np.uint16 if labels.max(initial=0) <= np.iinfo(np.uint16).max else np.uint32
     data = labels.astype(dtype, copy=False)
     axes = "ZYX" if data.ndim == 3 else "YX"
@@ -81,12 +84,17 @@ def write_label_tiff(target, labels: np.ndarray, voxel_size_um: tuple[float, ...
             metadata={"axes": axes, "unit": "um", **extra},
         )
         return
-    # ImageJ's format holds no 32-bit integers: the TIFF's own resolution (per cm) instead
+    # ImageJ's format holds no 32-bit integers, and a TIFF's resolution no z-step: OME-TIFF
+    # names every axis's size (the TIFF's own resolution, per cm, as well for other readers)
+    sizes = dict(zip(axes, voxel_size_um[-data.ndim :]))
+    physical: dict[str, float | str] = {f"PhysicalSize{a}": float(v) for a, v in sizes.items()}
+    physical |= {f"PhysicalSize{a}Unit": "µm" for a in sizes}
     tifffile.imwrite(
         target,
         data,
+        ome=True,
         photometric="minisblack",
         resolution=(UM_PER_CM / vx, UM_PER_CM / vy),
         resolutionunit="CENTIMETER",
-        metadata={"axes": axes, "unit": "um", **extra},
+        metadata={"axes": axes, **physical},
     )

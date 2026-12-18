@@ -21,6 +21,7 @@ from typing import Any
 import click
 import numpy as np
 
+from . import cli_conditions
 from . import cli_field, cli_labels, cli_objects, cli_paths, cli_units, notes, parallel
 from . import io as iq_io
 from .io_canonical import PLANES, TIME_POINTS_ENV
@@ -63,7 +64,7 @@ def each_time_point(files: list[Path]) -> list[Path]:
         return files
     out: list[Path] = []
     for f in files:
-        # a time point --conditions named (`cli_paths.condition_groups`) is one sample
+        # a time point --conditions named (`cli_conditions.condition_groups`) is one sample
         n = 1 if getattr(f, "frame", None) is not None else iq_io.time_point_count(f)
         s, name = getattr(f, "series", None), getattr(f, "series_name", "")
         out += [f] if n == 1 else [iq_io.Frame(f, frame=t, series=s, series_name=name) for t in range(n)]  # fmt: skip
@@ -202,14 +203,14 @@ def quantify_files(
             bar.update(1)
             if piped:
                 report.print_stack_line(
-                    cli_paths.get_condition(files[i], condition_from), files[i].name
+                    cli_conditions.get_condition(files[i], condition_from), files[i].name
                 )
 
         results = parallel.map_stacks(
             measure_or_error, [(measure, f) for f in files], workers, announce
         )
     for fpath, (metrics, error) in zip(files, results):
-        condition = cli_paths.get_condition(fpath, condition_from)
+        condition = cli_conditions.get_condition(fpath, condition_from)
         if error is not None:
             failures.append(
                 {"file": cli_paths.sample_name(fpath), "condition": condition, "error": error}
