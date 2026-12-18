@@ -32,9 +32,14 @@ export function objectText(o: PreviewObject, voxel: StackMeta["voxel_size_um"], 
 }
 
 /** The cursor once it has rested `SETTLE_MS`, or null. */
-function useSettled(cursor: Cursor | null): Cursor | null {
+export function useSettled(cursor: Cursor | null): Cursor | null {
   const [settled, setSettled] = useState<Cursor | null>(null);
   useEffect(() => {
+    // the pointer left: where it last rested is forgotten, so re-entering never shows that object again
+    if (!cursor) {
+      setSettled(null);
+      return;
+    }
     const t = window.setTimeout(() => setSettled(cursor), SETTLE_MS);
     return () => window.clearTimeout(t);
   }, [cursor]);
@@ -48,7 +53,7 @@ export function useObjectAt(): PreviewObject | null {
   const id = overlay?.visible && showsObjects(overlay) ? overlay.previewId : null;
   const { data } = useQuery({
     queryKey: ["preview-object", id, cursor?.z, cursor?.y, cursor?.x],
-    queryFn: () => api.previewObject(id!, cursor!.z, cursor!.y, cursor!.x),
+    queryFn: ({ signal }) => api.previewObject(id!, cursor!.z, cursor!.y, cursor!.x, signal),
     enabled: !!id && !!cursor,
     staleTime: Infinity,
     gcTime: KEEP_MS,
