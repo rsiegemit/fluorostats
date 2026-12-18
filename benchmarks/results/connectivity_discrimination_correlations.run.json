@@ -16,12 +16,12 @@
     "bridge_radius": 1.6,
     "margin": 6
   },
-  "git_commit": "c94e1c6b",
+  "git_commit": "1939ea35",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.1"
+    "fluorostats": "0.11.0"
   }
 }

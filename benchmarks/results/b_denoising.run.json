@@ -17,12 +17,12 @@
       "TV_chambolle"
     ]
   },
-  "git_commit": "e1dc3a1f",
+  "git_commit": "1939ea35",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.2"
+    "fluorostats": "0.11.0"
   }
 }

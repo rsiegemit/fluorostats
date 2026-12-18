@@ -82,12 +82,12 @@
       "mean_F1": 0.5593323223916398
     }
   },
-  "git_commit": "e9549f95",
+  "git_commit": "1939ea35",
   "versions": {
     "python": "3.12.3",
     "numpy": "2.5.5",
     "scipy": "1.18.1",
     "scikit-image": "0.26.0",
-    "fluorostats": "0.10.2"
+    "fluorostats": "0.11.0"
   }
 }
