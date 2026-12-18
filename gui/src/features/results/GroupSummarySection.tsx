@@ -129,15 +129,19 @@ export function boardColour(order: readonly string[], control: string | null, ch
 function SummaryChart({ summary: written, all, tool, onChoose, colour, timeFiles }: { summary: GroupSummary; all: GroupSummary[]; tool: AnalysisId; onChoose: (m: string) => void; colour: (name: string) => string | undefined; timeFiles: TimeFiles }) {
   const summary = smallSampleSpread(written);
   const m = columnSpec(tool, summary.metric);
-  const rows = summaryRows(summary, m, colour, timeFiles);
-  const median = summary.points.some((p) => p.median !== null);
+  // one sample each: its value, which has no spread and is its own median, so the chart and its key draw the value alone, as
+  // its caption says (design r3 R3-5)
+  const single = sharedCount(summary) === 1;
+  const drawn = summaryRows(summary, m, colour, timeFiles);
+  const rows = single ? drawn.map((r) => ({ ...r, low: null, high: null, lowClipped: false, median: null })) : drawn;
+  const median = !single && summary.points.some((p) => p.median !== null);
   // the data table in the chart's numbers: a mean and its spread at one precision, the spread without a share's unit
   const inChart = summaryNumbers(summary, m);
   const shown = (v: number | null, of: number | null = null, unit = true) => (v === null ? MISSING : unit ? withUnitText(inChart(v, of), m) : inChart(v, of));
   const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
-    columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
-    rows: summary.points.map((p) => [p.group, p.n ?? MISSING, shown(p.mean), shown(p.spread, p.mean, false), ...(median ? [shown(p.median)] : [])]),
+    columns: single ? ["Condition", "n", "Value"] : ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
+    rows: summary.points.map((p) => (single ? [p.group, p.n ?? MISSING, shown(p.mean)] : [p.group, p.n ?? MISSING, shown(p.mean), shown(p.spread, p.mean, false), ...(median ? [shown(p.median)] : [])])),
   };
   return (
     <ChartFrame
@@ -158,13 +162,13 @@ function SummaryChart({ summary: written, all, tool, onChoose, colour, timeFiles
       }
       legend={
         <ul className={c.keys} aria-label="Key">
-          <KeyItem mark="filled">mean</KeyItem>
-          <KeyItem mark="interval">{`± ${summary.spread}`}</KeyItem>
+          <KeyItem mark="filled">{single ? "value" : "mean"}</KeyItem>
+          {!single && <KeyItem mark="interval">{`± ${summary.spread}`}</KeyItem>}
           {median && <KeyItem mark="median">median</KeyItem>}
         </ul>
       }
     >
-      <DotChart rows={rows} axis={{ title: axis, format: m.format }} ariaLabel={`${m.label}, mean ± ${summary.spread} per condition. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+      <DotChart rows={rows} axis={{ title: axis, format: m.format }} ariaLabel={`${m.label}, ${single ? "the value of each condition's one sample" : `mean ± ${summary.spread} per condition`}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );
 }
