@@ -321,6 +321,19 @@ def test_a_label_tiff_of_more_than_65535_objects_keeps_its_calibration(tmp_path)
     assert not report.missing_axes(meta["voxel_size_source"])
 
 
+def test_the_save_labels_help_says_what_each_label_image_is():
+    (flag,) = [p for p in cli.commands["quant3d"].params if p.name == "save_labels"]
+    words = " ".join(flag.help.split())
+    assert (
+        "16-bit TIFF with the pixel size as its resolution and the z-step as ImageJ's spacing"
+        in words
+    )
+    assert (
+        "32-bit OME-TIFF with PhysicalSizeX, PhysicalSizeY and PhysicalSizeZ past 65,535" in words
+    )
+    assert "as ImageJ reads them" not in words
+
+
 def test_uncalibrated_labels_carry_no_calibration(tmp_path):
     labels = np.zeros((3, 5, 5), np.uint16)
     labels[1, 2, 2] = 1

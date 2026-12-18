@@ -26,8 +26,10 @@ def save_labels_option(f):
         is_flag=True,
         help=f"Save each file's objects as a label image, {report.LABELS_DIR}/<subfolder>/<name>.tif "
         "(0 = background, each object its own number: the objects --count-objects counts, "
-        "else the mask's connected objects; with the file's pixel size and z-step as ImageJ "
-        "reads them when it records every axis's size), e.g. to score them against a ground truth "
+        "else the mask's connected objects; when the file records every axis's size, a "
+        "16-bit TIFF with the pixel size as its resolution and the z-step as ImageJ's spacing, "
+        "or a 32-bit OME-TIFF with PhysicalSizeX, PhysicalSizeY and PhysicalSizeZ past 65,535 "
+        "objects), e.g. to score them against a ground truth "
         "with `fluorostats validate --batch`. Results do not change",
     )(f)
 
