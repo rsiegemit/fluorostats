@@ -112,14 +112,14 @@ F1 at each IoU from 0.5 to 0.9 in steps of 0.05, averaged (objects matched once,
 - **Save object labels…** (the viewer's ⋯ menu) saves the preview's objects as a label
   image, exactly as `--save-labels` writes it, calibration included. A preview of a central
   region of a very large stack saves none: preview the whole stack first.
-- **Spheroid shells and depth** (under More settings, or set at Run) is
-  `--spheroid-geometry`. The run's Results gain a Spheroid view: each condition's nucleus
-  density per shell, core to rim, and per depth band, mean ± SEM over its stacks. The
-  Tables tab lists `objects.csv` (every nucleus, sortable, savable) and
-  `spheroid_profile.csv`, and Methods describe the shells.
+- **Spheroid shells and depth** (in the "Object measures" group of the settings) is
+  `--spheroid-geometry`. The run's Summary gains a section, "Nuclei from core to rim": each
+  condition's nucleus density per shell, core to rim, and per depth band, mean ± SEM over
+  its stacks. The Tables tab lists `objects.csv` (every nucleus, sortable, savable) and
+  `spheroid_profile.csv`, and the Methods paragraph on the Record tab describes the shells.
 - **Score against ground truth…** is offered above the results of any run that split
   touching objects (the Dense nuclei preset does). If the run saved no label images,
   choosing it says so and scores nothing; when this app ran the job, the dialog also
   offers "Run again, saving the objects", which starts the run again with the same
   settings. The scores include the strict mean F1 and are recorded in the scoring run's
-  Record and Methods.
+  Record and Methods paragraph.
