@@ -1,22 +1,12 @@
 // The help of the setting the keyboard is on: said in a line of constant height at the foot of the
 // settings panel, never in a tooltip over the rows above, and never moving a row.
 
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import path from "node:path";
 import { dataRoot, expect, login, openStack, test, violations } from "./fixtures";
 
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector" });
 const line = (page: Page) => inspector(page).locator("[data-focus-help]");
-
-/** The keyboard on `from`, then Tab to `to`; again when the screen was drawn anew in between (the stacks arriving) and took the
-    focus with it, which WebKit showed by Tabbing on from the top of the page. */
-async function tabTo(page: Page, from: Locator, to: Locator) {
-  await expect(async () => {
-    await from.focus();
-    await page.keyboard.press("Tab");
-    await expect(to).toBeFocused({ timeout: 1_500 });
-  }).toPass({ timeout: 20_000 });
-}
 
 async function openDense(page: Page) {
   await login(page);
@@ -33,7 +23,9 @@ test("Tab onto a setting says its help in the line at the panel's foot, which ke
   const channel = panel.getByRole("combobox", { name: "Channel to measure" });
   const threshold = panel.getByRole("combobox", { name: "Signal threshold" });
   const before = { line: await line(page).boundingBox(), threshold: await threshold.boundingBox() };
-  await tabTo(page, channel, threshold);
+  await channel.focus();
+  await page.keyboard.press("Tab");
+  await expect(threshold).toBeFocused();
   const help = (await threshold.getAttribute("aria-describedby"))!;
   const said = (await page.locator(`[id="${help.split(" ")[0]}"]`).textContent())!.trim();
   await expect(line(page)).toHaveText(said);
@@ -67,7 +59,9 @@ for (const [width, shows] of [[1280, "the line"], [900, "not in a line"]] as con
     await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
     const side = page.getByRole("complementary", { name: "Analysis and run" });
     await expect(side.getByText("Ready to run.")).toBeVisible();
-    await tabTo(page, side.getByRole("combobox", { name: "Signal channel" }), side.getByRole("combobox", { name: "Sample surface" }));
+    await side.getByRole("combobox", { name: "Signal channel" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(side.getByRole("combobox", { name: "Sample surface" })).toBeFocused();
     if (width === 1280) {
       await expect(side.locator("[data-focus-help]")).not.toBeEmpty();
       await expect(page.getByRole("tooltip")).toHaveCount(0);
