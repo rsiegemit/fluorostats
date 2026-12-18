@@ -4,6 +4,9 @@ import { useApp, type Cursor } from "@/app/store";
 import type { PreviewObject } from "@/api/client";
 import { fmtNumber, fmtValue } from "@/lib/format";
 import s from "./Viewer.module.css";
+import clsx from "clsx";
+import { useDepthWords } from "./DepthColumn";
+import type { Step } from "./StackFoot";
 import { objectText, useObjectAt } from "./useObjectAt";
 
 const um = (v: number) => fmtNumber(v, v < 10 ? 2 : 1);
@@ -42,15 +45,27 @@ export function lineText(cursor: Cursor | null, object: PreviewObject | null, me
   return pointerText(cursor, meta.voxel_size_um, withDepth, meta.voxel_size_source);
 }
 
+/** The plane on screen, in words, for the strip the depth column narrows to: "28.8 µm · slice 7 · 4 found". */
+function DepthWords({ step }: { step: Step }) {
+  const { depth, plane, foundText } = useDepthWords(step);
+  return (
+    <span className={s.pointerWords} aria-hidden="true">
+      {[depth, plane, foundText].filter(Boolean).join(" · ")}
+    </span>
+  );
+}
+
 /** The one line under the image: what is under the pointer (and the counted object there, when the outlines show
-    objects), else the stack's size and calibration. */
-export function PointerLine({ meta, withDepth, projection }: { meta: StackMeta; withDepth: boolean; projection: string | null }) {
+    objects), else the stack's size and calibration. With the depth column a strip (`strip`: the depth's step), the plane's
+    own words come first on it, never on the image; the depth slider says the same to a screen reader. */
+export function PointerLine({ meta, withDepth, projection, strip = null }: { meta: StackMeta; withDepth: boolean; projection: string | null; strip?: Step | null }) {
   const cursor = useApp((st) => st.cursor);
   const object = useObjectAt();
   const text = lineText(cursor, object, meta, withDepth, projection);
   return (
-    <p className={s.pointer} aria-live="off">
-      {text}
+    <p className={clsx(s.pointer, strip && s.pointerStrip)} aria-live="off">
+      {strip && <DepthWords step={strip} />}
+      {strip ? <span className={s.pointerText}>{text}</span> : text}
     </p>
   );
 }
