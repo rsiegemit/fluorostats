@@ -57,6 +57,11 @@ describe("what the run records about its stacks", () => {
     // left out because it cannot be read: recorded as skipped too (the run is then incomplete), never a choice
     expect(runNotes(flagged, ["/b1.oib", "/elsewhere.oib"]).skipped).toEqual(["/b1.oib"]);
     expect(runNotes(flagged, ["/b1.oib"]).left_out_why).toEqual({ ...byYou, "/b1.oib": "could not be read or measured" });
+    // a file left out for being in no condition is not skipped as unreadable, even when it could not be read either
+    const stray: Draft = { ...flagged, leftOutWhy: { "/b1.oib": "beside the condition folders, so in no condition" } };
+    expect(runNotes(stray, ["/b1.oib"]).skipped).toEqual([]);
+    const unread: Draft = { ...flagged, leftOutWhy: { "/b1.oib": "could not be read: not a TIFF file" } };
+    expect(runNotes(unread, ["/b1.oib"]).skipped).toEqual(["/b1.oib"]);
     // a suggestion the user accepted is an extra field, not a flagged sample
     const accepted = reducer(flagged, { type: "setRoles", stackIds: [id(flagged, "a3")], role: "aux" });
     expect(runNotes(accepted).flagged).toEqual([]);

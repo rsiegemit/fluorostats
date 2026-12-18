@@ -82,7 +82,7 @@ describe("what a run says about the stacks it counted and left out", () => {
     const why = { "/x/a.tif": "no live or dead dye", "/x/b.tif": "could not be read: not a TIFF file", "/x/c.tif": "left out by you" };
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif", "/x/c.tif"], skipped: ["/x/b.tif"], left_out_why: why })).toEqual([
       { summary: "2 stacks left out", detail: ["a.tif (no live or dead dye)", "c.tif (left out by you)"], chosen: true },
-      { summary: "1 file left out (could not be read or measured)", detail: ["Could not be read: not a TIFF file:", "b.tif"] },
+      { summary: "1 file left out (could not be read)", detail: ["Could not be read: not a TIFF file:", "b.tif"] },
     ]);
     // a run opened from its record alone: the stacks are the record's reasons'
     expect(stackWarnings({ left_out_why: { "/x/a.tif": "left out by you" } })).toEqual([{ summary: "1 stack left out", detail: ["Left out by you:", "a.tif"], chosen: true }]);
@@ -94,6 +94,15 @@ describe("what a run says about the stacks it counted and left out", () => {
     const mixed = { "/x/a.tif": "left out by you", "/x/b.tif": "no live or dead dye", "/x/c.tif": "left out by you" };
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif", "/x/c.tif"], left_out_why: mixed })[0]!.detail).toEqual(["a.tif (left out by you)", "c.tif (left out by you)", "b.tif (no live or dead dye)"]);
     expect(stackWarnings({})).toEqual([]);
+    // the header gives each file's own reason: one in no condition was never said unreadable
+    const stray = { "/d/loose.tif": "beside the condition folders, so in no condition" };
+    expect(stackWarnings({ left_out: ["/d/loose.tif"], skipped: ["/d/loose.tif"], left_out_why: stray })).toEqual([
+      { summary: "1 stack left out", detail: ["Beside the condition folders, so in no condition:", "loose.tif"], chosen: true },
+    ]);
+    const read = { "/x/b.tif": "could not be read: not a TIFF file" };
+    expect(stackWarnings({ left_out: ["/x/b.tif"], skipped: ["/x/b.tif"], left_out_why: read })[0]!.summary).toBe("1 file left out (could not be read)");
+    const measured = { "/x/s.png": "could not be measured: a single picture, not a z-stack" };
+    expect(stackWarnings({ left_out: ["/x/s.png"], skipped: ["/x/s.png"], left_out_why: measured })[0]!.summary).toBe("1 file left out (could not be measured)");
     // files left out because they could not be read or measured are files, never stacks (r14 walk-1 N-3)
     const damaged = { "/x/corrupt.tif": "could not be read: cut short or damaged", "/x/snap.png": "could not be measured: a single picture, not a z-stack" };
     expect(stackWarnings({ left_out: Object.keys(damaged), left_out_why: damaged })[0]!.summary).toBe("2 files left out");
