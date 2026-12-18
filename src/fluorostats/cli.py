@@ -172,7 +172,9 @@ def _run_driver(run, manifest: str, *args) -> Path:
     traceback; so is a worker process stopped from outside (`parallel.WorkerLost`)."""
     try:
         return run(Path(manifest), *args)
-    except (*iq_io.READ_ERRORS, parallel.WorkerLost) as e:
+    except iq_io.READ_ERRORS as e:
+        raise click.ClickException(str(e)) from e
+    except parallel.WorkerLost as e:
         raise click.ClickException(str(e)) from e
 
 
