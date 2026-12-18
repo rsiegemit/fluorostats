@@ -8,7 +8,8 @@ import s from "./LibrarySheet.module.css";
 
 /** The library, slid in from the left over the rail and the image. Escape, a click beside it,
     or opening a stack from it puts it away. `start` is the folder it opens on. It is modal: the
-    page behind it is dimmed, so Tab wraps inside it and never walks into that page. */
+    page behind it is dimmed, so Tab wraps inside it and never walks into that page. The focus
+    opens on its filter field (typing filters, ArrowDown reaches the list); the sheet itself only holds the dialog role. */
 export function LibrarySheet({ start, onClose }: { start: string | null; onClose: () => void }) {
   const sheet = useRef<HTMLDivElement>(null);
   const stackPath = useApp((st) => st.stackPath);
@@ -20,7 +21,6 @@ export function LibrarySheet({ start, onClose }: { start: string | null; onClose
   }, [stackPath, onClose]);
 
   useEffect(() => {
-    sheet.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
@@ -44,7 +44,7 @@ export function LibrarySheet({ start, onClose }: { start: string | null; onClose
           if (sheet.current) wrapTab(e.nativeEvent, sheet.current);
         }}
       >
-        <LibraryPanel startFolder={start} headAction={<IconButton size="sm" label="Close the library (Esc)" icon={<X {...ICON} />} onClick={onClose} />} />
+        <LibraryPanel startFolder={start} focusFilter headAction={<IconButton size="sm" label="Close the library (Esc)" icon={<X {...ICON} />} onClick={onClose} />} />
       </div>
     </>
   );
