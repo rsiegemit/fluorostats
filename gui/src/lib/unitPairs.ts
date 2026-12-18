@@ -44,10 +44,10 @@ function asSetting(n: number, to: Bounds): number {
 }
 
 /** How many µm (µm², µm³) one pixel (a pixel's area, a voxel) is by the pixel size and z-step known; null without the axes it needs. */
-function perPixel(pair: UnitPair, calibration: Calibration | null | undefined): number | null {
+function perPixel(dims: 1 | 2 | 3, calibration: Calibration | null | undefined): number | null {
   if (!calibration) return null;
-  if (pair.dims === 3) return calibration.z === null ? null : calibration.xy ** 2 * calibration.z;
-  return calibration.xy ** pair.dims;
+  if (dims === 3) return calibration.z === null ? null : calibration.xy ** 2 * calibration.z;
+  return calibration.xy ** dims;
 }
 
 /** `n`, worked out in the other unit, as the setting `to` holds it: 4 significant figures, and at least 1 for a count. */
@@ -61,17 +61,31 @@ export function switchUnit(pair: UnitPair, to: Unit, values: Values, params: Rea
   const from: Unit = to === "px" ? "um" : "px";
   const own = Number(values[pair[to]]);
   const held = Number(values[pair[from]]);
-  const factor = perPixel(pair, calibration);
+  const factor = perPixel(pair.dims, calibration);
   const kept = held > 0 && factor !== null ? converted(to === "um" ? held * factor : held / factor, params[to]) : own > 0 ? own : asSetting(held, params[to]);
   // a pixel size beside a µm one is refused (exclusive) or replaced by it, so choosing pixels always clears the µm one
   return { [pair[to]]: kept, ...(to === "px" || pair.exclusive ? { [pair[from]]: 0 } : {}) };
 }
 
+/** A unit's text as one spelling: "µm²" and "um 2" are "um2". */
+const spelled = (word: string) => word.toLowerCase().replace(/\s+/g, "").replace(/[µμ]/g, "u").replace("²", "2").replace("³", "3");
+
 /** The unit a word typed after a size names ("px", "voxels", "µm", "um³"), or null for any other word. */
 export function unitOfWord(word: string): Unit | null {
-  const w = word.toLowerCase().replace(/\s+/g, "").replace(/[µμ]/g, "u").replace("²", "2").replace("³", "3");
+  const w = spelled(word);
   if (/^(px|pixels?|voxels?)[23]?$/.test(w)) return "px";
   return /^um[23]?$/.test(w) ? "um" : null;
+}
+
+/** What a word typed after the number of a row with its one unit means ("20 µm" in a radius of µm, "3 σ" in a margin of σ): "own"
+    where it is the row's unit as shown (`shown`) or as the setting has it (`unit`), so the number is the value; the number in the
+    row's µm where it is pixels and the pixel size is known (a length, an area or a volume by the unit's power); false for any other. */
+export function wordInRow(unit: string | null | undefined, shown: string | null | undefined, word: string, n: number, calibration?: Calibration | null): "own" | number | false {
+  const w = spelled(word);
+  if ([unit, shown].some((u) => u && spelled(u) === w)) return "own";
+  const dims = /^um([23])?$/.exec(spelled(unit ?? ""));
+  const factor = dims && unitOfWord(word) === "px" ? perPixel(Number(dims[1] ?? 1) as 1 | 2 | 3, calibration) : null;
+  return factor === null ? false : n * factor;
 }
 
 /** The settings to set for a size typed with its unit ("12 px"): the number as typed, in that unit, the other cleared where it would

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Param } from "@/api/types";
+import type { Calibration } from "@/lib/calibration";
 import { SettingsForm } from "./SettingsForm";
 
 const BG = { name: "bg_radius", label: "Uneven background correction", help: "", kind: "integer", default: 0, min: 0, max: 100, unit: "px", advanced: false } as unknown as Param;
@@ -47,5 +48,45 @@ describe("a unit typed after the number of a size", () => {
     fireEvent.change(box(), { target: { value: "3 µm" } });
     fireEvent.blur(box());
     expect(seen).toEqual([["bg_radius_um", 3], ["bg_radius", 0]]);
+  });
+});
+
+// a size with no pixel counterpart (Live/Dead's background radius) has no unit menu, but a unit typed after its number is as good
+const VOL = { name: "min_vol", label: "Smallest object", help: "", kind: "number", default: 0, min: 0, max: 500, step: 1, unit: "µm³", advanced: false } as unknown as Param;
+
+/** The row alone, a value typed into its box and committed; what the form set, in order. */
+function typeAlone(param: Param, text: string, calibration?: Calibration | null) {
+  cleanup();
+  const seen: unknown[] = [];
+  render(<SettingsForm params={[param]} values={{ [param.name]: 8 }} onChange={(n, v) => seen.push([n, v])} calibration={calibration} />);
+  const field = screen.getByLabelText(`${param.label} value`);
+  fireEvent.focus(field);
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.blur(field);
+  return seen;
+}
+
+describe("a unit typed after the number of a row with only one unit", () => {
+  it("is kept when it is the row's own unit, however it is spelt", () => {
+    for (const text of ["20 µm", "20µm", "20 um", "20 µM"]) expect(typeAlone(BGUM, text), text).toEqual([["bg_radius_um", 20]]);
+    expect(typeAlone(VOL, "30 um³")).toEqual([["min_vol", 30]]);
+  });
+
+  it("is worked out in the row's unit when it is pixels and the pixel size is known", () => {
+    expect(typeAlone(BGUM, "12 px", { xy: 0.5, z: null })).toEqual([["bg_radius_um", 6]]);
+    expect(typeAlone(VOL, "64 voxels", { xy: 0.5, z: 2 })).toEqual([["min_vol", 32]]);
+  });
+
+  it("is refused with the reason said in the track's place when pixels have no size to be worked out with, or the word is no unit", () => {
+    for (const [param, text, calibration] of [[BGUM, "12 px", null], [VOL, "64 voxels", { xy: 0.5, z: null }], [BGUM, "12 furlongs", { xy: 0.5, z: 2 }], [BGUM, "twelve", null]] as const) {
+      expect(typeAlone(param, text, calibration), text).toEqual([]);
+      expect(screen.getByLabelText(`${param.label} value`)).toHaveValue("8");
+      expect(screen.getByText(`Type a number in ${param.unit}`)).toBeInTheDocument();
+    }
+    typeAlone(BGUM, "twelve");
+    // entering the box again takes the sentence back, and the track
+    fireEvent.focus(screen.getByLabelText("Background correction radius value"));
+    expect(screen.queryByText("Type a number in µm")).not.toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Background correction radius" })).toBeInTheDocument();
   });
 });
