@@ -25,16 +25,10 @@ function onPaletteKey(e: ReactKeyboardEvent, on: { move: (by: 1 | -1) => void; e
 export function CommandPalette() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const listId = useId();
-  const commands = useCommands();
 
   const show = useCallback(() => {
     const d = dialog.current;
     if (!d || d.open) return;
-    setQuery("");
-    setActive(0);
     d.showModal();
     setOpen(true);
   }, []);
@@ -42,8 +36,35 @@ export function CommandPalette() {
   usePaletteShortcuts(dialog, show, close);
   useOneSheet(open, close);
 
+  return (
+    <dialog
+      ref={dialog}
+      className={s.dialog}
+      aria-label="Command palette"
+      // The close event is queued: ignore one that arrives after the palette reopened.
+      onClose={() => {
+        if (!dialog.current?.open) setOpen(false);
+      }}
+      onMouseDown={(e) => {
+        if (e.target === dialog.current) close(); // a click on the backdrop
+      }}
+    >
+      {/* drawn, and its commands gathered, only while it is open: they read every stack of the folder at hand, which
+          for a library of datasets is hundreds of listings, never to be made on each screen the palette is not asked for */}
+      {open && <PalettePanel close={close} />}
+    </dialog>
+  );
+}
+
+/** The open palette: the search field and the commands that match it, a fresh query each time it opens. */
+function PalettePanel({ close }: { close: () => void }) {
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const commands = useCommands();
+
   useEffect(() => setActive(0), [query]);
-  const { groups, flat, activeIndex, current } = usePaletteResults(commands, query, active, open, listId);
+  const { groups, flat, activeIndex, current } = usePaletteResults(commands, query, active, true, listId);
 
   const choose = (cmd: Command) => {
     if (cmd.disabled) return;
@@ -59,24 +80,9 @@ export function CommandPalette() {
     });
 
   return (
-    <dialog
-      ref={dialog}
-      className={s.dialog}
-      aria-label="Command palette"
-      // The close event is queued: ignore one that arrives after the palette reopened.
-      onClose={() => {
-        if (!dialog.current?.open) setOpen(false);
-      }}
-      onMouseDown={(e) => {
-        if (e.target === dialog.current) close(); // a click on the backdrop
-      }}
-    >
-      {open && (
-        <div className={s.panel} onKeyDown={onKeyDown}>
-          <PaletteSearch query={query} onQueryChange={setQuery} listId={listId} activeId={current ? optionId(listId, activeIndex) : undefined} />
-          <PaletteResults groups={groups} query={query} listId={listId} activeIndex={activeIndex} onHover={setActive} onChoose={choose} />
-        </div>
-      )}
-    </dialog>
+    <div className={s.panel} onKeyDown={onKeyDown}>
+      <PaletteSearch query={query} onQueryChange={setQuery} listId={listId} activeId={current ? optionId(listId, activeIndex) : undefined} />
+      <PaletteResults groups={groups} query={query} listId={listId} activeIndex={activeIndex} onHover={setActive} onChoose={choose} />
+    </div>
   );
 }
