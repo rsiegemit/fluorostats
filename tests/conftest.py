@@ -1,5 +1,14 @@
-import matplotlib
-import pytest
+import os
+
+# Every process of a test session (the test workers, the jobs they start and those jobs'
+# workers) keeps to one native BLAS / OpenMP thread, set before numpy loads: thirty-two test
+# workers that each sized a pool to every core oversubscribed a shared machine, whose watchdog
+# then killed them as runaways. Results do not depend on it (EXP-4); a value set is kept.
+for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, "1")
+
+import matplotlib  # noqa: E402
+import pytest  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

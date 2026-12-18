@@ -206,9 +206,12 @@ def quantify_files(
                     cli_conditions.get_condition(files[i], condition_from), files[i].name
                 )
 
-        results = parallel.map_stacks(
-            measure_or_error, [(measure, f) for f in files], workers, announce
-        )
+        try:
+            results = parallel.map_stacks(
+                measure_or_error, [(measure, f) for f in files], workers, announce
+            )
+        except parallel.WorkerLost as e:  # said in words, never a traceback
+            raise click.ClickException(str(e)) from e
     for fpath, (metrics, error) in zip(files, results):
         condition = cli_conditions.get_condition(fpath, condition_from)
         if error is not None:
