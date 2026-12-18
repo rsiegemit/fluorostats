@@ -40,7 +40,8 @@ function Swatches({ group, label, choices, onChosen }: { group: RefObject<HTMLSp
           type="button"
           role="radio"
           aria-checked={o.checked}
-          aria-label={o.name}
+          // named by its title alone, the tooltip a pointer sees: a label beside it made the title its description too, read
+          // out twice ("Gold (automatic), Gold (automatic)": design r5 R5-6)
           title={o.name}
           tabIndex={o.checked ? 0 : -1}
           className={clsx(s.dotButton, s.swatch, o.checked && s.swatchOn)}

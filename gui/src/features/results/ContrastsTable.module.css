@@ -9,6 +9,11 @@
   border-top: 1px solid var(--line-soft);
   background: var(--paper);
 }
+/* a table wider than its box is a stop for the keyboard (TableScroll): the ring the other scroll panes have */
+.scroll:focus-visible {
+  box-shadow: inset 0 0 0 var(--stroke-w) var(--accent);
+  outline: none;
+}
 .table {
   width: 100%;
   border-collapse: collapse;

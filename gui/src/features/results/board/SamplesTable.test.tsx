@@ -29,7 +29,7 @@ describe("each condition's one sample (paper supp 3)", () => {
   it("is the whole result of one condition's one sample, each measure's row where the results list takes it (design r3 R3-5)", () => {
     const { container } = render(<OneSampleTable metrics={[share, pieces]} groupsOf={(c) => [g("HT29", c === share.column ? 0.115 : 1565)]} anchors />);
     expect(screen.getByRole("heading", { name: "The sample’s values" })).toBeInTheDocument();
-    expect(screen.getByText(/One sample, so nothing can be tested/)).toBeInTheDocument();
+    expect(screen.getByText(/One sample, so nothing can be tested: these/)).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Volume fraction/ })).getByRole("cell")).toHaveTextContent(/^11\.5\s%$/);
     expect(container.querySelector(`#${panelId(pieces.column)}`)).toHaveTextContent("1,565");
   });

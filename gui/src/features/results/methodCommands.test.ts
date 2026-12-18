@@ -137,6 +137,9 @@ describe("validation", () => {
   it("gives a whole folder's mean scores with their intervals, overall and by condition", () => {
     expect(batchVerdict(SUMMARY, 0.5)).toBe("F1 0.896 (95% CI 0.872 to 0.915) over 4 images at an overlap of 0.5; Dice 0.900 (0.850 to 0.950).");
     expect(batchVerdict(table(SUMMARY.columns, []), 0.5)).toBe("");
+    // one image is one image, never "1 images" (design r5 R5-3)
+    const one = table(SUMMARY.columns, SUMMARY.rows.map((r) => SUMMARY.columns.map((c, i) => (c === "n_images" ? 1 : r[i]) as string | number | null)));
+    expect(batchVerdict(one, 0.5)).toContain(" over 1 image at ");
     // too few images for an interval: the table's reason, never an empty interval
     const few = table("condition measure n_images mean ci_low ci_high ci_note".split(" "), [
       ["all", "dice", 3, 0.9, null, null, "no interval: fewer than 5 images"],

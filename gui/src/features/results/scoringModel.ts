@@ -66,6 +66,9 @@ export const ALL_IMAGES = "all";
 
 const interval = (low: number | null, high: number | null) => (low !== null && high !== null ? `${signed(low)} to ${signed(high)}` : null);
 
+/** "1 image", "12 images", or "— images" when the table does not say. */
+const imagesText = (n: number | null) => (n === null ? `${MISSING} images` : `${n} ${n === 1 ? "image" : "images"}`);
+
 /** A whole folder's answer: F1 and Dice over every image, each mean with its 95% interval (validation_summary.csv). */
 export function batchVerdict(summary: Table, iou: number | null): string {
   const all = summary.rows.filter((r) => str(summary, r, "condition") === ALL_IMAGES);
@@ -77,7 +80,7 @@ export function batchVerdict(summary: Table, iou: number | null): string {
   const ciText = (r: Scalar[]) => (ci(r) ? `${CI_WORDS} CI ${ci(r)}` : str(summary, r, "ci_note") || `${CI_WORDS} CI —`);
   const dice = of("dice");
   const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? (str(summary, dice, "ci_note") || MISSING)})` : "";
-  return `F1 ${fmtValue(num(summary, f1, "mean"))} (${ciText(f1)}) over ${num(summary, f1, "n_images") ?? MISSING} images at an overlap of ${iou ?? MISSING}${tail}.`;
+  return `F1 ${fmtValue(num(summary, f1, "mean"))} (${ciText(f1)}) over ${imagesText(num(summary, f1, "n_images"))} at an overlap of ${iou ?? MISSING}${tail}.`;
 }
 
 /** validation_summary.csv as dot-chart rows: each score's mean and interval, over every image and per condition. */
