@@ -159,8 +159,9 @@ from earlier runs instead, and their records say so: the network inference of St
 and Omnipose (run once on a cluster; the tables score its stored predictions with v0.10.2), and
 the VesselExpress tables (7 of the 9 volumes are not on disk). They are from the v0.9 releases (tag `v0.9.1`, DOI
 [10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
-`requirements.lock` reproduces them. The wall-clock timing tables were recorded with v0.9.1;
-re-measured on v0.10.2 they give the printed values.
+`requirements.lock` reproduces them. The run times the manuscript prints were measured on
+v0.11; the bundled wall-clock timing tables (`b_timing*.csv`, `b_seg_timing.csv`) are an
+earlier recording, as their `.run.json` say, and give the same values.
 
 ### Organize Data
 
