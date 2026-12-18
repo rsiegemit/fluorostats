@@ -37,11 +37,21 @@ export function fitWords(text: string, fits: (text: string) => boolean): string 
   return `${text.split(/\s/)[0]}…`;
 }
 
+const SLACK = 2;
+
+/** How wide a box to give `text` so that its stylesheet's ellipsis cuts it after a whole word, where it does not fit `available`: the
+    width of its cut (`fitWords`) and the `SLACK` the browser's own layout may need of it (a hair more than the measure says, never
+    a space's width, so the next word does not creep in); null where it fits. */
+export function wordFitWidth(text: string, available: number, measure: (text: string) => number): number | null {
+  const cut = fitWords(text, (t) => measure(t) <= available);
+  return cut === text ? null : measure(cut) + SLACK;
+}
 /**
- * `text` fitted by pixels to the room `box` has beside `tail` (what stays whole after it), in its own font, cut after a whole
- * word (`fitWords`); `fallback` before it is laid out or where nothing can be measured.
+ * The width to cap `text`'s box at, so that its ellipsis falls after a whole word in the room `box` has beside `tail` (what stays
+ * whole after it), in the box's own font (`wordFitWidth`); null before it is laid out, where nothing can be measured, or where it fits.
+ * The text itself stays whole in the page, so what a screen reader reads is what is written.
  */
-export function useFittedWords(box: RefObject<HTMLElement | null>, tail: RefObject<HTMLElement | null>, text: string, fallback: string): string {
+export function useWordFitWidth(box: RefObject<HTMLElement | null>, tail: RefObject<HTMLElement | null>, text: string): number | null {
   const [room, setRoom] = useState({ width: 0, font: "" });
   useLayoutEffect(() => {
     const el = box.current;
@@ -53,9 +63,9 @@ export function useFittedWords(box: RefObject<HTMLElement | null>, tail: RefObje
     return () => observer?.disconnect();
   }, [box, tail]);
   const ctx = room.width > 0 && room.font ? textMeasurer() : null;
-  if (!ctx) return fallback;
+  if (!ctx) return null;
   ctx.font = room.font;
-  return fitWords(text, (t) => ctx.measureText(t).width <= room.width);
+  return wordFitWidth(text, room.width, (t) => ctx.measureText(t).width);
 }
 
 /**
