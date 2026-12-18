@@ -67,9 +67,10 @@ describe("a run's settings in words", () => {
     const both = makePlan({ jobId: "j5", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), onByDefault, offByDefault] }, title: "Run", draft: d, settings: { enrich: 1.5 }, channels });
     expect(both.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Fill holes", value: "On" }]);
     // the voxel size limit a limit in µm³ replaced is not said, as the Record has it
-    const sizes = [param({ name: "min_size", label: "Ignore specks smaller than", kind: "integer", default: 64 }), param({ name: "min_size_um3", label: "Ignore specks smaller than (volume)", default: 0 })];
+    const sizes = [param({ name: "min_size", label: "Ignore specks smaller than", kind: "integer", default: 64 }), param({ name: "min_size_um3", label: "Ignore specks smaller than (volume)", default: 0, unit: "µm³" })];
     const um3 = makePlan({ jobId: "j6", analysis: { ...analysis, params: sizes }, title: "Run", draft: d, settings: { min_size: 64, min_size_um3: 50 }, channels });
-    expect(um3.settings.map((s) => s.label)).toEqual(["Ignore specks smaller than (volume)"]);
+    // the size in µm³ by its row's name, the value saying the unit: "(volume)" and "µm³" were both said (the Repeat menu's naming)
+    expect(um3.settings).toEqual([{ label: "Ignore specks smaller than", value: "50\u202fµm³" }]);
     expect(plan).toMatchObject({ control: "Gelatin", channel: 1, figures: true, kind: "domains" });
     const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder", stack_figures: false }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
     expect(folder).toMatchObject({ stacks: [], control: null, channel: 0, figures: false });
