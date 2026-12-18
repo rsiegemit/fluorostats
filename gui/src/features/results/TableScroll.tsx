@@ -14,11 +14,23 @@ export function TableScroll({ label, children }: { label: string; children: Reac
     if (!box) return;
     const check = () => setWide(box.scrollWidth > box.clientWidth + 1);
     check();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(check);
-    ro.observe(box);
-    if (box.firstElementChild) ro.observe(box.firstElementChild);
-    return () => ro.disconnect();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    const observe = () => {
+      ro?.disconnect();
+      ro?.observe(box);
+      if (box.firstElementChild) ro?.observe(box.firstElementChild);
+    };
+    observe();
+    // another table in the box, or rows and columns changed, with the box its size: measured again (r3 L3)
+    const mo = new MutationObserver(() => {
+      observe();
+      check();
+    });
+    mo.observe(box, { childList: true, subtree: true });
+    return () => {
+      ro?.disconnect();
+      mo.disconnect();
+    };
   }, [box]);
   return (
     <div ref={setBox} className={ct.scroll} {...(wide && { tabIndex: 0, role: "group", "aria-label": label })}>
