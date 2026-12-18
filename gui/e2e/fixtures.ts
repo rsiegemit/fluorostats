@@ -55,6 +55,8 @@ export async function login(page: Page, to = "/"): Promise<void> {
   await page.addInitScript((key) => localStorage.getItem(key) ?? localStorage.setItem(key, "domains"), LAST_ANALYSIS_KEY);
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
+  // the shell is drawn, and its keyboard shortcuts listen: a key pressed before reaches no one
+  await expect(page.getByRole("banner")).toBeAttached();
   if (to === "/") return;
   // Let Explore's first requests finish: Firefox and WebKit log every request a
   // navigation cancels as a console error, which would fail the next page's check.
