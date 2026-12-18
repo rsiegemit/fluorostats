@@ -326,7 +326,8 @@ def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
     )
     mask, labels = run_analysis(_quant2d_mask, st.data, st.meta, body, seg)
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
-    calibrated = not report.missing_axes(st.meta.get("voxel_size_source", ""))
+    # an image has no z-step to give: calibrated when its pixel size is known, as the command saves it
+    calibrated = not (report.missing_axes(st.meta.get("voxel_size_source", "")) - {"z"})
     result = Result(mask, (vs[0], vs[1], vs[2]), 1, objects=labels, calibrated=calibrated)
     key = request.app.state.previews.put(result)
     return PreviewOut(
