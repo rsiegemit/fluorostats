@@ -326,7 +326,7 @@ def canonicalize_volume(
     the channel names padded."""
     index_axes = index_axes or {}
     axes, unlabelled = _unlabelled_axis(axes, arr.shape, index_axes) if axes else (None, 0)
-    # few planes may be channels as well as z-slices: the interface asks (r14 ood M5)
+    # few planes may be channels as well as z-slices: the interface asks
     if unlabelled and unlabelled <= _MAX_GUESSED_CHANNELS:
         meta = {**meta, "unlabelled_planes": unlabelled}
     named = _by_axis_names(arr, axes, index_axes) if axes else None

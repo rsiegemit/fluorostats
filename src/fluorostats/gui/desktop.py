@@ -163,8 +163,8 @@ def serve_desktop(settings: GuiSettings, out: TextIO, stdin: Iterable[str]) -> N
 def leave(code: int) -> None:
     """End the process now, once the server has stopped. A request blocked in a worker
     thread (a folder listing macOS has not yet allowed) would hold the interpreter's
-    exit for as long as it waits, and the app kills a quit that takes too long (r37
-    desktop-window N1); the analyses are already cancelled and the streams flushed."""
+    exit for as long as it waits, and the app kills a quit that takes too long;
+    the analyses are already cancelled and the streams flushed."""
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(code)

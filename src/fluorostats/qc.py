@@ -143,7 +143,7 @@ def check_values(arr: np.ndarray, path: Path, names: Sequence[str] = ()) -> None
     with saturated pixels (`SATURATED_FRACTION` at the data type's maximum), voxels that
     are not a number, values below zero, and one value everywhere: a file with no contrast
     when every channel holds one, else an empty channel beside channels that vary (an RGB
-    picture's unused blue), which says nothing of a measure of the others (r14 ood N3).
+    picture's unused blue), which says nothing of a measure of the others.
     Several empty channels beside those that vary (a green-only picture's red and blue)
     are said once for the file, of the channels that hold signal (`names`: the file's
     channel names)."""
@@ -325,7 +325,7 @@ def read_as_mask(
             clauses.append(f"no pixel is 0: the lowest value, {lo:g}, was taken as background")
         nearly_all = foreground > LABEL_NEARLY_ALL * max(measured, 1)
         not_numbered = not nearly_all and label_ids(np.where(mask, channel - floor, 0)) is None
-        # the question names its channel when the caller does (two channels, one note each: r38 synthetic N49)
+        # the question names its channel when the caller does (two channels, one note each)
         ask = f"is the {which} channel the right one?" if which else "is this the right channel?"
         if nearly_all:
             clauses.append(f"nearly every pixel is a labelled object: {ask}")

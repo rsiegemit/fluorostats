@@ -131,7 +131,7 @@ class PreviewOut(BaseModel):
     table: list[dict[str, Any]] = []
     warnings: list[str] = []
     # the size limit's note (`cli_units.note_size_limit`'s fields) when it removed most of what the
-    # threshold found, for the readout to say beside its numbers (review r1b M1); None otherwise
+    # threshold found, for the readout to say beside its numbers; None otherwise
     size_limit: dict[str, Any] | None = None
     per_slice: list[int] = []  # `found_per_slice` of a 3D preview, top slice first
     # the central region previewed (y0, y1, x0, x1, stack pixels); None: the whole stack

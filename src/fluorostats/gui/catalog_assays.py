@@ -304,7 +304,7 @@ def _depth_profile_params() -> list[Param]:
             kind="choice",
             default=_DEPTH["reducer"],
             choices=list(depth.REDUCERS),
-            # in words as the Record says them, never "mean"/"median" (r13 walk-6 L10)
+            # in words as the Record says them, never "mean"/"median"
             choice_labels={"mean": "Mean", "median": "Median"},
             advanced=True,
         ),
