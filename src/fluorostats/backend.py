@@ -149,11 +149,10 @@ def offload(step: Callable[..., Any], *args: Any) -> Any:
     """``step(gpu(), *args)`` when this block runs on the GPU; None on the CPU, or when the
     GPU has too little memory for it (a warning says so), and the caller then computes it
     on the CPU."""
-    if not on_gpu():
+    if not on_gpu():  # the CPU, or a GPU named where there is none
         return None
     g = gpu()
-    if g is None:  # a worker process on a machine whose GPU went away: the CPU
-        return None
+    assert g is not None  # on_gpu found one
     try:
         return step(g, *args)
     except g.oom:
