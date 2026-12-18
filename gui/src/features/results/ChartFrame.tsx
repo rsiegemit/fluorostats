@@ -1,4 +1,5 @@
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
+import { TableScroll } from "./TableScroll";
 import { Download, Table2 } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button } from "@/components";
@@ -109,7 +110,7 @@ export function ChartFrame({ title, titleShown = true, help, controls, legend, d
 function DataTable({ id, title, data }: { id: string; title: string; data: ChartData }) {
   return (
     <div id={id} className={s.data}>
-      <div className={ct.scroll}>
+      <TableScroll label={`${title}: the numbers drawn`}>
         <table className={ct.table}>
           <caption className="visually-hidden">{title}: the numbers drawn</caption>
           <thead>
@@ -133,7 +134,7 @@ function DataTable({ id, title, data }: { id: string; title: string; data: Chart
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {data.note && <p className={s.help}>{data.note}</p>}
     </div>
   );

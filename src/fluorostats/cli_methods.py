@@ -392,17 +392,20 @@ def score_figure(table: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
     f1 = summary[summary["measure"] == "f1"].set_index("condition")
     size = (_SCORES_WIDTH_IN, _SCORES_FRAME_IN + _SCORES_ROW_IN * len(conditions))
     fig, ax = plt.subplots(figsize=size)
+    drawn = False  # whether any condition has an interval: the axis names the line only then
     for i, c in enumerate(conditions):
         values = table.loc[table["condition"] == c, "f1"].to_numpy(float)
         ax.scatter(values, np.full(len(values), i), s=12, color=colours[c], alpha=0.6, lw=0)
         row = f1.loc[c] if c in f1.index else f1.loc[validate_batch.ALL_IMAGES]
         if np.isfinite(row["ci_low"]) and np.isfinite(row["ci_high"]):
             ax.hlines(i, row["ci_low"], row["ci_high"], color=colours[c], lw=1.5)
+            drawn = True
         ax.scatter([row["mean"]], [i], s=40, marker="|", color=colors.INK, lw=1.5, zorder=3)
     ax.set_yticks(range(len(conditions)), conditions)
     ax.invert_yaxis()
     ax.set_xlim(-0.02, 1.02)
-    ax.set_xlabel(f"F1 (objects found), per image; bar: mean, line: {table_stats.CI:.0%} CI")
+    line = f", line: {table_stats.CI:.0%} CI" if drawn else ""
+    ax.set_xlabel(f"F1 (objects found), per image; bar: mean{line}")
     return fig
 
 

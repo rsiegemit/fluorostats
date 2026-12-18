@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TableScroll } from "./TableScroll";
 import { useTable } from "@/api/hooks";
 import { type AnalysisId, type Run, type Table } from "@/api/types";
 import { Segmented, Skeleton } from "@/components";
@@ -189,7 +190,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
       <p className={s.lede} title="Crowded images merge touching cells into one blob, so the counting methods disagree there.">
         The counting each stack calls for, from its signal-to-noise and crowding.
       </p>
-      <div className={t.scroll}>
+      <TableScroll label="Counting method per stack">
         <table className={t.table}>
           <thead>
             <tr>
@@ -216,7 +217,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }

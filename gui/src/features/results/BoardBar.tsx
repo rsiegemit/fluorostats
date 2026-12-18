@@ -11,6 +11,7 @@ import { comparesAcross, headlineTests, runCaveatParts, testColumn } from "./boa
 import { isSecondary } from "./board/words";
 import { EXTRA_KEY } from "./board/chartMarks";
 import { countCaption } from "./board/labelLayout";
+import { oneSampleRun } from "./board/oneSample";
 
 /** A key's words as they open a line. */
 const capitalFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -95,7 +96,8 @@ export function BoardBar({ board }: { board: Board }) {
   const last = useLastTrend(board.run.path, ticked);
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
-  const counted = sameCountText(board);
+  // one sample each: the values table says so, never a "1 sample" band above it (design r5 R4-2)
+  const counted = oneSampleRun(board.groupsOf(board.spec.labelColumn)) ? null : sameCountText(board);
   if (!caveat && !trend && !keyed && !counted) return null;
   return (
     <div className={s.bar}>

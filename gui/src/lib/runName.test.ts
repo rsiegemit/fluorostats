@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysisGist, datasetName, defaultRunTitle, distinctTitle, fmtDateTime, fmtWhen, runGist, runTitle, sideRunParts } from "./runName";
+import { analysisGist, datasetName, defaultRunTitle, distinctTitle, fmtDateTime, fmtWhen, runGist, runTitle, sideRunParts, wordCut } from "./runName";
 
 const job = (over: Partial<Parameters<typeof runTitle>[0]> = {}) => ({ kind: "domains" as const, label: "", source: null, parent: null, ...over });
 
@@ -70,5 +70,13 @@ describe("a run named like an earlier one", () => {
     expect(distinctTitle(t, [t, `${t}, 1 left out`], ["1 left out"])).toBe(`${t}, 1 left out 2`);
     // nothing to tell it by: numbered
     expect(distinctTitle(t, [t], [])).toBe(`${t} 2`);
+  });
+});
+
+describe("a run's name cut on the home screen (design r4 R4-10)", () => {
+  it("cuts after a whole word, the same for every run of one sweep", () => {
+    expect(wordCut("Hydrogel permability — Dye penetration")).toBe("Hydrogel permability…");
+    expect(wordCut("HT29 — 3D network")).toBe("HT29 — 3D network");
+    expect(wordCut("Averyveryverylongsinglewordname")).toBe("Averyveryverylongsinglew…");
   });
 });

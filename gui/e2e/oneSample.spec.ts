@@ -15,6 +15,9 @@ test("one condition's one sample is a table of its values, with its objects' siz
   // the values, measures down, as the result: no card of one dot per measure
   const values = summary.getByRole("region", { name: "The sample’s values, every measure" });
   await expect(values).toBeVisible();
+  // no "1 sample" band above it: the table's line says so (design r5 R4-2)
+  await expect(summary.getByText("1 sample", { exact: true })).toHaveCount(0);
+  await expect(summary.getByText("One sample, so nothing can be tested: these are its values as measured.")).toBeVisible();
   await expect(values.getByRole("columnheader")).toHaveText(["Measure", "Packed"]);
   await expect(values.getByRole("row", { name: /^Objects per mm³/ })).toBeVisible();
   await expect(summary.getByRole("group", { name: /^Volume fraction\./ })).toHaveCount(0);
