@@ -236,18 +236,18 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
   const plain = why ? (apart ? why : `Not tested: ${why}`) : apart && said === "Not tested" ? "" : said;
   // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4), unless its heading does
   const words = plain && !open && !making && !underSeparate && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
-  // one line each: the effect in words is the row's tooltip (and read out), not a second line
+  // one line each: the effect in words is the row's tooltip, its description to a screen reader, never in its name, which says what the
+  // screen shows (desktop r46 AX-6)
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (
     <li className={s.item}>
-      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} aria-label={`${measureText(m)} ${words}${more}`.trim()} onClick={onGo}>
+      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} aria-label={`${measureText(m)} ${words}`.trim()} title={more ? `${words}${more}` : undefined} onClick={onGo}>
         <MeasureName metric={m} className={s.name} unitClass={s.unit} />
         {/* a space between the two as the label has it (the grid lays it out as nothing): without it the visible words run
             together ("mm³No clear difference") and an engine matching the label to them finds a mismatch (WCAG 2.5.3) */}
         {words ? " " : null}
-        <span className={s.gist} title={more ? `${words}${more}` : why ? words : undefined}>
+        <span className={s.gist} title={!more && why ? words : undefined}>
           {words}
-          {more && <span className="visually-hidden">{more}</span>}
         </span>
       </button>
       <span className={s.remove}>
