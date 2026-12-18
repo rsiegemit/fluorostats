@@ -160,10 +160,10 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const meta = useMeta(stackPath);
   const health = useHealth();
 
-  const { setAnalysis, values: allValues, setValues, blanks, setBlank, fromRun } = useAnalyze();
+  const { setAnalysis, values: allValues, seeded, setValues, blanks, setBlank, fromRun } = useAnalyze();
   const id = analysis.id;
   const { folderDepth, fitted, settled: fitSettled } = useFittedDefaults(analysis, meta.data, stackPath, catalogWindows(analysis) !== undefined);
-  const values = useMemo(() => allValues[id] ?? stackDefaults(analysis, meta.data, fitted), [allValues, id, analysis, meta.data, fitted]);
+  const values = useMemo(() => allValues[id] ?? { ...stackDefaults(analysis, meta.data, fitted), ...seeded[id] }, [allValues, seeded, id, analysis, meta.data, fitted]);
   const onChange = (name: string, v: unknown) => setValues(id, { ...values, [name]: v });
 
   const { folder, blank, group, averaged, blankSettled, blankWait } = useBlankChoice(stackPath, analysis.uses_blank, !!analysis.several_blanks, blanks);

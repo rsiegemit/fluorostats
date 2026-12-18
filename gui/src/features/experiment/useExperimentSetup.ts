@@ -150,6 +150,21 @@ export function tuneHolds(settings: SettingValues | undefined, tuned: SettingVal
   return [...names].every((n) => JSON.stringify(settings?.[n]) === JSON.stringify(tuned[n]));
 }
 
+/** The experiment's settings for its analysis, put to Explore as its starting values for a stack opened from one of its tiles: what
+    is seen and changed there is what the experiment chose (a preset, the settings it filled), and a change taken back adds to it.
+    Nothing where the experiment has chosen none (the blank is Explore's own choice, never a setting). */
+export function seedExplore() {
+  const seed = experimentSeed(kept);
+  if (seed) useAnalyze.getState().seed(seed.analysis, seed.settings);
+}
+
+/** What `seedExplore` puts to Explore: the analysis and the settings the experiment chose for it, or null where it chose none. */
+export function experimentSeed(experiment: Pick<Kept, "analysisId" | "overrides"> | null): { analysis: AnalysisId; settings: SettingValues } | null {
+  const analysis = experiment?.analysisId;
+  const settings = Object.fromEntries(Object.entries((analysis && experiment.overrides[analysis]) || {}).filter(([name]) => name !== "blank"));
+  return analysis && Object.keys(settings).length > 0 ? { analysis, settings } : null;
+}
+
 /** The values the app set rather than the person, for the settings form (`GivenValues`): Explore's tune (`tuned`, when
     its line is shown), then each later stage's values that differ from the one before it (`stages`: the settings after
     it and where they came from, "the stacks' depth"), never one the person set (`overrides`): a stage keeps the person's

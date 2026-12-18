@@ -72,8 +72,8 @@ test("the Experiment's preset heads its settings and fills them", async ({ page 
   expect(await violations(page)).toEqual([]);
 });
 
-test("an Experiment's preset and the values it filled survive a visit to Explore, and the run is submitted with the preset", async ({ page }) => {
-  test.setTimeout(240_000);
+/** The Experiment on the dense folder with the Dense nuclei preset chosen: its settings column, and the preset menu. */
+async function experimentWithPreset(page: Page) {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "dense"))}`);
   const heading = page.getByRole("heading", { level: 2, name: "3D network and coverage" });
   await page.getByRole("heading", { level: 2 }).first().waitFor();
@@ -87,19 +87,59 @@ test("an Experiment's preset and the values it filled survive a visit to Explore
   await preset.selectOption("dense_nuclei");
   await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
   await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
-  // a stack opened in Explore from its tile (as Finder opens a file), and back by the top bar
+  return { side, preset };
+}
+
+/** A stack opened in Explore from its tile (as Finder opens a file), and Experiment again by the top bar. */
+const openTileAndReturn = async (page: Page, inExplore?: () => Promise<void>) => {
   await page.locator("[data-tile] [role=button]").first().dblclick();
   await expect(page.getByRole("heading", { level: 1, name: "p1", exact: true })).toBeVisible();
+  await inExplore?.();
   await page.getByRole("banner").getByRole("link", { name: "Experiment" }).click();
+};
+
+/** Run what is set up, and the job it submits. */
+async function submitted(page: Page, side: ReturnType<Page["locator"]>) {
+  await expect(side.getByText("Ready to run.")).toBeVisible();
+  const posted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  await side.getByRole("button", { name: "Run the experiment" }).click();
+  const body = (await posted).postDataJSON() as { kind: string; params: Record<string, unknown> };
+  await page.waitForURL(/\/results\?job=/, { timeout: 180_000 });
+  return body;
+}
+
+test("an Experiment's preset and the values it filled survive a visit to Explore, and the run is submitted with the preset", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { side, preset } = await experimentWithPreset(page);
+  await openTileAndReturn(page);
   // what was chosen is as it was left: Explore had nothing tuned, so it has nothing to put in its place
   await expect(preset).toHaveValue("dense_nuclei");
   await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
   await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("1");
-  await expect(side.getByText("Ready to run.")).toBeVisible();
-  const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
-  await side.getByRole("button", { name: "Run the experiment" }).click();
-  expect((await submitted).postDataJSON()).toMatchObject({ kind: "quant3d", params: { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 1 } });
-  await page.waitForURL(/\/results\?job=/, { timeout: 180_000 });
+  expect(await submitted(page, side)).toMatchObject({ kind: "quant3d", params: { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 1 } });
+});
+
+test("a setting changed in Explore, on a stack opened from an Experiment's tile, is added to the Experiment's preset, never replaces it", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { side, preset } = await experimentWithPreset(page);
+  await openTileAndReturn(page, async () => {
+    // Explore starts from what the experiment chose: its preset and the settings it filled
+    const panel = inspector(page);
+    await expect(panel.getByRole("combobox", { name: "Preset" })).toHaveValue("dense_nuclei");
+    await expect(panel.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+    const sensitivity = panel.getByLabel("Sensitivity value", { exact: true });
+    await expect(sensitivity).toHaveValue("1");
+    // one setting changed
+    await sensitivity.fill("0.8");
+    await sensitivity.blur();
+    await expect(sensitivity).toHaveValue("0.8");
+    await expect(panel.getByRole("combobox", { name: "Preset" })).toHaveValue("dense_nuclei");
+  });
+  // taken back, it is added to what the experiment chose: the preset stays, with what it filled, and the change is on it
+  await expect(preset).toHaveValue("dense_nuclei");
+  await expect(side.getByRole("combobox", { name: "Signal threshold" })).toHaveValue("consensus");
+  await expect(side.getByLabel("Sensitivity value", { exact: true })).toHaveValue("0.8");
+  expect(await submitted(page, side)).toMatchObject({ kind: "quant3d", params: { preset: "dense_nuclei", threshold: "consensus", threshold_scale: 0.8 } });
 });
 
 test("2D coverage takes the preset with its 2D size limit, and None puts the settings back", async ({ page }) => {
