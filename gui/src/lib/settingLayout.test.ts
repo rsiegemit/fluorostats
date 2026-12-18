@@ -35,12 +35,19 @@ describe("the layout of the advanced settings", () => {
     expect(rowCount([{ name: "bg_radius_um" }, { name: "sigma" }])).toBe(2);
   });
 
-  it("folds a group of three and shows a group of two flat, each in its group's place", () => {
+  // a loose row under a collapsed header reads as one of its members: the flat rows are all above the first header
+  it.each(analyses.map((a) => [a.id, a] as const))("%s: no flat row follows a group header", (_id, a) => {
+    const layout = settingLayout(rest(a));
+    const firstFold = layout.findIndex((g) => g.fold);
+    if (firstFold >= 0) expect(layout.slice(firstFold).every((g) => g.fold), layout.map((g) => `${g.fold ? "fold" : "flat"} ${g.label}`).join(", ")).toBe(true);
+  });
+
+  it("folds a group of three and shows a group of two flat, above the first header, each group in its own order", () => {
     const some = ["sigma", "bg_radius", "bg_radius_um", "downsample_xy", "opening", "local_block_um", "attenuation_correction"].map((name) => ({ name }) as Pick<Param, "name">);
     expect(settingLayout(some).map((g) => [g.label, g.fold, g.params.map((p) => p.name)])).toEqual([
-      ["Image preparation", true, ["sigma", "bg_radius", "bg_radius_um", "downsample_xy"]],
       ["Threshold", false, ["local_block_um", "opening"]],
-      ["Depth", false, ["attenuation_correction"]],
+      ["Profile and fit", false, ["attenuation_correction"]],
+      ["Image preparation", true, ["sigma", "bg_radius", "bg_radius_um", "downsample_xy"]],
     ]);
   });
 });
