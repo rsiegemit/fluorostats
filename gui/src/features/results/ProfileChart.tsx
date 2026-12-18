@@ -66,7 +66,7 @@ interface ProfileGeometry {
   yTicks: number[];
   yDecimals: number;
   /** Each series' last point with its y position, top to bottom. */
-  ends: { sr: ProfileSeries; last: Pt; y: number }[];
+  ends: { sr: ProfileSeries; last: Pt; y: number; at: number }[];
   labelsFit: boolean;
   path: Line<Pt>;
   band: Area<Pt>;
@@ -98,6 +98,21 @@ interface Domains {
   x: [number, number];
 }
 
+/** The least distance between two end labels' centres (px): a line of the label's text. */
+const LABEL_PITCH = 14;
+
+/**
+ * End labels sorted top to bottom, each at its line's end (`y`) unless that is within `LABEL_PITCH` of the one above, then
+ * just under it (`at`); a stack pushed past the plot's foot moves up as one, so none leaves `[top, bottom]`.
+ */
+export function endLabels<E extends { y: number }>(ends: readonly E[], [top, bottom]: [number, number]): (E & { at: number })[] {
+  const sorted = [...ends].sort((a, b) => a.y - b.y);
+  const at: number[] = [];
+  sorted.forEach((e, i) => at.push(i === 0 ? Math.max(top, e.y) : Math.max(e.y, at[i - 1]! + LABEL_PITCH)));
+  const over = Math.max(0, (at[at.length - 1] ?? bottom) - bottom);
+  return sorted.map((e, i) => ({ ...e, at: Math.max(top + i * LABEL_PITCH, at[i]! - over) }));
+}
+
 /** The scales, ticks and path generators for a plot `w` px wide. */
 function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat, domains: Domains): ProfileGeometry {
   const y = scaleLinear()
@@ -106,13 +121,16 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .nice();
   const yTicks = y.ticks(TICKS.value);
   const yDecimals = tickDecimals(yTicks, format === "percent" ? 100 : 1);
-  // Direct end labels (up to four lines), kept only if they do not collide.
-  const ends = series
-    .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
-    .filter((e): e is { sr: ProfileSeries; last: Pt } => !!e.last)
-    .map((e) => ({ ...e, y: y(e.last.mean) }))
-    .sort((a, b) => a.y - b.y);
-  const labelsFit = series.length <= 4 && ends.every((e, i) => i === 0 || e.y - ends[i - 1]!.y >= 14);
+  // Direct end labels (up to four lines), moved apart where lines end close together, so each line keeps its name even
+  // where two run on top of each other (a sweep's conditions: design r3 R3-21)
+  const ends = endLabels(
+    series
+      .map((sr) => ({ sr, last: sr.points[sr.points.length - 1] }))
+      .filter((e): e is { sr: ProfileSeries; last: Pt } => !!e.last)
+      .map((e) => ({ ...e, y: y(e.last.mean) })),
+    [M.top, H - M.bottom],
+  );
+  const labelsFit = series.length <= 4;
   const right = labelsFit ? LABEL_W : M.right;
 
   const x = scaleLinear()
@@ -295,7 +313,7 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
         ends.map((e) => (
           <g key={`e-${e.sr.name}`}>
             <circle className={s.end} cx={x(e.last.depth)} cy={e.y} r={MARK_R.point} style={{ fill: colorOf(e.sr) }} />
-            <text className={s.endLabel} x={x(e.last.depth) + MARK_R.point + LABEL_GAP} y={e.y} dy="0.32em">
+            <text className={s.endLabel} x={x(e.last.depth) + MARK_R.point + LABEL_GAP} y={e.at} dy="0.32em">
               {e.sr.name.length > 14 ? `${e.sr.name.slice(0, 13)}…` : e.sr.name}
             </text>
           </g>

@@ -408,7 +408,7 @@ test.describe("a finished domains run", () => {
       const dialog = page.getByRole("dialog", { name: "Compare conditions" });
       await expect(dialog.getByText(new RegExp(`On ${name}\\.$`))).toBeVisible();
       // the side run is written with FluoroStats's runs, never into the run or beside it (a folder the user may have opened as data)
-      await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
+      await expect(dialog.getByRole("radio", { name: "FluoroStats runs" })).toBeChecked();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };

@@ -18,9 +18,9 @@ import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
 import { ROLE } from "@/api/types";
-import { HEADER_NAME_CHARS, shownConditionNames, withoutCondition } from "./naming";
+import { HEADER_NAME_CHARS, shownConditionNames } from "./naming";
 import { canvasFont } from "@/lib/textFit";
-import { tileCaptions } from "./tileCaptions";
+import { ownNames, tileCaptions } from "./tileCaptions";
 import type { Condition, Draft } from "./draft";
 
 /** The tallest window whose tiles are compact, in CSS px, and its media query (ConditionRow.module.css, kept in step). */
@@ -155,7 +155,7 @@ export function ConditionRow(p: ConditionRowProps) {
     tile gives it (a compact tile has room for a few characters: the words every stack of the row shares go first). */
 function useTileCaptions(tiles: RefObject<HTMLDivElement | null>, c: Condition) {
   const compact = useCompactTiles();
-  const own = c.stacks.map((st) => withoutCondition(stackName(st), c.name));
+  const own = ownNames(c.stacks.map(stackName), c.name);
   const room = useCaptionRoom(tiles, compact);
   return [tileCaptions(own, room, compact), namesApart(c.stacks.map((st) => st.path))] as const;
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { AnalysisId, Table } from "@/api/types";
 import { Field, Segmented, Select } from "@/components";
 import { scatterGroups } from "./chartModel";
-import { countedRows, type SizeGroup } from "./domainsModel";
+import { countedRows } from "./domainsModel";
 import { objectGroups, objectMeasures } from "./objectsModel";
 import { RoseChart } from "./RoseChart";
 import { ScatterChart } from "./ScatterChart";
@@ -40,9 +40,9 @@ interface ObjectsViewProps {
 
 type View = "one" | "two";
 
-/** Where a measure's histogram starts: 1 for elongation (never below), 0 for measures never negative, else at the smallest value. */
-const histStart = (column: string, groups: readonly SizeGroup[]) =>
-  column === "elongation" ? 1 : groups.every((g) => g.values.every((v) => v >= 0)) ? 0 : null;
+/** Where a measure's histogram starts: 1 for elongation (never below), else at a round step under the smallest value, so a
+    diameter's axis never opens on empty µm below its smallest object (design r3 R3-13). */
+export const histStart = (column: string): number | null => (column === "elongation" ? 1 : null);
 
 /** Every per-object measure, picked from a menu named by the metric dictionary: one measure's distribution per condition (a rose for angles), or two against each other. */
 export function ObjectsView({ table, tool, group, order, control, chosen, threshold, words }: ObjectsViewProps) {
@@ -50,7 +50,8 @@ export function ObjectsView({ table, tool, group, order, control, chosen, thresh
   const columns = measures.map((m) => m.column);
   const [view, setView] = useState<View>("one");
   const [one, setOne] = useState("eq_diameter_um");
-  const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns[1] ?? ""]);
+  // size against shape, else against depth: never diameter against the volume it is worked out from (design r3 R3-14)
+  const [pair, setPair] = useState<[string, string]>(["eq_diameter_um", columns.find((c) => c !== "eq_diameter_um" && c.includes("elongation")) ?? columns.find((c) => c === "centroid_z_um") ?? columns.find((c) => !["eq_diameter_um", "volume_um3", "area_um2"].includes(c)) ?? columns[1] ?? ""]);
   const find = (c: string) => measures.find((m) => m.column === c) ?? measures[0]!;
   if (measures.length === 0) return <p className={x.note}>No {words.things} were measured.</p>;
   const label = (m: MetricSpec) => ((m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label));
@@ -118,7 +119,7 @@ function OneMeasure({ table, group, order, control, chosen, threshold, words, me
           groups={groups}
           threshold={m.column === "eq_diameter_um" ? threshold : null}
           unit={m.format === "number" ? (m.unit ?? "") : ""}
-          start={histStart(m.column, groups)}
+          start={histStart(m.column)}
           words={{ title, things: words.things, measure: m.label, empty: `No ${words.things.replace(/s$/, "")} has a value for this measure.` } satisfies HistogramWords}
         />
       </div>

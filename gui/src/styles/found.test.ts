@@ -35,6 +35,30 @@ const deltaE = (a: string, b: string, view: number[][]) => {
   return Math.hypot(...p.map((v, k) => v - q[k]!));
 };
 
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** CIEDE2000 (Sharma, Wu & Dalal 2005) between two colours as a reader with ``view`` sees them: closer than CIE76 to how
+    apart two hues look, which matters most for the yellows and greens CIE76 overrates (design r3 R3-6). */
+function deltaE2000(a: string, b: string, view: number[][]): number {
+  const [[l1, a1, b1], [l2, a2, b2]] = [lab(a, view), lab(b, view)] as [[number, number, number], [number, number, number]];
+  const cBar = (Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2;
+  const g = 0.5 * (1 - Math.sqrt(cBar ** 7 / (cBar ** 7 + 25 ** 7)));
+  const [p1, p2] = [(1 + g) * a1, (1 + g) * a2];
+  const [c1, c2] = [Math.hypot(p1, b1), Math.hypot(p2, b2)];
+  const hue = (y: number, x: number) => ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  const [h1, h2] = [hue(b1, p1), hue(b2, p2)];
+  const dh = c1 * c2 === 0 ? 0 : Math.abs(h2 - h1) <= 180 ? h2 - h1 : h2 - h1 > 180 ? h2 - h1 - 360 : h2 - h1 + 360;
+  const dH = 2 * Math.sqrt(c1 * c2) * Math.sin(rad(dh / 2));
+  const [lBar, cpBar] = [(l1 + l2) / 2, (c1 + c2) / 2];
+  const hBar = c1 * c2 === 0 ? h1 + h2 : Math.abs(h1 - h2) <= 180 ? (h1 + h2) / 2 : h1 + h2 < 360 ? (h1 + h2 + 360) / 2 : (h1 + h2 - 360) / 2;
+  const t = 1 - 0.17 * Math.cos(rad(hBar - 30)) + 0.24 * Math.cos(rad(2 * hBar)) + 0.32 * Math.cos(rad(3 * hBar + 6)) - 0.2 * Math.cos(rad(4 * hBar - 63));
+  const sl = 1 + (0.015 * (lBar - 50) ** 2) / Math.sqrt(20 + (lBar - 50) ** 2);
+  const [sc, sh] = [1 + 0.045 * cpBar, 1 + 0.015 * cpBar * t];
+  const rt = -Math.sin(rad(60 * Math.exp(-(((hBar - 275) / 25) ** 2)))) * 2 * Math.sqrt(cpBar ** 7 / (cpBar ** 7 + 25 ** 7));
+  const [x, y, z] = [(l2 - l1) / sl, (c2 - c1) / sc, dH / sh];
+  return Math.sqrt(x * x + y * y + z * z + rt * y * z);
+}
+
 describe("the found colours", () => {
   const found = [token("--found")!, token("--found-2")!];
 
@@ -59,6 +83,16 @@ describe("the found colours", () => {
     for (const [name, view] of Object.entries(VIEWS))
       for (const [i, a] of inks.entries()) for (const b of inks.slice(i + 1)) expect(deltaE(a, b, view), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(20);
     for (const ink of inks) expect(lab(ink, VIEWS.seen!)[0]).toBeGreaterThanOrEqual(55);
+  });
+
+  it("keep the object inks 14 or more CIEDE2000 apart for every reader: olive and yellow, olive and salmon read as one at outline scale (design r3 R3-6)", () => {
+    const inks = [1, 2, 3, 4, 5].map((k) => token(`--object-${k}`)!);
+    for (const [name, view] of Object.entries(VIEWS))
+      for (const [i, a] of inks.entries()) for (const b of inks.slice(i + 1)) expect(deltaE2000(a, b, view), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(14);
+    // a colour is no distance from itself
+    expect(deltaE2000("#000000", "#000000", VIEWS.seen!)).toBe(0);
+    // the old olive and salmon, 8.4 apart under deuteranopia (as an independent Python CIEDE2000 gives): the test would have caught them
+    expect(deltaE2000("#aaaa00", "#ee8866", VIEWS.deuteranopia!)).toBeCloseTo(8.4, 0);
   });
 
   it("hold the found area to the found colour", () => {

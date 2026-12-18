@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
-import { Columns3, Download } from "lucide-react";
+import { ChevronRight, Columns3, Download } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
@@ -276,8 +276,34 @@ interface GridProps {
   analysis?: Analysis;
 }
 
+/** Each column's width as dragged, by column name, so a width outlives hiding or sorting; a new file starts at natural widths. */
+function useColumnWidths(): [ReadonlyMap<string, number>, (name: string, w: number | null) => void] {
+  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const resize = (name: string, w: number | null) =>
+    setWidths((m) => {
+      const next = new Map(m);
+      if (w === null) next.delete(name);
+      else next.set(name, Math.max(MIN_COL_W, Math.round(w)));
+      return next;
+    });
+  return [widths, resize];
+}
+
+/** How far the chevron at the right edge scrolls, as a share of the visible width: a page, less a column to keep one's bearings. */
+const PAGE_ACROSS = 0.8;
+
+/** The chevron at a table's right edge while columns lie beyond it: a page across to them. */
+function ScrollRight({ box }: { box: HTMLDivElement | null }) {
+  const go = () => box?.scrollBy({ left: box.clientWidth * PAGE_ACROSS, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return (
+    <button type="button" className={s.scrollRight} aria-label="Scroll right to more columns" title="More columns to the right" onClick={go}>
+      <ChevronRight {...ICON} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The scroll box's right edge fades while columns lie beyond it, so a table cut at the window reads as one that scrolls (r13 aes A7). */
-function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => void] {
+function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => void, HTMLDivElement | null] {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [more, setMore] = useState(false);
   const check = useCallback(() => {
@@ -292,7 +318,7 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, [el, check]);
-  return [setEl, more, check];
+  return [setEl, more, check, el];
 }
 
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
@@ -300,10 +326,9 @@ const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, 
 
 /** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
 function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, onShowMore, columns, describedBy }: GridProps) {
-  // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
-  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const [widths, resize] = useColumnWidths();
   const metricAt = columns.find((c) => c.name === "metric" && c.type === "text")?.index ?? null;
-  const [scrollRef, moreRight, checkMore] = useMoreRight();
+  const [scrollRef, moreRight, checkMore, scroller] = useMoreRight();
   const indexOf = useMemo(() => new Map(columns.map((c) => [c.name, c.index])), [columns]);
   // named as the table chooser names it (a11y L5)
   const label = fileLabel(file.name, useFileLabels(tool));
@@ -321,15 +346,11 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
     return new Map([...values].map(([k, { at, vs }]) => [k, tableDecimals(vs, at, tool)]));
   }, [visible, rows, tool, metricAt]);
   const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
-  const resize = (name: string, w: number | null) =>
-    setWidths((m) => {
-      const next = new Map(m);
-      if (w === null) next.delete(name);
-      else next.set(name, Math.max(MIN_COL_W, Math.round(w)));
-      return next;
-    });
   return (
-    <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} role="region" aria-label={`${label} table`} onScroll={checkMore}>
+    // the right edge says more columns lie beyond it twice: it fades, and a chevron over the header scrolls on to them (design r3 R3-20)
+    <div className={s.gridWrap}>
+      {moreRight && <ScrollRight box={scroller} />}
+      <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} role="region" aria-label={`${label} table`} onScroll={checkMore}>
       <table className={s.table} aria-label={label} aria-describedby={describedBy}>
         <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
@@ -360,6 +381,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
           </Button>
         </div>
       )}
+      </div>
     </div>
   );
 }

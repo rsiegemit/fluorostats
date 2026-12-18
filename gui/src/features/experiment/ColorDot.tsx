@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
-import { SERIES_COUNT, SERIES_NAMES, seriesName, seriesVar } from "@/lib/color";
+import { colourName, SERIES_COUNT, SERIES_NAMES, seriesName, seriesVar } from "@/lib/color";
 import type { Action } from "./model";
 import s from "./ConditionRow.module.css";
 import type { Condition } from "./draft";
@@ -77,7 +77,8 @@ export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition
         className={s.dotButton}
         data-mark
         style={{ "--dot": shown } as CSSProperties}
-        aria-label={`${label}: ${seriesName(c.color)}`}
+        // named for the colour it is drawn in (a step of the ordered ramp, or its slot), never a slot it is not drawn in (desktop r46 AX-1)
+        aria-label={`${label}: ${(hex && colourName(hex)) || seriesName(c.color)}`}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen(!open)}

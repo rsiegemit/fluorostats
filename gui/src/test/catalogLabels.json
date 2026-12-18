@@ -1660,7 +1660,7 @@
    },
    {
     "name": "strict_f1",
-    "label": "Add the strict mean F1",
+    "label": "Also report the strict F1 (averaged over overlaps)",
     "kind": "boolean",
     "invert": false,
     "flag": "--strict-f1",
