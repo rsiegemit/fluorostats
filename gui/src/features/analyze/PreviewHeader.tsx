@@ -1,4 +1,4 @@
-import { Notice } from "@/components";
+import { Disclosure, Notice } from "@/components";
 import { liveReadout, positionCaveat, sizeLimitSaid, type SizeLimitNote } from "./labels";
 import { LiveReadout } from "./LiveReadout";
 import { PreviewStatus } from "./PreviewStatus";
@@ -9,7 +9,7 @@ import s from "./AnalyzePanel.module.css";
 interface PreviewHeaderProps {
   id: AnalysisId;
   preview: ReturnType<typeof usePreview>;
-  error: { message: string; fix: string } | null;
+  error: { message: string; fix: string; detail?: string } | null;
   paused: string | null;
   /** What the last change did to the readout, in one sentence. */
   change: string | null;
@@ -38,6 +38,11 @@ export function PreviewHeader({ id, preview, error, paused, change }: PreviewHea
         <div className={s.failure}>
           <Notice tone="error" title="The preview could not be computed">
             {error.message} {error.fix}
+            {error.detail && (
+              <Disclosure summary="Details" openSummary="Hide details">
+                <code>{error.detail}</code>
+              </Disclosure>
+            )}
           </Notice>
         </div>
       )}
