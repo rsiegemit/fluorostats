@@ -65,6 +65,12 @@
   margin-left: auto;
   white-space: nowrap;
 }
+/* a group of tools that wraps as a whole: Fit and More never end up alone on a line of their own */
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 /* a two-class overlay's key beside Outlines: which ink is live, which dead */
 .key {
   display: flex;
