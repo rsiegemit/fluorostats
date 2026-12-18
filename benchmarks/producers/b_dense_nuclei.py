@@ -55,6 +55,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -63,7 +64,8 @@ import tifffile
 from scipy import ndimage as ndi
 from scipy.spatial import Delaunay
 
-from common import DATA, require, write_table
+import fluorostats
+from common import DATA, git_commit, require, write_table
 from fluorostats.validate import match_instances
 
 ROOT = DATA / "dense_nuclei"
@@ -127,12 +129,18 @@ def run_quant3d(name: str, stem: str, method: str) -> tuple[np.ndarray, float, s
             cmd += ["--pixel-size-um", str(s.spacing[2]), "--z-step-um", str(s.spacing[0])]
         if method == PRESET:
             cmd += ["--preset", "dense_nuclei"]
+        # the CLI runs the library this producer imported, not another one installed
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(fluorostats.__file__).parents[1]),
+                                                            os.environ.get("PYTHONPATH", "")])}
         t0 = time.perf_counter()
-        done = subprocess.run(cmd, capture_output=True, text=True)
+        done = subprocess.run(cmd, capture_output=True, text=True, env=env)
         sec = time.perf_counter() - t0
     if done.returncode:
         raise SystemExit(f"quant3d failed on {name}/{stem}:\n{done.stdout[-2000:]}\n{done.stderr[-2000:]}")
     vox = str(pd.read_csv(out / "per_file.csv")["voxel_size_um"].iloc[0])
+    ran = json.loads((out / "run_config.json").read_text())["_environment"]["fluorostats_commit"]
+    if str(ran)[:7] != git_commit()[:7]:
+        raise SystemExit(f"quant3d ran fluorostats {ran}, not this checkout's {git_commit()}")
     return tifffile.imread(out / "labels" / f"{stem}.tif").astype(np.int32), sec, vox
 
 
