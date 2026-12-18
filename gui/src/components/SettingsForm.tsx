@@ -289,13 +289,14 @@ function ChannelRow({ param: p, value, onChange, channels, note }: { param: Para
 /** The setting the command takes as one text, "rows,columns" (`--tile-grid`), which the form draws as two numbers. */
 const TILE_GRID = "tile_grid";
 
-/** "5,5" as two whole numbers typed apart, rows × columns; what is typed is sent as the text the command takes, even while one of
+/** "5,5" as two whole numbers typed apart, rows × columns, each field kept to digits (a comma typed in one never makes a
+    third part); what is typed is sent as the text the command takes, even while one of
     the two is empty or wrong, so the problem under the row says what the command would refuse. */
 function GridInput({ id, label, value, onChange, invalid }: { id: string; label: string; value: unknown; onChange: (v: unknown) => void; invalid: boolean }) {
   const describedBy = useFieldDescription();
   const [rows = "", columns = ""] = String(value ?? "").split(",");
   const field = (name: string, shown: string, set: (t: string) => string, first?: boolean) => (
-    <input id={first ? id : undefined} className={s.text} inputMode="numeric" spellCheck={false} aria-label={`${label}, ${name}`} aria-describedby={describedBy} aria-invalid={invalid || undefined} placeholder={name} value={shown} onChange={(e) => onChange(set(e.target.value.trim()))} />
+    <input id={first ? id : undefined} className={s.text} inputMode="numeric" spellCheck={false} aria-label={`${label}, ${name}`} aria-describedby={describedBy} aria-invalid={invalid || undefined} placeholder={name} value={shown} onChange={(e) => onChange(set(e.target.value.replace(/\D/g, "")))} />
   );
   return (
     <div className={s.grid} role="group" aria-label={label}>

@@ -46,7 +46,7 @@ type LastFill = { folder: string; mode: NestMode; usesBlanks: boolean; images: b
 let lastFill: LastFill | null = null;
 
 export function useFillFromFolder(
-  { draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides }: ExperimentSetup,
+  { draft, titleEdit, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, setOverrides }: ExperimentSetup,
   usesBlanks: boolean,
   images = false,
   twoD?: Analysis,
@@ -61,11 +61,12 @@ export function useFillFromFolder(
     lastFill = to;
     setLastHere(to);
   };
-  // the experiment's folder before a fill, read when it lands (never a reason to make a new `fill`)
-  const before = useRef(draft);
-  before.current = draft;
+  // the experiment's folder and run name before a fill, read when it lands (never a reason to make a new `fill`)
+  const before = useRef({ draft, titleEdit });
+  before.current = { draft, titleEdit };
   const fill = useCallback(
     async (folder: string, mode: NestMode = "auto") => {
+      const named = before.current.titleEdit;
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
@@ -74,9 +75,10 @@ export function useFillFromFolder(
         if (pictures) setAnalysisId(twoD.id);
         setLast({ folder, mode, usesBlanks, images: images || pictures, draft: out.draft });
         // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
-        const was = dataFolder(before.current);
+        const was = dataFolder(before.current.draft);
         if (was !== null && was !== dataFolder(out.draft)) {
-          setTitleEdit(null);
+          // a name typed while the folder was read is the user's for these stacks: never dropped
+          if (before.current.titleEdit === named) setTitleEdit(null);
           // nor a pixel size or z-step typed for the other dataset's files: these are asked about for themselves (r38 newlab NL-W)
           setOverrides((all) => Object.fromEntries(Object.entries(all).map(([kind, values]) => [kind, Object.fromEntries(Object.entries(values ?? {}).filter(([name]) => !GIVEN_SIZES.includes(name)))])));
         }
@@ -95,7 +97,7 @@ export function useFillFromFolder(
         setStarted(true);
         if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${lowerFirst(nothingFound(out))}. ${out.picturesOnly ? "Choose an analysis of 2D images, or a folder of stacks" : `Choose the folder that holds ${DATASET_LAYOUT}`}.`);
       } catch (e) {
-        setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
+        setStartError(`Could not read ${basename(folder)}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
         setLoading(null);
       }
@@ -155,7 +157,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
         if ("kind" in found) apply(manifest, path, found.kind);
         else setKindChoice({ path, manifest, choices: found.choices });
       } catch (e) {
-        setStartError(`Could not open ${basename(path)}: ${(e as Error).message}`);
+        setStartError(`Could not open ${basename(path)}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
         setLoading(null);
       }

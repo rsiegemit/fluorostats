@@ -123,7 +123,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       navigate(runningHref(job.id));
     } catch (e) {
       if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, dir: output_dir, retry: () => run(leaveOut, answered, output_dir), keep: () => run(leaveOut, answered, null, null) });
-      else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
+      else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords(e instanceof Error ? e.message : String(e))]);
     } finally {
       setSubmitting(false);
     }

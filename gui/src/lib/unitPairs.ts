@@ -33,14 +33,13 @@ export const pairOf = (name: string, present: ReadonlySet<string>): UnitPair | u
 /** The unit a pair is in force in: the µm one when above 0 (it replaces the other), else the pixel one when above 0; null when both are 0. */
 export const unitInForce = (pair: UnitPair, values: Values): Unit | null => (Number(values[pair.um]) > 0 ? "um" : Number(values[pair.px]) > 0 ? "px" : null);
 
-type Bounds = Pick<Param, "kind" | "lowest" | "highest" | "min" | "max">;
+type Bounds = Pick<Param, "kind" | "lowest" | "highest">;
 
-/** `n` as the setting `to` takes it: whole for a count, within what the command accepts; 0 stays 0 (off). */
+/** `n` as the setting `to` takes it: whole for a count, within what the command accepts (`lowest`, `highest`; null: no
+    bound), never the slider's range (`min`, `max`), which may be narrower (r45 E45-1); 0 stays 0 (off). */
 function asSetting(n: number, to: Bounds): number {
   if (!(n > 0)) return 0;
-  const lo = to.lowest ?? to.min;
-  const hi = to.highest ?? to.max;
-  const bounded = Math.min(hi ?? Infinity, Math.max(lo ?? 0, n));
+  const bounded = Math.min(to.highest ?? Infinity, Math.max(to.lowest ?? 0, n));
   return to.kind === "integer" ? Math.round(bounded) : bounded;
 }
 

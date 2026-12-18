@@ -107,8 +107,8 @@ async function fail(res: Response): Promise<never> {
   throw new ApiError(res.status, message, problems, reason, folder, outputs);
 }
 
-async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}): Promise<T> {
-  const res = await fetch(`/api${path}?${q(params)}`, { credentials: "same-origin" });
+async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`/api${path}?${q(params)}`, { credentials: "same-origin", signal });
   if (!res.ok) return fail(res);
   return res.json() as Promise<T>;
 }
@@ -278,7 +278,7 @@ export const api = {
   /** The objects a preview counted on one plane, each in its ink. */
   objectsOverlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/objects-overlay`, { axis, index }),
   /** The counted object at a stack voxel, or null where there is none. */
-  previewObject: (id: string, z: number, y: number, x: number) => get<PreviewObject | null>(`/preview/${id}/object`, { z, y, x }),
+  previewObject: (id: string, z: number, y: number, x: number, signal?: AbortSignal) => get<PreviewObject | null>(`/preview/${id}/object`, { z, y, x }, signal),
   /** The counted objects as a label image (TIFF), as a run's `--save-labels` writes it. */
   labelsTifUrl: (id: string) => `/api/preview/${id}/labels.tif`,
   /** The surface of what a preview found, of one class of it (`label`: 1 live, 2 dead), or of the objects it counted, each vertex with its object's ink. */

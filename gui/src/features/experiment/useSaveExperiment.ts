@@ -29,7 +29,7 @@ export function useSaveExperiment(manifestKind: ManifestKind | null, manifest: M
       void queryClient.invalidateQueries({ queryKey: keys.files(dirname(out.path)) });
     } catch (e) {
       const refused = isDataFolderRefusal(e);
-      setSave({ ...save, busy: false, done: null, error: refused ? null : (e as Error).message, ask: refused ? e.message : null });
+      setSave({ ...save, busy: false, done: null, error: refused ? null : (e instanceof Error ? e.message : String(e)), ask: refused ? e.message : null });
     }
   };
 

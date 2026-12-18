@@ -60,6 +60,18 @@ describe("a size set in pixels or in µm", () => {
       expect(switchUnit(bg, "um", { bg_radius: 100, bg_radius_um: 0 }, { px: INT, um: NUM }, { xy: 2, z: null })).toEqual({ bg_radius_um: 50, bg_radius: 0 });
     });
 
+    // r45 E45-1: 64 voxels at 2.48 × 2.48 × 4.8 µm (≈1,893 µm³) became the slider's 500 µm³ end, ~7 voxels back
+    it("is never held to the slider's range, only to what the command accepts, so it comes back as it went", () => {
+      const coarse = { xy: 2.48, z: 4.8 };
+      const um3 = { kind: "number", lowest: 0, highest: null, min: 0, max: 500 } as const;
+      const there = switchUnit(size, "um", { min_size: 64, min_size_um3: 0 }, { px: INT, um: um3 }, coarse);
+      expect(there.min_size_um3).toBeGreaterThan(500);
+      expect(switchUnit(size, "px", { min_size: 0, ...there }, { px: INT, um: um3 }, coarse)).toEqual({ min_size: 64, min_size_um3: 0 });
+      // a count past its slider's end, with no highest, stays as it is
+      expect(switchUnit(size, "px", { min_size: 0, min_size_um3: 1000 }, { px: INT, um: um3 }, cal)).toEqual({ min_size: 2000, min_size_um3: 0 });
+      expect(switchUnit(bg, "um", { bg_radius: 80, bg_radius_um: 0 }, { px: INT, um: { ...NUM, highest: null } }, { xy: 1, z: null })).toEqual({ bg_radius_um: 80, bg_radius: 0 });
+    });
+
     it("converts a volume only with a z-step, and leaves off as off", () => {
       expect(switchUnit(size, "um", { min_size: 40, min_size_um3: 0 }, { px: INT, um: NUM }, { xy: 0.5, z: null })).toEqual({ min_size_um3: 40 });
       expect(switchUnit(bg, "px", { bg_radius: 0, bg_radius_um: 0 }, { px: INT, um: NUM }, cal)).toEqual({ bg_radius: 0, bg_radius_um: 0 });
