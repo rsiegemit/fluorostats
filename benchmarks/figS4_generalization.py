@@ -6,8 +6,8 @@ independent public datasets and imaging modalities it was never tuned on:
 (a) DSB2018 fluorescence-nuclei subset (StarDist's own training dataset):
     instance F1 @ IoU 0.5 for fluorostats vs classical threshold baselines,
     with StarDist's published trained-DL AP@0.5 marked as a reference line.
-    fluorostats ranks first among heuristics and reaches ~91% of the trained
-    model's score on the trained model's home dataset.
+    fluorostats ranks first among heuristics (F1 0.789; the published StarDist
+    AP@0.5 is 0.864, a related but different metric).
 
 (b) Cell Tracking Challenge 3D foreground Dice on two unseen modalities
     (Fluo-C3DH-A549, Fluo-N3DH-CHO), fluorostats vs threshold baselines.
@@ -112,11 +112,11 @@ def panel_a(ax):
     ax.set_xlim(0, 1.05)
     ax.set_ylim(-0.6, len(rows) - 0.4)
     ax.set_xlabel("instance F1 @ IoU 0.5")
-    stardist_reference(ax, len(rows), float(df.loc["fluorostats", "mean_f1@0.5"]))
+    stardist_reference(ax, len(rows))
 
 
-def stardist_reference(ax, n_rows, best):
-    """StarDist's published AP@0.5 as a reference line, and the default row's share of it."""
+def stardist_reference(ax, n_rows):
+    """StarDist's published AP@0.5 as a reference line."""
     # reference line raised so its vertical label sits above the annotation cluster
     # in the lower-left
     ax.axvline(STARDIST_AP50, color=figstyle.OKABE["orange"], ls="--", lw=1.1,
@@ -124,12 +124,6 @@ def stardist_reference(ax, n_rows, best):
     ax.text(STARDIST_AP50 + 0.02, n_rows - 1, "StarDist (trained DL), published",
             rotation=90, va="top", ha="left", fontsize=6,
             color=figstyle.OKABE["orange"], fontweight="bold")
-    # "% of trained model" headline on the bottom (shortest-bar) row, in the clear
-    # space right of that bar and left of the reference line
-    pct = 100.0 * best / STARDIST_AP50
-    ax.text(0.335, 0.0,
-            f"training-free fluorostats =\n{pct:.0f}% of the trained model",
-            fontsize=6.0, va="center", ha="left", color=figstyle.OKABE["blue"], zorder=5)
 
 
 def panel_b(ax):
@@ -256,10 +250,10 @@ def main():
         "trained model can. (a) Instance F1 at IoU 0.5 on the StarDist DSB2018 "
         f"fluorescence-nuclei test set ({n_dsb} images) — the exact curated dataset that "
         "the StarDist deep-learning model was trained and evaluated on. fluorostats "
-        "(blue) ranks first among all classical threshold heuristics and reaches "
-        f"{100.0 * best_f1 / STARDIST_AP50:.0f}% of StarDist's published trained-DL "
-        f"AP@0.5 ({STARDIST_AP50}, orange dashed reference) on the trained model's "
-        "home dataset, without ever seeing the training split. Note AP@0.5 and F1@0.5 "
+        f"(blue, F1 {best_f1:.3f}) ranks first among all classical threshold heuristics; "
+        f"StarDist's published trained-DL AP@0.5 is {STARDIST_AP50} (orange dashed "
+        "reference) on the trained model's home dataset, which fluorostats never saw. "
+        "Note AP@0.5 and F1@0.5 "
         "are related but not identical instance metrics; the reference line is a "
         "published deep-learning benchmark shown for context, not a re-scored row. "
         "(b) Foreground Dice on two unseen Cell Tracking Challenge 3D datasets "
