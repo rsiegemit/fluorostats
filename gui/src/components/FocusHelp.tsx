@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import s from "./FocusHelp.module.css";
 
 /** Where the help of a control the keyboard is on is shown: a line over the foot of a settings panel, never in a row, so no row
@@ -38,6 +38,11 @@ export function FocusHelpProvider({ children }: { children: ReactNode }) {
     }),
     [],
   );
+  // The line takes its room over the foot and the list above shrinks by it: the control the keyboard is on is kept in view as the
+  // line is drawn, in the same turn as the focus. A scroll left for the next frame leaves the control under the line until then.
+  useLayoutEffect(() => {
+    if (said) (document.activeElement as HTMLElement | null)?.scrollIntoView?.({ block: "nearest" });
+  }, [said]);
   return (
     <HostContext.Provider value={host}>
       <LineContext.Provider value={line}>

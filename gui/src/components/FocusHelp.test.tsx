@@ -33,7 +33,11 @@ describe("the help line of a settings panel", () => {
       return selector === ":focus-visible" ? this === document.activeElement : matches.call(this, selector);
     });
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // jsdom has none: a test that stands one in leaves nothing behind
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
 
   it("says the help of the control the keyboard is on, and nothing once focus leaves it", () => {
     render(<Panel />);
@@ -59,6 +63,25 @@ describe("the help line of a settings panel", () => {
     fireEvent.pointerDown(window);
     act(() => screen.getByRole("textbox", { name: "Sensitivity" }).focus());
     expect(line()).toBeEmptyDOMElement();
+  });
+
+  it("brings the control into view the moment the line takes its room, not a frame later", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<Panel />);
+    tabTo("Sensitivity");
+    // no frame has passed: whatever looks at the page now sees the control above the line
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("textbox", { name: "Sensitivity" }));
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
+  it("does not scroll for a help the tooltip says: no line took any room", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<Panel withLine={false} />);
+    tabTo("Sensitivity");
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("gives the help to a tooltip where the panel has no line on screen", () => {
