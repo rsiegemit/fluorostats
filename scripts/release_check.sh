@@ -10,8 +10,7 @@
 #   FLUOROSTATS_E2E_PORT   Playwright's server port (default 8776; never 8765)
 #   FLUOROSTATS_E2E_BASE   its private data/work folder (default: under the log folder)
 #   FLUOROSTATS_REALDATA_CONFIG  the real-data config (default ~/.config/fluorostats/realdata.json)
-#   FLUOROSTATS_METHODS_PAPER    the local methods_paper folder holding the Fig 6 guard
-#                                (default: this checkout's, else the main checkout's)
+#   FLUOROSTATS_FIG6_GUARD the Fig 6 guard script (optional; the step is skipped without it)
 #   RELEASE_CHECK_LOGS     where each step's log goes (default: a new temporary folder)
 set -uo pipefail
 
@@ -27,12 +26,7 @@ if [[ "$port" == 8765 ]]; then
 fi
 e2e_base="${FLUOROSTATS_E2E_BASE:-$logs/e2e}"
 
-papers="${FLUOROSTATS_METHODS_PAPER:-}"
-if [[ -z "$papers" ]]; then
-  papers="$repo/methods_paper"
-  main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$repo/.git")")"
-  [[ -d "$papers" ]] || papers="$main/methods_paper"
-fi
+fig6_guard="${FLUOROSTATS_FIG6_GUARD:-}"
 
 names=() results=() times=()
 step() {  # step NAME COMMAND...: run it, log it, record PASS/FAIL and its time
@@ -72,10 +66,10 @@ started=$(date +%s)
 step "ruff" bash -c 'ruff check src tests benchmarks examples scripts gui/scripts desktop/scripts desktop/sidecar && ruff format --check src tests scripts'
 step "mypy" uvx --python 3.13 --with-editable '.[gui]' mypy==2.4.0 src/fluorostats
 step "pytest (100% coverage)" "$dev_python" -m pytest -q -p no:cacheprovider --cov=fluorostats --cov-fail-under=100
-if [[ -f "$papers/benchmarks/check_fig6.py" ]]; then
-  step "fig6 guard" bash -c "cd '$papers/..' && '$dev_python' methods_paper/benchmarks/check_fig6.py | tee /dev/stderr | grep -q 'ALL CHECKS PASSED'"
+if [[ -n "$fig6_guard" && -f "$fig6_guard" ]]; then
+  step "fig6 guard" bash -c "cd '$(dirname "$fig6_guard")/../..' && '$dev_python' '$fig6_guard' | tee /dev/stderr | grep -q 'ALL CHECKS PASSED'"
 else
-  skip "fig6 guard" "no methods_paper/benchmarks/check_fig6.py (set FLUOROSTATS_METHODS_PAPER)"
+  skip "fig6 guard" "set FLUOROSTATS_FIG6_GUARD to the guard script"
 fi
 [[ -d gui/node_modules ]] || step "npm ci" bash -c 'cd gui && npm ci --no-audit --no-fund'
 step "tsc" bash -c 'cd gui && npx tsc -b'
