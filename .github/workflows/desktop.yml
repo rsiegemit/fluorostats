@@ -365,14 +365,9 @@ jobs:
         run: |
           version="$(node -p 'require("./desktop/package.json").version')"
           [[ "$TAG" == "v$version" ]] || { echo "the tag $TAG is not desktop/package.json's v$version"; exit 1; }
-          # the notes: CHANGELOG.md's section for this version if the file is in the tag, else the tag's message
-          if [[ -f CHANGELOG.md ]]; then
-            awk -v v="$version" '/^## /{on = index($0, v) > 0; next} on' CHANGELOG.md >notes.md
-          fi
-          if [[ ! -s notes.md ]]; then
-            git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-            git tag -l --format='%(contents)' "$TAG" >notes.md
-          fi
+          # the notes: the tag's message
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git tag -l --format='%(contents)' "$TAG" >notes.md
           # people download the three installers; the updater's files (the macOS app archives,
           # every .sig) go on a separate pre-release so the release page lists only what a
           # person needs. latest.json stays on the release itself: installed apps read it at
