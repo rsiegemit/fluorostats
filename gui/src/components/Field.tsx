@@ -36,10 +36,8 @@ export function Hint({ help, label, anchor, children }: HintProps) {
   const onFocus = (e: FocusEvent<HTMLElement>) => {
     if (!line) return t.focus(e.target);
     if (!keyboardFocus(e.target)) return;
+    // the line, once drawn, keeps the control in view (`FocusHelpProvider`)
     if (!line.show({ label, help })) return t.focus(e.target);
-    // the line takes its room over the foot: the list above shrinks by it, and the control must stay in view
-    const el = e.target;
-    requestAnimationFrame(() => el.scrollIntoView?.({ block: "nearest" }));
   };
   const onBlur = () => {
     line?.clear();
